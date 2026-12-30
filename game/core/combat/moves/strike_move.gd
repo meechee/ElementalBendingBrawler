@@ -35,7 +35,7 @@ func on_tick() -> void:
 		var result: HitInfo.Result = target.receive_hit(hit)
 		if result != HitInfo.Result.IGNORED:
 			# The attacker freezes with the target: the hit pause.
-			fighter.hit_pause = maxi(fighter.hit_pause, data.hit_pause)
+			fighter.add_hit_pause(data.hit_pause)
 
 
 func control_velocity(inp: InputRecord) -> Vector2:

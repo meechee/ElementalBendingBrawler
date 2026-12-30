@@ -63,6 +63,8 @@ var current: MoveBehaviour
 var current_slot: StringName = &""
 ## This tick's input, already quantized.
 var input: InputRecord = InputRecord.new()
+## The same input as its five wire bytes, for recording and sending.
+var input_bytes: PackedByteArray = InputRecord.new().encode()
 ## Tick of the last hit taken and its element, for the rig's rim flash.
 var last_hit_tick: int = -1000
 var last_hit_element: StringName = &""
@@ -71,6 +73,7 @@ var _prev_buttons: int = 0
 var _buffer_slot: StringName = &""
 var _buffer_ticks: int = 0
 var _breath_delay: int = 0
+var _pause_tick: int = -1
 
 
 func set_element(def: ElementDef) -> void:
@@ -126,19 +129,28 @@ func walk_speed() -> float:
 ## Ask the input source for this tick's record. Called by SimWorld for every
 ## fighter before any of them steps.
 func gather_input() -> InputRecord:
-	var rec := InputRecord.new()
+	var raw := InputRecord.new()
 	if control_enabled and status != Status.KO and input_source != null and world != null:
-		rec = input_source.sample(self, world).quantized()
-	input = rec
-	return rec
+		raw = input_source.sample(self, world)
+	# Everything goes through the wire format, so local play, replays and
+	# network play consume exactly the same numbers.
+	input_bytes = raw.encode()
+	input = InputRecord.decode(input_bytes)
+	input.move = input.move.limit_length(1.0)
+	return input
 
 
 func sim_step() -> void:
-	if hit_pause > 0:
-		hit_pause -= 1
-		return
+	# Presses made during a hit pause still count; they wait in the buffer.
 	var pressed: int = input.buttons & ~_prev_buttons
 	_prev_buttons = input.buttons
+	if hit_pause > 0:
+		_note_presses(pressed, false)
+		# A pause set this tick starts counting next tick, so attacker and
+		# target freeze for the same length whatever their slot order.
+		if world == null or _pause_tick != world.tick:
+			hit_pause -= 1
+		return
 	if invulnerable_ticks > 0:
 		invulnerable_ticks -= 1
 	for s: StringName in cooldowns:
@@ -231,7 +243,7 @@ func receive_hit(hit: HitInfo) -> HitInfo.Result:
 	if attacker != null and attacker != self:
 		attacker.focus = minf(MAX_FOCUS, attacker.focus + dmg * FOCUS_PER_DEALT)
 
-	hit_pause = maxi(hit_pause, hit.hit_pause)
+	add_hit_pause(hit.hit_pause)
 	if result == HitInfo.Result.GUARDED:
 		knock = hit.direction * hit.knockback * GUARD_PUSH_SCALE
 	else:
@@ -323,8 +335,14 @@ func _default_behaviour(move_slot: StringName) -> Script:
 	return null
 
 
-func _note_presses(pressed: int) -> void:
-	if _buffer_ticks > 0:
+func add_hit_pause(ticks: int) -> void:
+	if ticks > hit_pause:
+		hit_pause = ticks
+		_pause_tick = world.tick if world != null else -1
+
+
+func _note_presses(pressed: int, count_down: bool = true) -> void:
+	if count_down and _buffer_ticks > 0:
 		_buffer_ticks -= 1
 	for s: StringName in Sim.SLOTS:
 		if s != Sim.SLOT_GUARD and (pressed & InputRecord.button_for_slot(s)) != 0:

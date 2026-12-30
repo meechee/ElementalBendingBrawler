@@ -20,6 +20,7 @@ static func make(at: Vector3, size: float, first: Color, second: Color, points: 
 	b._mesh.mesh = Shapes.star(points, 0.28, 0.7)
 	var mat: StandardMaterial3D = Toon.flat(Color.WHITE)
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.billboard_keep_scale = true
 	mat.no_depth_test = true
 	b._mesh.material_override = mat
 	b._mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

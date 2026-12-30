@@ -111,7 +111,7 @@ func sweep_circle(a: Vector2, b: Vector2, r: float, y: float) -> Dictionary:
 			best["wall"] = false
 	var limit: float = arena_radius - r
 	var wall_t: float = _exit_circle(a, d, limit)
-	if wall_t < best_t:
+	if wall_t <= 1.0 and wall_t < best_t:
 		var point: Vector2 = a + d * wall_t
 		best = {"t": wall_t, "point": point, "normal": -point.normalized(),
 			"obstacle": null, "wall": true}

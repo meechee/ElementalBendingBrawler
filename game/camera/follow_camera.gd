@@ -80,11 +80,14 @@ func _place(blend: float) -> void:
 		var to: Vector2 = from + Vector2(arm.x, arm.z) * want
 		var hit: Dictionary = world.collision.sweep_circle(from, to, 0.35, focus.y)
 		if not hit.is_empty():
-			want = maxf(1.6, want * float(hit["t"]) - 0.2)
+			want = maxf(0.4, want * float(hit["t"]) - 0.15)
 	_distance = lerpf(_distance, want, blend) if want > _distance else want
-	var eye: Vector3 = focus + arm * _distance + Vector3(0, HEIGHT - 1.5, 0)
+	# When squeezed against a wall or pillar, rise and look down instead of
+	# pushing through it.
+	var squeeze: float = clampf((BASE_DISTANCE - _distance) / BASE_DISTANCE, 0.0, 1.0)
+	var eye: Vector3 = focus + arm * _distance + Vector3(0, HEIGHT - 1.5 + squeeze * 2.4, 0)
 	if _shake > 0.0:
 		var d: int = Stepped.drawing()
 		eye += Vector3(float(hash([d, 1]) % 100) / 100.0 - 0.5, float(hash([d, 2]) % 100) / 100.0 - 0.5, 0) * _shake
 	global_position = eye
-	look_at(focus + Vector3(0, 0.25, 0) - arm * 4.0)
+	look_at(focus + Vector3(0, 0.25 - squeeze * 1.2, 0) - arm * 4.0)

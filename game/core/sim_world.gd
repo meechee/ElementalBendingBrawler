@@ -53,9 +53,9 @@ func step() -> void:
 	tick += 1
 	var frame := PackedByteArray()
 	for f: Fighter in fighters:
-		var rec: InputRecord = f.gather_input()
+		f.gather_input()
 		if record_inputs:
-			frame.append_array(rec.encode())
+			frame.append_array(f.input_bytes)
 	if record_inputs:
 		input_history.append(frame)
 	for f: Fighter in fighters:

@@ -1,0 +1,172 @@
+extends TestCase
+## Smoke tests of the real scenes, run without a display. They prove the
+## game boots, the menu builds a valid match and a match runs with its
+## camera, rigs and HUD. They cannot prove anything about how it looks.
+
+func _frames(n: int) -> void:
+	for i: int in n:
+		await get_tree().physics_frame
+
+
+func _six_bots() -> MatchConfig:
+	var cfg: MatchConfig = MatchConfig.free_for_all(
+		[&"earth", &"water", &"air", &"fire", &"earth", &"fire"], &"bot")
+	cfg.warmup_ticks = 10
+	return cfg
+
+
+func test_main_scene_boots_to_the_menu() -> void:
+	var packed: PackedScene = load("res://game/main.tscn")
+	check(packed != null, "main scene loads")
+	var main: Node = packed.instantiate()
+	add_child(main)
+	await _frames(2)
+	var menus: Array[Node] = main.get_children().filter(func(n: Node) -> bool: return n is SetupMenu)
+	eq(menus.size(), 1, "the setup menu is showing")
+	eq(ProjectSettings.get_setting("application/config/name"), GameInfo.TITLE, "window title matches the game title")
+	eq(ProjectSettings.get_setting("application/run/main_scene"), "res://game/main.tscn", "main scene setting")
+
+
+func test_menu_defaults_to_one_player_against_a_bot() -> void:
+	var menu := SetupMenu.new()
+	add_child(menu)
+	var cfg: MatchConfig = menu.build_config()
+	eq(cfg.combatants.size(), 2, "two seats filled")
+	eq(cfg.combatants[0].controller, &"keyboard", "seat 1")
+	eq(cfg.combatants[1].controller, &"bot", "seat 2")
+	eq(Array(menu.problems()), [], "ready to start")
+
+
+func test_menu_catches_bad_seat_choices() -> void:
+	var menu := SetupMenu.new()
+	add_child(menu)
+	menu.set_seat(1, 1, 0)
+	check("share" in " ".join(menu.problems()), "two seats on one keyboard is flagged")
+	menu.set_seat(0, 0, 0)
+	menu.set_seat(1, 0, 0)
+	check(not menu.problems().is_empty(), "an empty table cannot start")
+	for i: int in 6:
+		menu.set_seat(i, 6, i % 4)
+	eq(Array(menu.problems()), [], "six bots is fine")
+	eq(menu.build_config().combatants.size(), 6, "six seats")
+	eq(menu.build_config().combatants[3].element_id, &"fire", "element choice is kept")
+
+
+func test_menu_start_hands_over_a_valid_config() -> void:
+	var menu := SetupMenu.new()
+	add_child(menu)
+	var got: Array[MatchConfig] = []
+	menu.start_requested.connect(func(cfg: MatchConfig) -> void: got.append(cfg))
+	menu.set_seat(0, 0, 0)
+	menu.set_seat(1, 0, 0)
+	(menu.find_child("Start", true, false) as Button).pressed.emit()
+	eq(got.size(), 0, "start is refused while there are problems")
+	menu.set_seat(0, 6, 0)
+	menu.set_seat(1, 6, 3)
+	(menu.find_child("Start", true, false) as Button).pressed.emit()
+	eq(got.size(), 1, "start goes through once it is valid")
+	if got.size() == 1:
+		eq(Array(got[0].validate()), [], "and the config is valid")
+
+
+func test_six_bot_match_runs_on_its_own() -> void:
+	var scene := MatchScene.new()
+	add_child(scene)
+	eq(Array(scene.start(_six_bots(), GraphicsSettings.tier(&"low"))), [], "starts")
+	await _frames(240)
+	check(scene.world.tick >= 200, "the match steps itself every physics frame, tick %d" % scene.world.tick)
+	eq(scene.brawl.phase, BrawlMatch.Phase.FIGHT, "countdown gave way to the fight")
+	check(scene.camera is OverviewCamera, "no local player: shared camera")
+	check(scene.hud != null and scene.vfx != null, "HUD and effects are attached")
+	for f: Fighter in scene.world.fighters:
+		check(f.get_children().any(func(n: Node) -> bool: return n is FighterVisual), "fighter %d has a rig" % f.slot)
+	var moved: int = 0
+	for f: Fighter in scene.world.fighters:
+		if f.pos2().distance_to(scene.arena.spawn_points(6)[f.slot]["position"]) > 0.5:
+			moved += 1
+	check(moved >= 4, "bots are moving, %d of 6" % moved)
+
+
+func test_one_local_player_gets_the_follow_camera() -> void:
+	var cfg := MatchConfig.new()
+	cfg.combatants.append(CombatantConfig.make(&"earth", &"gamepad", 0, "P1"))
+	cfg.combatants.append(CombatantConfig.make(&"fire", &"bot", 1, "Bot"))
+	var scene := MatchScene.new()
+	add_child(scene)
+	eq(Array(scene.start(cfg, GraphicsSettings.tier(&"medium"))), [], "starts")
+	await _frames(5)
+	check(scene.camera is FollowCamera, "third-person camera")
+	check(cfg.combatants[0].input_source is LocalInputSource, "seat 1 reads a device")
+	check(cfg.combatants[1].input_source is SparringBot, "seat 2 is a bot")
+	eq((cfg.combatants[0].input_source as LocalInputSource).camera, scene.camera, "stick directions follow the camera")
+	var cam_pos: Vector3 = scene.camera.global_position
+	check(Vector2(cam_pos.x, cam_pos.z).length() < 18.0, "camera is inside the cistern, not in the wall")
+
+
+func test_two_local_players_share_the_overview() -> void:
+	var cfg := MatchConfig.new()
+	cfg.combatants.append(CombatantConfig.make(&"air", &"gamepad", 0, "P1"))
+	cfg.combatants.append(CombatantConfig.make(&"water", &"gamepad", 1, "P2"))
+	cfg.combatants[1].device = 1
+	var scene := MatchScene.new()
+	add_child(scene)
+	eq(Array(scene.start(cfg, GraphicsSettings.tier(&"medium"))), [], "starts")
+	check(scene.camera is OverviewCamera, "shared camera")
+	eq((cfg.combatants[1].input_source as LocalInputSource).aim_mode, LocalInputSource.AimMode.POINTER, "stick aim")
+
+
+func test_match_scene_refuses_a_bad_config() -> void:
+	var scene := MatchScene.new()
+	add_child(scene)
+	check(not scene.start(MatchConfig.free_for_all([&"earth"])).is_empty(), "one fighter is refused")
+	eq(scene.world, null, "nothing was built")
+
+
+func test_graphics_tier_is_applied_to_the_viewport() -> void:
+	var vp: Viewport = get_viewport()
+	GraphicsSettings.apply(GraphicsSettings.tier(&"low"), vp)
+	eq(vp.msaa_3d, Viewport.MSAA_DISABLED, "low: no MSAA")
+	eq(vp.screen_space_aa, Viewport.SCREEN_SPACE_AA_FXAA, "low: post-process AA")
+	near(vp.scaling_3d_scale, 0.75, 0.0001, "low: 75% render scale")
+	GraphicsSettings.apply(GraphicsSettings.tier(&"ultra"), vp)
+	eq(vp.msaa_3d, Viewport.MSAA_8X, "ultra: 8x MSAA")
+	near(vp.scaling_3d_scale, 1.0, 0.0001, "ultra: native")
+	eq(GraphicsSettings.current.id, &"ultra", "current tier is recorded for other lanes")
+
+
+func test_every_move_pose_is_drawn_by_the_placeholder_rig() -> void:
+	for id: StringName in ElementRegistry.ids():
+		for move: MoveData in ElementRegistry.get_element(id).moves.values():
+			check(Mannequin.POSES.has(move.pose), "%s uses pose '%s' which the rig does not know" % [move.id, move.pose])
+	check(Mannequin.POSES.has(&"send"), "the second half of Stomp and Send")
+
+
+func test_rig_follows_the_fighters_state() -> void:
+	var w: SimWorld = make_world()
+	var f: Fighter = add_fighter(w, &"earth", Vector2.ZERO)
+	var rig := Mannequin.new()
+	rig.bind(f)
+	eq(rig.pose_family(), &"idle", "idle")
+	script_of(f).held.move = Vector2(1, 0)
+	step(w, 3)
+	eq(rig.pose_family(), &"walk", "walk")
+	script_of(f).held.move = Vector2.ZERO
+	script_of(f).tap(InputRecord.RANGED)
+	step(w, 3)
+	eq(rig.pose_family(), &"stomp", "stomp")
+	eq(rig.pose_phase(), 0, "gather")
+	step(w, 14)
+	eq(rig.pose_phase(), 1, "strike")
+	step(w, 30)
+	script_of(f).tap(InputRecord.RANGED)
+	step(w, 3)
+	eq(rig.pose_family(), &"send", "send")
+	step(w, 40)
+	script_of(f).held.buttons = InputRecord.GUARD
+	step(w, 2)
+	eq(rig.pose_family(), &"guard", "guard")
+	var hit := HitInfo.new()
+	hit.damage = 500.0
+	hit.breaks_guard = true
+	f.receive_hit(hit)
+	eq(rig.pose_family(), &"ko", "knocked out")

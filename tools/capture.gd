@@ -10,6 +10,8 @@ const SHOTS: Array[int] = [200, 330, 480, 700]
 
 
 func _initialize() -> void:
+	# The root window is not in the tree until the first frame.
+	await process_frame
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	var out_dir: String = args[0] if args.size() > 0 else "tests/visual/out"
 	var follow: bool = args.has("follow")
@@ -32,6 +34,7 @@ func _initialize() -> void:
 		quit(1)
 		return
 	if follow:
+		scene.camera.queue_free()
 		var cam := FollowCamera.new()
 		scene.add_child(cam)
 		cam.follow(scene.world.fighters[0], scene.world)

@@ -14,7 +14,7 @@ const BUTTON_MASK: int = 63
 const _HAS_AIM: int = 64
 const BYTES: int = 5
 
-## Desired movement, length 0 to 1.
+## Desired movement. Fighters treat anything longer than 1 as 1.
 var move: Vector2 = Vector2.ZERO
 ## Aim direction, unit length, or zero for "face where I walk".
 var aim: Vector2 = Vector2.ZERO
@@ -34,9 +34,11 @@ func is_down(button: int) -> bool:
 func encode() -> PackedByteArray:
 	var b := PackedByteArray()
 	b.resize(BYTES)
-	var m: Vector2 = move.limit_length(1.0)
-	b.encode_s8(0, roundi(m.x * 127.0))
-	b.encode_s8(1, roundi(m.y * 127.0))
+	# Each axis is clamped on its own, so encoding a decoded record always
+	# gives the same bytes back. The fighter limits the length when it uses
+	# the vector (see Fighter.gather_input).
+	b.encode_s8(0, clampi(roundi(move.x * 127.0), -127, 127))
+	b.encode_s8(1, clampi(roundi(move.y * 127.0), -127, 127))
 	var flags: int = buttons & BUTTON_MASK
 	var angle: int = 0
 	if aim.length_squared() > 0.0001:

@@ -6,6 +6,12 @@ extends FighterVisual
 ## character art. Every pose below is a held drawing: no blending.
 
 const KEY_LIGHT := Vector3(0.45, 0.8, 0.4)
+## Every pose family this rig can draw. A move whose `pose` is not listed
+## here would show the idle stance, so a test checks the data against it.
+const POSES: Array[StringName] = [
+	&"idle", &"walk", &"guard", &"hitstun", &"ko", &"strike", &"punch", &"heavy",
+	&"stomp", &"send", &"flick", &"sweep", &"dash",
+]
 
 var _hips: Node3D
 var _arm_l: Node3D

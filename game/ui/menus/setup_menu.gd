@@ -33,8 +33,8 @@ func _ready() -> void:
 	col.add_theme_constant_override(&"separation", 12)
 	centre.add_child(col)
 
-	col.add_child(_text("QUARRELSTONE", 84))
-	col.add_child(_text("Working title. Foundation build: one arena, placeholder fighters, one proof move per trade.", 20))
+	col.add_child(_text(GameInfo.TITLE.to_upper(), 84))
+	col.add_child(_text("Foundation build: one arena, placeholder fighters, one proof move per trade.", 20))
 	col.add_child(HSeparator.new())
 
 	var elements: Array[StringName] = ElementRegistry.ids()
