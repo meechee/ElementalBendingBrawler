@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://game/shared/move_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"heavy_strike"
+display_name = "Heavy strike"
+slot = &"heavy"
+startup = 25
+active = 6
+recovery = 25
+damage = 18.0
+knockback = 11.0
+lift = 4.0
+hitstun = 24
+hit_pause = 7
+breaks_guard = true
+reach = 2.3
+arc_degrees = 100.0
+breath_cost = 20.0
+move_scale = 0.1
+pose = &"heavy"

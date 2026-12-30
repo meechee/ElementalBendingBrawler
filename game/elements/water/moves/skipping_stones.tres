@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://game/shared/move_data.gd" id="1"]
+[ext_resource type="Script" path="res://game/elements/water/disc_effect.gd" id="3"]
+
+[resource]
+script = ExtResource("1")
+id = &"water_skipping_stones"
+display_name = "Skipping Stones"
+slot = &"ranged"
+startup = 15
+active = 3
+recovery = 15
+damage = 5.0
+knockback = 4.0
+hitstun = 10
+hit_pause = 3
+reach = 22.0
+radius = 0.28
+speed = 19.0
+breath_cost = 18.0
+move_scale = 0.4
+pose = &"flick"
+effect = ExtResource("3")
+params = {
+"count": 3,
+"interval": 8
+}

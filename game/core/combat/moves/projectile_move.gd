@@ -1,0 +1,45 @@
+class_name ProjectileMove
+extends MoveBehaviour
+## Generic ranged move: fire `count` projectiles, `interval` ticks apart,
+## the first on the last startup tick.
+##
+## params:
+##   count (int, 1), interval (int, 6)
+##   curve_degrees (float, 0): degrees a second the shot bends, steered left
+##     or right by the stick at the moment of release.
+
+func total_ticks() -> int:
+	return data.startup + (_count() - 1) * _interval() + data.active + data.recovery
+
+
+func tracks_aim() -> bool:
+	return true
+
+
+func on_tick() -> void:
+	var since: int = t - data.startup
+	if since < 0 or since % _interval() != 0 or since / _interval() >= _count():
+		return
+	var curve: float = 0.0
+	var bend: float = float(data.params.get("curve_degrees", 0.0))
+	if bend != 0.0:
+		var side: float = fighter.facing.orthogonal().dot(fighter.input.move)
+		if absf(side) > 0.3:
+			curve = deg_to_rad(bend) * Sim.DT * -signf(side)
+	Projectile.launch(fighter, data, fighter.pos2(), fighter.facing, curve)
+
+
+func phase() -> int:
+	if t < data.startup:
+		return 0
+	if t < data.startup + (_count() - 1) * _interval() + data.active:
+		return 1
+	return 2
+
+
+func _count() -> int:
+	return maxi(1, int(data.params.get("count", 1)))
+
+
+func _interval() -> int:
+	return maxi(1, int(data.params.get("interval", 6)))

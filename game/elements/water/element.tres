@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ElementDef" format=3]
+
+[ext_resource type="Script" path="res://game/shared/element_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"water"
+element_name = "Water"
+trade_name = "Tidewright"
+blurb = "Continuous. Rewards rhythm and returning attacks."
+main = Color(0.122, 0.651, 0.722, 1)
+accent = Color(0.902, 0.984, 0.969, 1)
+shadow = Color(0.071, 0.314, 0.42, 1)
+walk_speed_scale = 1.0

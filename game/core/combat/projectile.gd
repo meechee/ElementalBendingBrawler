@@ -1,0 +1,132 @@
+class_name Projectile
+extends SimEntity
+## Something thrown. It follows a scripted path (straight, or a steady bend)
+## at a fixed height and stops at the first cover, wall or enemy it meets.
+
+var pos: Vector3 = Vector3.ZERO
+var dir: Vector2 = Vector2(0, -1)
+var speed: float = 20.0
+var radius: float = 0.3
+var ticks_left: int = 60
+## Radians a tick.
+var curve: float = 0.0
+var hit: HitInfo
+var owner_slot: int = -1
+var element_id: StringName = &""
+
+
+## Build and spawn a projectile for `data`, starting just in front of
+## `origin` (ground plane) and flying along `direction`.
+static func launch(owner: Fighter, data: MoveData, origin: Vector2, direction: Vector2,
+		bend: float = 0.0) -> Projectile:
+	var p := Projectile.new()
+	p.dir = direction.normalized()
+	p.speed = data.speed
+	p.radius = data.radius
+	p.curve = bend
+	p.ticks_left = maxi(1, ceili(data.reach / (data.speed * Sim.DT)))
+	p.hit = HitInfo.from_move(data, owner, p.dir)
+	p.owner_slot = owner.slot
+	p.element_id = owner.element.id if owner.element != null else &""
+	p.pos = Vector3(origin.x, Fighter.CHEST, origin.y)
+	p.position = p.pos
+	var visual: Node3D
+	if data.effect != null:
+		visual = data.effect.new()
+		if visual.has_method(&"setup"):
+			visual.call(&"setup", owner.element, data)
+	else:
+		visual = _default_visual(owner.element, data)
+	p.add_child(visual)
+	owner.world.spawn(p)
+	p.rotation.y = atan2(-p.dir.x, -p.dir.y)
+	p.reset_physics_interpolation()
+	owner.world.fire_cue(&"launch", p.pos, p.element_id, {"move": data.id})
+	return p
+
+
+func sim_step() -> void:
+	if curve != 0.0:
+		dir = dir.rotated(curve)
+	var a := Vector2(pos.x, pos.z)
+	var b: Vector2 = a + dir * speed * Sim.DT
+	var best_t: float = 2.0
+	var struck: Fighter = null
+	var sweep: Dictionary = world.collision.sweep_circle(a, b, radius, pos.y)
+	if not sweep.is_empty():
+		best_t = sweep["t"]
+	for f: Fighter in world.fighters:
+		if not world.can_hit(owner_slot, f) or f.invulnerable_ticks > 0:
+			continue
+		if pos.y < f.pos.y - radius or pos.y > f.pos.y + Fighter.HEIGHT + radius:
+			continue
+		var t: float = _ray_circle(a, b - a, f.pos2(), Fighter.RADIUS + radius)
+		if t >= 0.0 and t < best_t:
+			best_t = t
+			struck = f
+	if best_t <= 1.0:
+		var point: Vector2 = a + (b - a) * best_t
+		pos.x = point.x
+		pos.z = point.y
+		position = pos
+		alive = false
+		if struck != null:
+			var h: HitInfo = hit.copy()
+			h.direction = dir
+			h.position = pos
+			struck.receive_hit(h)
+			world.fire_cue(&"impact", pos, element_id, {"move": hit.move_id})
+		else:
+			var o: CollisionWorld.Obstacle = sweep.get("obstacle")
+			if o != null and o.owner is Cover:
+				(o.owner as Cover).take_damage(hit.damage, owner_slot)
+			world.fire_cue(&"impact_cover", pos, element_id, {"move": hit.move_id})
+		return
+	pos.x = b.x
+	pos.z = b.y
+	position = pos
+	rotation.y = atan2(-dir.x, -dir.y)
+	ticks_left -= 1
+	if ticks_left <= 0:
+		alive = false
+		world.fire_cue(&"fade", pos, element_id, {"move": hit.move_id})
+
+
+func state_bytes() -> PackedByteArray:
+	var s := StreamPeerBuffer.new()
+	for v: float in [pos.x, pos.y, pos.z, dir.x, dir.y]:
+		s.put_float(v)
+	s.put_u16(ticks_left)
+	s.put_8(owner_slot)
+	return s.data_array
+
+
+static func _ray_circle(a: Vector2, d: Vector2, c: Vector2, r: float) -> float:
+	var m: Vector2 = a - c
+	var cc: float = m.length_squared() - r * r
+	if cc <= 0.0:
+		return 0.0
+	var aa: float = d.length_squared()
+	var bb: float = m.dot(d)
+	if aa < 0.0000001 or bb >= 0.0:
+		return -1.0
+	var disc: float = bb * bb - aa * cc
+	if disc < 0.0:
+		return -1.0
+	var t: float = (-bb - sqrt(disc)) / aa
+	return t if t <= 1.0 else -1.0
+
+
+static func _default_visual(def: ElementDef, data: MoveData) -> Node3D:
+	var m := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = data.radius
+	sphere.height = data.radius * 2.0
+	sphere.radial_segments = 12
+	sphere.rings = 6
+	m.mesh = sphere
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = def.main if def != null else Color.WHITE
+	m.material_override = mat
+	return m

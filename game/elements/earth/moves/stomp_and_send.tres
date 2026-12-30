@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://game/shared/move_data.gd" id="1"]
+[ext_resource type="Script" path="res://game/elements/earth/stomp_and_send.gd" id="2"]
+[ext_resource type="Script" path="res://game/elements/earth/rock_effect.gd" id="3"]
+
+[resource]
+script = ExtResource("1")
+id = &"earth_stomp_and_send"
+display_name = "Stomp and Send"
+slot = &"ranged"
+behaviour = ExtResource("2")
+startup = 15
+active = 1
+recovery = 8
+cooldown = 10
+damage = 18.0
+knockback = 12.0
+lift = 3.0
+hitstun = 22
+hit_pause = 6
+reach = 30.0
+radius = 0.55
+speed = 22.0
+breath_cost = 20.0
+move_scale = 0.0
+pose = &"stomp"
+effect = ExtResource("3")
+params = {
+"grab_range": 3.0,
+"launch_recovery": 12,
+"launch_startup": 10,
+"raise_distance": 1.6,
+"rock_height": 1.3,
+"rock_lifetime": 240,
+"rock_toughness": 30.0
+}

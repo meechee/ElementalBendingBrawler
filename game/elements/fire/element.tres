@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ElementDef" format=3]
+
+[ext_resource type="Script" path="res://game/shared/element_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"fire"
+element_name = "Fire"
+trade_name = "Emberwright"
+blurb = "Committed and forward. Hits hardest, and is most open when it misses."
+main = Color(1, 0.416, 0.239, 1)
+accent = Color(1, 0.847, 0.302, 1)
+shadow = Color(0.478, 0.122, 0.239, 1)
+walk_speed_scale = 1.05

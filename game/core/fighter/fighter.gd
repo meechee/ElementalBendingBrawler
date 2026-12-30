@@ -1,0 +1,403 @@
+class_name Fighter
+extends Node3D
+## One combatant. All gameplay state lives in plain variables stepped by
+## SimWorld; the node only carries the drawing. A fighter never reads a
+## controller: it consumes one InputRecord a tick from its InputSource, which
+## is how players, bots, replays and the network all drive the same code.
+
+enum Status { FREE, MOVE, HITSTUN, KO }
+
+signal hit_received(hit: HitInfo, result: HitInfo.Result)
+signal knocked_out(fighter: Fighter)
+
+# Body. Identical for every look, by design.
+const RADIUS: float = 0.45
+const HEIGHT: float = 1.8
+const CHEST: float = 1.1
+
+# Starting values from the design bible. Every one is there to be tuned.
+const WALK_SPEED: float = 6.0
+const GRAVITY: float = 30.0
+const KNOCK_DECEL: float = 25.0
+const MAX_HEALTH: float = 100.0
+const MAX_BREATH: float = 100.0
+const MAX_FOCUS: float = 100.0
+const BREATH_REGEN: float = 20.0 / Sim.TICK_RATE
+const BREATH_DELAY: int = 30
+const GUARD_REDUCTION: float = 0.7
+const GUARD_MOVE_SCALE: float = 0.35
+const GUARD_HOLD_DRAIN: float = 6.0 / Sim.TICK_RATE
+const GUARD_BREATH_PER_BLOCKED: float = 1.0
+const GUARD_BREAK_STUN: int = 45
+const GUARD_PUSH_SCALE: float = 0.25
+const BUFFER_TICKS: int = 8
+const FOCUS_PER_DEALT: float = 0.5
+const FOCUS_PER_TAKEN: float = 0.3
+
+var slot: int = 0
+var team: int = 0
+var display_name: String = "Fighter"
+var element: ElementDef
+var look: LookRecord = LookRecord.new()
+var input_source: InputSource
+var world: SimWorld
+## False during countdowns and after a round ends.
+var control_enabled: bool = true
+
+var pos: Vector3 = Vector3.ZERO
+var vel: Vector3 = Vector3.ZERO
+var knock: Vector2 = Vector2.ZERO
+var facing: Vector2 = Vector2(0, -1)
+var health: float = MAX_HEALTH
+var breath: float = MAX_BREATH
+var focus: float = 0.0
+var status: Status = Status.FREE
+var guarding: bool = false
+var stun_ticks: int = 0
+var hit_pause: int = 0
+var invulnerable_ticks: int = 0
+
+var moves: Dictionary[StringName, MoveBehaviour] = {}
+var cooldowns: Dictionary[StringName, int] = {}
+var current: MoveBehaviour
+var current_slot: StringName = &""
+## This tick's input, already quantized.
+var input: InputRecord = InputRecord.new()
+## Tick of the last hit taken and its element, for the rig's rim flash.
+var last_hit_tick: int = -1000
+var last_hit_element: StringName = &""
+
+var _prev_buttons: int = 0
+var _buffer_slot: StringName = &""
+var _buffer_ticks: int = 0
+var _breath_delay: int = 0
+
+
+func set_element(def: ElementDef) -> void:
+	element = def
+	moves.clear()
+	cooldowns.clear()
+	if def == null:
+		return
+	for move_slot: StringName in def.moves:
+		var data: MoveData = def.moves[move_slot]
+		var script: Script = data.behaviour if data.behaviour != null else _default_behaviour(move_slot)
+		if script == null:
+			continue
+		var b: MoveBehaviour = script.new()
+		b.setup(self, data)
+		moves[move_slot] = b
+		cooldowns[move_slot] = 0
+
+
+func pos2() -> Vector2:
+	return Vector2(pos.x, pos.z)
+
+
+func set_pos2(p: Vector2) -> void:
+	pos.x = p.x
+	pos.z = p.y
+
+
+func chest() -> Vector3:
+	return pos + Vector3(0, CHEST, 0)
+
+
+func is_knocked_out() -> bool:
+	return status == Status.KO
+
+
+func is_grounded() -> bool:
+	return pos.y <= 0.0
+
+
+## Which of the three effect looks this fighter's moves should use:
+## 0 clean, 1 rough (under a quarter health), 2 bright core (full focus).
+func effect_state() -> int:
+	if focus >= MAX_FOCUS:
+		return 2
+	return 1 if health < MAX_HEALTH * 0.25 else 0
+
+
+func walk_speed() -> float:
+	return WALK_SPEED * (element.walk_speed_scale if element != null else 1.0)
+
+
+## Ask the input source for this tick's record. Called by SimWorld for every
+## fighter before any of them steps.
+func gather_input() -> InputRecord:
+	var rec := InputRecord.new()
+	if control_enabled and status != Status.KO and input_source != null and world != null:
+		rec = input_source.sample(self, world).quantized()
+	input = rec
+	return rec
+
+
+func sim_step() -> void:
+	if hit_pause > 0:
+		hit_pause -= 1
+		return
+	var pressed: int = input.buttons & ~_prev_buttons
+	_prev_buttons = input.buttons
+	if invulnerable_ticks > 0:
+		invulnerable_ticks -= 1
+	for s: StringName in cooldowns:
+		if cooldowns[s] > 0:
+			cooldowns[s] -= 1
+	_note_presses(pressed)
+	for b: MoveBehaviour in moves.values():
+		if b != current:
+			b.idle_step()
+
+	var control := Vector2.ZERO
+	guarding = false
+	match status:
+		Status.KO:
+			pass
+		Status.HITSTUN:
+			stun_ticks -= 1
+			if stun_ticks <= 0:
+				status = Status.FREE
+		Status.MOVE:
+			if current.tracks_aim():
+				_update_facing()
+			var still: bool = current.step(input, pressed)
+			control = current.control_velocity(input)
+			if not still:
+				_end_move()
+		Status.FREE:
+			_update_facing()
+			if input.is_down(InputRecord.GUARD) and breath > 0.0 and is_grounded():
+				guarding = true
+				breath = maxf(0.0, breath - GUARD_HOLD_DRAIN)
+				_breath_delay = BREATH_DELAY
+				control = input.move * walk_speed() * GUARD_MOVE_SCALE
+			elif not _start_buffered():
+				control = input.move * walk_speed()
+	_regen_breath()
+	_integrate(control)
+
+
+func try_start(move_slot: StringName) -> bool:
+	if status != Status.FREE or not moves.has(move_slot):
+		return false
+	if cooldowns.get(move_slot, 0) > 0:
+		return false
+	var b: MoveBehaviour = moves[move_slot]
+	if not b.can_start():
+		return false
+	var cost: float = b.breath_cost()
+	if breath < cost:
+		if world != null:
+			world.fire_cue(&"no_breath", chest(), element.id if element != null else &"")
+		return false
+	if cost > 0.0:
+		breath -= cost
+		_breath_delay = BREATH_DELAY
+	status = Status.MOVE
+	current = b
+	current_slot = move_slot
+	b.begin(input)
+	if world != null:
+		world.emit_event(CombatEvent.Type.MOVE_STARTED, slot, -1, 0.0, pos, b.data.id,
+			element.id if element != null else &"")
+	return true
+
+
+func receive_hit(hit: HitInfo) -> HitInfo.Result:
+	if status == Status.KO or invulnerable_ticks > 0:
+		return HitInfo.Result.IGNORED
+	var result: HitInfo.Result = HitInfo.Result.HIT
+	var dmg: float = hit.damage
+	var from_front: bool = hit.direction == Vector2.ZERO or facing.dot(-hit.direction) > 0.0
+	if guarding and from_front:
+		if hit.breaks_guard:
+			result = HitInfo.Result.GUARD_BROKEN
+		else:
+			var blocked: float = dmg * GUARD_REDUCTION
+			dmg -= blocked
+			breath -= blocked * GUARD_BREATH_PER_BLOCKED
+			_breath_delay = BREATH_DELAY
+			if breath <= 0.0:
+				breath = 0.0
+				result = HitInfo.Result.GUARD_BROKEN
+			else:
+				result = HitInfo.Result.GUARDED
+	health = maxf(0.0, health - dmg)
+	focus = minf(MAX_FOCUS, focus + dmg * FOCUS_PER_TAKEN)
+	last_hit_tick = world.tick if world != null else 0
+	last_hit_element = hit.element_id
+	var attacker: Fighter = world.fighter_in_slot(hit.source) if world != null else null
+	if attacker != null and attacker != self:
+		attacker.focus = minf(MAX_FOCUS, attacker.focus + dmg * FOCUS_PER_DEALT)
+
+	hit_pause = maxi(hit_pause, hit.hit_pause)
+	if result == HitInfo.Result.GUARDED:
+		knock = hit.direction * hit.knockback * GUARD_PUSH_SCALE
+	else:
+		_interrupt()
+		guarding = false
+		status = Status.HITSTUN
+		stun_ticks = hit.hitstun
+		if result == HitInfo.Result.GUARD_BROKEN:
+			stun_ticks += GUARD_BREAK_STUN
+		knock = hit.direction * hit.knockback
+		if hit.lift > 0.0:
+			vel.y = hit.lift
+
+	if world != null:
+		var type: CombatEvent.Type = CombatEvent.Type.HIT
+		if result == HitInfo.Result.GUARDED:
+			type = CombatEvent.Type.GUARD
+		elif result == HitInfo.Result.GUARD_BROKEN:
+			type = CombatEvent.Type.GUARD_BREAK
+		world.emit_event(type, hit.source, slot, dmg, hit.position, hit.move_id, hit.element_id)
+	hit_received.emit(hit, result)
+	if health <= 0.0:
+		_knock_out(hit)
+	return result
+
+
+## Put the fighter back on their mark for a new round.
+func reset_for_round(spawn: Vector2, face: Vector2) -> void:
+	_interrupt()
+	pos = Vector3(spawn.x, 0.0, spawn.y)
+	vel = Vector3.ZERO
+	knock = Vector2.ZERO
+	facing = face.normalized() if face.length_squared() > 0.0001 else Vector2(0, -1)
+	health = MAX_HEALTH
+	breath = MAX_BREATH
+	status = Status.FREE
+	guarding = false
+	stun_ticks = 0
+	hit_pause = 0
+	invulnerable_ticks = 0
+	_prev_buttons = 0
+	_buffer_ticks = 0
+	_breath_delay = 0
+	input = InputRecord.new()
+	last_hit_tick = -1000
+	for s: StringName in cooldowns:
+		cooldowns[s] = 0
+	for b: MoveBehaviour in moves.values():
+		b.reset()
+	if input_source != null:
+		input_source.reset()
+	sync_node()
+	reset_physics_interpolation()
+
+
+func capture_state() -> FighterState:
+	var s := FighterState.new()
+	s.slot = slot
+	s.position = pos
+	s.velocity = vel
+	s.knock = knock
+	s.facing = facing
+	s.health = health
+	s.breath = breath
+	s.focus = focus
+	s.status = status
+	s.guarding = guarding
+	s.move_slot = Sim.slot_index(current_slot) if current != null else -1
+	s.move_tick = current.t if current != null else 0
+	s.stun_ticks = stun_ticks
+	s.hit_pause = hit_pause
+	return s
+
+
+## Copy the node transform from the simulation state.
+func sync_node() -> void:
+	position = pos
+	rotation.y = atan2(-facing.x, -facing.y)
+
+
+func _default_behaviour(move_slot: StringName) -> Script:
+	match move_slot:
+		Sim.SLOT_LIGHT, Sim.SLOT_HEAVY:
+			return StrikeMove
+		Sim.SLOT_RANGED:
+			return ProjectileMove
+		Sim.SLOT_MOBILITY:
+			return DashMove
+	return null
+
+
+func _note_presses(pressed: int) -> void:
+	if _buffer_ticks > 0:
+		_buffer_ticks -= 1
+	for s: StringName in Sim.SLOTS:
+		if s != Sim.SLOT_GUARD and (pressed & InputRecord.button_for_slot(s)) != 0:
+			_buffer_slot = s
+			_buffer_ticks = BUFFER_TICKS
+
+
+func _start_buffered() -> bool:
+	if _buffer_ticks <= 0:
+		return false
+	if try_start(_buffer_slot):
+		_buffer_ticks = 0
+		return true
+	return false
+
+
+func _update_facing() -> void:
+	if input.aim.length_squared() > 0.0001:
+		facing = input.aim.normalized()
+	elif input.move.length_squared() > 0.04:
+		facing = input.move.normalized()
+
+
+func _end_move() -> void:
+	if current != null:
+		cooldowns[current_slot] = current.data.cooldown
+		current.active = false
+	current = null
+	current_slot = &""
+	if status == Status.MOVE:
+		status = Status.FREE
+
+
+func _interrupt() -> void:
+	if current != null:
+		current.on_interrupt()
+		_end_move()
+
+
+func _regen_breath() -> void:
+	if _breath_delay > 0:
+		_breath_delay -= 1
+	elif status != Status.KO:
+		breath = minf(MAX_BREATH, breath + BREATH_REGEN)
+
+
+func _integrate(control: Vector2) -> void:
+	var k: float = knock.length()
+	if k > 0.0:
+		knock = knock * (maxf(0.0, k - KNOCK_DECEL * Sim.DT) / k)
+	var horizontal: Vector2 = knock
+	if status == Status.FREE or status == Status.MOVE:
+		horizontal += control
+	if pos.y > 0.0 or vel.y > 0.0:
+		vel.y -= GRAVITY * Sim.DT
+		pos.y += vel.y * Sim.DT
+		if pos.y <= 0.0:
+			pos.y = 0.0
+			vel.y = 0.0
+	vel.x = horizontal.x
+	vel.z = horizontal.y
+	var p: Vector2 = pos2() + horizontal * Sim.DT
+	if world != null:
+		p = world.collision.move_circle(pos2(), horizontal * Sim.DT, RADIUS, pos.y)
+	set_pos2(p)
+
+
+func _knock_out(hit: HitInfo) -> void:
+	_interrupt()
+	status = Status.KO
+	guarding = false
+	stun_ticks = 0
+	if world != null:
+		world.emit_event(CombatEvent.Type.KNOCKOUT, hit.source, slot, 0.0, pos, hit.move_id,
+			hit.element_id)
+	knocked_out.emit(self)
