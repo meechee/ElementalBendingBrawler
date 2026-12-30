@@ -1,0 +1,7 @@
+.godot/
+*.translation
+build/
+/android/
+.DS_Store
+*.tmp
+tests/visual/out/
