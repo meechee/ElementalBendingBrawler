@@ -1,0 +1,106 @@
+# How the foundation fits together
+
+## One tick
+
+```
+BrawlMatch.step()                       rounds: countdown, fight, round end, match end
+  SimWorld.step()                       tick += 1
+    every Fighter.gather_input()        InputSource.sample() -> 5 wire bytes -> InputRecord
+    every Fighter.sim_step()            buffer presses, run the move or walk, take knockback, collide
+    fighters pushed apart
+    every SimEntity.sim_step()          projectiles fly and hit, cover crumbles or returns
+    nodes copied from simulation state  so the renderer can draw and interpolate
+```
+
+In a running game `BrawlMatch._physics_process` calls `step()` 60 times a second. Tests and bot soaks
+call it directly, several thousand times a second, with no window.
+
+### Rules that keep it repeatable
+
+- The simulation never reads the clock, the renderer, the Input singleton or an unseeded random number.
+- Time is whole ticks. Use `Sim.ticks(seconds)`.
+- Everything a fighter does comes from its `InputRecord`. If a bot or the network needs to do something,
+  it presses a button.
+- Drawing code reads the simulation and never changes it. Effects and sound hear about things through
+  `SimWorld.combat_event` and `SimWorld.cue`.
+
+`SimWorld.state_hash()` turns the whole state into one number. Two runs that agree on it every tick are
+the same match; the replay and network tests are built on that.
+
+## The shared interfaces (`game/shared/`)
+
+| File | What it is | Who uses it |
+|---|---|---|
+| `sim.gd` | Tick rate, pose clock, the six slot names | Everyone |
+| `input_record.gd` | One fighter's input for one tick, five bytes on the wire | Players, bot, replays, network |
+| `input_source.gd` | Anything that can drive a fighter | Same |
+| `fighter_state.gd` | Snapshot of a fighter: position, health, breath, focus, move, tick | Replays, hashes, network snapshots |
+| `move_data.gd` | A move as data: timing, damage, reach, cost, pose, effect | Elements, bot, HUD |
+| `element_def.gd` | A trade: names, palette, walk speed, its moves | Elements, creator, menus |
+| `combat_event.gd` | Hit, guard, guard break, knockout, cover changed, round and match over | HUD, effects, audio, bot, network |
+| `look_record.gd` | The creator's part numbers, as bytes and as a share code | Creator, lobby |
+| `transport.gd`, `local_transport.gd` | Send, receive, join, leave; and an in-memory version with delay and loss | Network, tests |
+| `graphics_tier.gd` | One quality level | Effects, settings |
+| `game_info.gd` | The title | Menus |
+
+## Adding things
+
+### A move
+
+1. Copy a file in `game/elements/<id>/moves/` and edit it. `slot` is one of light, heavy, ranged, guard,
+   mobility, signature. An element's move for a slot replaces the default in
+   `game/core/combat/moves/defaults/`.
+2. If the generic behaviour for the slot is enough (`StrikeMove`, `ProjectileMove`, `DashMove`), leave
+   `behaviour` empty. Otherwise write one script that extends `MoveBehaviour` and point `behaviour` at
+   it. `game/elements/earth/stomp_and_send.gd` is the worked example: two presses, something left behind
+   between them, and a different cost for each.
+3. For a drawn effect, write a `Node3D` script with `setup(element, move_data)` and point `effect` at it.
+4. Set `pose` to a pose family the rig knows. A test fails if the rig does not know it.
+5. Keep `startup` on a multiple of 5 ticks so the hit lands on a new drawing. A test checks that too.
+
+Nothing else needs editing. `ElementRegistry` finds the file.
+
+### An element
+
+Add `game/elements/<id>/element.tres` (an `ElementDef`) and a `moves/` folder. It appears in the menu.
+
+### A character rig
+
+Extend `FighterVisual`, build the body in `bind()`, and read `pose_family()` and `pose_phase()` each
+frame. `Mannequin` is the placeholder and shows the 12-a-second stepping and the hit flash. Swap the
+class created in `MatchScene.start()`.
+
+### An input source
+
+Extend `InputSource` and return an `InputRecord` from `sample()`. Read the world, never change it.
+`SparringBot`, `ReplayInputSource` and `RemoteInputSource` are examples. Put it on
+`CombatantConfig.input_source`, or teach `MatchScene` a new `controller` name.
+
+### An arena
+
+Extend `Arena`, register cover in `_build_cover()` with `add_round_cover` and `add_box_cover`, and
+return spawn marks from `spawn_points()`. Draw cover as child nodes named `Whole`, `Cracked` and
+`Rubble`; `Cover` shows the right one.
+
+### A test
+
+Add `tests/<layer>/test_*.gd` extending `TestCase`. Every `test_*` method is a test with a fresh
+instance. `make_world`, `add_fighter`, `script_of`, `step`, `make_match` and `bot_config` set things up.
+A test that makes no checks fails.
+
+## Collision
+
+`CollisionWorld` holds the arena radius and a list of obstacles (circle or turned box, each with a
+height). `move_circle` slides a fighter, `sweep_circle` finds what a shot meets first, `segment_clear`
+answers "can A see B". An obstacle only blocks things lower than its height, so a shot above a low wall
+would pass.
+
+## Rendering
+
+- `toon.gdshader`: base colour and a painted shadow colour with a hard edge. The sun only decides which
+  side of the edge a pixel is on. Fighters use their own key light. Rim band and hit flash are uniforms.
+- `outline.gdshader`: inverted hull pushed out in screen space, so the line is a fixed number of pixels
+  at 1080p and scales with window height. Faceted meshes need `Shapes.smooth_hull()`.
+- `painted.gdshader`: the backdrop. Mottled, mid-value, no line, hard-edged cool shadows.
+- `Stepped.drawing()` is the 12-a-second clock for poses and drawn effects.
+- `GraphicsSettings.apply()` sets MSAA, render scale, post-process AA and shadow size from the tier.

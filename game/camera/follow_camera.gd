@@ -39,7 +39,9 @@ func add_shake(amount: float) -> void:
 	_shake = minf(0.6, _shake + amount)
 
 
-func _unhandled_input(event: InputEvent) -> void:
+# _input, not _unhandled_input: with the mouse captured the pointer sits in
+# the middle of the screen, and a HUD control there must not eat the look.
+func _input(event: InputEvent) -> void:
 	if pad >= 0 or not (event is InputEventMouseMotion):
 		return
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:

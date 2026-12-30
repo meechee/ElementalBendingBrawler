@@ -4,15 +4,20 @@ extends Node
 ## Command line (after `--`):
 ##   --demo           skip the menu and run a six-bot brawl
 ##   --tier=<id>      ultra, high, medium or low for this run
+##   --selfcheck      with --demo: play 300 ticks, print SELFCHECK ..., quit.
+##                    CI runs this against the exported build to prove the
+##                    packed game finds its data and plays.
 
 var _menu: SetupMenu
 var _scene: MatchScene
 var _over: bool = false
+var _selfcheck: bool = false
 
 
 func _ready() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
-	if args.has("--demo"):
+	_selfcheck = args.has("--selfcheck")
+	if args.has("--demo") or _selfcheck:
 		var cfg: MatchConfig = MatchConfig.free_for_all(
 			[&"earth", &"water", &"air", &"fire", &"earth", &"fire"], &"bot")
 		for i: int in cfg.combatants.size():
@@ -21,6 +26,22 @@ func _ready() -> void:
 		_start(cfg)
 	else:
 		_show_menu()
+
+
+func _physics_process(_delta: float) -> void:
+	if not _selfcheck or _scene == null or _scene.world == null or _scene.world.tick < 300:
+		return
+	_selfcheck = false
+	var moved: int = 0
+	for f: Fighter in _scene.world.fighters:
+		if f.pos2().distance_to(_scene.arena.spawn_points(6)[f.slot]["position"]) > 0.5:
+			moved += 1
+	var ok: bool = ElementRegistry.ids().size() == 4 and ElementRegistry.problems().is_empty() \
+		and GraphicsSettings.tiers().size() == 4 and _scene.world.fighters.size() == 6 and moved >= 4
+	print("SELFCHECK %s title=\"%s\" elements=%d tiers=%d fighters=%d moved=%d tick=%d" % [
+		"PASSED" if ok else "FAILED", GameInfo.TITLE, ElementRegistry.ids().size(),
+		GraphicsSettings.tiers().size(), _scene.world.fighters.size(), moved, _scene.world.tick])
+	get_tree().quit(0 if ok else 1)
 
 
 func _tier_from_args() -> GraphicsTier:

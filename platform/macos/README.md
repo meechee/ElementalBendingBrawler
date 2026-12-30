@@ -1,0 +1,1 @@
+Icons, signing and export notes for macOS. The CI build is a universal app, ad-hoc signed and not notarized. Friends need a Developer ID certificate and notarization (rcodesign can do both from Linux).
