@@ -33,9 +33,10 @@ func _process(delta: float) -> void:
 	if flash:
 		_gained += Stepped.gained(delta)
 	var age: float = Stepped.age(_born - _gained)
-	if age >= drawings or age < 0:
+	if age >= drawings or Stepped.turned_back(_born - _gained):
 		queue_free()
 		return
+	age = maxf(age, 0.0)
 	if waits and Stepped.has_come(_born):
 		waits = false
 		visible = true
