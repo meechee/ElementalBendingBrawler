@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://game/shared/move_data.gd" id="1"]
 [ext_resource type="Script" path="res://game/elements/earth/heave_the_lintel.gd" id="2"]
-[ext_resource type="Script" path="res://game/elements/earth/slab_effect.gd" id="3"]
+[ext_resource type="Script" path="res://game/vfx/moves/earth_slab.gd" id="3"]
 
 [resource]
 script = ExtResource("1")

@@ -1,0 +1,86 @@
+extends SceneTree
+## Renders takes from the move viewer's stage: one picture every few ticks,
+## for checking a move by eye and for making clips. Needs a real or software
+## graphics driver.
+##
+##   godot --path . --windowed --resolution 1920x1080 --fixed-fps 60 -s tools/viewer_shots.gd -- \
+##       <out_dir> [trade=earth] [take=heavy] [every=5] [view=side] [from=0] [to=-1] [tier=medium]
+##       [turn=] [tilt=] [distance=] [solo=1]
+##
+## take=all renders every take, each into its own folder. Files are
+## <take>_<tick>.png, so ffmpeg can turn a folder into a clip.
+
+
+func _initialize() -> void:
+	await process_frame
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	var out_dir: String = args[0] if args.size() > 0 else "build/shots/viewer"
+	var opt: Dictionary[String, String] = {"trade": "earth", "take": "heavy", "every": "5", "view": "side",
+		"from": "0", "to": "-1", "tier": "medium", "turn": "", "tilt": "", "distance": "", "solo": ""}
+	for a: String in args:
+		var eq: int = a.find("=")
+		if eq > 0:
+			opt[a.substr(0, eq)] = a.substr(eq + 1)
+	GraphicsSettings.apply(GraphicsSettings.tier(StringName(opt["tier"])), root)
+	var stage := MoveStage.new()
+	root.add_child(stage)
+	stage.build(StringName(opt["trade"]))
+	stage.playing = false
+	var cam := OrbitCamera.new()
+	stage.add_child(cam)
+	cam.view(StringName(opt["view"]))
+	if opt["turn"] != "":
+		cam.turn = float(opt["turn"])
+	if opt["tilt"] != "":
+		cam.tilt = float(opt["tilt"])
+	if opt["distance"] != "":
+		cam.distance = float(opt["distance"])
+	cam.current = true
+	# The camera is moved by hand here, once a picture, so a clip made from
+	# the pictures follows the fight the way the viewer does.
+	cam.set_process(false)
+	var base_distance: float = cam.distance
+	var every: int = maxi(int(opt["every"]), 1)
+	stage.set_camera(cam)
+	var saved: int = 0
+	var wanted: int = 0
+	for t: MoveTake in stage.takes:
+		if opt["take"] != "all" and String(t.id) != opt["take"]:
+			continue
+		var dir: String = out_dir if opt["take"] != "all" else out_dir + "/" + String(t.id)
+		DirAccess.make_dir_recursive_absolute(dir)
+		stage.select(t)
+		if opt["solo"] != "":
+			# Keep the camera on the fighter alone, for close looks at a face.
+			t.solo = opt["solo"] == "1"
+		var last: int = t.length if int(opt["to"]) < 0 else mini(int(opt["to"]), t.length)
+		var at: int = int(opt["from"])
+		print("take %s length=%d" % [t.id, t.length])
+		while at <= last:
+			wanted += 1
+			# Nothing is drawn while the take plays up to the picture. This
+			# relies on --fixed-fps and would have to go if the game ever
+			# used GPU particles.
+			RenderingServer.render_loop_enabled = false
+			stage.seek(at)
+			cam.want_focus = MoveViewer.focus_of(stage)
+			var wanted_distance: float = MoveViewer.distance_for(stage, cam, base_distance)
+			if at == int(opt["from"]):
+				cam.snap()
+				cam.distance = MoveViewer.distance_for(stage, cam, base_distance)
+				cam.snap()
+			else:
+				cam.distance = lerpf(cam.distance, wanted_distance, clampf(every / 60.0 * 5.0, 0.0, 1.0))
+				cam.advance(every / 60.0)
+			await process_frame
+			RenderingServer.render_loop_enabled = true
+			for i: int in 3:
+				await process_frame
+			await RenderingServer.frame_post_draw
+			var image: Image = root.get_texture().get_image()
+			if image.save_png("%s/%s_%04d.png" % [dir, t.id, at]) == OK:
+				saved += 1
+			at += every
+	print("VIEWER_SHOTS_RESULT saved=%d expected=%d adapter=%s" % [saved, wanted, RenderingServer.get_video_adapter_name()])
+	quit(0 if saved == wanted and wanted > 0 else 1)
+

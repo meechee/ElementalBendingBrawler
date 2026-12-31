@@ -60,8 +60,7 @@ func _shoot(id: StringName, slot: StringName, tier: GraphicsTier, out_dir: Strin
 	var hand := ScriptedInputSource.new()
 	cfg.combatants[0].input_source = hand
 	cfg.combatants[1].input_source = ScriptedInputSource.new()
-	cfg.combatants[0].look = LookRecord.randomised(500)
-	cfg.combatants[1].look = LookRecord.randomised(513)
+	SeatLooks.dress(cfg)
 	var scene := MatchScene.new()
 	root.add_child(scene)
 	var problems: PackedStringArray = scene.start(cfg, tier, false, false)
