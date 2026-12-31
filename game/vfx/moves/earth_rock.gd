@@ -66,7 +66,9 @@ func _ready() -> void:
 func _take_over(shot: Projectile) -> void:
 	for other: Node in (shot.world.get_children() if shot.world != null else []):
 		var cover := other as Cover
-		if cover == null or cover.is_solid() or cover.is_queued_for_deletion() or not cover.obstacle.center.is_equal_approx(Vector2(shot.pos.x, shot.pos.z)):
+		if cover == null or cover.obstacle == null or cover.is_solid() or cover.is_queued_for_deletion():
+			continue
+		if not cover.obstacle.center.is_equal_approx(Vector2(shot.pos.x, shot.pos.z)):
 			continue
 		var stood: Node3D = cover.get_node_or_null(^"Whole")
 		if stood == null or stood.get_script() != get_script():
