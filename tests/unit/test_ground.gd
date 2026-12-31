@@ -182,6 +182,8 @@ func _slide_after_stopping(id: StringName, wet: bool) -> float:
 	if wet:
 		_mark(w, Ground.Kind.WET, Vector2.ZERO)
 	script_of(f).held.move = Vector2(1, 0)
+	# Sideways on, so it is a walk and not a run.
+	script_of(f).held.aim = Vector2(0, 1)
 	step(w, 15)
 	script_of(f).held.move = Vector2.ZERO
 	var from: float = f.pos.x

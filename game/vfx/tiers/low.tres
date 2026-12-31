@@ -18,3 +18,4 @@ shadow_filter = 2
 shadow_blend = false
 extra_shadow_lights = 0
 debris = false
+blast_lights = false

@@ -1,7 +1,9 @@
 extends SceneTree
 ## Bot duels with no graphics, to see whether a matchup makes good rounds.
 ##
-##   godot --headless --path . -s tools/duel_stats.gd -- [matches=20] [seed=1] [pair=earth,earth] [levels=2,2] [health=140]
+##   godot --headless --path . -s tools/duel_stats.gd -- [matches=20] [seed=1] [pair=earth,earth] [levels=2,2] [health=160]
+##
+## Levels: 0 easy, 1 normal, 2 hard.
 ##
 ## Levels are 0 easy, 1 normal, 2 hard, or -1 for the old sparring bot. The
 ## two swap starting places every other match. Reports how long rounds last,

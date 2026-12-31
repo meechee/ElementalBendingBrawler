@@ -44,6 +44,12 @@ func on_tick() -> void:
 		_launch()
 
 
+## Raising a rock takes a planted foot. Sending one that is already loose is
+## done in stride.
+func move_scale() -> float:
+	return float(data.params.get("launch_move_scale", 0.0)) if _mode == Mode.LAUNCH else data.move_scale
+
+
 func tracks_aim() -> bool:
 	return _mode == Mode.LAUNCH
 

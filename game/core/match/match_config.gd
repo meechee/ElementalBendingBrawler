@@ -13,9 +13,9 @@ var first_warmup_ticks: int = 0
 var round_end_ticks: int = 150
 var friendly_fire: bool = false
 ## Health in a duel. Two people deal damage faster than a six-way brawl
-## spreads it: with 100, bot duels between Stonewrights end in 28 seconds and
-## with this most of them last 40 to 60.
-const DUEL_HEALTH: float = 140.0
+## spreads it: with 100, bot duels between Stonewrights end in half a minute,
+## and with this most of them last 40 to 60 seconds (tools/duel_stats.gd).
+const DUEL_HEALTH: float = 160.0
 ## Seeds bots and anything else random, so a match can be repeated exactly.
 var seed_value: int = 1
 

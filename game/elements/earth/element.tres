@@ -11,4 +11,4 @@ blurb = "Heavy and planted. Makes its own cover, then throws it."
 main = Color(0.184314, 0.639216, 0.419608, 1)
 accent = Color(0.607843, 0.74902, 0.290196, 1)
 shadow = Color(0.117647, 0.301961, 0.231373, 1)
-walk_speed_scale = 0.88
+walk_speed_scale = 0.917

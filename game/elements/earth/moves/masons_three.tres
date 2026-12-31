@@ -16,13 +16,15 @@ recovery = 12
 damage = 4.0
 knockback = 4.5
 hitstun = 12
-hit_pause = 3
-reach = 2.5
+hit_pause = 4
+reach = 10.0
 radius = 0.16
-speed = 15.0
-move_scale = 0.25
+speed = 20.0
+move_scale = 0.75
 pose = &"punch"
 effect = ExtResource("3")
 params = {
+"far_scale": 0.5,
+"far_from": 4.0,
 "count": 1
 }

@@ -36,6 +36,23 @@ const BUFFER_TICKS: int = 8
 ## earn one, because the guard must have been down for a while first.
 const PERFECT_TICKS: int = 6
 const PERFECT_REST: int = 20
+## Heading forwards for this many ticks turns a walk into a run. A dash runs
+## straight on, an attack made on the move keeps the pace, and being hit or
+## planting the feet ends it. Backwards and sideways stay a walk, so whoever
+## gives chase catches up.
+const RUN_UP: int = 24
+const RUN_SCALE: float = 1.36
+## A move that lets the feet go at least this fast does not break a run.
+const RUN_KEPT: float = 0.5
+## Running into a planted move ends in a skid that slows by this much, in
+## metres a second each second.
+const SKID: float = 30.0
+## Someone knocked into stone or the arena wall at this speed or more hits it
+## hard: damage, off their feet, a longer daze, and the stone cracks too.
+const SLAM_SPEED: float = 7.0
+const SLAM_DAMAGE: float = 4.0
+const SLAM_STUN: int = 12
+const SLAM_STONE: float = 18.0
 ## Ticks nothing can hit a fighter who was launched and is getting up. It
 ## ends early if they attack.
 const GETUP_TICKS: int = 20
@@ -72,6 +89,12 @@ var guard_ticks: int = 0
 var guard_rest: int = PERFECT_REST
 ## Launched off their feet, and not yet up again.
 var fallen: bool = false
+## Slot of whoever's blow they are reeling from, or -1.
+var thrown_by: int = -1
+## The attack in progress has hit someone: a dash may cut it short.
+var landed: bool = false
+## 0 walking, RUN_UP at a full run.
+var run_ticks: int = 0
 var stun_ticks: int = 0
 var hit_pause: int = 0
 var invulnerable_ticks: int = 0
@@ -143,6 +166,15 @@ func effect_state() -> int:
 	return 1 if health < max_health * 0.25 else 0
 
 
+## How much faster than a walk they are going, 1 to RUN_SCALE.
+func run_scale() -> float:
+	return lerpf(1.0, RUN_SCALE, float(run_ticks) / RUN_UP)
+
+
+func is_running() -> bool:
+	return run_ticks >= RUN_UP / 2
+
+
 func walk_speed() -> float:
 	return WALK_SPEED * (element.walk_speed_scale if element != null else 1.0) \
 		* (world.ground.walk_scale(self) if world != null else 1.0)
@@ -192,10 +224,12 @@ func sim_step() -> void:
 		Status.KO:
 			pass
 		Status.HITSTUN:
+			run_ticks = 0
 			stun_ticks = maxi(0, stun_ticks - 1)
 			# Whoever was launched lands first, then gets up out of reach.
 			if stun_ticks <= 0 and (not fallen or is_grounded()):
 				status = Status.FREE
+				thrown_by = -1
 				if fallen:
 					fallen = false
 					invulnerable_ticks = GETUP_TICKS
@@ -206,6 +240,11 @@ func sim_step() -> void:
 			control = current.control_velocity(input)
 			if not still:
 				_end_move()
+			elif landed and _buffer_slot == Sim.SLOT_MOBILITY and _buffer_ticks > 0 and current_slot != Sim.SLOT_MOBILITY:
+				# A blow that landed can be followed at once.
+				_end_move()
+				if _start_buffered():
+					control = Vector2.ZERO
 		Status.FREE:
 			_update_facing()
 			if input.is_down(InputRecord.GUARD) and breath > 0.0 and is_grounded():
@@ -215,13 +254,23 @@ func sim_step() -> void:
 				guard_ticks = mini(guard_ticks + 1, 250)
 				breath = maxf(0.0, breath - GUARD_HOLD_DRAIN)
 				_breath_delay = BREATH_DELAY
+				run_ticks = 0
 				control = input.move * walk_speed() * GUARD_MOVE_SCALE
 			elif not _start_buffered():
-				control = input.move * walk_speed()
+				_build_run()
+				control = input.move * walk_speed() * run_scale()
 	if not guarding:
 		guard_rest = 0 if was_guarding else mini(guard_rest + 1, PERFECT_REST)
 	_regen_breath()
 	_integrate(control)
+
+
+func _build_run() -> void:
+	var push: float = input.move.length()
+	if push > 0.8 and input.move.dot(facing) > 0.4 * push:
+		run_ticks = mini(run_ticks + 1, RUN_UP)
+	else:
+		run_ticks = maxi(run_ticks - 4, 0)
 
 
 ## True while a blow from the front would be met by a perfect guard.
@@ -253,7 +302,13 @@ func try_start(move_slot: StringName) -> bool:
 	status = Status.MOVE
 	current = b
 	current_slot = move_slot
+	# Whatever pace they come in with is what a planted move skids to a stop
+	# from; a dash is not a run-up.
+	glide = glide.limit_length(walk_speed() * run_scale())
+	landed = false
 	b.begin(input)
+	if move_slot != Sim.SLOT_MOBILITY and b.move_scale() < RUN_KEPT:
+		run_ticks = 0
 	if move_slot != Sim.SLOT_MOBILITY:
 		invulnerable_ticks = 0
 		shown_ticks = Ground.RULES.steam_shown_ticks
@@ -292,6 +347,8 @@ func receive_hit(hit: HitInfo) -> HitInfo.Result:
 	var attacker: Fighter = world.fighter_in_slot(hit.source) if world != null else null
 	if attacker != null and attacker != self:
 		attacker.focus = minf(MAX_FOCUS, attacker.focus + dmg * FOCUS_PER_DEALT)
+		if attacker.current != null and attacker.current.data.id == hit.move_id:
+			attacker.landed = true
 
 	add_hit_pause(hit.hit_pause)
 	if result == HitInfo.Result.GUARDED:
@@ -304,6 +361,7 @@ func receive_hit(hit: HitInfo) -> HitInfo.Result:
 		if result == HitInfo.Result.GUARD_BROKEN:
 			stun_ticks += GUARD_BREAK_STUN
 		knock = hit.direction * hit.knockback
+		thrown_by = hit.source
 		if hit.lift > 0.0:
 			vel.y = hit.lift
 			fallen = true
@@ -363,6 +421,9 @@ func reset_for_round(spawn: Vector2, face: Vector2) -> void:
 	guard_ticks = 0
 	guard_rest = PERFECT_REST
 	fallen = false
+	thrown_by = -1
+	run_ticks = 0
+	landed = false
 	stun_ticks = 0
 	hit_pause = 0
 	invulnerable_ticks = 0
@@ -398,6 +459,9 @@ func capture_state() -> FighterState:
 	s.guard_ticks = guard_ticks
 	s.guard_rest = guard_rest
 	s.fallen = fallen
+	s.thrown_by = thrown_by
+	s.run_ticks = run_ticks
+	s.landed = landed
 	s.invulnerable_ticks = invulnerable_ticks
 	s.move_slot = Sim.slot_index(current_slot) if current != null else -1
 	s.move_tick = current.t if current != null else 0
@@ -457,6 +521,8 @@ func _update_facing() -> void:
 
 func _end_move() -> void:
 	if current != null:
+		if current_slot == Sim.SLOT_MOBILITY:
+			run_ticks = RUN_UP
 		cooldowns[current_slot] = current.data.cooldown
 		current.active = false
 	current = null
@@ -497,8 +563,36 @@ func _integrate(control: Vector2) -> void:
 	vel.z = horizontal.y
 	var p: Vector2 = pos2() + horizontal * Sim.DT
 	if world != null:
-		p = world.collision.move_circle(pos2(), horizontal * Sim.DT, RADIUS, pos.y, _passable())
+		var way: Vector2 = horizontal * Sim.DT
+		p = world.collision.move_circle(pos2(), way, RADIUS, pos.y, _passable())
+		if status == Status.HITSTUN and k >= SLAM_SPEED \
+				and (p - pos2()).dot(way) < way.length_squared() * 0.5:
+			set_pos2(p)
+			_slam(knock.normalized())
+			return
 	set_pos2(p)
+
+
+## Thrown into something that does not give way.
+func _slam(way: Vector2) -> void:
+	var stone: CollisionWorld.Obstacle = world.collision.obstacle_at(pos2() + way * 0.2, RADIUS, pos.y)
+	var by: int = thrown_by
+	knock = -way * SLAM_SPEED * 0.45
+	vel.y = maxf(vel.y, 3.0)
+	fallen = true
+	stun_ticks += SLAM_STUN
+	health = maxf(0.0, health - SLAM_DAMAGE)
+	last_hit_tick = world.tick
+	var against: Vector3 = chest() + Vector3(way.x, 0, way.y) * RADIUS
+	world.emit_event(CombatEvent.Type.HIT, by, slot, SLAM_DAMAGE, against, &"slam", last_hit_element)
+	world.fire_cue(&"slam", against, last_hit_element, {"slot": slot})
+	if stone != null and stone.owner is Cover:
+		(stone.owner as Cover).take_damage(SLAM_STONE, by)
+	if health <= 0.0:
+		var hit := HitInfo.new()
+		hit.source = by
+		hit.move_id = &"slam"
+		_knock_out(hit)
 
 
 ## Stone this fighter goes through right now.
@@ -515,6 +609,10 @@ func _passable() -> Array[CollisionWorld.Obstacle]:
 ## ground a fighter who slows down slides on: from a full walk, as far as
 ## GroundRules.wet_slide.
 func _footing(control: Vector2) -> Vector2:
+	if status == Status.MOVE and current != null and current_slot != Sim.SLOT_MOBILITY \
+			and control.length_squared() < glide.length_squared():
+		glide = glide.move_toward(control, SKID * Sim.DT)
+		return glide
 	if status != Status.FREE or world == null or not world.ground.slides(self) \
 			or control.length_squared() >= glide.length_squared():
 		glide = control

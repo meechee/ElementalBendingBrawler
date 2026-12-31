@@ -14,10 +14,10 @@ startup = 40
 active = 45
 recovery = 40
 damage = 35.0
-knockback = 9.0
-lift = 9.0
+knockback = 15.0
+lift = 10.0
 hitstun = 34
-hit_pause = 8
+hit_pause = 10
 breaks_guard = true
 reach = 9.0
 arc_degrees = 360.0
@@ -33,7 +33,7 @@ params = {
 "ring_gap": 15,
 "rings": [3.0, 6.0, 9.0],
 "stamps": [10, 20, 30],
-"standing": 7,
-"standing_lifetime": 480,
+"standing": 3,
+"standing_lifetime": 720,
 "standing_toughness": 30.0
 }

@@ -32,6 +32,8 @@ const REST_LEAST: Array[int] = [90, 60, 42]
 const REST_MOST: Array[int] = [200, 150, 115]
 ## With no blow landed either way for this long it goes on the attack.
 const PATIENCE: int = 330
+## Arm's length: where a string of lights is thrown from.
+const CLOSE: float = 2.9
 
 
 ## What the other fighter looked like on one tick.
@@ -248,14 +250,15 @@ func _watch_for_attacks(f: Fighter, target: Fighter, w: SimWorld, g: Glimpse, la
 				_answer(f, w, lands_in, true, (side + (f.pos2() - at).normalized() * 0.6).normalized(), 14.0)
 		Sim.SLOT_LIGHT:
 			_answered[key] = w.tick
-			if gap < _reach_of(target, Sim.SLOT_LIGHT) + 1.0:
+			# From further off there is a stone in the air to watch instead.
+			if gap < minf(_reach_of(target, Sim.SLOT_LIGHT), CLOSE) + 1.0:
 				_answer(f, w, maxi(lands_in, 1), false, Vector2.ZERO, 4.0)
 		Sim.SLOT_RANGED:
 			_answered[key] = w.tick
 			# A thrust behind a rock that is already up: it is coming, and it
 			# is best answered before it has left.
 			var data: MoveData = target.moves[Sim.SLOT_RANGED].data
-			if data.params.has("launch_startup") and _rock_ready(w, at):
+			if data.params.has("launch_startup") and w.tick - _rock_warned <= _reaction + 4:
 				var flight: int = ceili(maxf(gap - 2.2, 0.0) / (data.speed * Sim.DT))
 				var due: int = int(data.params["launch_startup"]) - g.t - lag + flight
 				if due > 0:
@@ -263,7 +266,7 @@ func _watch_for_attacks(f: Fighter, target: Fighter, w: SimWorld, g: Glimpse, la
 		Sim.SLOT_SIGNATURE:
 			_answered[key] = w.tick
 			if rng.randf() < DEFENDS[level]:
-				if gap < _reach_of(f, Sim.SLOT_LIGHT) + 0.4 and lands_in > _startup_of(f, Sim.SLOT_LIGHT) + 4:
+				if gap < _light_range(f) and lands_in > _light_lands(f, gap) + 4:
 					# Close enough to stop it: hit them.
 					_tap = InputRecord.LIGHT
 					_next_think = w.tick + 8
@@ -333,8 +336,12 @@ func _think(f: Fighter, w: SimWorld, g: Glimpse, lag: int, at: Vector2) -> void:
 	var score: Dictionary[Act, float] = {Act.MOVE: 0.40}
 
 	if clear and d < _light_range(f) and not untouchable:
-		score[Act.LIGHT] = 0.52 + press * 0.15 + (0.3 if opening > _startup_of(f, Sim.SLOT_LIGHT) else 0.0) \
-			- (0.35 if guarding else 0.0) + (0.25 if _string_left > 0 else 0.0)
+		# Up close it is the start of a string; from further off it is thrown
+		# on the run, to keep them busy while the gap closes.
+		var near: float = 1.0 - clampf((d - CLOSE) / 5.0, 0.0, 1.0)
+		score[Act.LIGHT] = lerpf(0.36, 0.52, near) + press * 0.15 + (0.3 if opening > _light_lands(f, d) else 0.0) \
+			- (0.35 if guarding else 0.0) + (0.25 if _string_left > 0 else 0.0) \
+			- (0.4 * (1.0 - near) if rock_near else 0.0)
 	if _heavy_lands(f, d) and not untouchable and _affords(f, w, Sim.SLOT_HEAVY):
 		score[Act.HEAVY] = 0.30 + press * 0.08 + (0.5 if guarding else 0.0) \
 			+ (0.6 if opening >= _startup_of(f, Sim.SLOT_HEAVY) - 3 else 0.0)
@@ -406,7 +413,7 @@ func _do(act: Act, f: Fighter, w: SimWorld, at: Vector2, d: float, clear: bool) 
 		Act.LIGHT:
 			_tap = InputRecord.LIGHT
 			_next_think = w.tick + f.moves[Sim.SLOT_LIGHT].data.total_ticks() - 4
-			_plan.move = (at - f.pos2()).normalized() * 0.7
+			_plan.move = (at - f.pos2()).normalized() if d > CLOSE else (at - f.pos2()).normalized() * 0.4
 		Act.HEAVY:
 			_tap = InputRecord.HEAVY
 		Act.RAISE, Act.SEND:
@@ -453,7 +460,7 @@ func _walk(f: Fighter, w: SimWorld, at: Vector2, d: float, clear: bool) -> Vecto
 	var ideal: float = 4.6
 	match _mood:
 		Mood.PRESS:
-			ideal = _light_range(f) - 0.5
+			ideal = minf(_light_range(f), CLOSE) - 0.5
 		Mood.STONEWORK:
 			ideal = 7.0
 	var side: Vector2 = to.orthogonal() * _strafe
@@ -461,10 +468,14 @@ func _walk(f: Fighter, w: SimWorld, at: Vector2, d: float, clear: bool) -> Vecto
 		return _round_things(f, w, at)
 	if w.tick < _rest_until and _mood == Mood.PRESS:
 		# Step back out of reach between exchanges.
-		ideal = _light_range(f) + 1.3
+		ideal = minf(_light_range(f), CLOSE) + 1.3
 	var gap: float = d - ideal
 	var inward: float = clampf(gap / 1.6, -1.0, 1.0)
 	var around: float = 0.85 if absf(gap) < 2.0 else 0.35
+	if level != Level.EASY and d > 3.0 and w.tick - _rock_warned <= _reaction + 4:
+		# Not straight down the line of a rock that is ready to be sent.
+		around = 0.85
+		inward *= 0.5
 	return (to * inward + side * around).limit_length(1.0)
 
 
@@ -535,6 +546,12 @@ func _stuck(f: Fighter, w: SimWorld) -> bool:
 
 func _light_range(f: Fighter) -> float:
 	return _reach_of(f, Sim.SLOT_LIGHT) + Fighter.RADIUS - 0.15
+
+
+## Ticks from pressing light until it reaches someone `d` metres off.
+func _light_lands(f: Fighter, d: float) -> int:
+	var data: MoveData = f.moves[Sim.SLOT_LIGHT].data
+	return data.startup + (ceili(maxf(d - 1.0, 0.0) / (data.speed * Sim.DT)) if data.speed > 0.0 and data.reach > 4.0 else 0)
 
 
 func _heavy_lands(f: Fighter, d: float) -> bool:

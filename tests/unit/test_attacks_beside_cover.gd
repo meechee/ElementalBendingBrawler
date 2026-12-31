@@ -40,6 +40,10 @@ func _dealt_in(w: SimWorld, id: StringName, slot: StringName, metres: float, at:
 		script_of(a).tap(BUTTONS[slot])
 	step(w, 150)
 	var dealt: float = Fighter.MAX_HEALTH - b.health
+	# Being thrown against the stone afterwards is not the attack itself.
+	for e: CombatEvent in events_of(w, CombatEvent.Type.HIT):
+		if e.move_id == &"slam":
+			dealt -= e.amount
 	w.free()
 	return dealt
 

@@ -50,7 +50,7 @@ static func spawn_raised(w: SimWorld, center: Vector2, radius: float, height: fl
 		toughness: float, life_ticks: int, by_slot: int, half_extents: Vector2 = Vector2.ZERO,
 		turn: float = 0.0) -> Cover:
 	var c := Cover.new()
-	c.configure(Kind.RAISED, toughness, 0.0)
+	c.configure(Kind.RAISED, toughness, toughness * 0.5)
 	c.lifetime = life_ticks
 	c._life_left = life_ticks
 	c.owner_slot = by_slot

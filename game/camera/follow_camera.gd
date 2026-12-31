@@ -299,7 +299,7 @@ func _solve(centre: Vector3, back: Vector3, right: Vector3, wished: float, want:
 					held = minf(held, room)
 					break
 				# Seen over the top: only the legs may be hidden.
-				cost += maxf(0.0, top - lerpf(0.9, eye_y, along)) * 1.5
+				cost += maxf(0.0, top - lerpf(0.75, eye_y, along)) * 4.5
 			cost += (reach - held) * 1.2
 			# With the fighter kept in frame, how much of the fight ahead is
 			# cut off at the top? A low eye right above them sees very little.

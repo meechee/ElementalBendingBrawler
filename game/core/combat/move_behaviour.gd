@@ -48,7 +48,12 @@ func total_ticks() -> int:
 
 ## Horizontal velocity the fighter gets from the player while the move runs.
 func control_velocity(inp: InputRecord) -> Vector2:
-	return inp.move * fighter.walk_speed() * data.move_scale
+	return inp.move * fighter.walk_speed() * fighter.run_scale() * move_scale()
+
+
+## Share of their walking or running pace the fighter keeps during the move.
+func move_scale() -> float:
+	return data.move_scale
 
 
 ## Whether the fighter may keep turning to the aim direction mid-move.

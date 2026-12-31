@@ -12,13 +12,13 @@ slot = &"ranged"
 behaviour = ExtResource("2")
 startup = 15
 active = 1
-recovery = 8
+recovery = 4
 cooldown = 10
 damage = 22.0
-knockback = 12.0
-lift = 3.0
+knockback = 14.0
+lift = 4.0
 hitstun = 22
-hit_pause = 6
+hit_pause = 8
 reach = 30.0
 radius = 0.55
 speed = 24.0
@@ -27,6 +27,7 @@ move_scale = 0.0
 pose = &"stomp"
 effect = ExtResource("3")
 params = {
+"launch_move_scale": 0.7,
 "grab_range": 3.0,
 "launch_recovery": 12,
 "launch_startup": 10,

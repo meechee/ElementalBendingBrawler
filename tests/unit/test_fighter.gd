@@ -14,16 +14,121 @@ func test_walks_at_walk_speed() -> void:
 	var w: SimWorld = make_world()
 	var f: Fighter = add_fighter(w, &"water", Vector2.ZERO)
 	script_of(f).held.move = Vector2(1, 0)
+	script_of(f).held.aim = Vector2(0, -1)
 	step(w, 60)
-	near(f.pos.x, Fighter.WALK_SPEED, 0.15, "one second of walking")
+	near(f.pos.x, Fighter.WALK_SPEED, 0.15, "one second of walking sideways")
 	near(f.pos.z, 0.0, 0.001, "straight line")
-	check(f.facing.distance_to(Vector2(1, 0)) < 0.01, "faces where it walks")
+	eq(f.run_ticks, 0, "sideways is never a run")
+	script_of(f).held.aim = Vector2.ZERO
+	step(w, 1)
+	check(f.facing.distance_to(Vector2(1, 0)) < 0.01, "with no aim it faces where it walks")
+
+
+func test_heading_forwards_becomes_a_run() -> void:
+	var w: SimWorld = make_world()
+	var f: Fighter = add_fighter(w, &"earth", Vector2(0, 12))
+	var hands: ScriptedInputSource = script_of(f)
+	hands.held.move = Vector2(0, -1)
+	hands.held.aim = Vector2(0, -1)
+	step(w, Fighter.RUN_UP + 1)
+	near(-f.vel.z, f.walk_speed() * Fighter.RUN_SCALE, 0.01, "a full run")
+	check(f.is_running(), "and it knows")
+	# Throwing small stones keeps the pace.
+	hands.tap(InputRecord.LIGHT)
+	step(w, 8)
+	eq(f.current_slot, Sim.SLOT_LIGHT, "throwing")
+	check(-f.vel.z > f.walk_speed(), "still faster than a walk, %.1f" % -f.vel.z)
+	step(w, 40)
+	check(f.is_running(), "and running on afterwards")
+	# Backwards is a walk.
+	hands.held.move = Vector2(0, 1)
+	step(w, 30)
+	near(f.vel.z, f.walk_speed(), 0.01, "backing off is a walk")
+
+
+func test_a_run_into_a_planted_move_skids_to_a_stop() -> void:
+	var w: SimWorld = make_world()
+	var f: Fighter = add_fighter(w, &"earth", Vector2(0, 12))
+	script_of(f).held.move = Vector2(0, -1)
+	script_of(f).held.aim = Vector2(0, -1)
+	step(w, 40)
+	script_of(f).tap(InputRecord.HEAVY)
+	step(w, 1)
+	var from: float = f.pos.z
+	step(w, 24)
+	eq(f.current_slot, Sim.SLOT_HEAVY, "heaving")
+	var slid: float = from - f.pos.z
+	check(slid > 0.5 and slid < 1.4, "skidded %.2f m" % slid)
+	near(f.vel.length(), 0.0, 0.001, "and stands still for the heave")
+
+
+func test_a_dash_runs_straight_on() -> void:
+	var w: SimWorld = make_world()
+	var f: Fighter = add_fighter(w, &"earth", Vector2(0, 12))
+	script_of(f).held.move = Vector2(0, -1)
+	script_of(f).held.aim = Vector2(0, -1)
+	script_of(f).tap(InputRecord.MOBILITY)
+	step(w, f.moves[Sim.SLOT_MOBILITY].total_ticks() + 2)
+	eq(f.status, Fighter.Status.FREE, "the dash is over")
+	near(-f.vel.z, f.walk_speed() * Fighter.RUN_SCALE, 0.4, "at a run at once")
+
+
+func _throw_at(w: SimWorld, victim: Fighter, by: Fighter, speed: float) -> void:
+	var hit := HitInfo.new()
+	hit.source = by.slot
+	hit.damage = 10.0
+	hit.knockback = speed
+	hit.lift = 5.0
+	hit.hitstun = 20
+	hit.direction = (victim.pos2() - by.pos2()).normalized()
+	victim.receive_hit(hit)
+	step(w, 30)
+
+
+func test_thrown_into_stone_hurts_and_cracks_it() -> void:
+	var w: SimWorld = make_world()
+	var by: Fighter = add_fighter(w, &"earth", Vector2(0, 2))
+	var f: Fighter = add_fighter(w, &"earth", Vector2.ZERO)
+	var stone: Cover = Cover.spawn_raised(w, Vector2(0, -2), 0.6, 1.3, 30.0, 700, by.slot)
+	_throw_at(w, f, by, 15.0)
+	near(f.health, Fighter.MAX_HEALTH - 10.0 - Fighter.SLAM_DAMAGE, 0.001, "the blow and the stone")
+	near(stone.durability, 30.0 - Fighter.SLAM_STONE, 0.001, "the stone took some of it")
+	eq(stone.state, Cover.State.CRACKED, "and cracked")
+	var slams: Array[CombatEvent] = events_of(w, CombatEvent.Type.HIT).filter(
+		func(e: CombatEvent) -> bool: return e.move_id == &"slam")
+	eq(slams.size(), 1, "once")
+	eq(slams[0].source, by.slot, "and it counts for whoever threw them")
+
+
+func test_a_blow_that_lands_can_be_followed_with_a_dash() -> void:
+	for lands: bool in [true, false]:
+		var w: SimWorld = make_world()
+		var f: Fighter = add_fighter(w, &"earth", Vector2(0, 8))
+		add_fighter(w, &"earth", Vector2(0, 6 if lands else -8), -1, Vector2(0, 1))
+		script_of(f).held.aim = Vector2(0, -1)
+		script_of(f).tap(InputRecord.HEAVY)
+		step(w, 28)
+		eq(f.current_slot, Sim.SLOT_HEAVY, "still heaving")
+		eq(f.landed, lands, "landed")
+		script_of(f).tap(InputRecord.MOBILITY)
+		step(w, 16)
+		eq(f.current_slot, Sim.SLOT_MOBILITY if lands else Sim.SLOT_HEAVY, "after the dash button")
+
+
+func test_a_soft_push_into_stone_does_nothing() -> void:
+	var w: SimWorld = make_world()
+	var by: Fighter = add_fighter(w, &"earth", Vector2(0, 2))
+	var f: Fighter = add_fighter(w, &"earth", Vector2.ZERO)
+	Cover.spawn_raised(w, Vector2(0, -1.4), 0.6, 1.3, 30.0, 700, by.slot)
+	_throw_at(w, f, by, 6.0)
+	near(f.health, Fighter.MAX_HEALTH - 10.0, 0.001, "only the blow")
 
 
 func test_diagonal_input_is_no_faster() -> void:
 	var w: SimWorld = make_world()
 	var f: Fighter = add_fighter(w, &"water", Vector2.ZERO)
 	script_of(f).held.move = Vector2(1, 1)
+	script_of(f).held.aim = Vector2(1, -1)
 	step(w, 60)
 	near(f.pos2().length(), Fighter.WALK_SPEED, 0.15, "a full diagonal stick still walks at walk speed")
 
