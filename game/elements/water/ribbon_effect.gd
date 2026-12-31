@@ -17,9 +17,14 @@ const PAST: float = 1.1
 const LEAST: float = 2.2
 ## How big the spray off the tip is, next to the splash of a hit.
 const CRACK: float = 0.42
+## Smaller strokes that peel off the ribbon: where along it, tip to hand, how
+## long each is as a share of the reach, and to which side it curls.
+const PEELS: Array[Vector3] = [Vector3(0.16, 0.30, 1.0), Vector3(0.36, 0.24, -1.0)]
+const PEEL_POINTS: int = 8
 
 var _ribbon: MeshInstance3D
 var _strand: MeshInstance3D
+var _peels: Array[MeshInstance3D] = []
 var _cracked: bool = false
 var _lash: int = 0
 var _side: float = 1.0
@@ -38,6 +43,11 @@ func _build() -> void:
 	add_child(_ribbon)
 	_strand = WaterFx.body(_lash * 5 + 3, 12.0)
 	add_child(_strand)
+	for i: int in PEELS.size():
+		var peel: MeshInstance3D = WaterFx.body(_lash * 5 + 11 + i * 4, 10.0)
+		WaterFx.fine(peel)
+		add_child(peel)
+		_peels.append(peel)
 
 
 ## Who it is for and how much ribbon that takes.
@@ -54,7 +64,7 @@ func _show(age: float) -> void:
 	if _reach <= 0.0:
 		_measure()
 	var line: PackedVector3Array = _line(age)
-	var thick: float = (0.40 if _lash < 2 else 0.44) * (1.0 - 0.10 * age)
+	var thick: float = (0.50 if _lash < 2 else 0.54) * (1.0 - 0.10 * age)
 	Bodies.along(_ribbon, line, WaterFx.ribbon_radii(POINTS, thick, 0.30), WaterFx.tip_foam(POINTS), 0.65)
 	WaterFx.wear(_ribbon, Stepped.along(WEAR, age))
 	# A thinner one wound round it, a little ahead.
@@ -65,9 +75,29 @@ func _show(age: float) -> void:
 		wound.append(line[i] + Vector3(cos(turn) * 0.6, sin(turn), 0) * thick * (0.55 + 0.35 * sin(PI * u)) * minf(1.0, u * 4.0 + 0.2))
 	Bodies.along(_strand, wound, WaterFx.ribbon_radii(POINTS, 0.12, 0.4), WaterFx.tip_foam(POINTS, 0.5, 0.75))
 	WaterFx.wear(_strand, Stepped.along(WEAR, age + 0.5))
+	for i: int in PEELS.size():
+		_peel(i, line, age)
 	if age > 0.3 and not _cracked:
 		_cracked = true
 		_crack(line[0])
+
+
+## A hooked stroke that leaves the ribbon the way it is running and curls off
+## it, longer as the lash opens out.
+func _peel(i: int, line: PackedVector3Array, age: float) -> void:
+	var at: float = PEELS[i].x * (POINTS - 1)
+	var root: Vector3 = line[int(at)].lerp(line[int(at) + 1], at - floorf(at))
+	var way: Vector3 = (line[int(at)] - line[int(at) + 2]).normalized()
+	var off: Vector3 = (Vector3.UP * PEELS[i].z + way.cross(Vector3.UP) * 0.5 * _side).normalized()
+	var long: float = _reach * PEELS[i].y * (1.0 if _lash < 2 else 0.7) * Stepped.along([0.35, 0.85, 1.0, 1.1, 1.15], age)
+	var out := PackedVector3Array()
+	for k: int in PEEL_POINTS:
+		var s: float = 1.0 - float(k) / (PEEL_POINTS - 1)
+		# Straight on at first, then round and back on itself at the tip.
+		var turn: float = s * s * 2.6
+		out.append(root + (way * sin(turn) / 2.6 * 1.5 + off * (1.0 - cos(turn)) / 2.6) * long + way * long * 0.35 * s * (1.0 - s))
+	Bodies.along(_peels[i], out, WaterFx.ribbon_radii(PEEL_POINTS, 0.20 - 0.04 * i, 0.6), WaterFx.tip_foam(PEEL_POINTS, 0.5, 0.8))
+	WaterFx.wear(_peels[i], Stepped.along(WEAR, age + 0.35))
 
 
 ## Where the tip cracks, drops are flung on the way it was going. Whoever it

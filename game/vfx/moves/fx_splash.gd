@@ -13,7 +13,7 @@ const DROPS: int = 3
 const SMALL: float = 0.3
 const FALLS: float = 11.0
 ## How far behind its head a ribbon ends, seconds.
-const TAIL: float = 0.15
+const TAIL: float = 0.27
 
 var size: float = 1.0
 var seed_value: int = 0
@@ -53,6 +53,7 @@ func _build() -> void:
 		_throws.append(throw)
 		_thick.append(0.075 if drop else lerpf(0.15, 0.28, rnd(seed_value, i + 60)) * share)
 		var mi: MeshInstance3D = WaterFx.body(seed_value + i * 5, 3.0)
+		WaterFx.fine(mi)
 		add_child(mi)
 		_arms.append(mi)
 	if not on_floor:
@@ -89,8 +90,9 @@ func _draw_age(age: float) -> void:
 			var at: Vector3 = _throws[i].rotated(Vector3.UP, 0.9 * t * (1.0 if i % 2 == 0 else -1.0)) * t
 			at.y -= 0.5 * FALLS * t * t
 			points.append(at * size)
-			# A drop at the head, drawn out thin behind it.
-			radii.append(_thick[i] * size * (0.62 if k == 0 else 1.0 - 0.88 * u) * lerpf(1.1, 0.7, age / LASTS))
+			# Pointed at the head, full a third of the way back, then drawn out.
+			var full: float = smoothstep(-0.10, 0.30, u) * (1.0 - 0.92 * smoothstep(0.30, 1.0, u))
+			radii.append(_thick[i] * size * full * lerpf(1.0, 0.6, age / LASTS))
 			# Blue as it breaks, white once it is in the air.
 			foam.append((0.9 if drop else 0.62) * clampf(age * 0.5, 0.0, 1.0) * (1.0 - smoothstep(0.06, 0.24, u)))
 		Bodies.along(_arms[i], points, radii, foam)
