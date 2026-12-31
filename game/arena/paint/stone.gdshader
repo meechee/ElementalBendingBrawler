@@ -150,7 +150,7 @@ void fragment() {
 	float far = clamp((length(VERTEX) - haze_from) / (haze_to - haze_from), 0.0, 1.0);
 	col = mix(col, HAZE_COLOR * HAZE_COLOR, far * haze_most);
 	col *= mix(1.0, 0.64, dusk * smoothstep(2.0, 7.5, world_pos.y));
-	ALBEDO = mix(col, UNDER_SEATS, behind(opened, world_pos) * 0.94);
+	ALBEDO = mix(col, UNDER_SEATS, behind(opened, world_pos) * 0.55);
 	lift = bounce * (1.0 - smoothstep(0.0, 4.5, world_pos.y)) + far * haze_most * 0.35;
 }
 

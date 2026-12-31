@@ -128,3 +128,20 @@ func test_the_limb_that_strikes_is_the_one_that_burns() -> void:
 				check(most[bone] <= FxHandTrail.PILOT + 0.01, "%s only keeps a pilot light: %.2f" % [bone, most[bone]])
 		trail.free()
 	Stepped.tick_override = -1
+
+
+func test_feet_throw_up_spray_on_wet_ground_and_dust_on_dry() -> void:
+	var w: SimWorld = make_world()
+	w.ground._add(Ground.Kind.WET, Vector2(4, 0), 1.5, 600, 0)
+	var made: Array[Node3D] = []
+	for x: float in [0.0, 4.0]:
+		var at := Vector3(x, 0, 0)
+		made = [FloorFx.puff(w, at, 1.0, 3), FloorFx.blown(w, at, Vector3.RIGHT, 1.0, 3), FloorFx.ring(w, at, 1.0)]
+		for fx: Node3D in made:
+			check((fx is FxSplash) == (x == 4.0), "%s at %d m" % [fx.get_script().get_global_name(), int(x)])
+			add_child(fx)
+		near(made[2].position.x, x, 0.001, "the ring lies where they landed")
+	near((made[1] as FxSplash).size, FloorFx.SPRAY * FloorFx.BESIDE, 0.001, "two on one beat in one place are not twice as much water")
+	var viewed: Node3D = FloorFx.puff(null, Vector3.ZERO, 1.0, 3)
+	check(viewed is FxDust, "in the move viewer there is no floor to be wet")
+	viewed.free()

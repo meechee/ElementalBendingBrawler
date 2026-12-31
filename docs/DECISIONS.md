@@ -85,6 +85,8 @@ starting values unless noted, and every one is there to be tuned.
 | 75 | The display keeps to the edges | Breath and focus stand in the lower corner on the player's side. Under each health bar its owner is told their hits in a row (blows within 0.85 s of each other, until they are hit back) and what they just did. Everything on it moves every frame. | The bars stood over the fighter's legs, and "Perfect guard" in small type was missed. |
 | 76 | The limb that strikes burns | An Emberwright's fists keep a pilot light while a foot is the weapon or while they are near the chest, and the kicking foot carries the flame. | The fire of both fists hid the face in the wind-up an opponent has to read. |
 | 77 | Wind shows who is in it | Wherever wind passes in front of the one it is wound round, as the camera sees it, it goes see-through (`before_them()` in `flow.gdshaderinc`). | The guard's hoops crossed the face and Mill Turn's ring hid the turning foot. |
+| 78 | What the floor throws up | Feet, slides, falls and dodges raise dust on sand and stone and spray on wet ground (`FloorFx`). Broken stone is dust anywhere. | Sand dust rolled across the middle of a pool. |
+| 79 | Behind the wall | The walk goes on under the stands as paved stone, in shade, and stone within two metres of the lens fades whether or not it stands before the fighter. | With the camera at the rim up to a third of the picture was near black, and a column passing the lens covered half of it. |
 
 ## Calls made for the arena's look
 

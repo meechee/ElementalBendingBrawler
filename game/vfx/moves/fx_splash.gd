@@ -9,6 +9,8 @@ const LASTS: int = 7
 const STEP: float = 3.0 * Sim.DT
 const POINTS: int = 9
 const DROPS: int = 3
+## A foot in a puddle: less than this and only a few ribbons go up.
+const SMALL: float = 0.3
 const FALLS: float = 11.0
 ## How far behind its head a ribbon ends, seconds.
 const TAIL: float = 0.15
@@ -38,6 +40,8 @@ func _build() -> void:
 	var lean: Vector3 = Vector3(way.x, 0.0, way.z)
 	# Off a body there is less of it, and further apart, to see them through.
 	var many: int = 7 if on_floor else 5
+	if size < SMALL:
+		many = 4
 	var share: float = 1.0 if on_floor else 0.62
 	var fast: float = 1.0 if on_floor else 1.6
 	for i: int in many + DROPS:

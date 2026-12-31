@@ -31,7 +31,7 @@ float opening(vec3 at, vec3 eye) {
 
 // The seats are only as deep as the ring sees of them. Seen from behind the
 // wall they sink into the dark, the more the nearer the opening is. 1 is dark.
-#define UNDER_SEATS vec3(0.0300, 0.0215, 0.0175)
+#define UNDER_SEATS vec3(0.0520, 0.0420, 0.0290)
 
 float behind(float opened, vec3 at) {
 	return smoothstep(-4.5, -0.6, opened) * smoothstep(18.3, 18.9, length(at.xz));

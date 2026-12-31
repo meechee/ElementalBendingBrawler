@@ -21,17 +21,32 @@ void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
+// The walk goes on under the stands: big flagstones laid in rings, seen only
+// when the stands open up round a camera. It has to be a place and not a hole,
+// so it is paved and lit like the walk in the wall's shadow, and only far in
+// under the seats does it go dark.
+vec3 paving(vec2 at, vec3 b) {
+	float out_ = length(at);
+	float ring = (out_ - 18.42) / 1.55;
+	float row = floor(ring);
+	float stones = floor(6.2832 * (19.2 + row * 1.55) / 2.3);
+	float round_ = (atan(at.x, at.y) / 6.2832 + 0.5) * stones + fract(sin(row * 12.99) * 43758.5);
+	vec2 id = vec2(floor(round_), row);
+	vec2 in_stone = min(fract(vec2(round_, ring)), 1.0 - fract(vec2(round_, ring))) * vec2(2.3, 1.55);
+	float edge = min(in_stone.x, in_stone.y) + (b.r - 0.5) * 0.10;
+	float own = fract(sin(dot(id, vec2(127.1, 311.7))) * 43758.5);
+	vec3 col = mix(vec3(0.200, 0.190, 0.085), vec3(0.330, 0.300, 0.135), own);
+	col *= 0.86 + 0.24 * smoothstep(0.42, 0.52, b.g) + 0.22 * smoothstep(0.52, 0.60, texture(brush, at * 0.13).b);
+	col = mix(joint * 0.42, col, smoothstep(0.012, 0.040, edge));
+	return mix(col, UNDER_SEATS * 2.6, smoothstep(22.0, 27.0, out_ + (b.g - 0.5) * 1.6));
+}
+
 void fragment() {
 	vec3 b = texture(brush, world_pos.xz * 0.42).rgb;
 	under = step(18.42, length(world_pos.xz));
 	ALBEDO = mix(joint, joint * 1.8, smoothstep(0.45, 0.6, b.r));
 	if (under > 0.5) {
-		// Trodden earth in broad dabs, lightest by the ring, where the day
-		// still comes in under the wall. It is a place and not a hole.
-		float in_day = 1.0 - smoothstep(18.4, 22.5, length(world_pos.xz) + (b.g - 0.5) * 1.6);
-		vec3 wide = texture(brush, world_pos.xz * 0.11 + 0.4).rgb;
-		vec3 earth = mix(UNDER_SEATS * 2.6, joint * 1.9, in_day);
-		ALBEDO = earth * (0.78 + 0.34 * smoothstep(0.40, 0.52, b.r) + 0.42 * smoothstep(0.50, 0.60, wide.r));
+		ALBEDO = paving(world_pos.xz, b);
 	}
 	float heat = 0.0;
 	for (int i = 0; i < 8; i++) {

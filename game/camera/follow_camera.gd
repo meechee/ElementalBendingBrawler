@@ -86,7 +86,11 @@ const GLASS: float = 0.80
 ## The nearer a stone is to the eye the more of the picture it fills, so from
 ## this many metres in it fades the rest of the way.
 const FILLS_VIEW: float = 2.2
-const GLASS_SPEED: float = 6.0
+const GLASS_SPEED: float = 8.0
+## Stone this close to the eye goes whether or not it stands before the
+## fighter, or it is a wall of colour across half the picture: gone from the
+## first distance, none of it from the second (metres).
+const CLOSE_UP: Vector2 = Vector2(0.5, 1.9)
 ## Half of how wide a stone is, near enough, metres.
 const STONE_HALF: float = 0.7
 ## Stone that is drawn and stands in nobody's way, and still hides them: nodes
@@ -288,6 +292,13 @@ func in_the_way() -> Dictionary[int, float]:
 		if sight < o.height + 0.15:
 			var off: float = float(hit[0]) * eye.distance_to(target.pos2())
 			out[o.owner.get_instance_id()] = lerpf(1.0, GLASS, clampf(off / FILLS_VIEW, 0.0, 1.0))
+	var ahead := Vector2(-global_basis.z.x, -global_basis.z.z)
+	for o: CollisionWorld.Obstacle in world.collision.obstacles:
+		if o.owner is Cover and o.blocks_at(global_position.y - 0.4) and ahead.dot(o.center - eye) > 0.0:
+			var close: float = 1.0 - smoothstep(CLOSE_UP.x, CLOSE_UP.y, o.off(eye))
+			var id: int = o.owner.get_instance_id()
+			if close > out.get(id, 0.0):
+				out[id] = close
 	return out
 
 

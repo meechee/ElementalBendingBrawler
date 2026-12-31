@@ -79,6 +79,18 @@ func test_stone_in_the_way_goes_glassy_and_comes_back() -> void:
 	near((behind.get_child(-1) as MeshInstance3D).transparency, 0.0, 0.001, "out of the way it is stone again")
 
 
+func test_stone_right_at_the_eye_goes_whatever_it_stands_before() -> void:
+	var w: SimWorld = make_world()
+	var f: Fighter = add_fighter(w, &"earth", Vector2.ZERO)
+	var cam: FollowCamera = _camera(w, f)
+	var eye := Vector2(cam.global_position.x, cam.global_position.z)
+	var near_by: Cover = Cover.spawn_raised(w, eye + Vector2(-1.2, -0.5), 0.6, 3.0, 30.0, 720, 0)
+	var further: Cover = Cover.spawn_raised(w, eye + Vector2(-3.4, -1.5), 0.6, 3.0, 30.0, 720, 0)
+	check(near_by.obstacle.off(eye) < 0.8 and near_by.obstacle.off(near_by.obstacle.center) < 0.0, "it is measured from its side")
+	check(cam.in_the_way().get(near_by.get_instance_id(), 0.0) > 0.8, "beside the line of sight it still fills the picture, so it goes")
+	check(not cam.in_the_way().has(further.get_instance_id()), "a few steps off it is stone")
+
+
 func test_a_low_wall_the_fighter_hides_behind_fades_too() -> void:
 	# The camera looks over it, and used to show a head and a lot of stone.
 	var w: SimWorld = make_world()
