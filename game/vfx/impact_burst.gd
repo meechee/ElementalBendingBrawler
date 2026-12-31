@@ -4,11 +4,11 @@ extends Node3D
 ## ones in front, the element's colour longer behind them with a dark edge,
 ## and open in the middle, so whoever was hit can still be seen; crumbs of
 ## paint flying ahead of them; and for one drawing a small spark on the spot.
-## The strokes run outwards and get thin. It faces the camera and is gone
-## after four drawings. No white-out, no soft particles.
+## The strokes run outwards, get thin and are gone after three drawings, the
+## crumbs after four. It faces the camera. No white-out, no soft particles.
 
 const GROW: Array[float] = [0.62, 1.0, 1.14, 1.20]
-const FULL: Array[float] = [1.0, 0.92, 0.55, 0.20]
+const FULL: Array[float] = [1.0, 0.85, 0.42, 0.10]
 ## Where the crumbs are on each drawing, as a multiple of the burst's size.
 const THROW: Array[float] = [0.55, 1.0, 1.34, 1.56]
 const SPARK := Color("fff3d2")
@@ -100,6 +100,7 @@ func _show(age: float) -> void:
 	_shown = age
 	_face()
 	for i: int in _layers.size():
+		_layers[i].visible = age < 3.0
 		_layers[i].scale = Vector3.ONE * _size * Stepped.along(GROW, age)
 		_layers[i].rotation.z = 0.12 * age * (1.0 if i % 2 == 0 else -1.0)
 		(_layers[i].material_override as ShaderMaterial).set_shader_parameter(&"full", Stepped.along(FULL, age))

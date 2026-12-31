@@ -1,6 +1,6 @@
 extends Node3D
 ## Mason's Three: a cobble sent off a short bridge hand. It tumbles on the
-## drawing clock and drags three dry strokes of paint behind it.
+## drawing clock with a few thin lines of speed coming off its edges.
 ##
 ## Two things here are the picture and not the rule, so that the player can
 ## see the throw from a camera behind and above the thrower. The cobble is
@@ -47,15 +47,18 @@ func _add_flight(side: float, size: float) -> void:
 	var stone: Node3D = EarthFx.stone(size, randi(), Vector3(1, 0.82, 1.12))
 	flight.add_child(stone)
 	_stones.append(stone)
-	for i: int in 3:
-		var off := Vector3([-0.55, 0.10, 0.55][i], [0.34, -0.5, 0.10][i], 0.0) * size
-		var long: float = size * (6.4 - i * 1.2)
-		var stroke: ArrayMesh = Paint.through(PackedVector3Array([off + Vector3(0, 0, -size * 0.2), off * 1.1 + Vector3(0, 0, long * 0.4), off * 0.6 + Vector3(0, 0, long)]),
-			size * [0.85, 0.8, 0.55][i], Vector3(0.0, 1.0, 0.3))
-		var paints: Array[Color] = [EarthFx.DUST_TONES, EarthFx.DUST_TONES, EarthFx.rock()][i]
-		var line: MeshInstance3D = Paint.node(stroke, Paint.stroke(paints, i * 5, {&"dry_from": 0.15, &"ragged": 0.55, &"bristles": 5.0, &"drag": 3.5}))
-		flight.add_child(line)
-		_lines.append(line)
+	var lines: Array[Dictionary] = []
+	var own: int = _flights.size() * 17
+	for i: int in 6:
+		var a: float = TAU * (i + 0.6 * DrawnFx.rnd(own, i)) / 6.0
+		var off: Vector3 = Vector3(cos(a), sin(a), 0.0) * size * (0.70 + 0.32 * DrawnFx.rnd(own, i + 10))
+		var near: float = size * (0.1 + 1.2 * DrawnFx.rnd(own, i + 20))
+		var long: float = size * (3.0 + 3.4 * DrawnFx.rnd(own, i + 30))
+		lines.append({"points": PackedVector3Array([off + Vector3(0, 0, near), off * 0.95 + Vector3(0, 0, near + long * 0.4), off * 0.85 + Vector3(0, 0, near + long)]),
+			"width": size * (0.10 + 0.16 * DrawnFx.rnd(own, i + 40)), "shape": Paint.LEAF})
+	var speed: MeshInstance3D = Paint.node(Paint.many(lines), Paint.stroke(EarthFx.DUST_TONES, own, Paint.CLEAN))
+	flight.add_child(speed)
+	_lines.append(speed)
 
 
 ## Which strike of the string the thrower is on.
@@ -83,5 +86,5 @@ func _process(_delta: float) -> void:
 	for i: int in _stones.size():
 		_stones[i].rotation = Vector3(d * 0.66 + i, d * 0.3, 0)
 	for i: int in _lines.size():
-		_lines[i].scale.z = 1.0 if (d + i) % 2 == 0 else 0.78
-		((_lines[i] as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter(&"seed", float((d * 7 + i * 3) % 53))
+		_lines[i].scale.z = 1.0 if (d + i) % 2 == 0 else 0.72
+		_lines[i].rotation.z = ((d * 2 + i * 5) % 9) * 0.7

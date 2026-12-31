@@ -57,10 +57,10 @@ func _build() -> void:
 func _draw_age(age: float) -> void:
 	var left: float = drawings - 1 - age
 	for mi: MeshInstance3D in [_back, _front]:
-		mi.visible = age < 4
-		if age < 4:
+		mi.visible = age < 3
+		if age < 3:
 			mi.scale = Vector3.ONE * Stepped.along([0.62, 1.0, 1.18, 1.28], age)
-			(mi.material_override as ShaderMaterial).set_shader_parameter(&"full", Stepped.along([1.0, 0.92, 0.55, 0.20], age))
+			(mi.material_override as ShaderMaterial).set_shader_parameter(&"full", Stepped.along([1.0, 0.85, 0.42, 0.10], age))
 	var t: float = (age + 1) * TICK
 	for i: int in _pieces.size():
 		var go: Vector3 = _throws[i]

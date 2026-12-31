@@ -91,10 +91,10 @@ func _draw_age(age: float) -> void:
 		var up: float = Stepped.along([0.35, 1.22, 0.94, 1.0], age) * lerpf(-1.6, 1.0, sinking)
 		_flags[i].position.y = (up - 1.0) * 0.16 * size
 		_flags[i].scale = Vector3.ONE * Stepped.along([0.8, 1.05, 1.0, 1.0], age)
-	_splash.visible = age < 4
-	if age < 4:
+	_splash.visible = age < 3
+	if age < 3:
 		_splash.scale = Vector3.ONE * Stepped.along([0.70, 1.05, 1.22, 1.30], age)
-		(_splash.material_override as ShaderMaterial).set_shader_parameter(&"full", Stepped.along([1.0, 0.92, 0.55, 0.20], age))
+		(_splash.material_override as ShaderMaterial).set_shader_parameter(&"full", Stepped.along([1.0, 0.85, 0.42, 0.10], age))
 	var t: float = (age + 1) * TICK
 	for i: int in _bits.size():
 		var go: Vector3 = _throws[i]
