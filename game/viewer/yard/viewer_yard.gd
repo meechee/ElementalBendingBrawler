@@ -13,16 +13,16 @@ const FLOOR: Shader = preload("res://game/viewer/yard/painted_floor.gdshader")
 const WALL: Shader = preload("res://game/viewer/yard/painted_wall.gdshader")
 const SKY: Shader = preload("res://game/viewer/yard/painted_sky.gdshader")
 
-const WALL_HEIGHT: float = 6.0
+const WALL_HEIGHT: float = 2.6
 const WALL_THICK: float = 3.5
-const STONE := Color(0.84, 0.78, 0.67)
-const STONE_SHADOW := Color(0.52, 0.48, 0.56)
-const STONE_DARK := Color(0.72, 0.66, 0.58)
+const STONE := Color("e3ca9d")
+const STONE_SHADOW := Color("8e7a70")
+const STONE_DARK := Color("cbb089")
 const TIMBER := Color(0.56, 0.41, 0.29)
 const TIMBER_SHADOW := Color(0.33, 0.24, 0.26)
 const CANVAS: Array[Color] = [
-	Color(0.83, 0.64, 0.45), Color(0.56, 0.71, 0.74), Color(0.78, 0.74, 0.85),
-	Color(0.85, 0.60, 0.52), Color(0.87, 0.81, 0.63), Color(0.64, 0.73, 0.58),
+	Color("dcc198"), Color("c9ad82"), Color("e6cfa2"),
+	Color("cfae80"), Color("dcc198"), Color("c4a981"),
 ]
 ## Direction the sunlight travels. Late afternoon: low, from the right of
 ## the square-on view and a little in front, so the fighter on show is lit
@@ -92,8 +92,9 @@ func _build_scenery() -> void:
 	add_child(wall)
 	YardDressing.piers(self, radius, WALL_HEIGHT, wall_mat)
 	YardDressing.awnings(self, radius, WALL_HEIGHT, CANVAS)
-	YardDressing.crowd(self, radius, WALL_HEIGHT, CANVAS)
+	YardDressing.crowd(self, radius, WALL_HEIGHT)
 	ArenaDressing.skyline(self, radius)
+	YardDressing.far_off(get_node(^"Skyline") as Node3D)
 
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"

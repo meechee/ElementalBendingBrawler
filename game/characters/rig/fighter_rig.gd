@@ -71,7 +71,9 @@ func _on_event(e: CombatEvent) -> void:
 		return
 	if e.type == CombatEvent.Type.MOVE_STARTED and e.source == fighter.slot:
 		_begin_move()
-	elif (e.type == CombatEvent.Type.HIT or e.type == CombatEvent.Type.GUARD_BREAK) and e.target == fighter.slot:
+	if e.type == CombatEvent.Type.HIT and e.source == fighter.slot:
+		MoveFx.on_hit(self, e)
+	if (e.type == CombatEvent.Type.HIT or e.type == CombatEvent.Type.GUARD_BREAK) and e.target == fighter.slot:
 		_heavy_hit = e.amount >= 10.0 or e.type == CombatEvent.Type.GUARD_BREAK
 		_stun_total = fighter.stun_ticks
 		_enter(&"hit_heavy" if _heavy_hit else &"hit")
@@ -325,6 +327,9 @@ func _fire_events(from: RigClip, at: float) -> void:
 		var e: Dictionary = from.events[i]
 		if at >= float(e["at"]):
 			_fired[i] = true
+			# The effect starts from the drawing it belongs to, not from the
+			# one before it.
+			_draw()
 			MoveFx.spawn(self, e)
 
 

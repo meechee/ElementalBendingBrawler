@@ -7,6 +7,7 @@ extends SceneTree
 ##       <out_dir> [trade=earth] [take=heavy] [every=5] [view=side] [from=0] [to=-1] [tier=medium]
 ##       [turn=] [tilt=] [distance=] [solo=1]
 ##
+## view=game is the player's own camera, behind the fighter's shoulder.
 ## take=all renders every take, each into its own folder. Files are
 ## <take>_<tick>.png, so ffmpeg can turn a folder into a clip.
 
@@ -26,8 +27,11 @@ func _initialize() -> void:
 	root.add_child(stage)
 	stage.build(StringName(opt["trade"]))
 	stage.playing = false
-	var cam := OrbitCamera.new()
+	var as_player: bool = opt["view"] == "game"
+	var cam: OrbitCamera = GameView.new() if as_player else OrbitCamera.new()
 	stage.add_child(cam)
+	if as_player:
+		(cam as GameView).fighter = stage.fighter
 	cam.view(StringName(opt["view"]))
 	if opt["turn"] != "":
 		cam.turn = float(opt["turn"])
@@ -63,7 +67,7 @@ func _initialize() -> void:
 			# used GPU particles.
 			RenderingServer.render_loop_enabled = false
 			stage.seek(at)
-			cam.want_focus = MoveViewer.focus_of(stage)
+			cam.want_focus = stage.fighter.pos if as_player else MoveViewer.focus_of(stage)
 			var wanted_distance: float = MoveViewer.distance_for(stage, cam, base_distance)
 			if at == int(opt["from"]):
 				cam.snap()

@@ -5,19 +5,19 @@ render_mode ambient_light_disabled, specular_disabled;
 // line and a pale lip, and broad brushwork over all of it. No outlines and
 // middle values only, so the fighters own every hard edge and every dark.
 
-uniform vec3 stone_light : source_color = vec3(0.89, 0.84, 0.72);
-uniform vec3 stone_mid : source_color = vec3(0.82, 0.76, 0.64);
-uniform vec3 stone_dark : source_color = vec3(0.72, 0.66, 0.57);
-uniform vec3 joint_color : source_color = vec3(0.55, 0.49, 0.45);
-uniform vec3 lip_color : source_color = vec3(0.95, 0.91, 0.80);
-uniform vec3 damp_color : source_color = vec3(0.62, 0.60, 0.58);
-uniform vec3 moss_color : source_color = vec3(0.60, 0.66, 0.45);
-uniform vec3 water_color : source_color = vec3(0.30, 0.62, 0.74);
-uniform vec3 water_light : source_color = vec3(0.62, 0.84, 0.88);
-uniform vec3 shadow_tint : source_color = vec3(0.63, 0.62, 0.79);
+uniform vec3 stone_light : source_color = vec3(0.945, 0.859, 0.682);
+uniform vec3 stone_mid : source_color = vec3(0.890, 0.792, 0.616);
+uniform vec3 stone_dark : source_color = vec3(0.824, 0.718, 0.557);
+uniform vec3 joint_color : source_color = vec3(0.639, 0.525, 0.416);
+uniform vec3 lip_color : source_color = vec3(0.984, 0.925, 0.784);
+uniform vec3 damp_color : source_color = vec3(0.788, 0.690, 0.557);
+uniform vec3 moss_color : source_color = vec3(0.663, 0.659, 0.416);
+uniform vec3 water_color : source_color = vec3(0.373, 0.624, 0.733);
+uniform vec3 water_light : source_color = vec3(0.706, 0.859, 0.875);
+uniform vec3 shadow_tint : source_color = vec3(0.616, 0.561, 0.624);
 // Width of one ring of paving, and the length of a stone along it.
-uniform float course = 1.5;
-uniform float stone_length = 2.3;
+uniform float course = 1.05;
+uniform float stone_length = 1.75;
 // Where the water channel runs, from the centre. 0 = no channel.
 uniform float channel_radius = 16.0;
 uniform float channel_width = 1.0;

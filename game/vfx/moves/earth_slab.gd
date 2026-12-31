@@ -7,9 +7,11 @@ var _born: int = -1
 var _body: Node3D
 var _chips: Node3D
 var _height: float = 1.1
+var _def: ElementDef
 
 
 func setup(def: ElementDef, data: MoveData) -> void:
+	_def = def
 	_height = float(data.params.get("slab_height", 1.1))
 	var wide: float = data.radius * 2.0
 	var seed_value: int = randi()
@@ -31,6 +33,8 @@ func setup(def: ElementDef, data: MoveData) -> void:
 ## Play the eruption: three drawings from under the floor to standing.
 func rise() -> void:
 	_born = Stepped.drawing()
+	add_child(FxCrack.make(1.45, 17 + randi() % 997, _def))
+	add_child(FxDust.make(1.35, randi() % 997))
 	_step(0)
 
 

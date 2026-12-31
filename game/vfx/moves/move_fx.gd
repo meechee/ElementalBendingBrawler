@@ -10,8 +10,8 @@ extends RefCounted
 
 
 static func spawn(rig: FighterRig, e: Dictionary) -> void:
-	var root: Node3D = rig.fx_root
-	if root == null or not is_instance_valid(root):
+	var root: Node3D = _root(rig)
+	if root == null:
 		return
 	var def: ElementDef = rig.fighter.element
 	var size: float = float(e.get("size", 1.0))
@@ -46,8 +46,8 @@ static func spawn(rig: FighterRig, e: Dictionary) -> void:
 
 ## A cue from the simulation that belongs to this rig's fighter.
 static func on_cue(rig: FighterRig, cue_name: StringName, at: Vector3, info: Dictionary) -> void:
-	var root: Node3D = rig.fx_root
-	if root == null or not is_instance_valid(root):
+	var root: Node3D = _root(rig)
+	if root == null:
 		return
 	match cue_name:
 		&"quarry_ring":
@@ -60,6 +60,41 @@ static func on_cue(rig: FighterRig, cue_name: StringName, at: Vector3, info: Dic
 			ring.seed_value = _seed(rig) + int(info["ring"])
 			_add(root, ring, Vector3(at.x, 0.0, at.z))
 			_shake(rig, 0.2 + 0.08 * int(info["ring"]))
+
+
+## A blow this rig's fighter landed. A thrown stone breaks on whoever it hit.
+static func on_hit(rig: FighterRig, e: CombatEvent) -> void:
+	var root: Node3D = _root(rig)
+	var def: ElementDef = rig.fighter.element
+	if root == null or def == null or def.id != &"earth":
+		return
+	var from: Vector3 = rig.fighter.global_position if rig.fighter.is_inside_tree() else rig.fighter.pos
+	var way := Vector3(e.position.x - from.x, 0.0, e.position.z - from.z)
+	for slot: StringName in [Sim.SLOT_LIGHT, Sim.SLOT_RANGED]:
+		var move: MoveData = def.moves.get(slot)
+		if move != null and move.id == e.move_id:
+			var size: float = FxCobbleTrail.COBBLE if slot == Sim.SLOT_LIGHT else move.radius
+			_add(root, FxShatter.make(def, _seed(rig), size, way), e.position)
+
+
+## Where effects that outlive their maker go, for a node that is not a rig: a
+## thrown stone leaves its dust behind.
+static func root_near(node: Node) -> Node3D:
+	while node != null:
+		if node is SimWorld:
+			var root: Variant = node.get_meta(&"fx_root", null)
+			return root as Node3D if is_instance_valid(root) else node as Node3D
+		node = node.get_parent()
+	return null
+
+
+static func _root(rig: FighterRig) -> Node3D:
+	var root: Node3D = rig.fx_root
+	if root == null or not is_instance_valid(root):
+		return null
+	if rig.fighter != null and rig.fighter.world != null:
+		rig.fighter.world.set_meta(&"fx_root", root)
+	return root
 
 
 ## An effect that lasts as long as a state does (a guard). Returns null when

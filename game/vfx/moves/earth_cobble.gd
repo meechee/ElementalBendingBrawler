@@ -1,7 +1,6 @@
 extends Node3D
 ## Mason's Three: a cobble sent off a short bridge hand. It tumbles on the
-## drawing clock and drags straight grit lines; each line is two crossed
-## blades, so it shows from the side and from above.
+## drawing clock and drags three dry strokes of paint behind it.
 ##
 ## Two things here are the picture and not the rule, so that the player can
 ## see the throw from a camera behind and above the thrower. The cobble is
@@ -48,11 +47,13 @@ func _add_flight(side: float, size: float) -> void:
 	var stone: Node3D = EarthFx.stone(size, randi(), Vector3(1, 0.82, 1.12), _def, 1.0, 0.34)
 	flight.add_child(stone)
 	_stones.append(stone)
-	var accent: Color = _def.accent if _def != null else EarthFx.DUST
-	var main: Color = _def.main if _def != null else EarthFx.BAND
 	for i: int in 3:
-		var line: Node3D = EarthFx.speed_line(size * (5.6 - i * 1.3), size * 0.42, [accent, EarthFx.DUST, main][i])
-		line.position = Vector3([-0.62, 0.12, 0.62][i] * size, [0.30, -0.5, 0.12][i] * size, size * 0.5)
+		var off := Vector3([-0.55, 0.10, 0.55][i], [0.34, -0.5, 0.10][i], 0.0) * size
+		var long: float = size * (6.4 - i * 1.2)
+		var stroke: ArrayMesh = Paint.through(PackedVector3Array([off + Vector3(0, 0, -size * 0.2), off * 1.1 + Vector3(0, 0, long * 0.4), off * 0.6 + Vector3(0, 0, long)]),
+			size * [1.0, 0.9, 0.7][i], Vector3(0.0, 1.0, 0.3))
+		var paints: Array[Color] = [EarthFx.moss(_def), EarthFx.DUST_TONES, EarthFx.malachite(_def)][i]
+		var line: MeshInstance3D = Paint.node(stroke, Paint.stroke(paints, i * 5, {&"dry_from": 0.15, &"ragged": 0.55, &"bristles": 5.0, &"drag": 3.5}))
 		flight.add_child(line)
 		_lines.append(line)
 
@@ -82,4 +83,5 @@ func _process(_delta: float) -> void:
 	for i: int in _stones.size():
 		_stones[i].rotation = Vector3(d * 1.1 + i, d * 0.5, 0)
 	for i: int in _lines.size():
-		_lines[i].scale.z = 1.0 if (d + i) % 2 == 0 else 0.7
+		_lines[i].scale.z = 1.0 if (d + i) % 2 == 0 else 0.78
+		((_lines[i] as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter(&"seed", float((d * 7 + i * 3) % 53))

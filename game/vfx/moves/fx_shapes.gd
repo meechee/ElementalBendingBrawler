@@ -40,6 +40,22 @@ static func _stroke(st: SurfaceTool, from: Vector2, angle: float, length: float,
 		w = w_next
 
 
+## A hole broken in the floor (XZ plane): an uneven many-cornered patch.
+static func pit(seed_value: int, radius: float, corners: int = 13) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rim := PackedVector3Array()
+	for i: int in corners:
+		var a: float = TAU * (i + 0.6 * DrawnFx.rnd(seed_value, i + 300)) / corners
+		var r: float = radius * (0.72 + 0.42 * DrawnFx.rnd(seed_value, i + 330) * (1.0 if i % 2 == 0 else 0.4))
+		rim.append(Vector3(cos(a), 0, sin(a)) * r)
+	for i: int in corners:
+		for p: Vector3 in [Vector3.ZERO, rim[i], rim[(i + 1) % corners]]:
+			st.add_vertex(p)
+	st.generate_normals()
+	return st.commit()
+
+
 ## A dust puff: a lumpy cloud outline made of overlapping round lobes, flat
 ## in the XY plane (billboard it).
 static func puff(seed_value: int, lobes: int = 6, radius: float = 0.5) -> ArrayMesh:

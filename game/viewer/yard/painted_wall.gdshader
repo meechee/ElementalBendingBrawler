@@ -4,21 +4,21 @@ render_mode ambient_light_disabled, specular_disabled, cull_disabled;
 // courses, pale where the sun has bleached them and stained in bands where
 // the water once stood. Soft edges, middle values, no outline.
 
-uniform vec3 block_light : source_color = vec3(0.86, 0.80, 0.68);
-uniform vec3 block_mid : source_color = vec3(0.78, 0.71, 0.60);
-uniform vec3 block_dark : source_color = vec3(0.68, 0.61, 0.54);
-uniform vec3 joint_color : source_color = vec3(0.52, 0.46, 0.44);
-uniform vec3 lip_color : source_color = vec3(0.93, 0.88, 0.76);
-uniform vec3 stain_color : source_color = vec3(0.56, 0.56, 0.55);
-uniform vec3 moss_color : source_color = vec3(0.56, 0.63, 0.44);
-uniform vec3 shadow_tint : source_color = vec3(0.63, 0.62, 0.79);
-uniform float course = 0.75;
-uniform float block_length = 1.9;
+uniform vec3 block_light : source_color = vec3(0.910, 0.812, 0.624);
+uniform vec3 block_mid : source_color = vec3(0.855, 0.753, 0.573);
+uniform vec3 block_dark : source_color = vec3(0.784, 0.671, 0.502);
+uniform vec3 joint_color : source_color = vec3(0.659, 0.541, 0.400);
+uniform vec3 lip_color : source_color = vec3(0.961, 0.886, 0.722);
+uniform vec3 stain_color : source_color = vec3(0.718, 0.635, 0.494);
+uniform vec3 moss_color : source_color = vec3(0.635, 0.627, 0.404);
+uniform vec3 shadow_tint : source_color = vec3(0.667, 0.616, 0.678);
+uniform float course = 0.52;
+uniform float block_length = 1.35;
 uniform float wall_radius = 18.0;
-uniform float wall_height = 6.0;
+uniform float wall_height = 2.6;
 // Heights the water once stood at.
-uniform float tide_low = 1.15;
-uniform float tide_high = 2.6;
+uniform float tide_low = 0.55;
+uniform float tide_high = 1.25;
 uniform float sun_graze = 0.12;
 
 varying vec3 world_pos;

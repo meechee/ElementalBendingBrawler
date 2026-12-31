@@ -1,12 +1,13 @@
 class_name FxPalmBurst
 extends DrawnFx
-## Where a palm or a bridge hand meets stone: a hard flat flash and a fan of
-## straight grit lines thrown forward. Two drawings.
+## Where a palm meets stone: dust driven out flat round the hand, and a few
+## streaks of grit thrown on ahead with the rock. Open in the middle, so the
+## hand that did it is never covered.
 
 var element: ElementDef
 var seed_value: int = 0
-var _flash: MeshInstance3D
-var _lines: Array[MeshInstance3D] = []
+var _ring: MeshInstance3D
+var _ahead: MeshInstance3D
 
 
 static func make(def: ElementDef, seed_number: int) -> FxPalmBurst:
@@ -18,22 +19,16 @@ static func make(def: ElementDef, seed_number: int) -> FxPalmBurst:
 
 func _build() -> void:
 	drawings = 3
-	var accent: Color = element.accent if element != null else Color.WHITE
-	_flash = flat(Shapes.star(6, 0.12, 0.34), Color.WHITE, Vector3(0, 0, -0.12), true)
-	var m: StandardMaterial3D = _flash.material_override
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	m.billboard_keep_scale = true
-	for i: int in 7:
-		var line: MeshInstance3D = flat(FxShapes.streak(0.5 + 0.5 * rnd(seed_value, i), 0.05), accent if i % 2 == 0 else EarthFx.DUST)
-		line.position = Vector3(0, 0, -0.15)
-		line.rotation = Vector3((rnd(seed_value, i + 9) - 0.5) * 1.1, (rnd(seed_value, i + 19) - 0.5) * 1.3, rnd(seed_value, i + 29) * TAU)
-		_lines.append(line)
+	_ring = Paint.node(Paint.splash(seed_value, 14, 0.74, 0.13, Vector3.FORWARD, 82.0, 0.40),
+		Paint.stroke(EarthFx.DUST_TONES, seed_value, {&"dry_from": 0.45, &"bristles": 4.0, &"drag": 3.0}))
+	add_child(_ring)
+	_ahead = Paint.node(Paint.splash(seed_value + 1, 5, 1.5, 0.08, Vector3.FORWARD, 24.0, 0.30),
+		Paint.stroke(EarthFx.moss(element), seed_value + 5, {&"dry_from": 0.30, &"bristles": 4.0, &"drag": 3.0}))
+	add_child(_ahead)
 
 
 func _draw_age(age: int) -> void:
-	_flash.visible = age < 2
-	_flash.scale = Vector3.ONE * ([1.0, 1.5, 1.0][age])
-	(_flash.material_override as StandardMaterial3D).albedo_color = [Color.WHITE, element.accent if element != null else Color.WHITE, Color.WHITE][age]
-	for line: MeshInstance3D in _lines:
-		line.scale = Vector3.ONE * ([0.6, 1.2, 1.5][age])
-		line.visible = age > 0 or true
+	_ring.scale = Vector3.ONE * [0.72, 1.12, 1.34][age]
+	_ahead.scale = Vector3.ONE * [0.75, 1.15, 1.40][age]
+	for mi: MeshInstance3D in [_ring, _ahead]:
+		(mi.material_override as ShaderMaterial).set_shader_parameter(&"wear", [0.0, 0.16, 0.58][age])
