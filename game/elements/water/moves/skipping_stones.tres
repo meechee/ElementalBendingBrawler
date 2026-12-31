@@ -15,8 +15,8 @@ active = 3
 recovery = 15
 damage = 7.0
 knockback = 4.0
-hitstun = 10
-hit_pause = 3
+hitstun = 5
+hit_pause = 2
 reach = 22.0
 radius = 0.4
 speed = 26.0
@@ -26,7 +26,8 @@ pose = &"flick"
 effect = ExtResource("3")
 params = {
 "count": 3,
-"interval": 6,
+"interval": 8,
+"last_hitstun": 14,
 "skips": 1,
 "slows": 60
 }

@@ -15,7 +15,7 @@ active = 3
 recovery = 20
 damage = 6.0
 knockback = 3.0
-hitstun = 8
+hitstun = 4
 hit_pause = 2
 reach = 24.0
 radius = 0.2
@@ -28,5 +28,6 @@ params = {
 "burst": 1.0,
 "burst_knockback": 8.0,
 "count": 4,
-"interval": 5
+"interval": 7,
+"last_hitstun": 12
 }

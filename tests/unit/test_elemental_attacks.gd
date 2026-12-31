@@ -66,10 +66,11 @@ func test_damage_climbs_light_heavy_special_signature() -> void:
 		check(special < signature, "%s special %s is below the signature %s" % [id, special, signature])
 
 
-func test_starting_damage_matches_the_bible() -> void:
+func test_damage_is_what_the_bot_duels_settled_on() -> void:
+	# The bible's numbers, but for air's special: 16 there.
 	var want: Dictionary[StringName, Array] = {
 		&"earth": [4.0, 14.0, 22.0], &"water": [4.0, 14.0, 21.0],
-		&"air": [3.0, 10.0, 16.0], &"fire": [5.0, 16.0, 24.0],
+		&"air": [3.0, 10.0, 13.0], &"fire": [5.0, 16.0, 24.0],
 	}
 	for id: StringName in want:
 		eq(_move(id, Sim.SLOT_LIGHT).damage, want[id][0], "%s light" % id)
@@ -113,7 +114,7 @@ func test_light_lands_at_its_own_reach() -> void:
 		step(p[0], 45)
 		eq((p[2] as Fighter).health, Fighter.MAX_HEALTH - light.damage, "%s light at %s m" % [id, inside[id]])
 		(p[0] as SimWorld).free()
-		var far: float = light.reach + 2.0
+		var far: float = light.reach + float(light.params.get("carries", 0.0)) + 1.5
 		p = _pair(id, far)
 		script_of(p[1]).tap(InputRecord.LIGHT)
 		step(p[0], 60)

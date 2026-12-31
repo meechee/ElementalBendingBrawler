@@ -93,7 +93,9 @@ func test_move_numbers_are_sane() -> void:
 			check(move.startup >= 0 and move.active >= 1 and move.recovery >= 0, "%s timing" % move.id)
 			check(move.damage >= 0.0 and move.breath_cost >= 0.0 and move.breath_cost <= 100.0, "%s cost" % move.id)
 			if move.slot != Sim.SLOT_MOBILITY:
-				eq(move.startup % Sim.POSE_TICKS, 0, "%s startup lands on a drawing" % move.id)
+				# Bodies and effects no longer wait for the next drawing, so any
+				# count will do, as long as there is something to see first.
+				check(move.slot == Sim.SLOT_GUARD or move.startup >= Sim.POSE_TICKS, "%s gives a warning before it lands" % move.id)
 
 
 func test_bible_starting_values() -> void:
@@ -101,7 +103,7 @@ func test_bible_starting_values() -> void:
 	eq(stomp.startup, 15, "raise")
 	eq(int(stomp.params["launch_startup"]), 10, "launch")
 	eq(stomp.damage, 22.0, "damage")
-	eq(ElementRegistry.get_element(&"air").moves[Sim.SLOT_RANGED].damage, 16.0, "Bent Reed")
+	eq(ElementRegistry.get_element(&"air").moves[Sim.SLOT_RANGED].damage, 13.0, "Bent Reed")
 	eq(int(ElementRegistry.get_element(&"fire").moves[Sim.SLOT_RANGED].params["count"]), 4, "Spark Volley shots")
 	eq(int(ElementRegistry.get_element(&"water").moves[Sim.SLOT_RANGED].params["count"]), 3, "Skipping Stones beads")
 	check(ElementRegistry.get_element(&"earth").walk_speed_scale < ElementRegistry.get_element(&"water").walk_speed_scale, "earth walks slowest")
