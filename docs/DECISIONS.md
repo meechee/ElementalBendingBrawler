@@ -93,6 +93,7 @@ starting values unless noted, and every one is there to be tuned.
 | A15 | The camera backs into the stands | With the back to the rim the follow camera goes on back past the wall, up to 4.4 m, and whatever of the rim lies between it and the ring is left out of that camera's picture (`paint/opening.gdshaderinc`). It goes less far the more it looks along the wall. | It used to climb to 4.9 m and look 64 degrees down, turning up to 23 degrees in one frame as a fighter was thrown at the wall. Now the view does not change at all there. An arena with `camera_room` 0 keeps the old way. |
 | A16 | Dark stands, warm rim | The stands and the crowd are darker towards the top and duller in colour, the bowls throw firelight 9.5 m, on to the sand, and the cracks in the rim glow on the edges of the slabs and in the air over them. | Beside the picture ours was evenly lit, the sand paler and the crowd bluer. Now the floor is the brightest place, and the fight is on it. |
 | A17 | Few embers on the disc | The black half has a handful of cracks with fire in them and no pale flakes. | The flakes looked like a fault. More embers would look like hot floor, which is something the fight makes. |
+| A18 | Dark behind the wall | Looking along the wall from inside the stands (A15), the seats, the crowd and the ground near the camera sink into the dark. | The seats are hollow. In daylight they looked like boxes hanging in the air. |
 
 ## Built in part
 
