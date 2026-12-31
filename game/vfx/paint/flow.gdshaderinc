@@ -1,0 +1,58 @@
+// A round body drawn along a line of points, bent here and not in script: one
+// mesh serves every ribbon, however it moves. See Bodies.along().
+//
+// The mesh comes with UV.x running 0 at the head to 1 at the tail, UV.y once
+// round, and UV2 the ring's own size and how far it stands out past the end,
+// which rounds the ends off. A mesh with no path is left as it is.
+
+const int PATH_MOST = 32;
+// Head first: where it runs, and how thick it is there.
+uniform vec4 path[32];
+uniform float path_foam[32];
+uniform int path_count = 0;
+uniform float path_long = 1.0;
+// The side the body is flat towards, and how flat: 1 is round.
+uniform vec3 path_across = vec3(0.0, 1.0, 0.0);
+uniform float path_flat = 1.0;
+
+vec4 path_point(int i) {
+	int last = path_count - 1;
+	if (i < 0) {
+		return path[0] * 2.0 - path[1];
+	}
+	if (i > last) {
+		return path[last] * 2.0 - path[last - 1];
+	}
+	return path[i];
+}
+
+vec4 path_at(float at) {
+	int k = clamp(int(floor(at)), 0, path_count - 2);
+	float f = at - float(k);
+	vec4 a = path_point(k - 1);
+	vec4 b = path_point(k);
+	vec4 c = path_point(k + 1);
+	vec4 d = path_point(k + 2);
+	return 0.5 * (2.0 * b + (c - a) * f + (2.0 * a - 5.0 * b + 4.0 * c - d) * f * f + (3.0 * b - a - 3.0 * c + d) * f * f * f);
+}
+
+void path_bend(inout vec3 at, inout vec3 normal, inout vec2 uv, vec2 end, inout vec4 colour) {
+	if (path_count < 2) {
+		return;
+	}
+	float last = float(path_count - 1);
+	float u = uv.x * last;
+	vec4 here = path_at(u);
+	vec3 run = path_at(min(u + 0.08, last)).xyz - path_at(max(u - 0.08, 0.0)).xyz;
+	run = dot(run, run) > 0.0000001 ? normalize(run) : vec3(0.0, 0.0, 1.0);
+	vec3 side = cross(run, path_across);
+	side = dot(side, side) > 0.0001 ? normalize(side) : vec3(1.0, 0.0, 0.0);
+	vec3 over = cross(side, run);
+	float a = uv.y * TAU;
+	float thick = max(here.w, 0.0);
+	at = here.xyz + ((side * cos(a) + over * sin(a) * path_flat) * end.x + run * end.y) * thick;
+	normal = normalize((side * cos(a) * path_flat + over * sin(a)) * end.x + run * end.y);
+	int k = clamp(int(floor(u)), 0, path_count - 2);
+	colour.r = mix(path_foam[k], path_foam[k + 1], clamp(u - float(k), 0.0, 1.0));
+	uv.x *= path_long;
+}

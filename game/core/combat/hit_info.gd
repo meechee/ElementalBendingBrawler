@@ -15,6 +15,8 @@ var breaks_guard: bool = false
 ## What a perfect guard sends back. It can only be blocked: two fighters who
 ## met each other's answers for ever would never finish.
 var answer: bool = false
+## The thrown thing that carried the blow, for a guard that sends it back.
+var shot: Projectile
 var source: int = -1
 var move_id: StringName = &""
 var element_id: StringName = &""
@@ -53,6 +55,7 @@ func copy() -> HitInfo:
 	h.hit_pause = hit_pause
 	h.breaks_guard = breaks_guard
 	h.answer = answer
+	h.shot = shot
 	h.source = source
 	h.move_id = move_id
 	h.element_id = element_id

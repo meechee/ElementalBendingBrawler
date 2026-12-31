@@ -91,6 +91,8 @@ const JUGGLE_LESS: float = 0.8
 ## Slipping past a blow in a dodge gives back this much breath and focus.
 const SLIP_BREATH: float = 15.0
 const SLIP_FOCUS: float = 6.0
+## Walking pace of someone who has been slowed.
+const SLOWED: float = 0.7
 ## The bible fills the bar at 80 points, 1 for each point dealt and 0.5 for
 ## each taken. The bar here is 100 long, so both are a quarter more.
 const FOCUS_PER_DEALT: float = 1.25
@@ -129,6 +131,8 @@ var thrown_by: int = -1
 ## The attack in progress has hit someone, or the dodge in progress has let a
 ## blow go by: what follows may come at once (see MoveBehaviour.opens_at).
 var landed: bool = false
+## The same, and nobody's guard was in the way of it.
+var clean: bool = false
 ## Which blow of the light string this is or was, from 0, and the ticks left
 ## in which another light is the next one.
 var string_step: int = 0
@@ -148,7 +152,17 @@ var hit_pause: int = 0
 var invulnerable_ticks: int = 0
 ## Ticks for which steam does not hide this fighter: they attacked or were hit.
 var shown_ticks: int = 0
+## Ticks left of walking at SLOWED pace.
+var slow_ticks: int = 0
+## Being carried round somebody (see go_round): their slot, the ticks and the
+## turn left, and how far from them it ends.
+var round_slot: int = -1
+var round_ticks: int = 0
+var round_turn: float = 0.0
+var round_far: float = 0.0
 
+## How this trade's moves join up.
+var links: Links = Links.new()
 var moves: Dictionary[StringName, MoveBehaviour] = {}
 var cooldowns: Dictionary[StringName, int] = {}
 var current: MoveBehaviour
@@ -175,6 +189,7 @@ func set_element(def: ElementDef) -> void:
 	element = def
 	moves.clear()
 	cooldowns.clear()
+	links = def.links.new() if def != null and def.links != null else Links.new()
 	if def == null:
 		return
 	for move_slot: StringName in def.moves:
@@ -257,7 +272,23 @@ func in_front(distance: float, degrees: float) -> Fighter:
 
 func walk_speed() -> float:
 	return WALK_SPEED * (element.walk_speed_scale if element != null else 1.0) \
-		* (world.ground.walk_scale(self) if world != null else 1.0)
+		* (world.ground.walk_scale(self) if world != null else 1.0) \
+		* (SLOWED if slow_ticks > 0 else 1.0)
+
+
+func slow(ticks: int) -> void:
+	slow_ticks = maxi(slow_ticks, ticks)
+
+
+## Carry this fighter round `about` through `turn` radians (positive the way
+## Vector2.rotated turns), ending `far` metres from them and looking at them.
+## It is real movement: stone stops it and a blow ends it, and whatever they
+## do meanwhile goes with it.
+func go_round(about: Fighter, turn: float, ticks: int, far: float) -> void:
+	round_slot = about.slot
+	round_turn = turn
+	round_ticks = ticks
+	round_far = far
 
 
 ## Ask the input source for this tick's record. Called by SimWorld for every
@@ -289,6 +320,8 @@ func sim_step() -> void:
 		invulnerable_ticks -= 1
 	if shown_ticks > 0:
 		shown_ticks -= 1
+	if slow_ticks > 0:
+		slow_ticks -= 1
 	for s: StringName in cooldowns:
 		if cooldowns[s] > 0:
 			cooldowns[s] -= 1
@@ -317,12 +350,14 @@ func sim_step() -> void:
 			if current.tracks_aim():
 				_square_up()
 			var still: bool = current.step(input, pressed)
-			control = current.control_velocity(input)
-			var square: int = _cut_short() if still else SQUARE_TICKS
-			if square >= 0:
-				_end_move(square)
-				if _start_buffered():
-					control = current.control_velocity(input)
+			# A blow met by a perfect guard can put them off this very tick.
+			if current != null:
+				control = current.control_velocity(input)
+				var square: int = _cut_short() if still else SQUARE_TICKS
+				if square >= 0:
+					_end_move(square)
+					if _start_buffered():
+						control = current.control_velocity(input)
 		Status.FREE:
 			square_ticks = maxi(square_ticks - 1, 0)
 			if _start_buffered():
@@ -363,7 +398,7 @@ func _cut_short() -> int:
 		return SQUARE_TICKS if current.t >= current.opens_at(_buffer_slot) and _ready_for(_buffer_slot) else -1
 	if input.is_down(InputRecord.GUARD):
 		return SQUARE_TICKS if current.t >= current.opens_at(Sim.SLOT_GUARD) and breath > 0.0 else -1
-	if input.move.length() > 0.5 and current_slot != Sim.SLOT_MOBILITY and current.t >= current.opens_at(MoveBehaviour.WALK):
+	if input.move.length() > 0.5 and current_slot != Sim.SLOT_MOBILITY and current.t >= current.opens_at(Links.WALK):
 		return WALKED_OFF_TICKS
 	return -1
 
@@ -450,6 +485,7 @@ func try_start(move_slot: StringName) -> bool:
 	# from; a dash is not a run-up.
 	glide = glide.limit_length(walk_speed() * run_scale())
 	landed = false
+	clean = false
 	if move_slot == Sim.SLOT_LIGHT:
 		string_step = (string_step + 1) % b.blows() if string_ticks > 0 else 0
 	else:
@@ -528,10 +564,13 @@ func receive_hit(hit: HitInfo) -> HitInfo.Result:
 		attacker.focus = minf(MAX_FOCUS, attacker.focus + dmg * FOCUS_PER_DEALT)
 		if attacker.current != null and attacker.current.data.id == hit.move_id:
 			attacker.landed = true
+			attacker.clean = attacker.clean or result != HitInfo.Result.GUARDED
 
 	add_hit_pause(hit.hit_pause)
 	if result == HitInfo.Result.GUARDED:
 		knock = hit.direction * hit.knockback * GUARD_PUSH_SCALE
+		if moves.has(Sim.SLOT_GUARD):
+			moves[Sim.SLOT_GUARD].on_guard(hit)
 	elif stands:
 		world.fire_cue(&"shrugged", hit.position, element.id, {"slot": slot})
 	else:
@@ -564,7 +603,7 @@ func receive_hit(hit: HitInfo) -> HitInfo.Result:
 
 ## Whether they take this blow on a planted move without being put off it.
 func _stands_through(hit: HitInfo) -> bool:
-	return status == Status.MOVE and current != null and current.phase() < 2 and not hit.breaks_guard \
+	return status == Status.MOVE and current != null and current.phase() < 2 and not hit.breaks_guard and not hit.answer \
 		and hit.lift <= 0.0 and hit.damage <= current.data.stands and health > hit.damage
 
 
@@ -625,6 +664,10 @@ func reset_for_round(spawn: Vector2, face: Vector2) -> void:
 	square_ticks = 0
 	in_stride = false
 	landed = false
+	clean = false
+	slow_ticks = 0
+	round_ticks = 0
+	round_slot = -1
 	string_step = 0
 	string_ticks = 0
 	combo = 0
@@ -668,6 +711,12 @@ func capture_state() -> FighterState:
 	s.run_ticks = run_ticks
 	s.square_ticks = square_ticks
 	s.landed = landed
+	s.clean = clean
+	s.slow_ticks = slow_ticks
+	s.round_slot = round_slot
+	s.round_ticks = round_ticks
+	s.round_turn = round_turn
+	s.round_far = round_far
 	s.in_stride = in_stride
 	s.string_step = string_step
 	s.string_ticks = string_ticks
@@ -762,6 +811,7 @@ func _end_move(square: int = SQUARE_TICKS) -> void:
 
 
 func _interrupt() -> void:
+	round_ticks = 0
 	if current != null:
 		current.on_interrupt()
 		_end_move()
@@ -780,7 +830,10 @@ func _integrate(control: Vector2) -> void:
 	if k > 0.0:
 		knock = knock * (maxf(0.0, k - KNOCK_DECEL * Sim.DT) / k)
 	var horizontal: Vector2 = knock
-	if status == Status.FREE or status == Status.MOVE:
+	if (status == Status.FREE or status == Status.MOVE) and round_ticks > 0:
+		horizontal = _carried_round()
+		glide = horizontal.limit_length(walk_speed() * RUN_SCALE)
+	elif status == Status.FREE or status == Status.MOVE:
 		horizontal += _footing(control)
 	else:
 		glide = Vector2.ZERO
@@ -836,6 +889,26 @@ func _passable() -> Array[CollisionWorld.Obstacle]:
 			if c.kind == Cover.Kind.RAISED or c.kind == Cover.Kind.LOW_WALL:
 				out.append(c.obstacle)
 	return out
+
+
+## The speed that takes them one tick further round (see go_round). Most of
+## it comes early, so it bursts away and settles.
+func _carried_round() -> Vector2:
+	var about: Fighter = world.fighter_in_slot(round_slot)
+	if about == null or about.is_knocked_out():
+		round_ticks = 0
+		return glide
+	var off: Vector2 = pos2() - about.pos2()
+	if off.length() < 0.05:
+		off = -facing * 0.05
+	var share: float = minf(1.0, 1.5 / (round_ticks + 0.5))
+	var turn: float = round_turn * share
+	var want: Vector2 = about.pos2() + off.normalized().rotated(turn) * lerpf(off.length(), round_far, share)
+	round_turn -= turn
+	round_ticks -= 1
+	if status == Status.MOVE and current.phase() > 0 or status == Status.FREE:
+		facing = (about.pos2() - want).normalized()
+	return (want - pos2()) / Sim.DT
 
 
 ## The walk this tick. Feet take a moment to reach the speed they are told

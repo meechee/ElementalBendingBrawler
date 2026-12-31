@@ -5,17 +5,6 @@ extends RefCounted
 ## the generic StrikeMove, ProjectileMove and DashMove cover the common cases
 ## from data alone.
 
-## Walking off out of a move, as a thing to do next (see opens_at).
-const WALK: StringName = &"walk"
-## How much of a move's recovery has to be served before something else may
-## cut in, when the move hit nobody. A blow that landed opens far sooner.
-const DODGE_AFTER: float = 0.35
-const LINK_AFTER: float = 0.6
-const GUARD_AFTER: float = 0.6
-const WALK_AFTER: float = 0.5
-## Ticks of recovery every link takes, so that each blow is still seen.
-const LINK_LEAST: int = 3
-
 var fighter: Fighter
 ## The numbers in use: those of the blow of the string being struck, and
 ## between moves the first blow's.
@@ -80,33 +69,16 @@ func settles_at() -> int:
 	return data.startup + data.active
 
 
-## The tick from which `next` (a slot, or WALK) may cut this move short.
-## A light leads into another light until its string is done, and into
-## anything bigger; a heavy into a special. A dodge gets out of anything that
-## landed, and out of most of a miss. Never before its own blow is struck.
+## The tick from which `next` (a slot, or Links.WALK) may cut this move short.
+## Each trade joins its moves up in its own way (see Links); a move may still
+## have its own say.
 func opens_at(next: StringName) -> int:
-	var whole: int = total_ticks()
-	if data.slot == Sim.SLOT_SIGNATURE:
-		return whole
-	var from: int = settles_at()
-	var rest: int = whole - from
-	match next:
-		WALK:
-			return from + ceili(rest * WALK_AFTER)
-		Sim.SLOT_GUARD:
-			return from + ceili(rest * GUARD_AFTER)
-		Sim.SLOT_MOBILITY:
-			return data.startup if fighter.landed else from + ceili(rest * DODGE_AFTER)
-	if not leads_to(next):
-		return whole
-	return from + (mini(LINK_LEAST, rest) if fighter.landed else ceili(rest * LINK_AFTER))
+	return fighter.links.opens_at(self, next)
 
 
 ## Whether `next` can follow before this move is quite over.
 func leads_to(next: StringName) -> bool:
-	if data.slot == Sim.SLOT_LIGHT and next == Sim.SLOT_LIGHT:
-		return fighter.string_step + 1 < _blows.size()
-	return data.slot != Sim.SLOT_MOBILITY and Sim.STRENGTH.find(next) > Sim.STRENGTH.find(data.slot)
+	return fighter.links.leads_to(self, next)
 
 
 ## Horizontal velocity the fighter gets from the player while the move runs.
@@ -144,6 +116,12 @@ func passes_stone() -> bool:
 ## The fighter raised their guard just before a blow landed (see
 ## Fighter.PERFECT_TICKS). Called on the guard slot's behaviour.
 func on_perfect_guard(_hit: HitInfo) -> void:
+	pass
+
+
+## A blow was blocked by an ordinary guard. Called on the guard slot's
+## behaviour, after the blow has been dealt with.
+func on_guard(_hit: HitInfo) -> void:
 	pass
 
 

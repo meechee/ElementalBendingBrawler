@@ -1,6 +1,7 @@
 [gd_resource type="Resource" script_class="ElementDef" format=3]
 
 [ext_resource type="Script" path="res://game/shared/element_def.gd" id="1"]
+[ext_resource type="Script" path="res://game/elements/water/flow.gd" id="2"]
 
 [resource]
 script = ExtResource("1")
@@ -13,3 +14,4 @@ accent = Color(0.917647, 0.964706, 1, 1)
 shadow = Color(0.043137, 0.164706, 0.419608, 1)
 badge = Color(0.184314, 0.435294, 0.847059, 1)
 walk_speed_scale = 1.0
+links = ExtResource("2")

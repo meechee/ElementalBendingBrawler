@@ -17,6 +17,8 @@ extends Resource
 ## What it is known by on bars, cards and menus.
 @export var badge: Color = Color.WHITE
 @export var walk_speed_scale: float = 1.0
+## Script extending Links: how its moves join up. Null for the plain way.
+@export var links: Script
 
 ## Filled by ElementRegistry: slot -> MoveData.
 var moves: Dictionary[StringName, MoveData] = {}

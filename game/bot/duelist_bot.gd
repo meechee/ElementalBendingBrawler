@@ -38,6 +38,8 @@ const REST_MOST: Array[int] = [200, 150, 115]
 const PATIENCE: int = 330
 ## Arm's length: where a string of lights is thrown from.
 const CLOSE: float = 2.9
+## The same for a trade whose lights reach further than an arm.
+const LASH: float = 4.4
 ## Nearer than this it keeps its front to the other fighter.
 const SQUARES_WITHIN: float = 4.2
 
@@ -167,7 +169,7 @@ func sample(f: Fighter, w: SimWorld) -> InputRecord:
 	var at: Vector2 = _where_now(g, lag)
 	_turn_to(f, at)
 	_watch_for_attacks(f, target, w, g, lag, at)
-	if f.status == Fighter.Status.MOVE and f.landed:
+	if f.status == Fighter.Status.MOVE and (f.landed or (f.links.flows_from_a_miss() and f.current.t >= f.current.settles_at())):
 		_follow_up(f, w, at)
 	elif f.fallen:
 		_mind_the_landing(f, w, at)
@@ -357,6 +359,11 @@ func _follow_up(f: Fighter, w: SimWorld, at: Vector2) -> void:
 	if rng.randf() > FOLLOWS[level]:
 		return
 	var d: float = at.distance_to(f.pos2())
+	if not _throws_stone(f):
+		_tap = _next_link(f, w, d)
+		if _tap != 0:
+			_next_think = w.tick + 12
+		return
 	var special: bool = f.moves.has(Sim.SLOT_RANGED) and _affords(f, w, Sim.SLOT_RANGED)
 	if f.moves.has(Sim.SLOT_SIGNATURE) and f.focus >= f.moves[Sim.SLOT_SIGNATURE].data.focus_cost \
 			and d < 3.0 and f.current_slot != Sim.SLOT_LIGHT and rng.randf() < 0.5:
@@ -373,6 +380,39 @@ func _follow_up(f: Fighter, w: SimWorld, at: Vector2) -> void:
 		_tap = InputRecord.RANGED
 	if _tap != 0:
 		_next_think = w.tick + 12
+
+
+## What to press next out of the move in progress: anything that may follow it,
+## can be paid for and would reach, the likeliest being more of the string.
+func _next_link(f: Fighter, w: SimWorld, d: float) -> int:
+	var chances: Dictionary[int, float] = {}
+	var now: MoveBehaviour = f.current
+	if now.leads_to(Sim.SLOT_LIGHT) and d < _light_range(f):
+		chances[InputRecord.LIGHT] = 3.0 if f.current_slot == Sim.SLOT_LIGHT else 1.2
+	if now.leads_to(Sim.SLOT_HEAVY) and _heavy_lands(f, d) and _affords(f, w, Sim.SLOT_HEAVY):
+		chances[InputRecord.HEAVY] = 1.2
+	if now.leads_to(Sim.SLOT_RANGED) and _affords(f, w, Sim.SLOT_RANGED) and d < 14.0:
+		chances[InputRecord.RANGED] = 0.8
+	if f.moves.has(Sim.SLOT_SIGNATURE) and now.leads_to(Sim.SLOT_SIGNATURE):
+		var big: MoveData = f.moves[Sim.SLOT_SIGNATURE].data
+		if f.focus >= big.focus_cost and d < big.reach - 0.5 and f.landed:
+			chances[InputRecord.SIGNATURE] = 0.8
+	var all: float = 0.0
+	for button: int in chances:
+		all += chances[button]
+	var pick: float = rng.randf() * all
+	for button: int in chances:
+		pick -= chances[button]
+		if pick <= 0.0:
+			if button == InputRecord.LIGHT:
+				_string_left = maxi(0, _string_left - 1)
+			return button
+	return 0
+
+
+## Whether its special is two buttons' work: raise a rock, then send it.
+static func _throws_stone(f: Fighter) -> bool:
+	return f.moves.has(Sim.SLOT_RANGED) and f.moves[Sim.SLOT_RANGED].data.params.has("launch_startup")
 
 
 ## Ticks until a shot reaches the fighter, or -1 when it will miss.
@@ -411,7 +451,7 @@ func _think(f: Fighter, w: SimWorld, g: Glimpse, lag: int, at: Vector2) -> void:
 	if clear and d < _light_range(f) and not untouchable:
 		# Up close it is the start of a string; from further off it is thrown
 		# on the run, to keep them busy while the gap closes.
-		var near: float = 1.0 - clampf((d - CLOSE) / 5.0, 0.0, 1.0)
+		var near: float = 1.0 - clampf((d - _arms_length(f)) / 5.0, 0.0, 1.0)
 		score[Act.LIGHT] = lerpf(0.36, 0.52, near) + press * 0.15 + (0.3 if opening > _light_lands(f, d) else 0.0) \
 			- (0.35 if guarding else 0.0) + (0.25 if _string_left > 0 else 0.0) \
 			- (0.4 * (1.0 - near) if rock_near else 0.0)
@@ -485,8 +525,8 @@ func _do(act: Act, f: Fighter, w: SimWorld, at: Vector2, d: float, clear: bool) 
 	match act:
 		Act.LIGHT:
 			_tap = InputRecord.LIGHT
-			_next_think = w.tick + f.moves[Sim.SLOT_LIGHT].settles_at() + MoveBehaviour.LINK_LEAST
-			_plan.move = (at - f.pos2()).normalized() if d > CLOSE else (at - f.pos2()).normalized() * 0.4
+			_next_think = w.tick + f.moves[Sim.SLOT_LIGHT].settles_at() + Links.LEAST
+			_plan.move = (at - f.pos2()).normalized() if d > _arms_length(f) else (at - f.pos2()).normalized() * 0.4
 		Act.HEAVY:
 			_tap = InputRecord.HEAVY
 		Act.RAISE, Act.SEND:
@@ -533,7 +573,7 @@ func _walk(f: Fighter, w: SimWorld, at: Vector2, d: float, clear: bool) -> Vecto
 	var ideal: float = 4.6
 	match _mood:
 		Mood.PRESS:
-			ideal = minf(_light_range(f), CLOSE) - 0.5
+			ideal = _arms_length(f) - 0.5
 		Mood.STONEWORK:
 			ideal = 7.0
 	var side: Vector2 = to.orthogonal() * _strafe
@@ -541,7 +581,7 @@ func _walk(f: Fighter, w: SimWorld, at: Vector2, d: float, clear: bool) -> Vecto
 		return _round_things(f, w, at)
 	if w.tick < _rest_until and _mood == Mood.PRESS:
 		# Step back out of reach between exchanges.
-		ideal = minf(_light_range(f), CLOSE) + 1.3
+		ideal = _arms_length(f) + 1.3
 	var gap: float = d - ideal
 	var inward: float = clampf(gap / 1.6, -1.0, 1.0)
 	var around: float = 0.85 if absf(gap) < 2.0 else 0.35
@@ -616,6 +656,12 @@ func _stuck(f: Fighter, w: SimWorld) -> bool:
 
 
 # --- the moves it has -------------------------------------------------------
+
+## Where it likes to trade blows from: close, or at the end of a long lash.
+func _arms_length(f: Fighter) -> float:
+	var data: MoveData = f.moves[Sim.SLOT_LIGHT].data
+	return minf(_light_range(f), CLOSE if data.speed > 0.0 else LASH)
+
 
 func _light_range(f: Fighter) -> float:
 	return _reach_of(f, Sim.SLOT_LIGHT) + Fighter.RADIUS - 0.15

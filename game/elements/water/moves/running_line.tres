@@ -1,6 +1,7 @@
 [gd_resource type="Resource" script_class="MoveData" format=3]
 
 [ext_resource type="Script" path="res://game/shared/move_data.gd" id="1"]
+[ext_resource type="Script" path="res://game/elements/water/running_line.gd" id="2"]
 [ext_resource type="Script" path="res://game/elements/water/ribbon_effect.gd" id="3"]
 
 [resource]
@@ -8,27 +9,35 @@ script = ExtResource("1")
 id = &"water_running_line"
 display_name = "Running Line"
 slot = &"light"
+behaviour = ExtResource("2")
 startup = 10
 active = 4
-recovery = 14
-damage = 3.0
-knockback = 2.5
-hitstun = 19
+recovery = 10
+damage = 4.0
+knockback = 3.5
+hitstun = 14
 hit_pause = 3
-reach = 3.5
-arc_degrees = 34.0
-move_scale = 0.3
+reach = 5.0
+arc_degrees = 50.0
+move_scale = 1.0
 pose = &"flick"
 effect = ExtResource("3")
 params = {
-"lunge": 0.6
+"lunge": 0.0
 }
-closes = 1.2
 string = Array[Dictionary]([{
+"params": {
+"lash": 1
+}
 }, {
+"arc_degrees": 20.0,
 "damage": 5.0,
-"hit_pause": 5,
-"hitstun": 22,
-"knockback": 9.0,
-"recovery": 18
+"hit_pause": 4,
+"hitstun": 16,
+"params": {
+"lash": 2,
+"pulls": 1.5
+},
+"reach": 7.0,
+"recovery": 14
 }])

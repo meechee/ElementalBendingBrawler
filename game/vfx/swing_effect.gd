@@ -9,6 +9,8 @@ extends Node3D
 
 var element: ElementDef
 var data: MoveData
+## Whose blow it is, when there is a fight round it (the pictures have none).
+var fighter: Fighter
 ## How many drawings the effect lasts.
 var drawings: int = 3
 
@@ -45,6 +47,18 @@ func _process(_delta: float) -> void:
 	if age != _shown:
 		_shown = age
 		_show(age)
+
+
+## Where a point of the fighter's body is now, in this effect's own space, so
+## that what they hold stays in their hand. `otherwise` when the body on show
+## has no such point.
+func from_hand(bone: StringName, otherwise: Vector3) -> Vector3:
+	if fighter == null or not is_instance_valid(fighter) or not is_inside_tree():
+		return otherwise
+	var rig: FighterRig = MoveFx.rig_of(fighter)
+	if rig == null:
+		return to_local(fighter.pos + global_basis * otherwise)
+	return to_local(rig.point(bone))
 
 
 ## A flat, unlit, double-sided shape that casts no shadow.
