@@ -55,6 +55,30 @@ func test_title_pages_lead_to_a_duel() -> void:
 	_done(main)
 
 
+func test_you_choose_both_trades_and_they_are_kept() -> void:
+	var main: Node = _main()
+	await _frames(2)
+	var title: TitleScreen = main._title
+	eq(title.mine.choices[title.mine.index], "Earth", "you begin as earth")
+	eq(title.theirs.choices[title.theirs.index], "Anyone", "against whoever turns up")
+	title.mine.select(3)
+	title.theirs.select(1)
+	_press(title, "Normal")
+	await _frames(2)
+	var there: Array = main._scene.world.fighters.map(func(f: Fighter) -> StringName: return f.element.id)
+	eq(there, [ElementRegistry.ids()[3], ElementRegistry.ids()[1]], "those two fight")
+	main.show_title(&"level")
+	await _frames(2)
+	eq(main._title.mine.index, 3, "and it is remembered")
+	main._title.theirs.select(4)
+	main.start_duel(1)
+	var chance: StringName = main._scene.world.fighters[1].element.id
+	for i: int in 4:
+		main.start_duel(1, true)
+		eq(main._scene.world.fighters[1].element.id, chance, "fighting again is against the same one")
+	_done(main)
+
+
 func test_pause_stops_everything_and_lets_go_again() -> void:
 	var main: Node = _main()
 	main.start_duel(0)

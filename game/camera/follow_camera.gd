@@ -66,7 +66,10 @@ const ASIDE_AT: Vector2 = Vector2(2.2, 6.5)
 const INTO_STANDS: Vector2 = Vector2(0.25, 0.85)
 
 ## How glassy a stone in the way gets (0 to 1), and how fast (a second).
-const GLASS: float = 0.72
+const GLASS: float = 0.80
+## The nearer a stone is to the eye the more of the picture it fills, so from
+## this many metres in it fades the rest of the way.
+const FILLS_VIEW: float = 2.2
 const GLASS_SPEED: float = 6.0
 
 var target: Fighter
@@ -241,17 +244,25 @@ func _see_through(delta: float) -> void:
 func in_the_way() -> Dictionary[int, float]:
 	var out: Dictionary[int, float] = {}
 	var eye := Vector2(global_position.x, global_position.z)
+	# How far short of the fighter the line of sight leaves each stone: it is
+	# lowest there, so that edge is the one that hides them.
+	var short: Dictionary[CollisionWorld.Obstacle, float] = {}
+	for hit: Array in world.collision.sweep_all(target.pos2(), eye, 0.3):
+		short[hit[1]] = clampf(float(hit[0]), 0.0, 1.0)
 	for hit: Array in world.collision.sweep_all(eye, target.pos2(), 0.3):
 		var o: CollisionWorld.Obstacle = hit[1]
-		if not _goes_glassy(o):
+		if not o.owner is Cover:
 			continue
-		var sight: float = lerpf(global_position.y, Fighter.CHEST * 0.7, clampf(float(hit[0]), 0.0, 1.0))
+		var sight: float = lerpf(Fighter.CHEST * 0.7, global_position.y, short.get(o, 0.0))
 		if sight < o.height + 0.15:
-			out[o.owner.get_instance_id()] = 1.0 if float(hit[0]) <= 0.0 else GLASS
+			var off: float = float(hit[0]) * eye.distance_to(target.pos2())
+			out[o.owner.get_instance_id()] = lerpf(1.0, GLASS, clampf(off / FILLS_VIEW, 0.0, 1.0))
 	return out
 
 
-## Pillars and raised stone, unless a pillar is low enough to look over.
+## Whether the eye goes where it likes and leaves it to the stone to clear:
+## pillars and raised stone, unless a pillar is low enough to look over. It
+## climbs to look over the rest, and what still hides the fighter fades too.
 static func _goes_glassy(o: CollisionWorld.Obstacle) -> bool:
 	var c := o.owner as Cover
 	return c != null and (c.kind == Cover.Kind.RAISED or c.kind == Cover.Kind.PILLAR and o.height > HEAD)

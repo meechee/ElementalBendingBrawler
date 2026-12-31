@@ -70,13 +70,28 @@ func test_stone_in_the_way_goes_glassy_and_comes_back() -> void:
 	check(cam.global_position.y < 2.4, "and does not climb over")
 	for i: int in 30:
 		cam._see_through(1.0 / 60.0)
-	near((behind.get_child(-1) as MeshInstance3D).transparency, FollowCamera.GLASS, 0.01, "the stone in the way goes glassy")
+	check((behind.get_child(-1) as MeshInstance3D).transparency >= FollowCamera.GLASS, "the stone in the way goes glassy")
 	near((beside.get_child(-1) as MeshInstance3D).transparency, 0.0, 0.001, "the one beside does not")
 	cam.yaw = PI * 0.5
 	cam._place(1.0)
 	for i: int in 30:
 		cam._see_through(1.0 / 60.0)
 	near((behind.get_child(-1) as MeshInstance3D).transparency, 0.0, 0.001, "out of the way it is stone again")
+
+
+func test_a_low_wall_the_fighter_hides_behind_fades_too() -> void:
+	# The camera looks over it, and used to show a head and a lot of stone.
+	var w: SimWorld = make_world()
+	var f: Fighter = add_fighter(w, &"air", Vector2.ZERO)
+	var wall := Cover.new()
+	wall.kind = Cover.Kind.LOW_WALL
+	add_child(wall)
+	wall.obstacle = w.collision.add_box(Vector2(0, 0.9), Vector2(2.0, 0.4), 0.0, 1.2, wall)
+	var cam: FollowCamera = _camera(w, f)
+	check(cam.in_the_way().get(wall.get_instance_id(), 0.0) >= FollowCamera.GLASS, "it fades")
+	f.reset_for_round(Vector2(0, -4), Vector2(0, -1))
+	cam._place(1.0)
+	eq(cam.in_the_way().size(), 0, "and is stone again once they have walked away from it")
 
 
 func test_open_floor_is_the_classic_view() -> void:
