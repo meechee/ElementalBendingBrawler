@@ -141,7 +141,7 @@ func test_a_trail_dries_into_the_hand_and_never_hangs_behind() -> void:
 	step(w)
 	var trail: FxHandTrail = FxHandTrail.behind(f)
 	add_child(trail)
-	var longest: int = 0
+	var longest: float = 0.0
 	var drying: int = 0
 	while not trail.is_queued_for_deletion() and drying < 40:
 		step(w)
@@ -153,13 +153,12 @@ func test_a_trail_dries_into_the_hand_and_never_hangs_behind() -> void:
 			break
 		if trail._over >= 0:
 			drying += 1
+			check(trail._shows <= longest, "it only gets shorter")
 			for i: int in trail.bones.size():
-				var path: PackedVector3Array = trail._paths[i]
-				check(path.size() <= longest, "it only gets shorter")
-				check(path.is_empty() or path[-1].distance_to(rig.point(trail.bones[i])) < 0.01, "and still ends at the hand")
-		longest = trail._paths[0].size()
+				check(trail._paths[i].points(trail._shows, 5)[-1].distance_to(rig.point(trail.bones[i])) < 0.01, "and still ends at the hand")
+		longest = trail._shows
 	check(drying > 3, "it was seen drying (%d ticks)" % drying)
-	check(longest <= 4, "down to next to nothing (%d)" % longest)
+	check(longest <= 4.0, "down to next to nothing (%.1f)" % longest)
 	trail.free()
 	Stepped.tick_override = -1
 

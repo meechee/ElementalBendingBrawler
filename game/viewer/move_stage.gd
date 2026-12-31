@@ -252,7 +252,19 @@ func _physics_process(_delta: float) -> void:
 ## Between two ticks the bodies are shown part of the way, so slow motion is
 ## smooth. Stopped, they are shown on the tick itself.
 func _process(_delta: float) -> void:
-	Stepped.part_override = clampf(_acc + speed * Engine.get_physics_interpolation_fraction(), 0.0, 1.0) if playing else 1.0
+	show_part(clampf(_acc + speed * Engine.get_physics_interpolation_fraction(), 0.0, 1.0) if playing else 1.0)
+
+
+## Show everything this far, 0 to 1, from the last tick to this one. The engine
+## knows nothing of slowed down ticks, so what has been thrown is put in its
+## place by hand.
+func show_part(part: float) -> void:
+	Stepped.part_override = part
+	for e: SimEntity in world.entities:
+		var shot := e as Projectile
+		if shot != null:
+			shot.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+			shot.position = shot.pos - Vector3(shot.dir.x, 0.0, shot.dir.y) * shot.speed * Sim.DT * (1.0 - part)
 
 
 func _one_tick() -> void:

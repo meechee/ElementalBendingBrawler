@@ -33,6 +33,8 @@ var _big: float = 1.0
 var _cords: Array[PackedVector3Array] = []
 var _cords_were: Array[PackedVector3Array] = []
 var _strands: Array[MeshInstance3D] = []
+## The tick the cords have been swung for.
+var _swung: int = -1
 
 
 ## `e` is the clip's event: `bones` it is on, `for` how many ticks, `size`,
@@ -90,28 +92,29 @@ func _is_over() -> bool:
 
 
 func burns(which: int) -> float:
-	var now: int = Stepped.tick()
+	var now: float = Stepped.moment()
 	var alive: float = clampf((now - _began + 2.0) / CATCHES, 0.0, 1.0) * clampf((_ends - now) / DIES, 0.0, 1.0)
 	if bones[which] in [&"foot_l", &"foot_r"]:
 		return super.burns(which) * alive * _big
 	# By the face it burns small.
-	var out: float = smoothstep(TUCKED.x, TUCKED.y, _paths[which][-1].distance_to(rig.point(&"chest")))
+	var out: float = smoothstep(TUCKED.x, TUCKED.y, _paths[which].seen().distance_to(rig.point(&"chest")))
 	return lerpf(PILOT, 0.85, out) * alive * _big
 
 
-func _goes_far(path: PackedVector3Array) -> bool:
+func _goes(path: PackedVector3Array) -> float:
 	var long: float = 0.0
 	for i: int in range(1, path.size()):
 		long += path[i].distance_to(path[i - 1])
-	return long >= 0.25
+	return long
 
 
 # ---- water ------------------------------------------------------------------------
 
-func _draw_on(long: int) -> void:
+func _draw_on(long: float) -> void:
 	if _trade == &"water":
-		for t: int in clampi(Stepped.tick() - _last_tick, 0, 4) if _last_tick >= 0 else 1:
+		for t: int in clampi(Stepped.tick() - _swung, 0, 4) if _swung >= 0 else 1:
 			_swing()
+		_swung = Stepped.tick()
 	super(long)
 	if _over >= 0:
 		for strand: MeshInstance3D in _strands:
@@ -167,15 +170,28 @@ func _swing() -> void:
 		_cords_were[i] = was
 
 
-func _ribbon(mi: MeshInstance3D, path: PackedVector3Array) -> void:
+## The cord as it is between the last tick and this one, brought up to where
+## the palm is by now.
+func _cord(which: int) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var part: float = Stepped.part()
+	for k: int in LINKS:
+		out.append(_cords_were[which][k].lerp(_cords[which][k], part))
+	if _over < 0 and Stepped.tick() < _ends - _drop:
+		var off: Vector3 = _off_the_palm(which) - out[0]
+		for k: int in LINKS:
+			out[k] += off * pow(1.0 - float(k) / (LINKS - 1), 3.0)
+	return out
+
+
+func _ribbon(mi: MeshInstance3D, which: int, long: float) -> void:
 	if _trade != &"water":
-		super(mi, path)
+		super(mi, which, long)
 		return
-	var which: int = _drawn.find(mi)
-	var at: PackedVector3Array = _cords[which]
+	var at: PackedVector3Array = _cord(which)
 	var n: int = LINKS
 	var strand: MeshInstance3D = _strands[which]
-	var grown: float = clampf((Stepped.tick() - _began) / DRAWN_OUT, 0.0, 1.0)
+	var grown: float = clampf(Stepped.since(_began) / DRAWN_OUT, 0.0, 1.0)
 	mi.visible = grown > 0.1
 	strand.visible = mi.visible
 	if not mi.visible:
@@ -193,7 +209,7 @@ func _ribbon(mi: MeshInstance3D, path: PackedVector3Array) -> void:
 		foam.append(0.55 * smoothstep(0.72, 1.0, u))
 		var run: Vector3 = (at[mini(k + 1, n - 1)] - at[maxi(k - 1, 0)]).normalized()
 		var side: Vector3 = run.cross(Vector3.RIGHT if absf(run.x) < 0.8 else Vector3.UP).normalized()
-		var turn: float = u * TAU * 1.7 - Stepped.tick() * 0.17 + which * 2.0
+		var turn: float = u * TAU * 1.7 - Stepped.moment() * 0.17 + which * 2.0
 		wound.append(at[k] + (side * cos(turn) + run.cross(side) * sin(turn)) * 0.052 * _big * grown * sin(PI * minf(u * 1.15, 1.0)))
 		thin.append(STRAND * _big * sin(PI * clampf(u, 0.02, 0.98)) + 0.002)
 		bare.append(0.35)

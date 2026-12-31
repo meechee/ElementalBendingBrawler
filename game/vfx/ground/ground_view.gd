@@ -46,12 +46,11 @@ func _process(_delta: float) -> void:
 	var follow: FollowCamera = camera as FollowCamera if is_instance_valid(camera) else null
 	viewer = follow.target if follow != null else null
 	_show_fighters()
+	_show_marks(Stepped.moment() / Sim.POSE_TICKS)
 	var drawing: int = Stepped.drawing()
-	if drawing == _last_drawing:
-		return
-	_last_drawing = drawing
-	_show_marks(drawing)
-	_show_stones(drawing)
+	if drawing != _last_drawing:
+		_last_drawing = drawing
+		_show_stones(drawing)
 
 
 ## Steam hides a fighter whole: no foot or lifted hand pokes out of it.
@@ -64,7 +63,7 @@ func _in_steam(f: Fighter) -> bool:
 	return world.ground.mark_under(f.pos2(), Ground.Kind.STEAM) != null
 
 
-func _show_marks(drawing: int) -> void:
+func _show_marks(drawing: float) -> void:
 	var seen: Dictionary[int, bool] = {}
 	var order: int = 0
 	for m: Ground.Mark in world.ground.marks:
@@ -144,19 +143,19 @@ func _paint_stone(c: Cover, paint: ShaderMaterial) -> void:
 
 
 class MarkNode extends Node3D:
-	var born: int = 0
+	var born: float = 0.0
 
 	func build(_kind: Ground.Kind, id: int) -> void:
-		born = Stepped.drawing()
+		born = Stepped.moment() / Sim.POSE_TICKS
 		name = "Mark%d" % id
 		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
-	func show_mark(_m: Ground.Mark, _drawing: int, _low: bool) -> void:
+	func show_mark(_m: Ground.Mark, _drawing: float, _low: bool) -> void:
 		pass
 
 	## 0 to 1 while the mark spreads.
-	func spread(drawing: int) -> float:
-		return clampf((drawing - born + 1.0) / SPREAD_DRAWINGS, 0.0, 1.0)
+	func spread(drawing: float) -> float:
+		return clampf((drawing - born + 0.5) / SPREAD_DRAWINGS, 0.0, 1.0)
 
 	## 0 until the last second, then up to 1.
 	static func worn(m: Ground.Mark) -> float:
@@ -217,7 +216,7 @@ class FloorNode extends MarkNode:
 		add_child(mi)
 		return many
 
-	func show_mark(m: Ground.Mark, drawing: int, _low: bool) -> void:
+	func show_mark(m: Ground.Mark, drawing: float, _low: bool) -> void:
 		(_plane.mesh as PlaneMesh).size = Vector2.ONE * m.radius * 2.7
 		_paint.set_shader_parameter(&"radius", m.radius)
 		_paint.set_shader_parameter(&"spread", spread(drawing))
@@ -228,7 +227,7 @@ class FloorNode extends MarkNode:
 
 	## Flames stand in a loose ring with a few inside it. Each keeps its
 	## place, its height and its lean, and leaps a little as it burns.
-	func _light(m: Ground.Mark, drawing: int) -> void:
+	func _light(m: Ground.Mark, drawing: float) -> void:
 		var view: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
 		var turn: float = view.global_rotation.y if view != null else 0.0
 		var life: float = spread(drawing) * (1.0 - 0.8 * worn(m))
@@ -260,6 +259,7 @@ class SteamNode extends MarkNode:
 	var _id: int = 0
 	## 0 standing, 1 thinned to the mist on the floor.
 	var _thin: float = 0.0
+	var _last: float = -1.0
 	var _mist: ShaderMaterial
 	var _floor: MeshInstance3D
 
@@ -300,9 +300,11 @@ class SteamNode extends MarkNode:
 		_floor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_floor)
 
-	func show_mark(m: Ground.Mark, drawing: int, low: bool) -> void:
+	func show_mark(m: Ground.Mark, drawing: float, low: bool) -> void:
 		# Around the player it starts as the mist it would thin to.
-		_thin = move_toward(_thin, 1.0 if low else 0.0, 1.0 if drawing <= born else 0.34)
+		var went: float = drawing - _last if _last >= 0.0 else INF
+		_last = drawing
+		_thin = move_toward(_thin, 1.0 if low else 0.0, 0.34 * went)
 		_paint.set_shader_parameter(&"drawing", float(drawing))
 		(_floor.mesh as PlaneMesh).size = Vector2.ONE * m.radius * 2.7
 		_mist.set_shader_parameter(&"radius", m.radius)

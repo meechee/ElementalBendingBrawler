@@ -22,7 +22,7 @@ void vertex() {
 	VERTEX.y *= 1.0 + flare * 0.7;
 	VERTEX.x *= (1.0 + flare * 0.25) * length(MODEL_MATRIX[0].xyz);
 	VERTEX.y *= length(MODEL_MATRIX[1].xyz);
-	VERTEX *= smoothstep(0.3, 1.0, -opening(MODEL_MATRIX[3].xyz + vec3(0.0, 0.8, 0.0), CAMERA_POSITION_WORLD));
+	VERTEX *= smoothstep(0.3, 1.0, -opening_round(MODEL_MATRIX[3].xyz, CAMERA_POSITION_WORLD));
 	MODELVIEW_MATRIX = VIEW_MATRIX * turn;
 }
 

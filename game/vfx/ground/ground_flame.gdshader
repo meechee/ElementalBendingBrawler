@@ -33,8 +33,7 @@ float body(vec2 p, float t, float fat) {
 }
 
 void fragment() {
-	// Twenty pictures a second, like every other drawn effect.
-	float t = floor(TIME * 20.0) / 20.0 + own;
+	float t = TIME + own;
 	vec2 p = vec2(UV.x * 2.0 - 1.0, 1.0 - UV.y);
 	float outer = body(p, t, 1.0);
 	if (outer < 0.0) {

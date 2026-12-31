@@ -12,7 +12,6 @@ var _body: Node3D
 var _chips: Node3D
 var _element: ElementDef
 var _seed: int = 0
-var _shown: int = -99
 
 
 func setup(def: ElementDef, data: MoveData) -> void:
@@ -38,7 +37,6 @@ func rise(height: float = 1.6, stay_drawings: int = -1) -> void:
 		_stack(height)
 	_born = Stepped.tick()
 	_sink_after = stay_drawings
-	_shown = -99
 	_step()
 
 
@@ -71,10 +69,6 @@ func _process(_delta: float) -> void:
 
 
 func _step() -> void:
-	var d: int = Stepped.picture()
-	if d == _shown:
-		return
-	_shown = d
 	var age: float = Stepped.age(_born)
 	if age < 0.0:
 		return
@@ -88,7 +82,7 @@ func _step() -> void:
 		if gone >= 3:
 			queue_free()
 			return
-		_body.position.y = _height * Stepped.along([-0.25, -0.6, -0.95], gone)
+		_body.position.y = _height * Stepped.along([0.0, -0.35, -0.72, -1.05], gone)
 		_chips.visible = false
 	elif _sink_after < 0 and age >= 3:
 		_born = -1

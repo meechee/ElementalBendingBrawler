@@ -22,7 +22,7 @@ varying float air;
 void vertex() {
 	vec3 centre = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	float size = length(MODEL_MATRIX[0].xyz) * (1.0 + flare * 0.35);
-	size *= smoothstep(0.3, 1.0, -opening(centre, CAMERA_POSITION_WORLD));
+	size *= smoothstep(0.3, 1.0, -opening_round(centre, CAMERA_POSITION_WORLD));
 	VERTEX = centre + (INV_VIEW_MATRIX[0].xyz * VERTEX.x + INV_VIEW_MATRIX[1].xyz * VERTEX.y) * size;
 	height = VERTEX.y;
 	air = mix(THIN, 1.0, smoothstep(THINS.x, THINS.y, distance(centre, CAMERA_POSITION_WORLD)));

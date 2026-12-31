@@ -6,6 +6,8 @@ extends DrawnFx
 
 const FALL: float = 21.0
 const TICK: float = 5.0 / 60.0
+## How long a piece hops after it has come down, seconds.
+const HOP: float = 0.18
 
 var element: ElementDef
 var seed_value: int = 0
@@ -17,6 +19,9 @@ var _throws: Array[Vector3] = []
 var _back: MeshInstance3D
 var _front: MeshInstance3D
 var _high: float = 1.0
+## The drawing by which the last piece lies still, and whether it does.
+var _down_by: float = 0.0
+var _lies: bool = false
 
 
 static func make(def: ElementDef, seed_number: int, stone_size: float, direction: Vector3) -> FxShatter:
@@ -41,6 +46,7 @@ func _build() -> void:
 		var a: float = TAU * rnd(seed_value, i + 30)
 		var side: Vector3 = way.cross(Vector3.UP).normalized() * cos(a) + Vector3.UP * sin(a)
 		_throws.append((way * (0.6 + 2.6 * rnd(seed_value, i + 60)) + side * (1.0 + 2.2 * rnd(seed_value, i + 90)) + Vector3(0, 2.2, 0)) * (0.60 + size))
+		_down_by = maxf(_down_by, (_lands(_throws[i]) + HOP) / TICK)
 	var reach: float = 0.55 + size * 1.5
 	_back = Paint.node(Paint.splash(seed_value, 8, reach, reach * 0.09, Vector3.FORWARD, 105.0, 0.36, 0.0, Paint.LEAF),
 		Paint.stroke(EarthFx.rock(), seed_value, Paint.CLEAN.merged({&"forward": 0.3})))
@@ -54,23 +60,36 @@ func _build() -> void:
 	add_child(dust)
 
 
+## Seconds until a piece thrown like this is on the floor.
+func _lands(go: Vector3) -> float:
+	return (go.y + sqrt(go.y * go.y + 2.0 * FALL * (_high - 0.05))) / FALL
+
+
 func _draw_age(age: float) -> void:
-	var left: float = drawings - 1 - age
 	for mi: MeshInstance3D in [_back, _front]:
 		mi.visible = age < 3
 		if age < 3:
 			mi.scale = Vector3.ONE * Stepped.along([0.62, 1.0, 1.18, 1.28], age)
 			(mi.material_override as ShaderMaterial).set_shader_parameter(&"full", Stepped.along([1.0, 0.85, 0.42, 0.10], age))
-	var t: float = (age + 1) * TICK
+	_throw(age)
+
+
+func _throw(age: float) -> void:
+	var left: float = drawings - 1 - age
+	var rests: bool = age > _down_by and left > 5.0
+	if rests and _lies:
+		return
+	_lies = rests
+	# A little way out already: the blow and the break are one moment.
+	var t: float = (age + 0.3) * TICK
 	for i: int in _pieces.size():
 		var go: Vector3 = _throws[i]
 		# Up and over, down to the floor, one short hop, still.
-		var lands: float = (go.y + sqrt(go.y * go.y + 2.0 * FALL * (_high - 0.05))) / FALL
-		var hop: float = 0.18
-		var x: float = minf(t, lands) + clampf(t - lands, 0.0, hop) * 0.4
+		var lands: float = _lands(go)
+		var x: float = minf(t, lands) + clampf(t - lands, 0.0, HOP) * 0.4
 		var y: float = go.y * t - 0.5 * FALL * t * t if t < lands else -_high + 0.05
-		if t >= lands and t < lands + hop:
-			var u: float = (t - lands) / hop
+		if t >= lands and t < lands + HOP:
+			var u: float = (t - lands) / HOP
 			y += u * (1.0 - u) * 0.5
 		var gone: float = 1.0 - clampf(left / 5.0, 0.0, 1.0)
 		_pieces[i].position = Vector3(go.x * x, y - gone * 0.3, go.z * x)

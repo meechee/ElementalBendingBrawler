@@ -35,7 +35,7 @@ var until: int = -1
 var _bands: Array[MeshInstance3D] = []
 var _born: int = 0
 var _over: int = -1
-var _picture: int = -1
+var _picture: float = -1.0
 var _at := Vector3.ZERO
 
 
@@ -78,13 +78,13 @@ func _is_over() -> bool:
 	return who.current != move or who.status != Fighter.Status.MOVE or (move != null and not stays and move.phase() > 0)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _over < 0 and _is_over():
 		let_go()
 	if is_instance_valid(who):
 		# It goes where they go, but does not jump there.
 		var there: Vector3 = who.get_global_transform_interpolated().origin if who.is_inside_tree() else who.pos
-		_at = there if _picture < 0 or _over < 0 else _at.lerp(there, 0.3)
+		_at = there if _picture < 0 or _over < 0 else _at.lerp(there, 1.0 - pow(0.7, delta * Sim.TICK_RATE))
 		position = _at
 	if Stepped.picture() != _picture:
 		_draw()
@@ -99,7 +99,7 @@ func _draw() -> void:
 		if gone >= 1.0 or gone < 0.0:
 			queue_free()
 			return
-	var spin: float = (Stepped.tick() - _born) * Sim.DT * speed
+	var spin: float = Stepped.since(_born) * Sim.DT * speed
 	for i: int in _bands.size():
 		var points := PackedVector3Array()
 		# The head leads: it is the end that has climbed highest.

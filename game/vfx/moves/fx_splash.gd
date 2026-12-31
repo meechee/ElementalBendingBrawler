@@ -7,7 +7,7 @@ extends DrawnFx
 const LASTS: int = 7
 ## Drawings a second, as time goes for the water in the air.
 const STEP: float = 3.0 * Sim.DT
-const POINTS: int = 9
+const POINTS: int = 7
 const DROPS: int = 3
 ## A foot in a puddle: less than this and only a few ribbons go up.
 const SMALL: float = 0.3

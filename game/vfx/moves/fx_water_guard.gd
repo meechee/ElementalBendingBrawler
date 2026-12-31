@@ -19,7 +19,7 @@ const SPEED: float = 8.5
 var _arms: Array[MeshInstance3D] = []
 var _born: int = 0
 var _leaving: int = -1
-var _picture: int = -1
+var _picture: float = -1.0
 
 
 func _ready() -> void:
@@ -55,7 +55,7 @@ func _draw() -> void:
 			queue_free()
 			return
 	var closed: float = Stepped.along([0.45, 0.85, 1.0], Stepped.age(_born))
-	var turn: float = -(Stepped.tick() - _born) * Sim.DT * SPEED
+	var turn: float = -Stepped.since(_born) * Sim.DT * SPEED
 	for i: int in _arms.size():
 		var line := PackedVector3Array()
 		for k: int in POINTS:

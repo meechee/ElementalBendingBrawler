@@ -16,7 +16,8 @@ var fighter: Fighter
 var move: MoveBehaviour
 var _ropes: Array[MeshInstance3D] = []
 var _whirl: MeshInstance3D
-var _picture: int = -1
+var _picture: float = -1.0
+var _shown := Shown.new()
 var _way := Vector3.FORWARD
 var _length: float = 12.0
 var _last: Dictionary = {}
@@ -65,11 +66,11 @@ func _draw() -> void:
 			mi.position = _way * 0.45 * age + Vector3(0, -0.07 * age * age, 0)
 		(_whirl.material_override as ShaderMaterial).set_shader_parameter(&"wear", gone)
 		return
-	var t: int = move.t
+	var t: float = _shown.at(move.t)
 	var up: int = move.data.startup
 	if t < up:
 		_way = Vector3(fighter.facing.x, 0, fighter.facing.y)
-		_stand(clampf(float(t - 6) / (up - 10), 0.0, 1.0), t)
+		_stand(clampf((t - 6.0) / (up - 10), 0.0, 1.0), t)
 		return
 	var hangs: int = int(move.data.params["hangs"])
 	var falls: float = float(move.data.params["falls"])
@@ -78,8 +79,8 @@ func _draw() -> void:
 
 
 ## Rising: `grown` 0 to 1.
-func _stand(grown: float, t: int) -> void:
-	var foot: Vector3 = fighter.pos * Vector3(1, 0, 1) + _way * AHEAD
+func _stand(grown: float, t: float) -> void:
+	var foot: Vector3 = MoveFx.seen_at(fighter) * Vector3(1, 0, 1) + _way * AHEAD
 	_whirl.position = foot + Vector3(0, 0.04, 0)
 	_whirl.rotation.y = -t * 0.16
 	_whirl.scale = Vector3.ONE * lerpf(1.5, 0.95, grown)
@@ -94,16 +95,16 @@ func _stand(grown: float, t: int) -> void:
 	_braid(axis, lerpf(1.35, 1.0, grown), 0.0, 0.0, t)
 
 
-func _column_at(foot: Vector3, u: float, high: float, t: int) -> Vector3:
+func _column_at(foot: Vector3, u: float, high: float, t: float) -> Vector3:
 	var side: Vector3 = _way.cross(Vector3.UP)
 	var sway: float = sin(u * 3.6 - t * 0.13) * 0.26 * u
 	return foot + Vector3(0, high * u, 0) + side * (sway + 0.35 * u * u) - _way * 0.55 * u * u
 
 
 ## Falling: `gone` 0 to 1 along the lane.
-func _topple(gone: float, t: int) -> void:
+func _topple(gone: float, t: float) -> void:
 	_whirl.visible = false
-	var foot: Vector3 = fighter.pos * Vector3(1, 0, 1)
+	var foot: Vector3 = MoveFx.seen_at(fighter) * Vector3(1, 0, 1)
 	var axis := PackedVector3Array()
 	for i: int in POINTS:
 		# The back of it leaves the floor and comes along.
@@ -123,7 +124,7 @@ func _arch(foot: Vector3, u: float, gone: float) -> Vector3:
 ## The ribbons, wound round `axis` (its front first) `loose` times as far out
 ## as they go, or spread side by side across `wide` metres either way as `fan`
 ## goes to 1.
-func _braid(axis: PackedVector3Array, loose: float, fan: float, wide: float, t: int) -> void:
+func _braid(axis: PackedVector3Array, loose: float, fan: float, wide: float, t: float) -> void:
 	var side: Vector3 = _way.cross(Vector3.UP)
 	for s: int in _ropes.size():
 		var line := PackedVector3Array()
