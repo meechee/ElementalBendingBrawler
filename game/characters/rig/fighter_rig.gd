@@ -340,7 +340,7 @@ func _light() -> void:
 	# the burst.
 	var flash: float = 0.0
 	if fighter.world != null and fighter.world.tick - fighter.last_hit_tick <= 3 and fighter.hit_pause > 0:
-		flash = 0.46
+		flash = 0.20
 	body.set_key_light(RigBody.key_light_for(cam), flash, HIT_FLASH)
 
 
