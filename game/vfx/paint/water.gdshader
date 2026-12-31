@@ -32,6 +32,10 @@ uniform float crests = 0.42;
 // 1 draws the foam as curls, 0 as one ragged white tip: curls on a small body
 // seen end on wrap round it into a wheel.
 uniform float curling = 1.0;
+// How far it runs dry towards the tail, and how much lighter one side is than
+// the other: what stands upright has no top to catch the light.
+uniform float dries = 0.62;
+uniform float sided = 0.20;
 
 varying vec3 world_up;
 varying vec3 runs;
@@ -114,7 +118,7 @@ void fragment() {
 	// Hairs too fine to draw are left out, and the stroke stays whole there.
 	hair = mix(hair, 0.66, smoothstep(0.25, 0.7, fwidth(side * 9.0)));
 	// Dry towards the tail: the brush lets the ground through in hairs.
-	float dry = sheet ? 0.0 : smoothstep(0.58, 1.02, share) * 0.62;
+	float dry = sheet ? 0.0 : smoothstep(0.58, 1.02, share) * dries;
 	// Breaking up, it goes to threads first, then the threads to drops.
 	float drops = noise(vec2(UV.x * 0.9 - now * 1.2, lane * 0.7 + seed * 3.0));
 	// Right before the eye it comes apart too, or it is a blue wall.
@@ -137,7 +141,7 @@ void fragment() {
 	// Three washes laid side by side, with the uneven edge a brush leaves.
 	float rough = (hair - 0.5) * 0.34 + bend * 0.5;
 	// A sheet is thin at its crest and pools at its foot.
-	float tone = (sheet ? up * 0.42 + 0.42 - 0.34 * UV.x : up * 0.48 - side * 0.20) + rough;
+	float tone = (sheet ? up * 0.42 + 0.42 - 0.34 * UV.x : up * 0.48 - side * sided) + rough;
 	vec3 col = mix(dark_color, main_color, smoothstep(-0.30, -0.26, tone));
 	col = mix(col, light_color, smoothstep(0.30, 0.34, tone));
 	// The pigment settles unevenly.
