@@ -42,7 +42,9 @@ static func _loosen_up(ready: RigPose) -> RigClip:
 	var fold_leg: RigPose = p(swing, {"hip": v(-0.04, 0.84, 0.10), "hip_rot": v(-2, -10, 0), "foot_r": v(0.12, 0.55, 0.10), "step_r": v(20, -14, 0), "hand_r": v(0.06, -0.16, 0.30), "hand_l": v(-0.12, -0.16, 0.16)})
 	var low: RigPose = p(ready, {"hip": v(0, 0.55, -0.03), "trunk": v(12, 14, -5)})
 	return RigClip.timed(&"intro", 105.0).key(0, easy).key(14, salute, FLOW).key(24, bow, FLOW).key(34, salute, FLOW).key(44, step, FLOW).key(54, swing, FLOW).key(63, fold_leg, FLOW) \
-		.key(76, low, FLOW).key(92, ready, FLOW).key(105, ready, FLOW).event(75, &"dust", {"bone": &"foot_r", "size": 0.6})
+		.key(76, low, FLOW).key(92, ready, FLOW).key(105, ready, FLOW).event(75, &"dust", {"bone": &"foot_r", "size": 0.6}) \
+		.event(13, &"spark_flash", {"bone": &"hand_r", "size": 0.7}).event(13, &"element_on", {"bones": [&"hand_r"], "for": 34}) \
+		.event(44, &"element_on", {"bones": [&"foot_r"], "for": 26, "size": 1.2}).event(72, &"element_on", {"bones": [&"hand_l", &"hand_r"], "for": 40})
 
 
 ## The last flame is still on the fist. Brought up, looked at, blown out;
@@ -57,7 +59,8 @@ static func _blow_it_out() -> RigClip:
 	var proud: RigPose = p(fling, {"hip": v(0.025, 0.885, 0.0), "trunk": v(-3, 8, 3), "look": v(-6, 8, 2), "hand_r": v(0.05, -0.31, -0.02), "aim_r": v(-0.5, -0.4, 0.6), "face_r": v(0, 0, -1), "elbow_r": v(1, 0.2, -0.6), "grip_r": &"fist"})
 	var settle: RigPose = p(proud, {"hip": v(0.025, 0.877, 0.0), "trunk": v(0, 8, 3), "look": v(-4, 8, 2)})
 	return RigClip.timed(&"win", 200.0).key(0, easy).key(16, up, FLOW).key(34, breath, FLOW).key(44, blow, FLOW).key(56, blow, FLOW).key(68, fling, FLOW).key(84, proud, FLOW) \
-		.key(108, settle, SLOW).key(132, proud, SLOW).key(156, settle, SLOW).key(180, proud, SLOW).key(200, settle, SLOW).event(44, &"puff", {"bone": &"hand_r", "size": 0.35})
+		.key(108, settle, SLOW).key(132, proud, SLOW).key(156, settle, SLOW).key(180, proud, SLOW).key(200, settle, SLOW).event(44, &"puff", {"bone": &"hand_r", "size": 0.35}) \
+		.event(0, &"element_on", {"bones": [&"hand_r"], "for": 47}).event(44, &"spark_flash", {"bone": &"hand_r", "size": 0.8})
 
 
 ## The fire has gone out: a step that does not hold, down on the back knee,

@@ -53,6 +53,16 @@ static func spawn(rig: FighterRig, e: Dictionary) -> void:
 			load_.carry(rig, int(e["until"]), rig.floor_ahead(float(e.get("ahead", 0.0)), float(e.get("side", 0.0))))
 			_add(root, load_, Vector3.ZERO, facing)
 			rig.add_prop(load_)
+		&"element_on":
+			# An entrance or a win: the element on the hands, or on a foot.
+			var trail: FxSceneTrail = FxSceneTrail.on(rig, e)
+			_add(root, trail, Vector3.ZERO)
+			rig.add_prop(trail)
+		&"element_round":
+			var coil: FxCoil = FxCoil.round_of(rig.fighter, 0.42 * size, float(e.get("turns", 1.6)), float(e.get("high", 1.42)))
+			coil.until = Stepped.tick() + int(e["for"])
+			_add(root, coil, Vector3.ZERO)
+			rig.add_prop(coil)
 		&"spark_flash":
 			var ahead := Vector3(rig.fighter.facing.x, 0.05, rig.fighter.facing.y)
 			_add(root, FxFlame.burst(ahead, 3, 0.55 * size, 34.0, _seed(rig)), rig.point(e.get("bone", &"hand_r")))

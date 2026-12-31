@@ -26,6 +26,7 @@ var rig: FighterRig
 var bones: Array[StringName] = BONES
 ## Metres across at its broadest.
 var width: float = 0.17
+var full_at: float = FULL_AT
 var _long: int = LONG
 var _trade: StringName
 var _began: int = 0
@@ -121,8 +122,7 @@ func _follow() -> void:
 	if now == _last_tick:
 		return
 	_last_tick = now
-	if fighter.status != Fighter.Status.MOVE or fighter.current_slot == Sim.SLOT_MOBILITY or fighter.current != _move \
-			or (fighter.current.phase() == 2 and _trade != &"fire"):
+	if _is_over():
 		_over = now
 		return
 	for i: int in bones.size():
@@ -137,6 +137,12 @@ func _follow() -> void:
 			_burn(_drawn[i], _paths[i], i)
 		else:
 			_ribbon(_drawn[i], _paths[i])
+
+
+## The move it belongs to is done with it, or was broken off.
+func _is_over() -> bool:
+	return fighter.status != Fighter.Status.MOVE or fighter.current_slot == Sim.SLOT_MOBILITY or fighter.current != _move \
+			or (fighter.current.phase() == 2 and _trade != &"fire")
 
 
 ## How big the flame on a limb is, 0 to 1. The one that strikes burns in
@@ -169,15 +175,20 @@ func _burn(mi: MeshInstance3D, path: PackedVector3Array, which: int) -> void:
 		var sway: float = sin(u * 5.0 - _picture * 1.1 + which * 2.0) * 0.10 * u * big
 		points.append(was + Vector3(sway, 0.55 * big * pow(u, 1.25), sway * 0.7))
 	var grown: float = clampf(0.5 + 0.5 * Stepped.age(_born), 0.0, 1.0) * big
-	if _move.phase() == 2:
+	if _move != null and _move.phase() == 2:
 		# It burns down as they draw back.
 		grown *= lerpf(1.0, 0.45, clampf(inverse_lerp(_move.settles_at() - 14.0, _move.settles_at(), _move.t), 0.0, 1.0))
 	Bodies.along(mi, points, FireFx.tongue(FireFx.POINTS, width * grown, 0.66, 0.62), FireFx.heat(FireFx.POINTS, 0.55), 0.85)
 
 
+## A hand that hardly moves leaves nothing behind it.
+func _goes_far(path: PackedVector3Array) -> bool:
+	return path[0].distance_to(path[path.size() - 1]) >= 0.25
+
+
 func _ribbon(mi: MeshInstance3D, path: PackedVector3Array) -> void:
 	var n: int = path.size()
-	mi.visible = n >= 4 and path[0].distance_to(path[n - 1]) >= 0.25
+	mi.visible = n >= 4 and _goes_far(path)
 	if not mi.visible:
 		return
 	# Hands jerk; what trails off them does not.
@@ -196,7 +207,7 @@ func _ribbon(mi: MeshInstance3D, path: PackedVector3Array) -> void:
 		var u: float = float(i) / (n - 1)
 		var speed: float = path[k].distance_to(path[maxi(k - 1, 0)]) / Sim.DT if k > 0 else 0.0
 		points.append(path[k])
-		radii.append(width * 0.5 * clampf(speed / FULL_AT, 0.25, 1.0) * sqrt(maxf(1.0 - u, 0.0)) * (0.55 + 0.45 * minf(u * 5.0, 1.0)))
+		radii.append(width * 0.5 * clampf(speed / full_at, 0.25, 1.0) * sqrt(maxf(1.0 - u, 0.0)) * (0.55 + 0.45 * minf(u * 5.0, 1.0)))
 		# Wind thins out behind the hand; water is fullest at it.
 		foam.append(0.8 * u * u if _trade == &"air" else 0.35 * (1.0 - u))
 	Bodies.along(mi, points, radii, foam)
