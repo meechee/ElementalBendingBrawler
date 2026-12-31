@@ -22,6 +22,10 @@ func setup(def: ElementDef, data: MoveData) -> void:
 
 
 func _ready() -> void:
+	if _sink_after >= 0:
+		# One that is only drawn: the camera has to be told to look past it.
+		add_to_group(FollowCamera.DRAWN_STONE)
+		set_meta(&"height", _height)
 	if _body == null:
 		_stack(_height)
 

@@ -76,6 +76,10 @@ const SLAM_SPEED: float = 7.0
 const SLAM_DAMAGE: float = 4.0
 const SLAM_STUN: int = 12
 const SLAM_STONE: float = 18.0
+## Coming down this fast puts them on their back: they lie there this many
+## ticks, where nothing can hit them, unless they roll up out of it.
+const HARD_LANDING: float = 7.0
+const FLOORED: int = 16
 ## Ticks nothing can hit a fighter who was launched and is getting up. It
 ## ends early if they attack.
 const GETUP_TICKS: int = 20
@@ -173,6 +177,8 @@ var input: InputRecord = InputRecord.new()
 var input_bytes: PackedByteArray = InputRecord.new().encode()
 ## Tick of the last hit taken and its element, for the rig's rim flash.
 var last_hit_tick: int = -1000
+## When this fighter last met a blow with a perfect guard.
+var met_tick: int = -1000
 var last_hit_element: StringName = &""
 ## The way the last blow pushed (world) and its damage, for the drawing.
 var blow_dir: Vector2 = Vector2.ZERO
@@ -532,7 +538,7 @@ func _can_pay(b: MoveBehaviour) -> bool:
 
 
 func receive_hit(hit: HitInfo) -> HitInfo.Result:
-	if status == Status.KO:
+	if status == Status.KO or (world != null and world.decided):
 		return HitInfo.Result.IGNORED
 	if is_untouchable():
 		slip_past(hit.source)
@@ -630,6 +636,7 @@ func slip_past(source: int) -> void:
 
 
 func _guard_perfectly(hit: HitInfo) -> HitInfo.Result:
+	met_tick = world.tick if world != null else 0
 	shown_ticks = Ground.RULES.steam_shown_ticks
 	add_hit_pause(hit.hit_pause)
 	if world != null:
@@ -644,7 +651,7 @@ func _guard_perfectly(hit: HitInfo) -> HitInfo.Result:
 ## Burning ground. It hurts without staggering, so standing in it is a price
 ## and not a trap.
 func burn(amount: float, source_slot: int) -> void:
-	if status == Status.KO or amount <= 0.0:
+	if status == Status.KO or amount <= 0.0 or world.decided:
 		return
 	health = maxf(0.0, health - amount)
 	world.fire_cue(&"burned", pos, &"fire", {"slot": slot})
@@ -692,6 +699,7 @@ func reset_for_round(spawn: Vector2, face: Vector2) -> void:
 	_buffer_ticks = 0
 	_breath_delay = 0
 	input = InputRecord.new()
+	met_tick = -1000
 	last_hit_tick = -1000
 	for s: StringName in cooldowns:
 		cooldowns[s] = 0
@@ -865,6 +873,9 @@ func _integrate(control: Vector2) -> void:
 		if pos.y <= 0.0:
 			if fallen:
 				world.fire_cue(&"land", Vector3(pos.x, 0, pos.z), last_hit_element, {"slot": slot, "speed": -vel.y})
+				if status == Status.HITSTUN and -vel.y >= HARD_LANDING:
+					stun_ticks = maxi(stun_ticks, FLOORED)
+					invulnerable_ticks = maxi(invulnerable_ticks, stun_ticks)
 			pos.y = 0.0
 			vel.y = 0.0
 	vel.x = horizontal.x

@@ -220,3 +220,18 @@ func test_clock_counts_down_in_seconds() -> void:
 	for i: int in 61:
 		m.step()
 	eq(m.seconds_left(), 89, "one second later")
+
+
+func test_a_shot_still_in_the_air_cannot_hurt_the_winner() -> void:
+	var m: BrawlMatch = make_match(_cfg(2))
+	check(_run_until(m, BrawlMatch.Phase.FIGHT), "the fight begins")
+	_down(m, 1)
+	check(_run_until(m, BrawlMatch.Phase.ROUND_END, 5), "the round is won")
+	var winner: Fighter = m.world.fighters[0]
+	var had: float = winner.health
+	_down(m, 0)
+	winner.burn(5.0, 1)
+	eq(winner.health, had, "nothing lands on them any more")
+	check(_run_until(m, BrawlMatch.Phase.FIGHT, 200), "the next round begins")
+	_down(m, 0)
+	check(winner.is_knocked_out(), "and there it counts again")
