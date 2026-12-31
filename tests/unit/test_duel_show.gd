@@ -36,10 +36,23 @@ func test_a_knockout_slows_time_and_gives_it_back() -> void:
 	hit.source = 0
 	hit.damage = 1000.0
 	hit.direction = Vector2(1, 0)
-	scene.world.fighters[1].receive_hit(hit)
+	hit.knockback = 10.0
+	hit.hit_pause = 8
+	var falls: Fighter = scene.world.fighters[1]
+	falls.receive_hit(hit)
 	await get_tree().process_frame
 	eq(scene.director.shot, DuelDirector.Shot.KNOCKOUT, "the last blow is staged")
-	check(Engine.physics_ticks_per_second < usual, "slowly")
+	eq(Engine.physics_ticks_per_second, usual, "the blow itself snaps")
+	var hung: int = 0
+	while falls.hit_pause > 0 and hung < 60:
+		await get_tree().process_frame
+		hung += 1
+	var from: Vector2 = falls.pos2()
+	check(hung < 20, "the pause of the hit is over as soon as after any other: %d frames" % hung)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(Engine.physics_ticks_per_second < usual, "the flight is slow")
+	check(falls.pos2().distance_to(from) < 1.0, "and is all still to come")
 	scene.free()
 	eq(Engine.physics_ticks_per_second, usual, "leaving in the middle of it leaves nothing slow")
 

@@ -22,6 +22,8 @@ const KNOCKOUT_SECONDS: float = 2.0
 ## seconds). Then it is a cut to the side. A swing there is a third of a turn
 ## or more, and in the time there is for it nothing in the picture can be made out.
 const BLOW_SECONDS: float = 0.15
+## The pause a hit makes lasts about as long. It never holds the cut up longer.
+const LONGEST_PAUSE: float = 0.35
 ## How many places for the camera are tried in one frame.
 const PLACES_A_FRAME: int = 5
 ## Up to this many metres between the two the knockout is shown from the side.
@@ -44,6 +46,8 @@ var shot: Shot = Shot.NONE
 var face: Fighter
 var _elapsed: float = 0.0
 var _framed_at: float = 0.0
+## When whoever is going down came loose from the blow.
+var _flies_at: float = INF
 var _winner_turn: float = 0.5
 var _subject: Fighter
 var _other: Fighter
@@ -134,9 +138,8 @@ func _begin(next: Shot) -> void:
 	_looking = false
 	if next == Shot.KNOCKOUT:
 		_framed_at = INF
+		_flies_at = INF
 		_start_looking()
-		if slow_motion:
-			_run_at(SLOW)
 
 
 func _process(delta: float) -> void:
@@ -185,14 +188,18 @@ func _face_shot(who: Fighter, u: float, side: float) -> void:
 
 
 func _play_knockout() -> void:
-	if slow_motion:
-		var back: float = clampf((_elapsed - SLOW_SECONDS) / RECOVER_SECONDS, 0.0, 1.0)
+	# The blow snaps: whoever takes it hangs still for a moment as after any
+	# hit, at full speed. What is slow is the flight.
+	if _flies_at == INF and (_subject.hit_pause <= 0 or _elapsed > LONGEST_PAUSE):
+		_flies_at = _elapsed
+	if slow_motion and _flies_at != INF:
+		var back: float = clampf((_elapsed - _flies_at - SLOW_SECONDS) / RECOVER_SECONDS, 0.0, 1.0)
 		_run_at(lerpf(SLOW, 1.0, back))
 	if _elapsed > KNOCKOUT_SECONDS and brawl.phase == BrawlMatch.Phase.ROUND_END and _other != null \
 			and not _other.is_knocked_out():
 		_ask(_other, &"win")
 	_look_from(PLACES_A_FRAME)
-	if _elapsed < BLOW_SECONDS:
+	if _elapsed < BLOW_SECONDS or _flies_at == INF:
 		return
 	# From the side, both of them in the picture. If stone gets in the way of
 	# whoever is going down, cut to the best angle there is now.
