@@ -292,14 +292,16 @@ func test_loading_curtain_shows_every_effect_once_then_lifts() -> void:
 	check(stage != null, "the effects are staged")
 	if stage != null:
 		# Every move with a drawn effect, a burst per trade, two dust rings, the strokes of a hit,
-		# the plain swing, and from the floor three marks and a painted stone.
+		# the plain swing, from the floor three marks and a painted stone, and the stock of drawings
+		# that are made in variants.
 		var drawn: int = 0
 		for id: StringName in ElementRegistry.ids():
 			for move: MoveData in ElementRegistry.get_element(id).moves.values():
 				if move.effect != null:
 					drawn += 1
 		check(drawn >= 16, "light, heavy, special and signature of four trades have effects (%d)" % drawn)
-		eq(stage.get_child_count(), drawn + 4 + 2 + 1 + 1 + 3 + 1, "all of them are on the stage")
+		eq(stage.get_child_count(), drawn + 4 + 2 + 1 + 1 + 3 + 1 + 1, "all of them are on the stage")
+		check(stage.get_node(^"Stock").get_child_count() > 40, "with every variant of what a fight draws most")
 		check(stage.global_position.y < -2.0, "out of sight under the floor")
 	for i: int in MatchScene.CURTAIN_FRAMES + 40:
 		await get_tree().process_frame

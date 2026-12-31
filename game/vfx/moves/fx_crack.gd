@@ -9,6 +9,9 @@ const EARTH := Color("8f6f47")
 ## Metres a splinter falls in a second, each second: heavier than life.
 const FALL: float = 13.0
 const TICK: float = 5.0 / 60.0
+## Radius of the torn up ground and of the hole in it, for a crack of size 1.
+const EARTH_WIDE: float = 0.60
+const PIT_WIDE: float = 0.40
 
 var size: float = 1.0
 var seed_value: int = 0
@@ -35,11 +38,11 @@ func _build() -> void:
 	drawings = EarthFx.LINGER
 	var arms: int = 6 + int(size * 2.0)
 	# A pale lip beside every dark crack gives it a depth.
-	_edge = flat(FxShapes.crack(seed_value, 1.15 * size, 1.0, arms, 0.105 * size), EarthFx.PAVING_TONES[1], Vector3(0.012, 0.018, 0.014))
-	_cracks = flat(null, EarthFx.CRACK, Vector3(0, 0.026, 0))
+	_edge = _ground(FxShapes.crack_node(FxShapes.crack(seed_value, arms, 0.091), EarthFx.PAVING_TONES[1]), Vector3(0.012, 0.018, 0.014), 1.15)
+	_cracks = _ground(FxShapes.crack_node(FxShapes.crack(seed_value, arms, 0.070), EarthFx.CRACK), Vector3(0, 0.026, 0), 1.15)
 	# The ground under the paving, and the dark at the bottom of it.
-	_earth = flat(FxShapes.pit(seed_value, 0.60 * size), EARTH, Vector3(0, 0.022, 0))
-	_pit = flat(FxShapes.pit(seed_value + 8, 0.40 * size), EarthFx.CRACK, Vector3(0, 0.029, 0))
+	_earth = _ground(FxShapes.crack_node(FxShapes.pit(seed_value), EARTH), Vector3(0, 0.022, 0), EARTH_WIDE)
+	_pit = _ground(FxShapes.crack_node(FxShapes.pit(seed_value + 8), EarthFx.CRACK), Vector3(0, 0.029, 0), PIT_WIDE)
 	var count: int = clampi(6 + int(size * 3.5), 6, 14)
 	for i: int in count:
 		var a: float = TAU * (i + 0.55 * rnd(seed_value, i + 5)) / count
@@ -66,15 +69,22 @@ func _build() -> void:
 		_bits.append(bit)
 
 
+func _ground(mi: MeshInstance3D, at: Vector3, wide: float) -> MeshInstance3D:
+	mi.position = at
+	mi.scale = Vector3.ONE * wide * size
+	add_child(mi)
+	return mi
+
+
 func _draw_age(age: float) -> void:
 	var left: float = drawings - 1 - age
 	var sinking: float = clampf(left / 6.0, 0.0, 1.0)
-	# Only while it runs out and while it closes: in between nothing changes.
-	if _cracks.mesh == null or age <= 1.6 or sinking < 1.0:
-		_cracks.mesh = FxShapes.crack(seed_value, 1.15 * size, Stepped.along([0.55, 1.0], age), 6 + int(size * 2.0), 0.080 * size * sinking)
+	_cracks.set_instance_shader_parameter(&"grown", Stepped.along([0.55, 1.0], age))
+	_cracks.set_instance_shader_parameter(&"open", sinking)
 	_edge.visible = age > 0.0 and left > 5
-	for hole: MeshInstance3D in [_earth, _pit]:
-		hole.scale = Vector3.ONE * maxf(sinking * Stepped.along([0.7, 1.0], age), 0.01)
+	var hole: float = size * maxf(sinking * Stepped.along([0.7, 1.0], age), 0.01)
+	_earth.scale = Vector3.ONE * hole * EARTH_WIDE
+	_pit.scale = Vector3.ONE * hole * PIT_WIDE
 	for i: int in _flags.size():
 		var up: float = Stepped.along([0.35, 1.22, 0.94, 1.0], age) * lerpf(-1.6, 1.0, sinking)
 		_flags[i].position.y = (up - 1.0) * 0.16 * size

@@ -86,6 +86,9 @@ static func many(strokes: Array[Dictionary]) -> ArrayMesh:
 static func splash(any_seed: int, count: int, length: float, width: float, axis: Vector3, open: float, near: float = 0.10,
 		flat: float = 0.0) -> ArrayMesh:
 	var seed_value: int = posmod(any_seed, VARIANTS)
+	# In steps nobody can see, so that hits of nearly the same size share one.
+	length = snappedf(length, 0.1)
+	width = maxf(snappedf(width, 0.02), 0.02)
 	var key: String = "%d %d %.2f %.3f %s %.0f %.2f %.1f" % [seed_value, count, length, width, axis, open, near, flat]
 	if _kept.has(key):
 		return _kept[key]

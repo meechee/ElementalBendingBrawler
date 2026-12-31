@@ -19,13 +19,17 @@ func setup(def: ElementDef, data: MoveData) -> void:
 	_element = def
 	_seed = randi()
 	_width = data.radius * 1.3
-	_stack(_height)
+
+
+func _ready() -> void:
+	if _body == null:
+		_stack(_height)
 
 
 ## Come up out of the floor over three drawings. With `stay_drawings`, sink
 ## again afterwards and free the node.
 func rise(height: float = 1.6, stay_drawings: int = -1) -> void:
-	if not is_equal_approx(height, _height):
+	if _body == null or not is_equal_approx(height, _height):
 		_height = height
 		_stack(height)
 	_born = Stepped.tick()

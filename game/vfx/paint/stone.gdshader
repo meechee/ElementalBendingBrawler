@@ -26,7 +26,7 @@ uniform float band_gap = 0.0;
 // Rough size of the stone in metres, so brushwork suits a pebble and a pillar.
 uniform float size = 0.6;
 // 0 is sound stone. Up to 1, cracks open across the faces and through them.
-uniform float cracked = 0.0;
+instance uniform float cracked = 0.0;
 uniform vec3 flash_color : source_color = vec3(1.0);
 uniform float flash = 0.0;
 

@@ -9,6 +9,8 @@ const OUT: Array[float] = [0.34, 0.72, 0.94, 1.08, 1.18, 1.26, 1.32]
 const GROW: Array[float] = [0.55, 1.0, 1.16, 1.24, 1.28, 1.30, 1.30]
 const WEAR: Array[float] = [0.0, 0.04, 0.18, 0.38, 0.58, 0.76, 0.92]
 
+static var _kept: Dictionary[int, ArrayMesh] = {}
+
 var size: float = 1.0
 var seed_value: int = 0
 var tones: Array[Color] = EarthFx.DUST_TONES
@@ -49,16 +51,24 @@ func _build() -> void:
 		_billows.append(billow)
 	if airborne or way != Vector3.ZERO:
 		return
-	var strokes: Array[Dictionary] = []
-	for i: int in 3 + int(size * 2.0):
-		var from: float = 360.0 * rnd(seed_value, i + 60)
-		strokes.append({
-			"points": Paint.arc(0.80 + 0.45 * rnd(seed_value, i + 70), from, 50.0 + 50.0 * rnd(seed_value, i + 80), 12, 0.0, 0.22),
-			"width": 0.10 + 0.12 * rnd(seed_value, i + 90), "shape": Vector3(0.2, 1.0, 0.3),
-		})
-	_sweeps = Paint.node(Paint.many(strokes), Paint.stroke(tones, seed_value, {&"lie_flat": 1.0, &"dry_from": 0.15, &"ragged": 0.7, &"bristles": 6.0}))
+	_sweeps = Paint.node(_swept(posmod(seed_value, Paint.VARIANTS), 3 + int(size * 2.0)), Paint.stroke(tones, seed_value, {&"lie_flat": 1.0, &"dry_from": 0.15, &"ragged": 0.7, &"bristles": 6.0}))
 	_sweeps.position.y = 0.03
 	add_child(_sweeps)
+
+
+## The strokes along the ground, laid once for each variant and number.
+static func _swept(variant: int, count: int) -> ArrayMesh:
+	var key: int = variant * 100 + count
+	if not _kept.has(key):
+		var strokes: Array[Dictionary] = []
+		for i: int in count:
+			var from: float = 360.0 * rnd(variant, i + 60)
+			strokes.append({
+				"points": Paint.arc(0.80 + 0.45 * rnd(variant, i + 70), from, 50.0 + 50.0 * rnd(variant, i + 80), 12, 0.0, 0.22),
+				"width": 0.10 + 0.12 * rnd(variant, i + 90), "shape": Vector3(0.2, 1.0, 0.3),
+			})
+		_kept[key] = Paint.many(strokes)
+	return _kept[key]
 
 
 func _draw_age(age: float) -> void:

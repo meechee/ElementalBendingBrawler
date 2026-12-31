@@ -39,6 +39,7 @@ func prewarm() -> Node3D:
 	stage.name = "Prewarm"
 	stage.position = Vector3(0, -4.0, 0)
 	add_child(stage)
+	Facets.stock()
 	var slot: int = 0
 	for id: StringName in ElementRegistry.ids():
 		var def: ElementDef = ElementRegistry.get_element(id)
@@ -63,6 +64,10 @@ func prewarm() -> Node3D:
 		drawn.position = Vector3(kind * 3.0 - 3.0, 0, 6)
 		stage.add_child(drawn)
 		drawn.show_mark(mark, Stepped.drawing(), false)
+	var stock := Node3D.new()
+	stock.name = "Stock"
+	stage.add_child(stock)
+	_prewarm_earth(stock)
 	var stone := MeshInstance3D.new()
 	stone.mesh = Shapes.rock(0.5, 3)
 	stone.position = Vector3(4, 0, 4)
@@ -76,6 +81,25 @@ func prewarm() -> Node3D:
 	plain.setup(null, load("res://game/core/combat/moves/defaults/light.tres") as MoveData)
 	stage.add_child(plain)
 	return stage
+
+
+## Every drawing the Stonewright has, in each of its variants, so that the
+## first of its kind in a match costs no more than the tenth.
+func _prewarm_earth(stage: Node3D) -> void:
+	var earth: ElementDef = ElementRegistry.get_element(&"earth")
+	for v: int in FxShapes.VARIANTS:
+		for size: float in [0.6, 1.0, 1.5, 2.0]:
+			stage.add_child(FxCrack.make(size, v, earth))
+			stage.add_child(FxDust.make(size, v))
+		for size: float in [0.3, 0.55]:
+			stage.add_child(FxShatter.make(earth, v, size, Vector3.FORWARD))
+	for v: int in EarthFx.BANDINGS:
+		for tint: float in [0.0, 0.05]:
+			for proportions: Vector2 in Facets.BLOCKS:
+				stage.add_child(EarthFx.block(Vector3(1.0, proportions.x, proportions.y), v, earth, tint))
+	var wall := FxTerrace.new()
+	wall.element = earth
+	stage.add_child(wall)
 
 
 func _on_event(e: CombatEvent) -> void:
