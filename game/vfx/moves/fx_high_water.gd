@@ -13,9 +13,9 @@ const TALL: float = 4.5
 ## Metres in front of the fighter it stands.
 const AHEAD: float = 1.7
 const COLLAPSE: float = 4.0
-## Low ridges that sweep round its foot, and points in each.
-const BREAKERS: int = 4
-const CURL: int = 12
+## Strokes thrown up all round where it leaves the floor, and points in each.
+const SPRAY: int = 14
+const THROWN: int = 12
 
 ## The strokes on the body. Where round it each lies, turns from the right; how
 ## far across the lane it falls, -1 to 1; how far along the body it lets go of
@@ -26,12 +26,13 @@ const STROKES: Array[Vector4] = [
 	Vector4(0.74, 0.80, 0.90, 0.80),
 ]
 ## Half as thick as the body is, from the floor to the tip.
-const GIRTH: Array[float] = [1.30, 0.90, 0.68, 0.62, 0.70, 0.76, 0.62, 0.36, 0.04]
+const GIRTH: Array[float] = [1.42, 0.78, 0.54, 0.50, 0.60, 0.72, 0.62, 0.36, 0.04]
 
 var fighter: Fighter
 var move: MoveBehaviour
 var _ropes: Array[MeshInstance3D] = []
-var _breakers: Array[MeshInstance3D] = []
+var _spray: Array[MeshInstance3D] = []
+var _collar: MeshInstance3D
 var _whirl: MeshInstance3D
 var _picture: float = -1.0
 var _shown := Shown.new()
@@ -65,11 +66,20 @@ func _ready() -> void:
 			paint.set_shader_parameter(&"main_color", WaterFx.MAIN.lerp(WaterFx.LIGHT, 0.45))
 		add_child(s)
 		_ropes.append(s)
-	for i: int in BREAKERS:
-		var b: MeshInstance3D = WaterFx.body(71 + i * 7, 6.0)
-		(b.material_override as ShaderMaterial).set_shader_parameter(&"curling", 0.0)
-		add_child(b)
-		_breakers.append(b)
+	for i: int in SPRAY:
+		var d: MeshInstance3D = WaterFx.body(131 + i * 5, 3.0)
+		d.mesh = _tongue(0.95 + 0.25 * sin(i * 3.3), 0.75 + 0.30 * sin(i * 1.7))
+		WaterFx.fine(d)
+		if i % 3 != 0:
+			(d.material_override as ShaderMaterial).set_shader_parameter(&"main_color", WaterFx.LIGHT.lerp(WaterFx.FOAM, 0.55 if i % 3 == 1 else 0.0))
+		add_child(d)
+		_spray.append(d)
+	# Broken foam on the floor, over the line where the two meet.
+	var foam: Array[Dictionary] = []
+	for i: int in 6:
+		foam.append({"points": Paint.arc(1.55 + 0.10 * sin(i * 2.3), i * 61.0, 74.0 + 12.0 * sin(i * 1.7)), "width": 0.42 + 0.12 * sin(i * 3.1), "shape": Vector3(0.15, 1.0, 0.1)})
+	_collar = Paint.node(Paint.many(foam), Paint.stroke([WaterFx.FOAM, Color.WHITE, WaterFx.LIGHT] as Array[Color], 13, {&"lie_flat": 1.0, &"ragged": 0.6, &"dry_from": 0.4}))
+	add_child(_collar)
 	var arcs: Array[Dictionary] = []
 	for i: int in 7:
 		arcs.append({"points": Paint.arc(0.9 + 0.24 * i, i * 137.0, 150.0 - i * 9.0), "width": 0.20 - 0.015 * i, "shape": Vector3(0.1, 1.0, 0.15)})
@@ -94,7 +104,8 @@ func _draw() -> void:
 			queue_free()
 			return
 		var gone: float = 0.12 + 0.88 * age / COLLAPSE
-		for mi: MeshInstance3D in _breakers:
+		(_collar.material_override as ShaderMaterial).set_shader_parameter(&"wear", gone if _whirl.visible else 1.0)
+		for mi: MeshInstance3D in _spray:
 			WaterFx.wear(mi, maxf(gone, 0.3) if _whirl.visible else 1.0)
 		for mi: MeshInstance3D in _ropes:
 			WaterFx.wear(mi, gone)
@@ -119,7 +130,11 @@ func _stand(grown: float, t: float) -> void:
 	_whirl.position = foot + Vector3(0, 0.04, 0)
 	_whirl.rotation.y = -t * 0.16
 	_whirl.scale = Vector3.ONE * lerpf(1.5, 0.95, grown)
-	for mi: MeshInstance3D in _ropes + _breakers:
+	_collar.position = foot + Vector3(0, 0.05, 0)
+	_collar.rotation.y = -t * 0.05
+	_collar.scale = Vector3.ONE * lerpf(0.55, 1.0, grown)
+	_collar.visible = grown > 0.02
+	for mi: MeshInstance3D in _ropes + _spray:
 		mi.visible = grown > 0.02
 	if grown <= 0.02:
 		return
@@ -131,22 +146,44 @@ func _stand(grown: float, t: float) -> void:
 	_break_round(foot, lerpf(0.55, 1.0, grown), 0.0, t)
 
 
-## The ridges round the foot: each runs a third of the way round, close in at
-## its tail and rising outwards to its head. As the water leaves (`gone` 0 to 1)
-## they run out over the floor and tear.
+## The torn skirt round the foot: flat tongues of water side by side, each
+## hooked over the way the water turns, that rise and sink in their own time.
+## They are sheets, not hoses: a hose that points at the eye is a ringed dot.
+## As the water leaves (`gone` 0 to 1) they run out over the floor and tear.
 func _break_round(foot: Vector3, full: float, gone: float, t: float) -> void:
-	for b: int in BREAKERS:
-		var line := PackedVector3Array()
-		var big: float = 1.0 + 0.16 * sin(t * 0.17 + b * 2.1)
-		for i: int in CURL:
-			var u: float = 1.0 - float(i) / (CURL - 1)
-			var a: float = TAU * (b + 0.10 * sin(b * 2.4)) / BREAKERS - t * 0.09 - u * 2.3
-			var far: float = lerpf(1.05, 1.62, u * u) * full * big + 1.1 * gone
-			var tall: float = (0.10 + 0.42 * sin(PI * minf(u * 0.62, 1.0)) * big) * full * (1.0 - 0.7 * gone)
-			line.append(foot + Vector3(cos(a) * far, tall, sin(a) * far))
-		Bodies.along(_breakers[b], line, WaterFx.ribbon_radii(CURL, 0.50 * full, 0.36), WaterFx.tip_foam(CURL, 0.1, 0.0))
-		WaterFx.wear(_breakers[b], gone)
-		Bodies.keep_clear(_breakers[b], fighter, 1.05, 0.34)
+	(_collar.material_override as ShaderMaterial).set_shader_parameter(&"wear", gone)
+	_collar.position = foot + Vector3(0, 0.05, 0)
+	_collar.scale = Vector3.ONE * (full + 0.5 * gone)
+	for d: int in SPRAY:
+		var up: float = (0.95 + 0.30 * sin(d * 1.9) + 0.22 * sin(t * 0.19 + d * 2.4)) * full * (1.0 - 0.5 * gone)
+		var out: float = full * (1.0 + 0.05 * sin(d * 2.7)) + 0.6 * gone
+		_spray[d].position = foot
+		_spray[d].rotation.y = TAU * (d + 0.35 * sin(d * 5.1)) / SPRAY + t * 0.03
+		_spray[d].scale = Vector3(out, up, out)
+		WaterFx.wear(_spray[d], pow(gone, 1.4))
+		Bodies.keep_clear(_spray[d], fighter, 1.05, 0.34)
+
+
+## One tongue of the skirt, `wide` metres at the floor and `tall`, bent round
+## the foot and leaning out, its tip hooked over to one side.
+static func _tongue(wide: float, tall: float) -> ArrayMesh:
+	var rows: Array[PackedVector3Array] = []
+	var foam := PackedFloat32Array()
+	for i: int in THROWN:
+		var u: float = 1.0 - float(i) / (THROWN - 1)
+		var turn: float = u * u * 2.3
+		var middle := Vector2(0.62 * (1.0 - cos(turn)) * tall, sin(minf(u * 2.0, PI * 0.5)) * tall - 0.30 * tall * maxf(u - 0.7, 0.0) / 0.3)
+		var half: float = 0.5 * wide * (0.02 + 0.98 * pow(1.0 - u, 0.7))
+		# Across it: level at the floor, and turned over with the tip.
+		var level := Vector2(cos(turn * 0.8), -sin(turn * 0.8))
+		var row := PackedVector3Array()
+		for k: int in 7:
+			var at: Vector2 = middle + level * half * (k / 3.0 - 1.0)
+			var far: float = 1.50 + 0.10 * u + 0.28 * u * u
+			row.append(Vector3(sin(at.x / far) * far, at.y - 0.04, cos(at.x / far) * far))
+		rows.append(row)
+		foam.append(0.0)
+	return Bodies.sheet(rows, foam)
 
 
 ## Up from the floor leaning back, and over at the top: forwards, and to one
@@ -244,7 +281,8 @@ func _on_body(axis: PackedVector3Array, girth: PackedFloat32Array, u: float, at:
 	var run: Vector3 = (_along(axis, u + 0.06) - _along(axis, u - 0.06)).normalized()
 	var over: Vector3 = side.cross(run).normalized()
 	var a: float = (at.x + 0.22 * u) * TAU
-	var thick: float = Stepped.along(Array(girth), (1.0 - u) * (POINTS - 1))
+	var k: float = clampf(1.0 - u, 0.0, 1.0) * (POINTS - 1)
+	var thick: float = lerpf(girth[int(k)], girth[mini(int(k) + 1, POINTS - 1)], k - floorf(k))
 	var on: Vector3 = middle + (run.cross(over).normalized() * cos(a) + over * sin(a)) * thick * 0.80
 	if fan <= 0.0:
 		return on

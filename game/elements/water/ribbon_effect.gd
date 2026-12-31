@@ -64,8 +64,8 @@ func _show(age: float) -> void:
 	if _reach <= 0.0:
 		_measure()
 	var line: PackedVector3Array = _line(age)
-	var thick: float = (0.72 if _lash < 2 else 0.76) * (1.0 - 0.10 * age)
-	Bodies.along(_ribbon, line, WaterFx.ribbon_radii(POINTS, thick, 0.30), WaterFx.tip_foam(POINTS), 0.65)
+	var thick: float = (0.46 if _lash < 2 else 0.50) * (1.0 - 0.10 * age)
+	Bodies.along(_ribbon, line, WaterFx.ribbon_radii(POINTS, thick, 0.62), WaterFx.tip_foam(POINTS), 0.65)
 	WaterFx.wear(_ribbon, Stepped.along(WEAR, age))
 	# A thinner one wound round it, a little ahead.
 	var wound := PackedVector3Array()
@@ -77,6 +77,10 @@ func _show(age: float) -> void:
 	WaterFx.wear(_strand, Stepped.along(WEAR, age + 0.5))
 	for i: int in PEELS.size():
 		_peel(i, line, age)
+	# Whoever it hits is seen through it.
+	if is_instance_valid(_who):
+		for mi: MeshInstance3D in [_ribbon, _strand] + _peels:
+			Bodies.keep_clear(mi, _who, 0.75, 0.34)
 	if age > 0.3 and not _cracked:
 		_cracked = true
 		_crack(line[0])
@@ -96,7 +100,7 @@ func _peel(i: int, line: PackedVector3Array, age: float) -> void:
 		# Straight on at first, then round and back on itself at the tip.
 		var turn: float = s * s * 1.7
 		out.append(root + (way * sin(turn) / 1.7 + off * (1.0 - cos(turn)) / 1.7 * 0.8) * long + way * long * 0.35 * s * (1.0 - s))
-	Bodies.along(_peels[i], out, WaterFx.ribbon_radii(PEEL_POINTS, 0.32 - 0.06 * i, 0.72), WaterFx.tip_foam(PEEL_POINTS, 0.1, 0.0))
+	Bodies.along(_peels[i], out, WaterFx.ribbon_radii(PEEL_POINTS, 0.20 - 0.04 * i, 0.72), WaterFx.tip_foam(PEEL_POINTS, 0.1, 0.0))
 	WaterFx.wear(_peels[i], Stepped.along(WEAR, age + 0.35))
 
 
