@@ -26,6 +26,7 @@ var yard: Arena
 var fighter: Fighter
 var partner: Fighter
 var vfx: VfxDirector
+var sound: ArenaSound
 ## Effects set off by the bodies live here, so a restart can clear them.
 var fx: Node3D
 var takes: Array[MoveTake] = []
@@ -75,6 +76,9 @@ func build(trade: StringName, with_visuals: bool = true) -> Array[MoveTake]:
 		vfx = VfxDirector.new()
 		add_child(vfx)
 		vfx.attach(world, null)
+		sound = ArenaSound.new()
+		add_child(sound)
+		sound.listen(world, fighter)
 	takes = MoveTake.all_for(fighter.element, partner.element)
 	select(takes[0])
 	return takes
@@ -146,7 +150,9 @@ func select(next: MoveTake) -> void:
 	if take.scene != &"" and take.length <= 0 and not _rigs.is_empty():
 		take.length = _rigs[0].scene_length(take.scene) + TAIL
 	if take.beats.is_empty():
+		_hush(true)
 		var found: int = _measure(take.length)
+		_hush(false)
 		if take.length <= 0:
 			take.length = found
 		take.beats.resize(take.length + 1)
@@ -201,12 +207,20 @@ func advance(count: int = 1) -> void:
 ## Go straight to a tick of the take, forwards or backwards.
 func seek(to: int) -> void:
 	to = clampi(to, 0, take.length)
+	_hush(true)
 	if to < tick:
 		restart()
 	while tick < to:
 		_one_tick()
 	_settle()
+	_hush(false)
 	moved.emit(tick)
+
+
+## Ticks nobody watches go by without a sound.
+func _hush(on: bool) -> void:
+	if sound != null:
+		sound.deaf = on
 
 
 ## Stop, and move by `count` ticks (negative steps back).
@@ -226,6 +240,8 @@ func beat() -> int:
 func _physics_process(_delta: float) -> void:
 	if not playing or take == null:
 		return
+	if sound != null:
+		sound.pace = speed
 	_acc += speed
 	var due: int = int(_acc)
 	if due > 0:

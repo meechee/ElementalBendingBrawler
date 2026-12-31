@@ -9,6 +9,8 @@ extends FighterVisual
 
 ## A foot has come down: where, and how hard from 0 to 1. For sounds.
 signal stepped(at: Vector3, weight: float)
+## An event of an entrance, a win or a loss, for whoever gives it a sound.
+signal showed(kind: StringName, at: Vector3, size: float)
 
 const HIT_FLASH := Color(1.0, 0.95, 0.80)
 ## Ticks of getting up out of the crouch after a throw they land on their
@@ -605,6 +607,8 @@ func _fire_events() -> void:
 		if _run_time >= due - 0.001:
 			_fired[i] = true
 			MoveFx.spawn(self, e)
+			if _scene != &"":
+				showed.emit(e["kind"], point(e.get("bone", &"foot_l")), float(e.get("size", 1.0)))
 
 
 func _footfalls() -> void:
