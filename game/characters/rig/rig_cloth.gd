@@ -10,18 +10,41 @@ extends RefCounted
 ## How far a cloth may gather between two strands, and how far it may give.
 const GATHER: float = 0.80
 const GIVE: float = 1.05
-## Cosine of the sharpest bend from one bone of a strand to the next. Cloth
-## rolls over a knee, it does not fold like a ruler.
-const BEND: float = 0.80
-const BEND_ACROSS: float = 0.60
+## The sharpest bend from one bone of a strand to the next, on top of the one
+## it was modelled with, as a cosine and the sine that goes with it. Cloth
+## rolls over a knee, it does not fold like a ruler, and a ponytail does not
+## roll itself into a bun. The first bone of a ponytail is held by its tie.
+const BEND := Vector2(0.80, 0.60)
+const BEND_HAIR := Vector2(0.92, 0.392)
+const BEND_TIE := Vector2(0.77, 0.638)
+## How steeply a bone of a strand may point up, as a sine, measured along
+## the body it hangs from: the tail of the hair streams out behind and never
+## stands on end, short locks hang, the back of a skirt never flies up behind
+## the shoulders though its hem may flick, the front of it goes up with a
+## knee. And how far hair may point to the front: it stays out of the face.
+const RISE_TAIL: float = 0.12
+const RISE_LOCK: float = -0.25
+const RISE_FRONT: float = 0.60
+const RISE_BACK := Vector2(-0.55, -0.05)
+const FRONT_TAIL: float = 0.22
+const FRONT_LOCK: float = 0.50
+const LONG_HAIR: float = 0.20
+## ...and how much steeper for each metre a second of a real fall.
+const RISE_FALLING: float = 0.04
 ## Speed kept from one tick to the next: lower hangs heavier.
 const DRAG: float = 0.925
-const FALL := Vector3(0, -9.0, 0)
+const FALL := Vector3(0, -24.0, 0)
+## The share of its modelled stiffness a strand springs back with each tick.
+const STIFF: float = 0.28
+## How much of the way its joint goes a strand is simply taken along. Hips
+## that sink half a metre in a tenth of a second would leave hair and cloth
+## standing in the air; what is left over is the swing.
+const CARRY := Vector3(0.45, 0.80, 0.45)
 ## How much of the body's own speeding up, stopping and turning the cloth
 ## feels, how hard moving air pushes it back, and the most push there is.
 const WEIGHT: float = 0.42
-const AIR: float = 1.05
-const PUSH_MOST: float = 26.0
+const AIR: float = 3.4
+const PUSH_MOST: float = 40.0
 const TRAIL: float = 0.55
 ## A little air is always moving, or a fighter who waits looks frozen.
 const BREEZE: float = 0.85
@@ -57,6 +80,8 @@ var _seams: Array[Vector2i] = []
 ## the point above; now, last tick, and the tick before for its speed.
 var _shape := PackedVector3Array()
 var _long := PackedFloat32Array()
+var _rise := PackedFloat32Array()
+var _front := PackedFloat32Array()
 var _now := PackedVector3Array()
 var _was := PackedVector3Array()
 var _from := PackedVector3Array()
@@ -70,6 +95,7 @@ var _skull := Vector3(0, 0.12, 0)
 var _skull_radius: float = 0.105
 var _root := Transform3D.IDENTITY
 var _root_speed := Vector3.ZERO
+var _falling: float = 0.0
 var _tick: int = 0
 var _fresh: bool = true
 
@@ -87,7 +113,7 @@ func _init(model: RigModel) -> void:
 		_parent.append(model.bone_parents[first])
 		_start.append(_shape.size())
 		_count.append(int(chain["count"]))
-		_stiff.append(float(chain["stiff"]) * 0.28)
+		_stiff.append(float(chain["stiff"]) * STIFF)
 		_radius.append(float(chain["radius"]))
 		_hair.append(model.bone_names[model.bone_parents[first]] == "head")
 		_slide.append(chain.get("slide", Vector3.ZERO))
@@ -95,6 +121,7 @@ func _init(model: RigModel) -> void:
 			var at: Vector3 = _rest[first + k] if k < int(chain["count"]) else chain["tip"]
 			_long.append(0.0 if k == 0 else at.distance_to(_shape[-1]))
 			_shape.append(at)
+		_limits(c)
 	for c: int in model.chains.size():
 		var beside: int = _first.find(int(model.chains[c].get("beside", -1)))
 		if beside >= 0:
@@ -115,6 +142,27 @@ func _init(model: RigModel) -> void:
 		var skull: PackedFloat32Array = model.sizes[&"skull"]
 		_skull_radius = skull[0]
 		_skull = Vector3(skull[1], skull[2], skull[3])
+
+
+## How far up and to the front each bone of a strand may point.
+func _limits(c: int) -> void:
+	var whole: float = 0.0
+	for k: int in range(1, _count[c] + 1):
+		whole += _long[_start[c] + k]
+	_rise.append(1.0)
+	_front.append(1.0)
+	for k: int in range(1, _count[c] + 1):
+		var way: Vector3 = (_shape[_start[c] + k] - _shape[_start[c] + k - 1]).normalized()
+		# Forward is -z in the model.
+		if _hair[c]:
+			var tail: bool = whole > LONG_HAIR
+			if not tail and k == 1:
+				_stiff[c] *= 2.0
+			_rise.append(maxf(way.y + 0.04, RISE_TAIL if tail else RISE_LOCK))
+			_front.append(maxf(-way.z + 0.10, FRONT_TAIL if tail else FRONT_LOCK))
+		else:
+			_rise.append(RISE_FRONT if _slide[c].z < 0.0 else lerpf(RISE_BACK.x, RISE_BACK.y, (k - 1.0) / maxf(_count[c] - 1.0, 1.0)))
+			_front.append(1.0)
 
 
 func _thickness(limb: Array) -> PackedFloat32Array:
@@ -169,10 +217,14 @@ func swing(bones: Array[Transform3D], root: Transform3D, settle: bool) -> void:
 		_now = _hangs.duplicate()
 		_from = _hangs.duplicate()
 	else:
-		for i: int in _now.size():
-			_now[i] = trail * _now[i]
-			_from[i] = trail * _from[i]
+		for c: int in _first.size():
+			var start: int = _start[c]
+			var along: Vector3 = (_hangs[start] - trail * _now[start]) * CARRY
+			for i: int in range(start, start + _count[c] + 1):
+				_now[i] = trail * _now[i] + along
+				_from[i] = trail * _from[i] + along
 	_was = _now.duplicate()
+	_falling = 0.0 if settle else maxf(-speed.y - 1.5, 0.0) * RISE_FALLING
 	var pull: Vector3 = (FALL + push) * Sim.DT * Sim.DT
 	for pass_: int in (40 if settle else 1):
 		_fly(pull)
@@ -221,17 +273,41 @@ func _keep(bones: Array[Transform3D]) -> void:
 		var start: int = _start[c]
 		var radius: float = _radius[c]
 		var hair: bool = _hair[c]
-		var slide: Vector3 = bones[_parent[c]].basis * _slide[c]
+		var body: Basis = bones[_parent[c]].basis
+		var slide: Vector3 = body * _slide[c]
+		var up: Vector3 = body.y
+		var held: Vector2 = BEND_HAIR if hair else BEND
+		var modelled := Vector3.ZERO
+		var above := Vector3.ZERO
 		for i: int in range(start + 1, start + _count[c] + 1):
 			var p: Vector3 = _off_the_trunk(_now[i], radius, bones) if hair else _off_the_legs(_now[i], radius, slide, bones)
 			if p.y < 0.03:
 				p.y = 0.03
 			var way: Vector3 = (p - _now[i - 1]).normalized()
-			if i > start + 1:
-				var above: Vector3 = (_now[i - 1] - _now[i - 2]) / _long[i - 1]
-				var straight: float = way.dot(above)
-				if straight < BEND:
-					way = above * BEND + (way - above * straight).normalized() * BEND_ACROSS
+			# Where this bone would point if the strand were stiff from the
+			# bone above it on.
+			var was: Vector3 = modelled
+			modelled = (_hangs[i] - _hangs[i - 1]).normalized()
+			if i > start + 1 or hair:
+				var on: Vector3 = modelled
+				var most: Vector2 = BEND_TIE
+				if i > start + 1:
+					var turn: Vector3 = was.cross(above)
+					var same: float = was.dot(above)
+					on = modelled * same + turn.cross(modelled) + turn * (turn.dot(modelled) / maxf(1.0 + same, 0.05))
+					most = held
+				var straight: float = way.dot(on)
+				if straight < most.x:
+					way = on * most.x + (way - on * straight).normalized() * most.y
+			var high: float = way.dot(up)
+			var most_high: float = minf(_rise[i] + _falling, 0.98)
+			if high > most_high:
+				way = (way - up * high).normalized() * sqrt(1.0 - most_high * most_high) + up * most_high
+			if hair:
+				var far: float = -way.dot(body.z)
+				if far > _front[i]:
+					way = (way + body.z * far).normalized() * sqrt(1.0 - _front[i] * _front[i]) - body.z * _front[i]
+			above = way
 			_now[i] = _now[i - 1] + way * _long[i]
 
 

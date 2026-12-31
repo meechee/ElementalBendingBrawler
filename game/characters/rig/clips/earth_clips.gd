@@ -1,30 +1,36 @@
 class_name EarthClips
 extends ClipSet
 ## The Stonewright. Body mechanics from Hung Gar: low, rooted stances, the
-## horse stance above all, bridge hands and tiger claws, power sent down into
-## the ground before it goes out. Chu Gar shapes the close work: elbows
-## tucked, short strikes. The choreography is this game's own.
+## horse stance above all, and power sent down into the ground before it goes
+## out through both hands. The open palms, one a little ahead of the other,
+## and the long bow stance every push ends in are Mitch's picture of this
+## fighter. The choreography is this game's own.
 
 
 static func ready() -> RigPose:
-	# The horse stance, low and wide, turned a little side-on: a bridge
-	# forearm in front, the other fist packed at the hip.
+	# The lowest stance of the four: a wide horse turned a little side-on,
+	# both palms out at chest height, the lead one farther.
 	return p(null, {
-		"hip": v(0, 0.60, 0.0), "hip_rot": v(6, -34, 0), "trunk": v(8, 16, 0), "look": v(4, 0, 0),
-		"foot_l": v(-0.35, 0, 0.32), "step_l": v(0, 8, 0), "knee_l": v(-0.6, 0, 1),
-		"foot_r": v(0.38, 0, -0.30), "step_r": v(0, -60, 0), "knee_r": v(1, 0, 0.3),
-		"hand_l": v(0.02, -0.02, 0.42), "elbow_l": v(-0.6, -1, -0.1), "aim_l": v(0.05, 1, 0.5), "face_l": v(0.35, -0.1, 1),
-		"hand_r": v(0.07, -0.33, -0.03), "elbow_r": v(0.6, 0.1, -1), "aim_r": v(-0.15, 0.05, 1), "face_r": v(0, 1, 0),
-		"grip_l": &"claw", "grip_r": &"fist", "expression": &"fierce",
+		"hip": v(0, 0.55, -0.01), "hip_rot": v(6, -30, 0), "trunk": v(7, 14, 0), "look": v(4, 0, 0),
+		"foot_l": v(-0.37, 0, 0.37), "step_l": v(0, 6, 0), "knee_l": v(-0.6, 0, 1),
+		"foot_r": v(0.42, 0, -0.32), "step_r": v(0, -58, 0), "knee_r": v(1, 0, 0.35),
+		"hand_l": v(0.03, -0.05, 0.42), "elbow_l": v(-0.7, -1, 0), "aim_l": v(0.12, 1, 0.25), "face_l": v(0.05, 0, 1),
+		"hand_r": v(-0.08, -0.13, 0.30), "elbow_r": v(0.8, -0.8, -0.2), "aim_r": v(-0.15, 1, 0.25), "face_r": v(-0.05, 0, 1),
+		"grip_l": &"palm", "grip_r": &"palm", "expression": &"fierce",
 	})
 
 
 static func build() -> Dictionary[StringName, RigClip]:
 	var r: RigPose = ready()
 	var c: Dictionary[StringName, RigClip] = reactions(r)
-	# He breathes; he does not bounce.
-	c[&"idle"] = RigClip.timed(&"idle", 80.0, true).key(0, r).key(40, p(r, {
-		"hip": v(0, 0.580, 0.0), "trunk": v(11, 16, 0), "hand_l": v(0.02, -0.05, 0.41), "hand_r": v(0.07, -0.345, -0.04)}))
+	# One slow breath. The weight sinks back and both palms are drawn in,
+	# then it comes forward and they press out again, one after the other.
+	c[&"idle"] = RigClip.timed(&"idle", 132.0, true).key(0, r) \
+		.key(38, p(r, {"hip": v(0.01, 0.525, -0.05), "hip_rot": v(5, -32, 0), "trunk": v(4, 16, 0),
+			"hand_l": v(0.02, -0.09, 0.36), "hand_r": v(-0.07, -0.18, 0.23)})) \
+		.key(76, p(r, {"hip": v(-0.01, 0.535, 0.02), "hip_rot": v(7, -29, 0), "trunk": v(9, 12, 0),
+			"hand_l": v(0.03, -0.06, 0.41), "hand_r": v(-0.09, -0.11, 0.33)})) \
+		.key(104, p(r, {"hip": v(-0.01, 0.55, 0.01), "hand_l": v(0.03, -0.035, 0.44), "hand_r": v(-0.09, -0.11, 0.32)}))
 	c[&"run"] = _tread(r)
 
 	# Guard, Terrace: a stamp, then both forearms up like a wall, elbows in.
