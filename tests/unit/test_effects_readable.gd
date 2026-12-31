@@ -92,34 +92,28 @@ func test_the_fire_heavy_stands_in_front_of_the_fighter() -> void:
 	effect.free()
 
 
-func test_stone_is_warm_grey_with_a_malachite_band() -> void:
-	eq(EarthStone.STONE.to_html(false), "8c8172", "the bible's stone colour")
-	eq(EarthFx.STONE.to_html(false), "8c8172", "and the drawn effects use the same one")
-	var earth: ElementDef = _def(&"earth")
-	var mesh: ArrayMesh = Shapes.banded_rock(0.5, 7)
-	eq(mesh.get_surface_count(), 2, "a banded rock has stone faces and band faces")
+func test_stone_is_matte_brown_rock_without_ochre() -> void:
+	eq(EarthStone.STONE.to_html(false), "7a6852", "the bible's rock colour")
+	eq(EarthFx.STONE.to_html(false), "7a6852", "and the drawn effects use the same one")
 	for slot: StringName in [&"light", &"heavy", &"ranged"]:
 		var effect: Node3D = _effect(&"earth", slot)
 		var stones: int = 0
 		for part: MeshInstance3D in _parts(effect):
-			# The stone shader paints the rock and cuts the band through it.
 			var stone: ShaderMaterial = part.material_override as ShaderMaterial
 			if stone == null or stone.get_shader_parameter(&"band_color") == null:
 				continue
 			stones += 1
-			var base: Color = stone.get_shader_parameter(&"base_color")
-			# Courses of one wall are a shade apart, never another colour.
-			check(absf(base.h - EarthStone.STONE.h) < 0.02 and absf(base.v - EarthStone.STONE.v) < 0.12,
-				"earth %s: the rock itself is stone-coloured, got %s" % [slot, base.to_html(false)])
-			check((stone.get_shader_parameter(&"band_color") as Color).is_equal_approx(earth.main),
-				"earth %s: its band is malachite" % slot)
-		check(stones >= 1, "earth %s draws banded stone" % slot)
+			for paint: StringName in [&"base_color", &"band_color", &"shade_color"]:
+				# Ochre and flame are one colour to red-green colour-blind eyes,
+				# and only glowing stone may look like that.
+				var c: Color = stone.get_shader_parameter(paint)
+				check(c.s < 0.45, "earth %s: %s is rock, not ochre: %s" % [slot, paint, c.to_html(false)])
+				check(c.v < 0.60, "earth %s: %s is darker than the sand: %s" % [slot, paint, c.to_html(false)])
+		check(stones >= 1, "earth %s draws rock" % slot)
 		effect.free()
-	var dust: Color = EarthStone.dust(earth)
-	check(dust.g > dust.r and dust.g > dust.b, "stone dust is tinted with moss: %s" % dust)
 
 
-func test_every_air_shape_carries_a_lavender_edge() -> void:
+func test_every_air_shape_carries_a_slate_edge() -> void:
 	var air: ElementDef = _def(&"air")
 	for slot: StringName in [&"light", &"heavy", &"ranged"]:
 		var effect: Node3D = _effect(&"air", slot)
@@ -135,17 +129,20 @@ func test_every_air_shape_carries_a_lavender_edge() -> void:
 		effect.free()
 
 
-func test_fire_has_peach_white_cores_and_no_yellow() -> void:
-	var fire: ElementDef = _def(&"fire")
-	for slot: StringName in [&"light", &"heavy", &"ranged"]:
-		var effect: Node3D = _effect(&"fire", slot)
-		var colours: Array[Color] = _colours(effect)
-		check(_has(colours, fire.accent), "fire %s has a peach-white core" % slot)
-		check(_has(colours, fire.main), "fire %s is coral" % slot)
-		for c: Color in colours:
-			# Yellow sits between about 40 and 70 degrees on the colour wheel.
-			check(c.s < 0.35 or c.h < 40.0 / 360.0 or c.h > 70.0 / 360.0, "fire %s uses a yellow: %s" % [slot, c.to_html(false)])
-		effect.free()
+func test_fire_is_orange_with_yellow_cores_and_nobody_else_is_yellow() -> void:
+	for id: StringName in ElementRegistry.ids():
+		var def: ElementDef = _def(id)
+		for slot: StringName in [&"light", &"heavy", &"ranged"]:
+			var effect: Node3D = _effect(id, slot)
+			var colours: Array[Color] = _colours(effect)
+			if id == &"fire":
+				check(_has(colours, def.accent), "fire %s has a yellow core" % slot)
+				check(_has(colours, def.main), "fire %s is orange" % slot)
+			else:
+				for c: Color in colours:
+					# Yellow sits between about 40 and 70 degrees on the colour wheel.
+					check(c.s < 0.45 or c.h < 40.0 / 360.0 or c.h > 70.0 / 360.0, "%s %s uses a yellow: %s" % [id, slot, c.to_html(false)])
+			effect.free()
 
 
 func test_the_cobble_is_drawn_on_a_lob_from_the_floor() -> void:

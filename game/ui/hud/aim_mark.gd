@@ -47,7 +47,7 @@ func _process(delta: float) -> void:
 	var locked: bool = mine.input.squared and held != null
 	_gap = lerpf(_gap, OPEN if held == null else SHUT, clampf(delta * 16.0, 0.0, 1.0))
 	_turn = lerpf(_turn, PI / 4.0 if locked else 0.0, clampf(delta * 16.0, 0.0, 1.0))
-	_colour = _colour.lerp(UiKit.PAPER if held == null else mine.element.main.lightened(0.35), clampf(delta * 16.0, 0.0, 1.0))
+	_colour = _colour.lerp(UiKit.PAPER if held == null else mine.element.badge.lightened(0.35), clampf(delta * 16.0, 0.0, 1.0))
 	position = get_parent_control().get_global_transform_with_canvas().affine_inverse() * camera.unproject_position(_at)
 	queue_redraw()
 

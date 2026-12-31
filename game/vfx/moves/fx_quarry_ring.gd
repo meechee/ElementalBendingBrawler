@@ -31,11 +31,13 @@ func _build() -> void:
 		add_child(dust)
 
 
-func _draw_age(age: int) -> void:
+func _draw_age(age: float) -> void:
+	if age > 1.6 and age < 6.0:
+		return
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var count: int = clampi(int(radius * 5.0), 12, 44)
-	var width: float = 0.11 * ([1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.85, 0.7, 0.5, 0.35, 0.2][age])
+	var width: float = 0.11 * (Stepped.along([1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.85, 0.7, 0.5, 0.35, 0.2], age))
 	for i: int in count:
 		var a: float = TAU * (i + rnd(seed_value, i) * 0.6) / count
 		var from: Vector2 = Vector2(cos(a), sin(a)) * (radius - 0.5)

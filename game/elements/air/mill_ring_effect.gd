@@ -32,8 +32,8 @@ func _build() -> void:
 		_arches.append(arch)
 
 
-func _show(age: int) -> void:
-	var r: float = data.reach * [0.45, 0.8, 1.0][age]
+func _show(age: float) -> void:
+	var r: float = data.reach * Stepped.along([0.45, 0.8, 1.0], age)
 	for ring: MeshInstance3D in _rings:
 		ring.scale = Vector3(r, 1, r)
 	for ring: MeshInstance3D in _inner:

@@ -22,7 +22,7 @@ func _process(_delta: float) -> void:
 	if not sliding and get_child_count() == 0:
 		queue_free()
 		return
-	var d: int = Stepped.drawing()
+	var d: int = Stepped.tick() / Sim.POSE_TICKS
 	if sliding and d != _last and _rows < 6:
 		_last = d
 		_rows += 1
@@ -51,8 +51,8 @@ class Row extends DrawnFx:
 			_slabs.append(slab)
 		add_child(FxDust.make(0.6, seed_value))
 
-	func _draw_age(age: int) -> void:
+	func _draw_age(age: float) -> void:
 		for i: int in _slabs.size():
-			var lift: float = [0.20, 0.13, 0.05, -0.03][age] * (1.0 if i == 1 else 0.7)
+			var lift: float = Stepped.along([0.20, 0.13, 0.05, -0.03], age) * (1.0 if i == 1 else 0.7)
 			_slabs[i].position.y = lift
-			_slabs[i].rotation = Vector3([-0.5, -0.3, -0.1, 0.0][age], 0, (i - 1) * [-0.35, -0.2, -0.08, 0.0][age])
+			_slabs[i].rotation = Vector3(Stepped.along([-0.5, -0.3, -0.1, 0.0], age), 0, (i - 1) * Stepped.along([-0.35, -0.2, -0.08, 0.0], age))

@@ -12,8 +12,8 @@ startup = 10
 active = 4
 recovery = 14
 damage = 3.0
-knockback = 3.5
-hitstun = 12
+knockback = 2.5
+hitstun = 19
 hit_pause = 3
 reach = 3.5
 arc_degrees = 34.0
@@ -23,3 +23,12 @@ effect = ExtResource("3")
 params = {
 "lunge": 0.6
 }
+closes = 1.2
+string = Array[Dictionary]([{
+}, {
+"damage": 5.0,
+"hit_pause": 5,
+"hitstun": 22,
+"knockback": 9.0,
+"recovery": 18
+}])

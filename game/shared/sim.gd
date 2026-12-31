@@ -20,6 +20,10 @@ const SLOTS: Array[StringName] = [
 	SLOT_LIGHT, SLOT_HEAVY, SLOT_RANGED, SLOT_GUARD, SLOT_MOBILITY, SLOT_SIGNATURE,
 ]
 
+## Attacks from weakest to strongest: each may follow straight on from any
+## before it.
+const STRENGTH: Array[StringName] = [SLOT_LIGHT, SLOT_HEAVY, SLOT_RANGED, SLOT_SIGNATURE]
+
 const MIN_COMBATANTS: int = 2
 const MAX_COMBATANTS: int = 6
 

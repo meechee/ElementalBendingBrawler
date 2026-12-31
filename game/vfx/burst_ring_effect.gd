@@ -16,8 +16,8 @@ func _build() -> void:
 	_rings.append(flat_part(Shapes.ring(0.53, 0.64, 40), element.accent, Vector3(0, 1.015, 0)))
 
 
-func _show(age: int) -> void:
-	var r: float = data.reach * [0.35, 0.7, 1.0, 1.1][age]
+func _show(age: float) -> void:
+	var r: float = data.reach * Stepped.along([0.35, 0.7, 1.0, 1.1], age)
 	for i: int in _rings.size():
 		_rings[i].scale = Vector3(r, 1, r) * (1.0 if i < 3 else 0.8)
 		_rings[i].visible = age < 3 or i < 2

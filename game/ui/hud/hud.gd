@@ -142,7 +142,7 @@ func show_controls(fighter: Fighter, gamepad: bool) -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override(&"separation", 3)
 	panel.add_child(col)
-	var main: Color = fighter.element.main if fighter.element != null else Color.GRAY
+	var main: Color = fighter.element.badge if fighter.element != null else Color.GRAY
 	var title := Label.new()
 	title.text = "%s  ·  %s" % [fighter.element.trade_name if fighter.element != null else "", "gamepad" if gamepad else "keyboard and mouse"]
 	title.add_theme_font_size_override(&"font_size", 17)
@@ -208,7 +208,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _make_card(row: HBoxContainer, f: Fighter, width: float) -> Dictionary:
-	var main: Color = f.element.main if f.element != null else Color.GRAY
+	var main: Color = f.element.badge if f.element != null else Color.GRAY
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(width, 0)
 	var box := StyleBoxFlat.new()
@@ -242,7 +242,7 @@ func _make_card(row: HBoxContainer, f: Fighter, width: float) -> Dictionary:
 	top.add_child(pips)
 	var health: ProgressBar = _bar(col, 22, main, f.max_health)
 	var breath: ProgressBar = _bar(col, 8, Color(0.55, 0.75, 0.85), Fighter.MAX_BREATH)
-	var focus: ProgressBar = _bar(col, 6, f.element.accent if f.element != null else Color.YELLOW, Fighter.MAX_FOCUS)
+	var focus: ProgressBar = _bar(col, 6, f.element.badge.lightened(0.3) if f.element != null else Color.YELLOW, Fighter.MAX_FOCUS)
 	return {"fighter": f, "panel": panel, "health": health, "breath": breath, "focus": focus, "pips": pips}
 
 

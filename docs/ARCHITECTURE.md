@@ -60,6 +60,12 @@ the same match; the replay and network tests are built on that.
 
 Nothing else needs editing. `ElementRegistry` finds the file.
 
+How a move joins on to others is in its data too: `string` holds the later blows of a chain as changes to
+the first, `closes` is how far a strike steps in, `slips` the ticks a dodge cannot be hit in, `stands`
+the blow it shrugs off. `MoveBehaviour` answers when another move may begin: `settles_at()` for the
+same button, `opens_at(slot)` and `leads_to(slot)` for others, `drives()` while the move itself carries
+the body. `Fighter` keeps the early press and asks. `tests/unit/test_flow.gd` shows each rule at work.
+
 ### An element
 
 Add `game/elements/<id>/element.tres` (an `ElementDef`) and a `moves/` folder. It appears in the menu.
@@ -67,7 +73,9 @@ Add `game/elements/<id>/element.tres` (an `ElementDef`) and a `moves/` folder. I
 ### A drawn effect for a move
 
 Set the move's `effect` to a script. For a close attack (`StrikeMove`), extend `SwingEffect`: build the
-shapes in `_build()` along -Z from the fighter's feet, and change them per drawing in `_show(age)`. The
+shapes in `_build()` along -Z from the fighter's feet, and change them in `_show(age)`. `age` counts
+drawings of 5 ticks but arrives in parts (0, 0.6, 1.2 and so on), twenty times a second: look values up
+with `Stepped.along([...], age)`, and compare with `<`, never `==`. The
 strike fires the cue `swing` with `{data, facing, slot}` on its first active tick and `VfxDirector`
 places the effect. For a thrown thing (`ProjectileMove`), the effect is the body of the projectile: a
 `Node3D` with `setup(element, data)`, centred at chest height. `VfxDirector.prewarm()` shows one of
@@ -76,7 +84,8 @@ every move's effect behind the loading curtain, so a new effect needs no registr
 Cues in use: `swing`, `launch`, `impact`, `impact_cover`, `fade`, `stomp`, `rock_raised`, `dash`,
 `no_breath`, `no_focus`, `cover_cracked`, `cover_rubble`, `cover_sent` (a stone thrown whole). From the
 floor: `splash`, `fire_laid`, `steam`, `steam_cleared`, `fire_fed`, `burned`, `stone_muddied`,
-`stone_glows`, `stone_burst`.
+`stone_glows`, `stone_burst`. From the body: `skid`, `land`, `tech` (a roll-up), `near_miss` (a dodge
+that slipped a blow), `shrugged` (a planted move that took one), `slam`.
 
 ### A character rig
 
@@ -168,6 +177,8 @@ what each attack does to the floor, by `<element>/<slot>`. A new attack needs a 
   screen of a given shape; the tests use it.
   Pillars and raised stone are left out of that: `in_the_way()` lists the ones to draw glassy instead.
   `lock` turns the view to the opponent and makes `LocalInputSource` hold the body square.
+- `CameraFeel` is the give in the follow camera: trail, lens, knocks and shake, added to whatever
+  `FollowCamera` works out.
 - `DuelDirector` takes the follow camera over for the introductions, the knockout and the winner, through
   its `stage` share, and gives it back.
 - `OverviewCamera` (everyone else): fixed direction, and the nearest eye position from which every
