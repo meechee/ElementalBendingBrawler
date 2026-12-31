@@ -75,11 +75,19 @@ void fragment() {
 		float y = dot(p, n);
 		float u = clamp(x / len, 0.0, 1.0);
 		vec4 mark = marks[i];
-		y += mark.x * u * u + sin(u * 5.0 - clock * 11.0 + mark.z * 6.3) * 0.10 * len * u;
+		y += mark.x * (u * u + 0.7 * u * u * u * u) + sin(u * 5.0 - clock * 11.0 + mark.z * 6.3) * 0.10 * len * u;
 		float fine = noise(vec2(x / r * 0.62 - clock * 6.0, y / r * 1.9 + mark.z * 31.0));
 		// Broad a third of the way up, then a hollow curve to the point.
 		float wide = r * (x < 0.0 ? sqrt(max(1.0 - x * x / (r * r), 0.0)) : pow(1.0 - u, 0.85) * (1.0 + 0.9 * u * (1.0 - u)));
 		wide *= 0.80 + 0.45 * fine;
+		// A big flame has tongues down its sides, leaning the way it burns; one
+		// smooth outline that size looks like a thing, not a fire.
+		float side = (x - abs(y) * 1.5) / (0.62 * r + 0.12) - clock * 3.0 + mark.z * 7.0 + sign(y) * 0.37;
+		// Unevenly spaced, some long and some hardly there, or it is a saw.
+		side += 1.1 * noise(vec2(side * 0.55, mark.z * 19.0));
+		float tongue = fract(side);
+		float big = 0.25 + 0.75 * hash(vec2(floor(side), floor(mark.z * 97.0)));
+		wide *= 1.0 + smoothstep(0.22, 0.5, r) * step(0.0, x) * (0.72 * big * pow(1.0 - tongue, 1.4) * smoothstep(0.0, 0.16, tongue) - 0.10);
 		float k = wide > 0.001 ? 1.0 - abs(y) / wide : 0.0;
 		air += max(1.0 - near2 / (reach * reach * 0.8), 0.0) * tips[i].w * (1.0 - mark.y);
 		k -= mark.y * (0.15 + 1.05 * fine);
