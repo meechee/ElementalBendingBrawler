@@ -62,7 +62,8 @@ func _initialize() -> void:
 			cam.want_focus = MoveViewer.focus_of(stage)
 			var wanted_distance: float = MoveViewer.distance_for(stage, cam, base_distance)
 			if at == int(opt["from"]):
-				cam.distance = wanted_distance
+				cam.snap()
+				cam.distance = MoveViewer.distance_for(stage, cam, base_distance)
 				cam.snap()
 			else:
 				cam.distance = lerpf(cam.distance, wanted_distance, clampf(every / 60.0 * 5.0, 0.0, 1.0))

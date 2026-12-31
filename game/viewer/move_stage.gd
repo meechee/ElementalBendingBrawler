@@ -248,7 +248,16 @@ func _press(at: int) -> void:
 func _settle() -> void:
 	for holder: Node in [vfx, fx, world]:
 		if holder != null:
-			holder.propagate_call(&"_process", [0.0])
+			_give_turn(holder)
+
+
+## Not propagate_call(): that locks each node while it walks its children,
+## and an effect that draws by adding a child in its turn would be refused.
+static func _give_turn(node: Node) -> void:
+	for child: Node in node.get_children():
+		_give_turn(child)
+	if node.has_method(&"_process") and not node.is_queued_for_deletion():
+		node.call(&"_process", 0.0)
 
 
 ## Play the take through once, unseen, to find how long it is: until nobody

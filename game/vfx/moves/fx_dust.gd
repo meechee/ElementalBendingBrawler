@@ -18,7 +18,9 @@ static func make(puff_size: float, seed_number: int) -> FxDust:
 
 func _build() -> void:
 	drawings = 5
-	var count: int = 4 if size < 1.0 else 6
+	# A bigger stamp throws more puffs further, not bigger ones: dust that
+	# stands taller than a knee hides the fighter who raised it.
+	var count: int = clampi(roundi(4.0 * size), 4, 11)
 	for i: int in count:
 		var a: float = TAU * (i + rnd(seed_value, i)) / count
 		_dirs.append(Vector3(cos(a), 0.0, sin(a)))
@@ -34,9 +36,11 @@ func _build() -> void:
 
 func _draw_age(age: int) -> void:
 	var out: float = [0.25, 0.55, 0.78, 0.92, 1.0][age] * size
-	var scale_now: float = [0.7, 1.0, 0.95, 0.7, 0.4][age] * size
+	var puff_size: float = clampf(size, 0.5, 1.1)
+	var scale_now: float = [0.7, 1.0, 0.95, 0.7, 0.4][age] * puff_size
 	for i: int in _dirs.size():
-		var at: Vector3 = _dirs[i] * out * 0.8 + Vector3(0, 0.12 * size + [0.0, 0.08, 0.16, 0.26, 0.34][age] * size, 0)
+		var far: float = 0.75 + 0.5 * rnd(seed_value + i, 21)
+		var at: Vector3 = _dirs[i] * out * 0.8 * far + Vector3(0, 0.12 * puff_size + [0.0, 0.06, 0.12, 0.19, 0.25][age] * puff_size, 0)
 		for k: int in 2:
 			var mi: MeshInstance3D = _puffs[i * 2 + k]
 			mi.mesh = FxShapes.puff(seed_value + i * 13 + age * 101, 5, 0.34)

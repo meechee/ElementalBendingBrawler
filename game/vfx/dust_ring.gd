@@ -31,7 +31,7 @@ static func make(at: Vector3, size: float, colour: Color) -> DustRing:
 	var lit: Color = colour.lerp(PALE, 0.62)
 	var shade: Color = Color.from_hsv(lit.h, minf(1.0, lit.s * 1.35 + 0.03), lit.v * 0.84)
 	d._line = d._part(Shapes.ring(0.93, 1.0, 32), shade, false)
-	var count: int = clampi(roundi(size * 4.2), 5, 10)
+	var count: int = clampi(roundi(size * 4.2), 5, 14)
 	for i: int in count:
 		var a: float = TAU * (i + DrawnFx.rnd(d._seed, i) * 0.7) / count
 		d._dirs.append(Vector3(cos(a), 0.0, sin(a)))
@@ -73,7 +73,8 @@ func _show(age: int) -> void:
 	var reach: float = _size * OUT[age]
 	_line.visible = age < 3
 	_line.scale = Vector3.ONE * reach
-	var puff_size: float = (0.34 + 0.16 * _size) * PUFF[age]
+	# More puffs for a bigger ring, never much bigger ones.
+	var puff_size: float = (0.34 + 0.16 * minf(_size, 1.5)) * PUFF[age]
 	for i: int in _dirs.size():
 		# Uneven on purpose: a perfect circle of puffs looks stamped on.
 		var wobble: float = 0.88 + 0.24 * DrawnFx.rnd(_seed + i, 3)

@@ -18,7 +18,7 @@ const PAPER := Color(0.97, 0.94, 0.86)
 const BEAT_NAMES: Array[String] = ["gather", "strike", "settle"]
 const VIEWS: Array[Array] = [
 	[&"side", "Side"], [&"three_quarter", "Three-quarter"], [&"front", "Front"],
-	[&"behind", "Behind"], [&"above", "Above"], [&"close", "Close"],
+	[&"behind", "Behind"], [&"above", "Above"], [&"low", "Low"],
 ]
 ## The real art each trade's motion is drawn from.
 const BASIS: Dictionary[StringName, String] = {
@@ -36,7 +36,7 @@ const WHAT_IT_SHOWS: Dictionary[StringName, String] = {
 	&"knockdown": "The hit that ends a round.",
 }
 ## How much floor the picture keeps either side of the two fighters, metres.
-const MARGIN: float = 3.6
+const MARGIN: float = 3.2
 
 var stage: MoveStage
 var camera: OrbitCamera
@@ -104,24 +104,41 @@ func show_trade(id: StringName) -> void:
 ## The point between the two that the camera circles.
 static func focus_of(on: MoveStage) -> Vector3:
 	var a: Vector3 = on.fighter.pos
+	if on.take != null and on.take.solo:
+		return Vector3(a.x, 0.98 + a.y * 0.4, a.z)
 	var b: Vector3 = on.partner.pos
 	var mid: Vector3 = a.lerp(b, 0.45)
 	return Vector3(mid.x, 1.05 + maxf(a.y, b.y) * 0.4, mid.z)
 
 
-## How far back the camera must stand to keep both fighters in the picture.
+## How far back the camera must stand to keep the fight in the picture from
+## where it is looking now: both fighters, or the fighter alone in a solo
+## take. Never nearer than `base`.
 static func distance_for(on: MoveStage, cam: Camera3D, base: float) -> float:
-	var gap: float = on.fighter.pos2().distance_to(on.partner.pos2())
+	if on.take != null and on.take.solo:
+		return base
 	var size: Vector2 = Vector2(cam.get_viewport().get_visible_rect().size) if cam.is_inside_tree() else Vector2(16, 9)
 	# The centred 16:9 area is what must hold the fight, however wide the screen.
 	var aspect: float = minf(size.x / maxf(size.y, 1.0), 16.0 / 9.0)
-	var width_at_one_metre: float = 2.0 * tan(deg_to_rad(cam.fov * 0.5)) * aspect
-	return maxf(base, (gap + MARGIN) / width_at_one_metre)
+	var half_width: float = tan(deg_to_rad(cam.fov * 0.5)) * aspect
+	var focus: Vector3 = focus_of(on)
+	var right: Vector3 = cam.global_transform.basis.x if cam.is_inside_tree() else Vector3.RIGHT
+	var into: Vector3 = -cam.global_transform.basis.z if cam.is_inside_tree() else Vector3.FORWARD
+	var need: float = base
+	for f: Fighter in [on.fighter, on.partner]:
+		var off: Vector3 = Vector3(f.pos.x, 1.0, f.pos.z) - focus
+		# A fighter nearer the camera than the focus is wider on screen, so
+		# the camera has to stand that much further back for them.
+		need = maxf(need, (absf(off.dot(right)) + MARGIN * 0.5) / half_width - off.dot(into))
+	return need
 
 
 ## Put the camera where it belongs this instant, with no easing.
 func frame_now() -> void:
 	camera.want_focus = focus_of(stage)
+	camera.snap()
+	# Twice: the first placement gives the camera the direction the second
+	# one measures with.
 	camera.distance = distance_for(stage, camera, _base_distance)
 	camera.snap()
 

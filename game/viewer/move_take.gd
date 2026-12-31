@@ -20,6 +20,9 @@ var gap: float = 2.2
 var lead: float = 0.0
 var focus: float = 0.0
 var health: float = Fighter.MAX_HEALTH
+## True when the camera should stay on the fighter and let the partner fall
+## out of the picture: stance and footwork.
+var solo: bool = false
 ## Ticks in the take. 0 until the stage has measured it.
 var length: int = 0
 ## {who, at, tap} presses once. {who, at, until, hold} keeps buttons down.
@@ -72,9 +75,11 @@ static func all_for(def: ElementDef, partner: ElementDef) -> Array[MoveTake]:
 	var first: int = 10
 	out.append(make(&"idle", "Stance", "", 3.0))
 	out[-1].length = 80
+	out[-1].solo = true
 
 	var run: MoveTake = make(&"run", "Run", "WASD", 9.0).walk(first, first + 64, Vector2(1, 0))
 	run.lead = 2.0
+	run.solo = true
 	out.append(run)
 
 	var mobility: MoveData = def.moves.get(Sim.SLOT_MOBILITY)
@@ -82,6 +87,7 @@ static func all_for(def: ElementDef, partner: ElementDef) -> Array[MoveTake]:
 		var dash: MoveTake = make(&"mobility", "Dash: " + _name(mobility, def, "Ground Swell"), "Space", 7.0)
 		dash.move = mobility
 		dash.walk(first - 2, first + 4, Vector2(1, 0)).tap(first, InputRecord.MOBILITY)
+		dash.solo = true
 		out.append(dash)
 
 	# The partner throws one light, so the guard has something to stop.
@@ -108,7 +114,7 @@ static func all_for(def: ElementDef, partner: ElementDef) -> Array[MoveTake]:
 
 	var special: MoveData = def.moves.get(Sim.SLOT_RANGED)
 	if special != null:
-		var t: MoveTake = make(&"ranged", "Special: " + special.display_name, "E", 6.5)
+		var t: MoveTake = make(&"ranged", "Special: " + special.display_name, "E", 5.2)
 		t.move = special
 		t.tap(first, InputRecord.RANGED)
 		if special.params.has("launch_startup"):

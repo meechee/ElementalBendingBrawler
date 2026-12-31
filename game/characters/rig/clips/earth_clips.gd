@@ -9,10 +9,10 @@ extends ClipSet
 static func ready() -> RigPose:
 	# Side-on and sunk: lead claw out as a bridge, rear fist chambered at the hip.
 	return p(null, {
-		"hip": v(0, 0.74, 0), "hip_rot": v(0, -28, 0), "trunk": v(6, 8, 0), "look": v(5, 0, 0),
-		"foot_l": v(-0.22, 0, 0.30), "step_l": v(0, -8, 0), "foot_r": v(0.26, 0, -0.24), "step_r": v(0, -62, 0),
-		"hand_l": v(0.18, -0.14, 0.38), "elbow_l": v(-0.5, -0.9, -0.2), "aim_l": v(0.15, 0.8, 0.55), "face_l": v(0.3, -0.3, 1),
-		"hand_r": v(-0.02, -0.40, 0.04), "elbow_r": v(0.4, -0.2, -1), "aim_r": v(0, 0, 1), "face_r": v(0, 1, 0),
+		"hip": v(0, 0.70, 0.02), "hip_rot": v(0, -30, 0), "trunk": v(8, 10, 0), "look": v(6, 0, 0),
+		"foot_l": v(-0.24, 0, 0.36), "step_l": v(0, -6, 0), "foot_r": v(0.28, 0, -0.28), "step_r": v(0, -64, 0),
+		"hand_l": v(0.14, -0.03, 0.45), "elbow_l": v(-0.35, -1, -0.15), "aim_l": v(0.1, 1, 0.35), "face_l": v(0.15, -0.2, 1),
+		"hand_r": v(0.0, -0.36, -0.04), "elbow_r": v(0.35, -0.2, -1), "aim_r": v(0, 0, 1), "face_r": v(0, 1, 0),
 		"grip_l": &"claw", "grip_r": &"fist", "expression": &"fierce",
 	})
 
@@ -21,7 +21,7 @@ static func build() -> Dictionary[StringName, RigClip]:
 	var r: RigPose = ready()
 	var c: Dictionary[StringName, RigClip] = reactions(r)
 	c[&"idle"] = RigClip.timed(&"idle", 80.0, true).key(0, r).key(40, p(r, {
-		"hip": v(0, 0.722, 0), "trunk": v(8, 8, 0), "hand_l": v(0.18, -0.16, 0.37), "hand_r": v(-0.02, -0.41, 0.03)}))
+		"hip": v(0, 0.682, 0.02), "trunk": v(10, 10, 0), "hand_l": v(0.14, -0.05, 0.44), "hand_r": v(0.0, -0.37, -0.05)}))
 	c[&"run"] = run(r, 9.0, 0.14, 0.07, 0.02, &"fist", 0.8)
 
 	# Guard, Terrace: a stamp, then both forearms up like a wall, elbows in.

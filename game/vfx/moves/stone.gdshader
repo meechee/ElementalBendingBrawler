@@ -18,11 +18,18 @@ uniform float band_edge = 0.05;
 uniform float band_soft = 0.012;
 uniform float sun_graze = 0.16;
 
+// How much one facet's grey may differ from the next. The stone is shaded
+// flat, so this is what lets the eye count the planes on the lit side.
+uniform float facet_spread = 0.16;
+
 varying vec3 local_pos;
+varying vec3 local_normal;
 varying float in_band;
+varying float facet;
 
 void vertex() {
 	local_pos = VERTEX;
+	local_normal = NORMAL;
 }
 
 void fragment() {
@@ -34,6 +41,10 @@ void fragment() {
 	float wide = step(f, band_width);
 	float thin = step(abs(f - band_width - 0.10), 0.022);
 	in_band = max(wide, thin) * step(0.001, band_width);
+	// One value per plane: the normal is the same all over a flat facet.
+	vec3 plane = floor(normalize(local_normal) * 5.0 + 0.5);
+	float pick = fract(sin(dot(plane, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+	facet = 1.0 + (pick - 0.45) * facet_spread;
 }
 
 void light() {
@@ -41,7 +52,7 @@ void light() {
 		float lit = smoothstep(band_edge - band_soft, band_edge + band_soft, dot(NORMAL, LIGHT));
 		lit *= smoothstep(0.42, 0.58, ATTENUATION);
 		lit *= smoothstep(sun_graze - band_soft, sun_graze + band_soft, dot(NORMAL, LIGHT));
-		DIFFUSE_LIGHT += mix(mix(shadow_color, base_color, lit), mix(band_shadow, band_color, lit), in_band);
+		DIFFUSE_LIGHT += mix(mix(shadow_color, base_color, lit) * facet, mix(band_shadow, band_color, lit) * mix(1.0, facet, 0.5), in_band);
 	} else {
 		float near = smoothstep(0.105, 0.125, ATTENUATION);
 		DIFFUSE_LIGHT += LIGHT_COLOR * base_color * near * 0.05;

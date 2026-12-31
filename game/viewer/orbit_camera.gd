@@ -8,12 +8,14 @@ const NEAREST: float = 2.2
 const FURTHEST: float = 22.0
 ## Named views: [turn in degrees, tilt in degrees, distance].
 const VIEWS: Dictionary[StringName, Array] = {
-	&"side": [0.0, 7.0, 6.2],
-	&"three_quarter": [32.0, 10.0, 6.0],
-	&"front": [76.0, 8.0, 6.4],
-	&"behind": [-78.0, 24.0, 8.2],
-	&"above": [0.0, 64.0, 12.0],
-	&"close": [20.0, 4.0, 3.6],
+	&"side": [0.0, 6.0, 5.0],
+	&"three_quarter": [30.0, 8.0, 4.8],
+	&"front": [72.0, 6.0, 5.0],
+	&"behind": [-78.0, 22.0, 7.0],
+	&"above": [0.0, 64.0, 11.0],
+	# Low and close, looking a little up: the top of the wall, the awnings
+	# and the sky come into the picture.
+	&"low": [24.0, -3.0, 4.2],
 }
 
 ## Degrees round the fight, 0 looking square on from the middle of the
