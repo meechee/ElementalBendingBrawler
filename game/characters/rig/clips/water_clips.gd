@@ -351,13 +351,27 @@ static func _signature(c: Dictionary[StringName, RigClip], r: RigPose) -> void:
 		"hand_l": v(-0.02, -0.34, 0.36), "hand_r": v(0.02, -0.34, 0.36), "elbow_l": v(-1, -0.1, 0), "elbow_r": v(1, -0.1, 0),
 		"aim_l": v(0.1, 0.1, 1), "aim_r": v(-0.1, 0.1, 1), "face_l": v(0, -1, 0.2), "face_r": v(0, -1, 0.2), "grip_l": &"spread", "grip_r": &"spread", "expression": &"shout",
 	})
-	var press: RigPose = p(drop, {"hip": v(0.0, 0.535, 0.23), "trunk": v(24, 0, 0), "hand_l": v(-0.08, -0.32, 0.38), "hand_r": v(0.08, -0.32, 0.38), "expression": &"grit"})
+	# The wave runs for half a second after the hands have thrown it down, and
+	# the body runs with it: over the front knee behind the crest, then up as
+	# it spreads, with the palms parting the water to either side.
+	var follow: RigPose = p(drop, {
+		"hip": v(-0.03, 0.51, 0.28), "hip_rot": v(20, 10, 0), "trunk": v(20, 6, 0), "look": v(-4, 0, 0), "step_r": v(40, -26, 0),
+		"hand_l": v(-0.08, -0.20, 0.44), "hand_r": v(0.08, -0.20, 0.44), "aim_l": v(0.1, 0.7, 1), "aim_r": v(-0.1, 0.7, 1), "face_l": v(-0.2, -0.3, 1), "face_r": v(0.2, -0.3, 1),
+	})
+	var part: RigPose = p(follow, {
+		"hip": v(0.01, 0.55, 0.23), "hip_rot": v(13, -4, 0), "trunk": v(12, 2, 0), "look": v(-2, 0, 0), "step_r": v(28, -34, 0),
+		"hand_l": v(-0.30, -0.10, 0.36), "hand_r": v(0.30, -0.10, 0.36), "aim_l": v(-0.3, 1, 0.5), "aim_r": v(0.3, 1, 0.5), "face_l": v(-0.8, 0, 0.6), "face_r": v(0.8, 0, 0.6), "expression": &"grit",
+	})
+	var wide: RigPose = p(part, {
+		"hip": v(0.03, 0.585, 0.15), "hip_rot": v(8, -16, 0), "trunk": v(6, 0, 0), "step_r": v(16, -42, 0),
+		"hand_l": v(-0.43, -0.08, 0.16), "hand_r": v(0.43, -0.12, 0.14), "aim_l": v(-0.8, 0.5, 0.3), "aim_r": v(0.8, 0.5, 0.3),
+	})
 	var ebb: RigPose = p(drop, {
 		"hip": v(0.01, 0.59, 0.07), "hip_rot": v(6, -20, 0), "trunk": v(10, 4, 0), "step_r": v(10, -44, 0),
 		"hand_l": v(-0.16, -0.18, 0.36), "hand_r": v(0.22, -0.26, 0.22), "grip_l": &"palm", "grip_r": &"palm", "expression": &"fierce",
 	})
 	c[&"water_high_water"] = RigClip.move(&"water_high_water").key(0, low).key(0.24, sweep).key(0.44, left).key(0.62, behind).key(0.78, crest).key(0.88, breath) \
-		.key(1, drop, HIT).key(1.35, drop).key(2, press).key(2.5, ebb).home(r, 0.6)
+		.key(1, drop, HIT).key(1.12, p(drop, {"hip": v(0.0, 0.495, 0.265)})).key(1.5, follow, FLOW).key(1.85, part, FLOW).key(2.15, wide, FLOW).key(2.55, ebb, FLOW).home(r, 0.6)
 
 
 ## Being hit, water gives. The struck shoulder rolls back and comes round; a
