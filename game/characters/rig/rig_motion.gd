@@ -1,0 +1,582 @@
+class_name RigMotion
+extends RefCounted
+## Turns "what the fighter is doing" into one body that never stops moving.
+## FighterRig says which clip is playing and how the fighter is travelling;
+## this joins it all up, one tick at a time:
+##
+## - A clip starts from the pose the body is in and the speed it is moving at
+##   (RigTrack), so a blow grows out of a run or out of the blow before it.
+## - Coming out of a clip, the difference to the stance or the run fades
+##   while keeping its speed: hips first, hands last. (The technique is
+##   inertialisation: D. Bollo, "Inertialization: High-Performance Animation
+##   Transitions in Gears of War", GDC 2018.)
+## - The legs belong to RigFeet, which plants them on the floor. They carry
+##   whatever the arms are doing: a stone can be thrown over a running stride.
+## - The whole body leans into a start, a stop and a turn, the hips face the
+##   way it is going, and the head looks where the player looks.
+##
+## It runs on the simulation's ticks and uses nothing but what it is given,
+## so the same fight always moves the same way. The screen shows the moment
+## between two ticks (RigBody.draw).
+
+## Ticks for each part to lose half of the difference to a new source.
+const FADE: Dictionary[int, float] = {
+	RigPose.HIP: 3.6, RigPose.HIP_ROT: 3.4, RigPose.TRUNK: 4.2, RigPose.LOOK: 3.0,
+	RigPose.HAND_L: 5.4, RigPose.HAND_R: 5.0, RigPose.REACH: 5.0, RigPose.ELBOW_L: 5.0, RigPose.ELBOW_R: 5.0,
+	RigPose.AIM_L: 4.6, RigPose.AIM_R: 4.6, RigPose.FACE_L: 4.6, RigPose.FACE_R: 4.6,
+	RigPose.FOOT_L: 2.6, RigPose.FOOT_R: 2.6, RigPose.STEP_L: 2.6, RigPose.STEP_R: 2.6, RigPose.KNEE_L: 4.0, RigPose.KNEE_R: 4.0,
+}
+const FADE_REST: float = 2.0
+## Degrees the hips can turn away from the chest to face the way they go.
+const HIPS_MOST: float = 76.0
+## Past this many degrees off the front the legs go backwards instead, and
+## they turn round again once it is back under the second number.
+const BACKWARDS: float = 116.0
+const FORWARDS: float = 84.0
+## Degrees of lean for each metre a second, each second, of speeding up,
+## slowing down and turning, and the most there is of it.
+const LEAN_GO: float = 0.42
+const LEAN_STOP: float = 0.36
+const LEAN_TURN: float = 0.80
+const LEAN_MOST: float = 17.0
+## What a blow does to the body it lands on, for each point of damage: how
+## fast it bends away from it (degrees a tick) and how far the hips are
+## knocked (metres a tick), and the most of it.
+const JOLT_BEND: float = 0.62
+const JOLT_HIP: float = 0.0032
+const JOLT_MOST: float = 16.0
+
+# What FighterRig sets before each tick.
+var at := Vector3.ZERO
+var facing: float = 0.0
+var vel := Vector3.ZERO
+## World heading, degrees, of what the player is looking at.
+var gaze: float = 0.0
+## How much the head follows it, 0 to 1.
+var gazing: float = 0.0
+## The legs may walk under whatever the arms do.
+var legs_free: bool = true
+## The feet slide with the body: a skid, a shove, a dash.
+var sliding: bool = false
+var size: float = 1.0
+## Ticks into the clip that is playing.
+var clip_at: float = 0.0
+
+# What comes out.
+var row := PackedVector3Array()
+var row_was := PackedVector3Array()
+var root := Transform3D.IDENTITY
+var root_was := Transform3D.IDENTITY
+## The hands' drawings and the face.
+var worn := RigPose.new()
+## True on a tick that has nothing to do with the one before.
+var cut: bool = true
+var feet: RigFeet
+
+var _idle: RigTrack
+var _run: RigTrack
+var _track: RigTrack
+var _core := PackedVector3Array()
+var _core_was := PackedVector3Array()
+## What is left of the difference to the last source, and how fast it goes.
+var _slip := PackedVector3Array()
+var _slip_speed := PackedVector3Array()
+var _slipping: bool = false
+var _clip_feet: bool = false
+var _clock: float = 0.0
+var _go: float = 0.0
+var _go_speed: float = 0.0
+var _hips: float = 0.0
+var _hips_speed: float = 0.0
+var _backing: bool = false
+var _back: float = 0.0
+var _side: float = 0.0
+var _yaw: float = 0.0
+var _yaw_left: float = 0.0
+var _yaw_speed: float = 0.0
+var _facing_was: float = 0.0
+var _vel_was := Vector3.ZERO
+## x forwards, y to the right, degrees.
+var _lean := Vector2.ZERO
+var _lean_speed := Vector2.ZERO
+var _look: float = 0.0
+var _look_speed: float = 0.0
+var _sink: float = 0.0
+var _sink_speed: float = 0.0
+var _at_was := Vector3.ZERO
+var _behind := Vector3.ZERO
+var _behind_speed := Vector3.ZERO
+## What is left of the last blow: x forwards and z to the right are degrees of
+## bend, y is degrees of twist to the left.
+var _jolt := Vector3.ZERO
+var _jolt_speed := Vector3.ZERO
+var _shoved := Vector3.ZERO
+var _shoved_speed := Vector3.ZERO
+
+
+func _init(trade: StringName) -> void:
+	_idle = RigTrack.lay(RigLibrary.clip(trade, &"idle"))
+	_run = RigTrack.lay(RigLibrary.clip(trade, &"run"))
+	feet = RigFeet.new(RigLibrary.stride(trade))
+	place(Vector3.ZERO, 0.0)
+
+
+## Put the body somewhere at once, standing, with nothing remembered.
+func place(where: Vector3, heading: float) -> void:
+	at = where
+	facing = heading
+	_yaw = heading
+	_yaw_left = 0.0
+	_yaw_speed = 0.0
+	_facing_was = heading
+	vel = Vector3.ZERO
+	_vel_was = Vector3.ZERO
+	_track = null
+	_slip = _blank()
+	_slip_speed = _blank()
+	_slipping = false
+	_clip_feet = false
+	_go = 0.0
+	_go_speed = 0.0
+	_hips = 0.0
+	_hips_speed = 0.0
+	_backing = false
+	_back = 0.0
+	_side = 0.0
+	_lean = Vector2.ZERO
+	_lean_speed = Vector2.ZERO
+	_look = 0.0
+	_look_speed = 0.0
+	_sink = 0.0
+	_sink_speed = 0.0
+	_at_was = where
+	_behind = Vector3.ZERO
+	_behind_speed = Vector3.ZERO
+	_jolt = Vector3.ZERO
+	_jolt_speed = Vector3.ZERO
+	_shoved = Vector3.ZERO
+	_shoved_speed = Vector3.ZERO
+	_clock = 0.0
+	root = _stand_at()
+	root_was = root
+	_core = _idle.row(0.0)
+	_core_was = _core
+	row = _core.duplicate()
+	row_was = row
+	_follow_clip(row)
+	worn = RigPose.make({}, _idle.pose(0.0))
+	cut = true
+
+
+static func _blank() -> PackedVector3Array:
+	var b := PackedVector3Array()
+	b.resize(RigPose.ROW)
+	return b
+
+
+## Start a clip from wherever the body is. `at_once` drops the body straight
+## into the first key instead: the opening of a scene.
+## `carry` is speed the hips bring with them though the fighter has stopped,
+## world metres a tick: a landing.
+func play(clip: RigClip, timing: Vector3i = Vector3i(10, 3, 12), scale: float = 1.0, at_once: bool = false, carry := Vector3.ZERO) -> void:
+	clip_at = 0.0
+	_unwind(_blank())
+	if at_once:
+		_track = RigTrack.lay(clip, timing, scale)
+		cut = true
+	else:
+		var from: PackedVector3Array = _core.duplicate()
+		var speed: PackedVector3Array = _blank()
+		for i: int in RigPose.ROW:
+			speed[i] = (_core[i] - _core_was[i]) * 0.85
+		for i: int in [RigPose.FOOT_L, RigPose.FOOT_R, RigPose.STEP_L, RigPose.STEP_R]:
+			from[i] = row[i]
+			speed[i] = Vector3.ZERO
+		speed[RigPose.HIP] += _flip(root.basis.inverse() * carry)
+		_track = RigTrack.lay(clip, timing, scale, from, speed, RigPose.make({}, worn))
+	_slip = _blank()
+	_slip_speed = _blank()
+	_slipping = false
+	_clip_feet = true
+
+
+## Let go of the clip: back to standing or running.
+func release() -> void:
+	if _track == null:
+		return
+	_track = null
+	var next: PackedVector3Array = _free_row()
+	_unwind(next)
+	for i: int in RigPose.ROW:
+		_slip[i] = _core[i] - next[i]
+		_slip_speed[i] = _core[i] - _core_was[i]
+	_slipping = true
+	_clip_feet = false
+
+
+## A spin ends facing the way it began, whole circles away in numbers. Forget
+## the whole circles, or the body would turn all the way back. `to` is the row
+## it goes on to.
+func _unwind(to: PackedVector3Array) -> void:
+	for i: int in [RigPose.TURN, RigPose.HIP_ROT, RigPose.LOOK, RigPose.STEP_L, RigPose.STEP_R]:
+		var axis: int = Vector3.AXIS_X if i == RigPose.TURN else Vector3.AXIS_Y
+		var circles: float = roundf((_core[i][axis] - to[i][axis]) / 360.0) * 360.0
+		if circles != 0.0:
+			_core[i][axis] -= circles
+			_core_was[i][axis] -= circles
+			row[i][axis] -= circles
+			row_was[i][axis] -= circles
+
+
+## A blow lands: `way` is the world direction it pushes in and `power` its
+## damage. The body gives away from it on top of whatever it is doing, and
+## springs back.
+func jolt(way: Vector3, power: float) -> void:
+	var turned: float = deg_to_rad(_yaw)
+	var ahead := Vector3(-sin(turned), 0.0, -cos(turned))
+	var right := Vector3(cos(turned), 0.0, -sin(turned))
+	var flat := Vector3(way.x, 0.0, way.z).normalized()
+	var hard: float = minf(power, JOLT_MOST)
+	var along: float = flat.dot(ahead)
+	var across: float = flat.dot(right)
+	# From the side it also turns the shoulders.
+	_jolt_speed += Vector3(along, -across * 0.8 - 0.35 * along, across) * hard * JOLT_BEND
+	_shoved_speed += Vector3(across, -0.35, along) * hard * JOLT_HIP
+
+
+func playing() -> RigClip:
+	return _track.clip if _track != null else null
+
+
+func clip_length() -> float:
+	return _track.length if _track != null else 0.0
+
+
+## How far into a run the body is, 0 to 1.
+func pace() -> float:
+	return _go
+
+
+func tick() -> void:
+	row_was = row
+	root_was = root
+	_core_was = _core
+	_clock += 1.0
+	_turn()
+	_catch_up()
+	root = _stand_at()
+	var flat := Vector3(vel.x, 0.0, vel.z)
+	var speed: float = flat.length()
+	var on_floor: bool = at.y < 0.05
+	var walks: bool = legs_free and not sliding and on_floor and speed > (0.4 if feet.walking else 0.9)
+	var want: float = smoothstep(0.7, 3.8, speed) if legs_free and not sliding else 0.0
+	_go = _ease_to(_go, _go_speed, want, 2.2 if want > _go else 3.6)
+	_go_speed = _sprung
+	_steer(flat, speed, walks)
+
+	var out: PackedVector3Array
+	var face: RigPose
+	if _track == null:
+		out = _free_row()
+		face = _free_words()
+	else:
+		out = _track.row(clip_at)
+		face = _track.grips(clip_at)
+		if _go > 0.01:
+			_carry_on_legs(out)
+	_fade(out)
+	_core = out.duplicate()
+	_place_feet(out, walks, on_floor)
+	if _track != null:
+		worn.expression = _track.face(clip_at).expression
+	else:
+		worn.expression = face.expression
+	worn.grip_l = face.grip_l
+	worn.grip_r = face.grip_r
+	_breathe(out)
+	_lean_over(out, flat, on_floor)
+	_give(out)
+	_look_round(out)
+	_fit_hips(out)
+	row = out
+	_vel_was = vel
+	if cut:
+		row_was = row
+		root_was = root
+
+
+## After a cut has been shown.
+func seen() -> void:
+	cut = false
+
+
+## The row to show some way between the last tick and this one.
+func between(part: float) -> PackedVector3Array:
+	if part >= 1.0 or row_was.size() != row.size():
+		return row
+	var out := PackedVector3Array()
+	out.resize(RigPose.ROW)
+	for i: int in RigPose.ROW:
+		out[i] = row_was[i].lerp(row[i], part)
+	return out
+
+
+# ---- where the body is --------------------------------------------------------
+
+func _stand_at() -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, deg_to_rad(_yaw)).scaled(Vector3.ONE * size), at + _behind)
+
+
+## Pushed out of a wall or off a rising stone, a fighter is somewhere else
+## from one tick to the next. The body is seen getting there.
+func _catch_up() -> void:
+	var moved: Vector3 = at - _at_was
+	var skipped: Vector3 = moved - vel * Sim.DT
+	# A dash or a stop changes speed on one tick. That is not a skip.
+	if (moved - _vel_was * Sim.DT).length() < skipped.length():
+		skipped = moved - _vel_was * Sim.DT
+	_at_was = at
+	if not cut and skipped.length() > 0.09 and skipped.length() < 3.0:
+		_behind -= skipped
+	var y: float = 1.3862944 / 2.4
+	var e: float = exp(-y)
+	var j: Vector3 = _behind_speed + _behind * y
+	_behind = (_behind + j) * e
+	_behind_speed = (_behind_speed - j * y) * e
+
+
+## The rules turn a fighter to the aim in one tick. The body is seen swinging
+## round to it, fast at first.
+func _turn() -> void:
+	var step: float = wrapf(facing - _facing_was, -180.0, 180.0)
+	_facing_was = facing
+	if absf(step) > 17.0:
+		_yaw_left = wrapf(_yaw_left - step, -180.0, 180.0)
+	_yaw_left = _ease_to(_yaw_left, _yaw_speed, 0.0, 1.9)
+	_yaw_speed = _sprung
+	_yaw = facing + _yaw_left
+
+
+# ---- standing, walking, running -------------------------------------------------
+
+## Which way the hips face, and whether the legs go forwards or backwards.
+func _steer(flat: Vector3, speed: float, walks: bool) -> void:
+	var to: float = 0.0
+	var side: float = 0.0
+	if walks and speed > 0.4:
+		var off: float = wrapf(rad_to_deg(atan2(-flat.x, -flat.z)) - _yaw, -180.0, 180.0)
+		if _backing and absf(off) < FORWARDS:
+			_backing = false
+		elif not _backing and absf(off) > BACKWARDS:
+			_backing = true
+		to = clampf(wrapf(off + 180.0, -180.0, 180.0) if _backing else off, -HIPS_MOST, HIPS_MOST)
+		side = smoothstep(24.0, 82.0, absf(off))
+	_hips = _ease_to(_hips, _hips_speed, to, 2.6)
+	_hips_speed = _sprung
+	_back = move_toward(_back, 1.0 if _backing else 0.0, 0.14)
+	_side = move_toward(_side, side, 0.10)
+
+
+## Standing and running are one thing here, mixed by speed.
+func _free_row() -> PackedVector3Array:
+	var still: PackedVector3Array = _idle.row(_clock)
+	if _go < 0.004:
+		return still
+	var run: PackedVector3Array = _run.row(feet.phase * _run.loop)
+	# Going sideways or backwards the hands stay up towards the aim.
+	var arms: float = _go * (1.0 - 0.8 * _side)
+	for i: int in RigPose.ROW:
+		var share: float = _go
+		if i >= RigPose.HAND_L and i <= RigPose.ELBOW_R or i == RigPose.REACH:
+			share = arms
+		still[i] = still[i].lerp(run[i], share)
+	still[RigPose.HIP_ROT].y += _hips
+	still[RigPose.TRUNK].y -= _hips * 0.86
+	return still
+
+
+func _free_words() -> RigPose:
+	return _run.grips(feet.phase * _run.loop) if _go * (1.0 - 0.8 * _side) > 0.5 else _idle.grips(_clock)
+
+
+## The arms and the chest do what the clip says; the hips and legs run on.
+func _carry_on_legs(out: PackedVector3Array) -> void:
+	var run: PackedVector3Array = _run.row(feet.phase * _run.loop)
+	var chest: Vector3 = out[RigPose.HIP_ROT] + out[RigPose.TRUNK]
+	var stands: float = _idle.row(_clock)[RigPose.HIP].y
+	var hip: Vector3 = run[RigPose.HIP]
+	# What the blow does to the hips' height is still felt over the stride.
+	hip.y += clampf(out[RigPose.HIP].y - stands, -0.10, 0.06) * 0.5
+	var turned: Vector3 = run[RigPose.HIP_ROT]
+	turned.y = turned.y * 0.6 + _hips + clampf(chest.y, -60.0, 60.0) * 0.25
+	out[RigPose.HIP] = out[RigPose.HIP].lerp(hip, _go)
+	out[RigPose.HIP_ROT] = out[RigPose.HIP_ROT].lerp(turned, _go)
+	var left: Vector3 = chest - out[RigPose.HIP_ROT]
+	out[RigPose.TRUNK] = out[RigPose.TRUNK].lerp(Vector3(clampf(left.x, -30.0, 40.0), clampf(left.y, -74.0, 74.0), clampf(left.z, -20.0, 20.0)), _go)
+	for i: int in [RigPose.KNEE_L, RigPose.KNEE_R]:
+		out[i] = out[i].lerp(run[i], _go)
+
+
+# ---- feet -------------------------------------------------------------------------
+
+func _place_feet(out: PackedVector3Array, walks: bool, on_floor: bool) -> void:
+	var clip_has_them: bool = _track != null and not walks and (not legs_free or clip_at < _track.length or not on_floor)
+	if clip_has_them:
+		if not _clip_feet:
+			# Taken back from a stride in the middle of a clip.
+			for i: int in [RigPose.FOOT_L, RigPose.FOOT_R, RigPose.STEP_L, RigPose.STEP_R]:
+				_slip[i] = row_was[i] - out[i]
+				_slip_speed[i] = Vector3.ZERO
+				out[i] = row_was[i]
+			_slipping = true
+		_clip_feet = true
+		for i: int in [RigPose.FOOT_L, RigPose.FOOT_R]:
+			var rush := Vector2(_slip_speed[i].x, _slip_speed[i].z).length()
+			out[i].y = maxf(0.0, out[i].y) + minf(0.10, rush * 0.9)
+		_follow_clip(out)
+		return
+	_clip_feet = false
+	for i: int in [RigPose.FOOT_L, RigPose.FOOT_R, RigPose.STEP_L, RigPose.STEP_R]:
+		_slip[i] = Vector3.ZERO
+		_slip_speed[i] = Vector3.ZERO
+	if sliding:
+		feet.drag(Vector3(vel.x, 0.0, vel.z) * Sim.DT)
+	if walks:
+		feet.walk(at, vel, _yaw + _hips, _back)
+		for i: int in [RigPose.KNEE_L, RigPose.KNEE_R]:
+			out[i] = out[i] * (1.0 - _go)
+	else:
+		var marks: Array[Vector3] = [root * _flip(_on_floor(out[RigPose.FOOT_L])), root * _flip(_on_floor(out[RigPose.FOOT_R]))]
+		feet.stand(marks, PackedFloat32Array([_yaw + out[RigPose.STEP_L].y, _yaw + out[RigPose.STEP_R].y]))
+	var back: Transform3D = root.affine_inverse()
+	for i: int in 2:
+		var f: RigFeet.Foot = feet.feet[i]
+		out[RigPose.FOOT_L + i] = _flip(back * f.at)
+		out[RigPose.STEP_L + i] = Vector3(f.heel, wrapf(f.yaw - _yaw, -180.0, 180.0), 0.0)
+
+
+static func _on_floor(foot: Vector3) -> Vector3:
+	return Vector3(foot.x, 0.0, foot.z)
+
+
+func _follow_clip(out: PackedVector3Array) -> void:
+	feet.follow([root * _flip(out[RigPose.FOOT_L]), root * _flip(out[RigPose.FOOT_R])],
+		PackedFloat32Array([_yaw + out[RigPose.STEP_L].y, _yaw + out[RigPose.STEP_R].y]),
+		PackedFloat32Array([out[RigPose.STEP_L].x, out[RigPose.STEP_R].x]))
+
+
+static func _flip(v: Vector3) -> Vector3:
+	return Vector3(v.x, v.y, -v.z)
+
+
+## Sink far enough for both legs to reach the floor they stand on: at once
+## when they need it, and back up slowly.
+func _fit_hips(out: PackedVector3Array) -> void:
+	var need: float = RigPose.sinks(out)
+	_sink = _ease_to(_sink, _sink_speed, need, 0.8 if need > _sink else 3.0)
+	_sink_speed = _sprung
+	if _sink < need * 0.9:
+		_sink = need * 0.9
+	out[RigPose.HIP].y -= maxf(_sink, 0.0)
+
+
+# ---- what is laid over all of it ------------------------------------------------------
+
+func _fade(out: PackedVector3Array) -> void:
+	if not _slipping:
+		return
+	var left: float = 0.0
+	for i: int in RigPose.ROW:
+		var y: float = 1.3862944 / float(FADE.get(i, FADE_REST))
+		var x: Vector3 = _slip[i]
+		var j: Vector3 = _slip_speed[i] + x * y
+		var e: float = exp(-y)
+		_slip[i] = (x + j) * e
+		_slip_speed[i] = (_slip_speed[i] - j * y) * e
+		out[i] += _slip[i]
+		left = maxf(left, _slip[i].length_squared())
+	_slipping = left > 0.0000004
+
+
+## Nobody stands like a photograph: the weight goes from foot to foot, the
+## chest fills, the hands circle. Three clocks that never line up, so it does
+## not repeat.
+func _breathe(out: PackedVector3Array) -> void:
+	var much: float = (1.0 - _go) * (1.0 if _track == null else 0.45)
+	if much < 0.01:
+		return
+	var a: float = _clock * TAU / 97.0
+	var b: float = _clock * TAU / 173.0
+	var c: float = _clock * TAU / 229.0
+	out[RigPose.HIP] += Vector3(0.018 * sin(b), -0.007 + 0.008 * sin(a), 0.010 * sin(c + 0.8)) * much
+	out[RigPose.HIP_ROT] += Vector3(0.0, 2.4 * sin(c), 1.2 * sin(b)) * much
+	out[RigPose.TRUNK] += Vector3(1.9 * sin(a - 0.7), 2.0 * sin(c - 0.5), -1.1 * sin(b - 0.4)) * much
+	out[RigPose.LOOK] += Vector3(0.9 * sin(a - 1.2), 1.6 * sin(c + 1.9), 0.0) * much
+	out[RigPose.HAND_L] += Vector3(0.016 * sin(b + 0.6), 0.018 * sin(a - 0.9), 0.014 * cos(b + 0.6)) * much
+	out[RigPose.HAND_R] += Vector3(0.008 * sin(b - 0.5), 0.013 * sin(a - 1.1), 0.010 * cos(c)) * much
+
+
+func _lean_over(out: PackedVector3Array, flat: Vector3, on_floor: bool) -> void:
+	var want := Vector2.ZERO
+	if on_floor and (legs_free or _track != null and feet.walking == false and sliding):
+		var push: Vector3 = (vel - _vel_was) / Sim.DT
+		push.y = 0.0
+		var turned: float = deg_to_rad(_yaw)
+		var ahead := Vector3(-sin(turned), 0.0, -cos(turned))
+		var right := Vector3(cos(turned), 0.0, -sin(turned))
+		var way: Vector3 = flat.normalized() if flat.length() > 0.5 else ahead
+		var along: float = push.dot(way)
+		var across: Vector3 = push - way * along
+		var lean: Vector3 = way * along * (LEAN_GO if along > 0.0 else LEAN_STOP) + across * LEAN_TURN
+		want = Vector2(lean.dot(ahead), lean.dot(right)).limit_length(LEAN_MOST)
+	# A spring that runs a little past and comes back: weight, not a slider.
+	var stiff: float = 0.075 if want.length() > _lean.length() else 0.034
+	_lean_speed = (_lean_speed + (want - _lean) * stiff) * (0.70 if stiff > 0.05 else 0.76)
+	_lean += _lean_speed
+	if _lean.length() < 0.02:
+		return
+	out[RigPose.HIP_ROT] += Vector3(_lean.x * 0.65, 0.0, _lean.y * 0.65)
+	out[RigPose.TRUNK] += Vector3(_lean.x * 0.40, 0.0, _lean.y * 0.40)
+	out[RigPose.LOOK] += Vector3(_lean.x * 0.10, 0.0, _lean.y * 0.25)
+	out[RigPose.HIP] += Vector3(sin(deg_to_rad(_lean.y)) * 0.42, -absf(_lean.x) * 0.0022 - absf(_lean.y) * 0.0012, sin(deg_to_rad(_lean.x)) * 0.42)
+
+
+## What the last blow did, on its way out of the body: the chest goes with it
+## and the head is left behind for a moment, then whips after.
+func _give(out: PackedVector3Array) -> void:
+	_jolt_speed = (_jolt_speed - _jolt * 0.105) * 0.74
+	_jolt += _jolt_speed
+	_shoved_speed = (_shoved_speed - _shoved * 0.09) * 0.76
+	_shoved += _shoved_speed
+	if _jolt.length_squared() < 0.0004 and _shoved.length_squared() < 0.0000004:
+		return
+	out[RigPose.TRUNK] += _jolt
+	out[RigPose.HIP_ROT] += _jolt * 0.35
+	out[RigPose.LOOK] += _jolt * 0.55 - _jolt_speed * 1.6
+	out[RigPose.HIP] += _shoved
+
+
+## The eyes get there first: the head turns to what the player looks at while
+## the body is still on its way somewhere else.
+func _look_round(out: PackedVector3Array) -> void:
+	var to: float = clampf(wrapf(gaze - _yaw, -180.0, 180.0), -68.0, 68.0) * gazing
+	_look = _ease_to(_look, _look_speed, to, 4.0)
+	_look_speed = _sprung
+	out[RigPose.LOOK].y += _look
+	out[RigPose.TRUNK].y += _look * 0.16
+
+
+# ---- springs ----------------------------------------------------------------------------
+
+## A critically damped spring over one tick. The new speed is left in
+## _sprung. `half` is the ticks it takes to cover half the way.
+var _sprung: float = 0.0
+
+
+func _ease_to(x: float, speed: float, to: float, half: float) -> float:
+	var y: float = 1.3862944 / half
+	var off: float = x - to
+	var j: float = speed + off * y
+	var e: float = exp(-y)
+	_sprung = (speed - j * y) * e
+	return to + (off + j) * e

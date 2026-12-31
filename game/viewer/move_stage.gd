@@ -230,6 +230,12 @@ func _physics_process(_delta: float) -> void:
 		advance(due)
 
 
+## Between two ticks the bodies are shown part of the way, so slow motion is
+## smooth. Stopped, they are shown on the tick itself.
+func _process(_delta: float) -> void:
+	Stepped.part_override = clampf(_acc + speed * Engine.get_physics_interpolation_fraction(), 0.0, 1.0) if playing else 1.0
+
+
 func _one_tick() -> void:
 	_press(tick)
 	tick += 1
@@ -255,6 +261,8 @@ func _press(at: int) -> void:
 			else:
 				# x of the stick is towards the other fighter.
 				var stick: Vector2 = p["walk"]
+				if p.has("round"):
+					stick = stick.rotated(float(p["round"]) * TAU * (at - start) / float(int(p["until"]) - start))
 				var forward: Vector2 = axis if int(p["who"]) == 0 else -axis
 				hand.held.move = forward * stick.x + Vector2(-forward.y, forward.x) * stick.y
 
@@ -321,3 +329,4 @@ func _measure(set_length: int = 0) -> int:
 
 func _exit_tree() -> void:
 	Stepped.tick_override = -1
+	Stepped.part_override = 1.0

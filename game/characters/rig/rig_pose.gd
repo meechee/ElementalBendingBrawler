@@ -1,8 +1,9 @@
 class_name RigPose
 extends RefCounted
-## One held drawing of a fighter, described the way an animator would:
-## where the hips are, how the trunk turns, where hands and feet go. The rig
-## solves the joints.
+## One pose of a fighter, described the way an animator would: where the
+## hips are, how the trunk turns, where hands and feet go. RigSolver finds
+## the joints. Nothing here can change the size or the length of any part of
+## the body: a pose bends a fighter and never stretches one.
 ##
 ## Authoring space: x is the fighter's right, y is up, z is FORWARD, in
 ## metres (the rig flips z for Godot). Hands are measured from their own
@@ -14,7 +15,21 @@ const VECTORS: Array[StringName] = [
 	&"hip", &"hip_rot", &"trunk", &"look", &"hand_l", &"hand_r", &"aim_l", &"aim_r", &"face_l", &"face_r",
 	&"elbow_l", &"elbow_r", &"foot_l", &"foot_r", &"step_l", &"step_r", &"knee_l", &"knee_r", &"travel",
 ]
-const FLOATS: Array[StringName] = [&"turn", &"stretch_l", &"stretch_r", &"stretch_leg_l", &"stretch_leg_r", &"squash", &"size_l", &"size_r"]
+const FLOATS: Array[StringName] = [&"turn"]
+## Fields that are only a direction. Their length says how strongly it is
+## asked for: 1 is "exactly this way", 0 leaves it to the body, and anything
+## between is on the way from one to the other.
+const DIRECTIONS: Array[StringName] = [&"aim_l", &"aim_r", &"face_l", &"face_r", &"elbow_l", &"elbow_r", &"knee_l", &"knee_r"]
+
+## A pose as one row of vectors, in the order of VECTORS, so that motion can
+## be added, scaled and sprung without knowing what each number means.
+enum {
+	HIP, HIP_ROT, TRUNK, LOOK, HAND_L, HAND_R, AIM_L, AIM_R, FACE_L, FACE_R, ELBOW_L, ELBOW_R,
+	FOOT_L, FOOT_R, STEP_L, STEP_R, KNEE_L, KNEE_R, TRAVEL,
+	TURN,   ## turn, in x
+	REACH,  ## how far each hand is from its shoulder: limbs swing on arcs
+	ROW,    ## how many there are
+}
 
 ## Hip centre, and its height above the floor.
 var hip := Vector3(0, 0.90, 0)
@@ -45,20 +60,20 @@ var knee_r := Vector3.ZERO
 ## moves the fighter itself, so only the move viewer uses `travel`.
 var turn: float = 0.0
 var travel := Vector3.ZERO
-## Smear: how much longer than life a limb is drawn on this drawing.
-var stretch_l: float = 1.0
-var stretch_r: float = 1.0
-var stretch_leg_l: float = 1.0
-var stretch_leg_r: float = 1.0
-## Under 1 the whole body is pressed down and wide, over 1 drawn up tall.
-var squash: float = 1.0
-## How large each hand is drawn. A strike grows as it nears the eye.
-var size_l: float = 1.0
-var size_r: float = 1.0
 ## Drawing swaps.
 var grip_l: StringName = &"loose"
 var grip_r: StringName = &"loose"
 var expression: StringName = &"calm"
+
+var _row := PackedVector3Array()
+
+## Length of thigh and shin together, the height of the ankle, how far each
+## hip joint is from the middle, and from the ankle to the ball of the foot:
+## the body every pose is written on.
+const LEG: float = 0.806
+const ANKLE: float = 0.085
+const HIP_SIDE: float = 0.104
+const BALL: float = 0.125
 
 
 ## A pose that starts as a copy of `base` with some fields changed.
@@ -68,7 +83,8 @@ static func make(changes: Dictionary, base: RigPose = null) -> RigPose:
 		if not (key in p):
 			push_error("RigPose: unknown field %s" % key)
 			continue
-		p.set(key, changes[key])
+		var value: Variant = changes[key]
+		p.set(key, (value as Vector3).normalized() if DIRECTIONS.has(StringName(key)) else value)
 	return p
 
 
@@ -82,6 +98,90 @@ func copy() -> RigPose:
 	p.grip_r = grip_r
 	p.expression = expression
 	return p
+
+
+## The pose as a row (see the names above). An authored pose does not change
+## once it is written, so its row is made once.
+func row() -> PackedVector3Array:
+	if _row.is_empty():
+		_row = PackedVector3Array([
+			hip, hip_rot, trunk, look, hand_l, hand_r, aim_l, aim_r, face_l, face_r, elbow_l, elbow_r,
+			foot_l, foot_r, step_l, step_r, knee_l, knee_r, travel,
+			Vector3(turn, 0.0, 0.0),
+			Vector3(hand_l.length(), hand_r.length(), 0.0),
+		])
+	return _row
+
+
+## Take every number from a row. The hands and the face are left alone.
+func read(from: PackedVector3Array) -> void:
+	hip = from[HIP]
+	hip_rot = from[HIP_ROT]
+	trunk = from[TRUNK]
+	look = from[LOOK]
+	hand_l = _on_arc(from[HAND_L], from[REACH].x)
+	hand_r = _on_arc(from[HAND_R], from[REACH].y)
+	aim_l = from[AIM_L]
+	aim_r = from[AIM_R]
+	face_l = from[FACE_L]
+	face_r = from[FACE_R]
+	elbow_l = from[ELBOW_L]
+	elbow_r = from[ELBOW_R]
+	foot_l = from[FOOT_L]
+	foot_r = from[FOOT_R]
+	step_l = from[STEP_L]
+	step_r = from[STEP_R]
+	knee_l = from[KNEE_L]
+	knee_r = from[KNEE_R]
+	travel = from[TRAVEL]
+	turn = from[TURN].x
+	_row = PackedVector3Array()
+
+
+## A hand half way between two places is as far from its shoulder as half way
+## between the two reaches, not on the straight line through the chest.
+static func _on_arc(hand: Vector3, reach: float) -> Vector3:
+	var far: float = hand.length()
+	if far < 0.0001:
+		return hand
+	return hand * lerpf(1.0, reach / far, smoothstep(0.08, 0.24, far))
+
+
+## Part of the way from one pose to another. The hands' drawings and the face
+## are those of the nearer one.
+static func mix(a: RigPose, b: RigPose, t: float) -> RigPose:
+	var p: RigPose = (b if t > 0.5 else a).copy()
+	var ra: PackedVector3Array = a.row()
+	var rb: PackedVector3Array = b.row()
+	var out := PackedVector3Array()
+	out.resize(ROW)
+	for i: int in ROW:
+		out[i] = ra[i].lerp(rb[i], t)
+	p.read(out)
+	return p
+
+
+## Metres the hips have to sink for both legs to reach the feet that are on
+## the floor. A foot in the air counts for less the higher it is.
+static func sinks(row_: PackedVector3Array) -> float:
+	var hip_: Vector3 = row_[HIP]
+	var turned: float = deg_to_rad(row_[HIP_ROT].y)
+	var need: float = 0.0
+	for i: int in 2:
+		var foot: Vector3 = row_[FOOT_L + i]
+		var down: float = 1.0 - smoothstep(0.03, 0.16, foot.y)
+		if down <= 0.0:
+			continue
+		var side: float = -HIP_SIDE if i == 0 else HIP_SIDE
+		# In authoring space forward is z, and turning left takes the right hip forward.
+		var joint := Vector2(hip_.x + side * cos(turned), hip_.z + side * sin(turned))
+		var heel: float = deg_to_rad(clampf(row_[STEP_L + i].x, 0.0, 70.0))
+		# A raised heel brings the ankle up and forward over the ball.
+		var ankle := Vector2(foot.x, foot.z + BALL * (1.0 - cos(heel)) + ANKLE * sin(heel) * 0.5)
+		var far: float = minf(joint.distance_to(ankle), LEG * 0.94)
+		var most: float = foot.y + ANKLE + BALL * sin(heel) + sqrt(LEG * LEG - far * far)
+		need = maxf(need, (hip_.y - most) * down)
+	return need
 
 
 ## The same pose seen in a mirror.
@@ -98,37 +198,6 @@ func mirrored() -> RigPose:
 	for f: StringName in [&"hip_rot", &"trunk", &"look"]:
 		p.set(f, (get(f) as Vector3) * Vector3(1, -1, -1))
 	p.turn = -turn
-	p.stretch_l = stretch_r
-	p.stretch_r = stretch_l
-	p.stretch_leg_l = stretch_leg_r
-	p.stretch_leg_r = stretch_leg_l
-	p.size_l = size_r
-	p.size_r = size_l
 	p.grip_l = grip_r
 	p.grip_r = grip_l
-	return p
-
-
-## An in-between drawing. Hands and feet travel on arcs, because limbs do.
-static func between(a: RigPose, b: RigPose, t: float) -> RigPose:
-	if t <= 0.0:
-		return a
-	if t >= 1.0:
-		return b
-	var p: RigPose = (a if t < 0.5 else b).copy()
-	for f: StringName in VECTORS:
-		var va: Vector3 = a.get(f)
-		var vb: Vector3 = b.get(f)
-		var v: Vector3 = va.lerp(vb, t)
-		if f == &"hand_l" or f == &"hand_r":
-			var length: float = lerpf(va.length(), vb.length(), t)
-			if v.length() > 0.05:
-				v = v.normalized() * length
-		elif String(f).begins_with("aim") or String(f).begins_with("face") or String(f).begins_with("knee"):
-			# Zero means "natural", which cannot be blended with a direction.
-			if va == Vector3.ZERO or vb == Vector3.ZERO:
-				v = va if t < 0.5 else vb
-		p.set(f, v)
-	for f: StringName in FLOATS:
-		p.set(f, lerpf(a.get(f), b.get(f), t))
 	return p
