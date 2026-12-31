@@ -10,6 +10,10 @@ extends RefCounted
 ## How far a cloth may gather between two strands, and how far it may give.
 const GATHER: float = 0.80
 const GIVE: float = 1.05
+## Cosine of the sharpest bend from one bone of a strand to the next. Cloth
+## rolls over a knee, it does not fold like a ruler.
+const BEND: float = 0.80
+const BEND_ACROSS: float = 0.60
 ## Speed kept from one tick to the next: lower hangs heavier.
 const DRAG: float = 0.925
 const FALL := Vector3(0, -9.0, 0)
@@ -222,7 +226,13 @@ func _keep(bones: Array[Transform3D]) -> void:
 			var p: Vector3 = _off_the_trunk(_now[i], radius, bones) if hair else _off_the_legs(_now[i], radius, slide, bones)
 			if p.y < 0.03:
 				p.y = 0.03
-			_now[i] = _now[i - 1] + (p - _now[i - 1]).normalized() * _long[i]
+			var way: Vector3 = (p - _now[i - 1]).normalized()
+			if i > start + 1:
+				var above: Vector3 = (_now[i - 1] - _now[i - 2]) / _long[i - 1]
+				var straight: float = way.dot(above)
+				if straight < BEND:
+					way = above * BEND + (way - above * straight).normalized() * BEND_ACROSS
+			_now[i] = _now[i - 1] + way * _long[i]
 
 
 func _off_the_legs(p: Vector3, radius: float, slide: Vector3, bones: Array[Transform3D]) -> Vector3:

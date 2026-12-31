@@ -34,15 +34,18 @@ class Piece:
     fold        for every point how deep in a drawn fold it lies, 0 to 1
     sewn        for every point how much it moves with the body under it
     lift        for every point how many metres nearer than it is it counts
-                as being, so that a layer never sinks into the one below it"""
+                as being, so that a layer never sinks into the one below it
+    dark        for every point how deep in the shade of a fold it lies: at 1
+                it is dark whichever way the light comes"""
 
-    def __init__(self, v, t, calm, hull, bones, w, fill, edge=None, trim=None, width=0.0, fold=None, sewn=None, lift=0.0):
+    def __init__(self, v, t, calm, hull, bones, w, fill, edge=None, trim=None, width=0.0, fold=None, sewn=None, lift=0.0, dark=0.0):
         self.v, self.t, self.calm, self.hull, self.bones, self.w = v, t, calm, hull, bones, w
         self.fill, self.trim, self.width = fill, trim, width
         self.edge = np.full((len(v), 1), FAR) if edge is None else edge
         self.fold = np.zeros(len(v)) if fold is None else fold
         self.sewn = np.zeros(len(v)) if sewn is None else sewn
         self.lift = np.zeros(len(v)) + lift
+        self.dark = np.zeros(len(v)) + dark
 
     def paint(self, edge, regions):
         """For places given by their distances to the edges: the region there,
@@ -147,8 +150,24 @@ def follow(at, joints, soft=0.5):
     return [(k, 1 - up - dn), (np.maximum(k - 1, 0), up), (np.minimum(k + 1, joints - 1), dn)]
 
 
+def tucks(name, u, v, half, every=17.0):
+    """The folds drawn on hanging cloth: long thin wedges of shade that start
+    under the belt and run out on the way down, no two alike. One about every
+    `every` degrees."""
+    rng = np.random.default_rng(sum(ord(c) * (k + 1) for k, c in enumerate(name)))
+    many = max(int(round(2 * half / every)), 2)
+    dark = np.zeros(np.broadcast_shapes(u.shape, v.shape))
+    for k in range(many):
+        at = (k + 0.5 + rng.uniform(-0.28, 0.28)) / many * 2 - 1
+        long, wide, lean = rng.uniform(0.34, 0.86), rng.uniform(2.6, 5.2) / half, rng.uniform(-2.5, 2.5) / half
+        s = np.clip(v / long, 0, 1)
+        inside = 1 - np.abs(u - at - lean * s) / np.maximum(wide * (1 - s) ** 0.8 * smooth(0.35 + s * 3), 1e-4)
+        dark = np.maximum(dark, np.clip(inside, 0, 1) * (v < long))
+    return dark
+
+
 def panel(bones, name, parent, body, turn, half, top, length, fill, trim=None, width=0.0, hem=False, gap=0.004, flare=0.05,
-          widen=4.0, point=0.0, corner=0.0, pleats=2.5, pleat=0.006, creased=2.6, strands=4, joints=5, rows=30, cols=33, thick=0.004, stiff=0.10,
+          widen=4.0, point=0.0, corner=0.0, pleats=2.5, pleat=0.006, creased=1.6, strands=4, joints=5, rows=30, cols=33, thick=0.004, stiff=0.10,
           radius=0.014):
     """A piece of skirt that starts at height `top` and faces `turn`, reaching
     `half` degrees round to either side (`widen` more at the hem). `flare` is
@@ -190,7 +209,8 @@ def panel(bones, name, parent, body, turn, half, top, length, fill, trim=None, w
     for s, ws in ((s0, 1 - (f - s0)), (s0 + 1, f - s0)):
         for k, wk in follow(v[r, 0] * joints, joints):
             np.add.at(w, (np.arange(len(p)), s * joints + k), ws * wk)
-    return Piece(p, t, calm, hull, names, w, fill, np.stack(edge, 1), trim, width, sewn=1 - smooth(v[r, 0] / 0.14), lift=0.045 * smooth(v[r, 0] / 0.25))
+    return Piece(p, t, calm, hull, names, w, fill, np.stack(edge, 1), trim, width, sewn=1 - smooth(v[r, 0] / 0.14), lift=0.045 * smooth(v[r, 0] / 0.25),
+                 dark=np.clip(tucks(name, u, v, half)[r, c] * 1.5, 0, 1))
 
 
 def ribbon(bones, name, parent, points, wide, fill, outward, trim=None, width=0.0, thick=0.006, joints=4, rows=24, cols=7, tip=1.15,
@@ -239,11 +259,14 @@ def tube(line, size, across, rows=28, ring=12, ridge=0.0):
     return v, t
 
 
-def hair(bones, name, parent, points, locks, fill, joints=6, stiff=0.10, radius=0.03, rows=30, ring=12, fold=0.0):
+def hair(bones, name, parent, points, locks, fill, joints=6, stiff=0.10, radius=0.03, rows=36, ring=16):
     """Hair that swings: several locks along one strand. A lock is
-    {to: how far down the strand it reaches, off: (sideways, outwards) from
-    the strand in metres, out: the same at its tip, size: half its width,
-    flat: thickness against width, from, root, tip, wave}."""
+    {to: how far down the strand it reaches, size: half its width in metres,
+    flat: thickness against width, off: (sideways, outwards) from the strand
+    in metres while the locks lie together, out: the same once they have
+    parted, split: how far down that begins, curl: (sideways, outwards) that
+    its end turns away, root: its width where it starts against its full one,
+    tip: how far down it begins to taper, wave, waves, phase}."""
     points = np.asarray(points, float)
     far = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(points, axis=0), axis=1))])
     curve = CubicSpline(far / far[-1], points, axis=0)
@@ -255,15 +278,15 @@ def hair(bones, name, parent, points, locks, fill, joints=6, stiff=0.10, radius=
         run = k.get("from", 0.0) + s * (k["to"] - k.get("from", 0.0))
         line = curve(np.minimum(run, 1.0)) + end * (np.maximum(run - 1.0, 0) * far[-1])[:, None]
         down = unit(np.gradient(line, axis=0))
-        side = unit(np.cross(down, np.cross(np.broadcast_to([1.0, 0, 0], down.shape), down)))
         side = unit(np.broadcast_to([1.0, 0, 0], down.shape) - down * down[:, :1])
         up = np.cross(side, down)
-        spread, o0, o1 = smooth(s * 2.2)[:, None], np.array(k.get("off", (0, 0))), np.array(k.get("out", k.get("off", (0, 0))))
-        off = o0 * spread * (1 - s[:, None]) + o1 * s[:, None]
+        o0, o1, turn = (np.array(k.get(n, d), float) for n, d in (("off", (0, 0)), ("out", k.get("off", (0, 0))), ("curl", (0, 0))))
+        part = smooth((s - k.get("split", 0.40)) / (1 - k.get("split", 0.40)))[:, None]
+        off = o0 * smooth(s * 3.0)[:, None] * (1 - part) + o1 * part + turn * (np.clip((s - 0.45) / 0.55, 0, 1) ** 2.2)[:, None]
         off = off + np.array([[1.0, 0.35]]) * (k.get("wave", 0.0) * np.sin(s * np.pi * k.get("waves", 1.6) + k.get("phase", 0.0)) * s)[:, None]
         line = line + side * off[:, :1] + up * off[:, 1:]
         root, tip = k.get("root", 0.6), k.get("tip", 0.35)
-        wide = k["size"] * (root + (1 - root) * smooth(s / 0.30)) * (1 - np.clip((s - tip) / (1 - tip), 0, 1) ** 1.6) + 0.0005
+        wide = k["size"] * (root + (1 - root) * smooth(s / 0.24)) * (1 - np.clip((s - tip) / (1 - tip), 0, 1) ** 1.6) + 0.0005
         v, t = tube(line, np.stack([wide, wide * k.get("flat", 0.6)], 1), side, rows, ring, k.get("ridge", 0.0))
         vs.append(v)
         ts.append(t + count)

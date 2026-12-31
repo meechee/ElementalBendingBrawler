@@ -28,6 +28,15 @@ def between(y0, y1, cost=40.0):
     return lambda p, n: np.where((p[:, 1] < y0) | (p[:, 1] > y1), cost, 0.0)
 
 
+def beyond(x, cost=200.0):
+    """Only this far out from the middle: a sleeve and not the chest."""
+    return lambda p, n: np.where(np.abs(p[:, 0]) < x, cost, 0.0)
+
+
+def within(x, cost=200.0):
+    return lambda p, n: np.where(np.abs(p[:, 0]) > x, cost, 0.0)
+
+
 def tail_from(fig):
     """The cord round the hair: its middle, the way the tail leaves it, and
     how wide it is."""
@@ -55,31 +64,63 @@ def under_the_belt(fig, down):
     return low, drape.Round(trunk, low - down, low - 0.004, (0.0, fig.spots("sash")[:, 2].mean()))
 
 
+def tail(fig, long, locks, up=0.0, joints=6, stiff=0.085, radius=0.030):
+    """A high tail: it leaves the cord as thick as the cord is wide, bulges
+    up over it and falls. `long` is how far it falls, `up` how much higher
+    than the cord it rises."""
+    mid, away, wide = tail_from(fig)
+    run = [mid - away * 0.010, mid + away * 0.028 + [0, up * 0.4, 0], mid + away * 0.058 + [0, up, 0.024], mid + [0, up - 0.012, 0.125],
+           mid + [0, -0.30 * long, 0.158], mid + [0, -0.63 * long, 0.152], mid + [0, -long, 0.128]]
+    for k in locks:
+        k["size"] *= wide
+    return drape.hair(fig.bones, "tail", "head", run, locks, "hair", joints=joints, stiff=stiff, radius=radius)
+
+
+def lock(fig, name, combed, steps, locks, joints=3, stiff=0.32, radius=0.004, side=1.0):
+    """A loose lock: combed along the hair past the places in `combed`, and
+    from the last of them free by `steps`. `side` mirrors it."""
+    run = []
+    for k, p in enumerate(combed):
+        at = fig.near("hair", np.multiply(p, [side, 1, 1]))
+        run.append(at + unit(at - [0, 1.60, 0.0]) * (-0.002 if k == 0 else 0.004))
+    run += [run[-1] + np.multiply(p, [side, 1, 1]) for p in steps]
+    for k in locks:
+        for n in ("off", "out", "curl"):
+            if n in k:
+                k[n] = (k[n][0] * side, k[n][1])
+    return drape.hair(fig.bones, name, "head", run, locks, "hair", joints=joints, stiff=stiff, radius=radius, rows=20, ring=8)
+
+
 def fire_cloth(fig):
     b = fig.bones
     low, skirt = under_the_belt(fig, 0.46)
     out = [
         drape.panel(b, "front", "hips", skirt, 0, 50, low + 0.008, 0.41, "tunic", "trim", 0.026, flare=0.055, widen=7, point=0.02, strands=5),
         drape.panel(b, "back", "hips", skirt, 180, 88, low + 0.008, 0.42, "tunic", "trim", 0.026, flare=0.075, widen=6, point=0.03, strands=7, cols=61, pleats=4.5),
+        tail(fig, 0.36, [
+            {"to": 1.00, "size": 1.10, "flat": 0.80, "root": 0.76, "tip": 0.42, "wave": 0.006, "curl": (0.004, 0.030)},
+            {"to": 0.92, "size": 0.86, "flat": 0.72, "root": 0.70, "tip": 0.40, "off": (0.010, 0.004), "out": (0.030, 0.000), "curl": (0.034, 0.020), "wave": 0.008},
+            {"to": 0.82, "size": 0.80, "flat": 0.72, "root": 0.70, "tip": 0.36, "off": (-0.011, 0.003), "out": (-0.032, 0.010), "curl": (-0.030, 0.034), "wave": 0.007, "phase": 1.0},
+            {"to": 1.07, "size": 0.56, "flat": 0.75, "root": 0.70, "tip": 0.40, "off": (-0.004, -0.010), "out": (-0.010, -0.022), "curl": (-0.014, -0.024), "wave": 0.010, "phase": 2.0},
+            {"to": 0.66, "size": 0.40, "flat": 0.80, "root": 0.80, "tip": 0.30, "split": 0.25, "off": (0.014, 0.012), "out": (0.044, 0.030), "curl": (0.030, 0.026), "phase": 0.6},
+            {"to": 0.58, "size": 0.34, "flat": 0.80, "root": 0.80, "tip": 0.30, "split": 0.25, "off": (-0.014, 0.014), "out": (-0.040, 0.034), "curl": (-0.028, 0.030)},
+        ]),
+        # One lock sweeps from the peak of the hair down to the cheek, the
+        # other stands off to its side.
+        lock(fig, "temple_l", [[0.020, 1.690, -0.080], [0.034, 1.665, -0.110]], [[0.020, -0.020, -0.012], [0.032, -0.062, -0.002], [0.027, -0.104, 0.006], [0.014, -0.134, 0.004]], [
+            {"to": 1.0, "size": 0.0064, "flat": 0.5, "root": 0.2, "tip": 0.24},
+            {"to": 0.80, "size": 0.0042, "flat": 0.5, "root": 0.2, "tip": 0.20, "off": (0.003, 0.002), "out": (0.014, 0.004), "curl": (0.006, 0.0)},
+        ], joints=4, side=-1.0),
+        lock(fig, "temple_r", [[0.030, 1.688, -0.078], [0.048, 1.660, -0.100]], [[0.018, -0.018, -0.008], [0.032, -0.052, 0.000], [0.043, -0.086, 0.004]], [
+            {"to": 1.0, "size": 0.0054, "flat": 0.5, "root": 0.2, "tip": 0.20, "curl": (0.012, 0.0)},
+            {"to": 0.68, "size": 0.0036, "flat": 0.5, "root": 0.2, "tip": 0.18, "off": (-0.003, 0.0), "out": (-0.012, 0.002)},
+        ], joints=3),
     ]
-    mid, away, wide = tail_from(fig)
-    run = [mid - away * 0.012, mid + away * 0.030, mid + away * 0.055 + [0, 0.0, 0.03], mid + [0, -0.02, 0.125], mid + [0, -0.11, 0.150],
-           mid + [0, -0.22, 0.145], mid + [0, -0.35, 0.125]]
-    out.append(drape.hair(b, "tail", "head", run, [
-        {"to": 0.96, "size": wide * 1.05, "flat": 0.78, "root": 0.86, "tip": 0.30, "wave": 0.004},
-        {"to": 1.00, "size": wide * 0.70, "flat": 0.70, "root": 0.62, "tip": 0.35, "off": (0.014, 0.006), "out": (0.030, 0.004), "wave": 0.008},
-        {"to": 0.90, "size": wide * 0.66, "flat": 0.70, "root": 0.62, "tip": 0.30, "off": (-0.016, 0.004), "out": (-0.034, 0.010), "wave": 0.007, "phase": 1.0},
-        {"to": 1.06, "size": wide * 0.42, "flat": 0.75, "root": 0.70, "tip": 0.30, "off": (-0.006, -0.012), "out": (-0.010, -0.030), "wave": 0.010, "phase": 2.0},
-        {"to": 0.78, "size": wide * 0.30, "flat": 0.8, "root": 0.9, "tip": 0.25, "off": (0.020, 0.012), "out": (0.052, 0.020), "wave": 0.006, "phase": 0.6},
-        {"to": 0.70, "size": wide * 0.26, "flat": 0.8, "root": 0.9, "tip": 0.25, "off": (-0.022, -0.002), "out": (-0.050, -0.012), "wave": 0.006},
-    ], "hair", joints=6, stiff=0.09, radius=0.028))
     for s, side in (("l", -1.0), ("r", 1.0)):
-        root = fig.near("hair", [side * 0.060, 1.652, -0.075])
-        run = [root + [side * -0.004, 0.006, 0.010], root + [side * 0.008, -0.012, -0.012], root + [side * 0.013, -0.045, -0.014], root + [side * 0.010, -0.085, -0.008], root + [side * 0.004, -0.120, -0.004]]
-        out.append(drape.hair(b, "temple_" + s, "head", run, [
-            {"to": 1.0, "size": 0.0052, "flat": 0.5, "root": 0.8, "tip": 0.15},
-            {"to": 0.72, "size": 0.0034, "flat": 0.5, "root": 0.8, "tip": 0.15, "off": (side * 0.004, 0), "out": (side * 0.012, 0.004)},
-        ], "hair", joints=3, stiff=0.30, radius=0.004, rows=20, ring=8))
+        out.append(lock(fig, "nape_" + s, [[0.030, 1.530, 0.080], [0.036, 1.500, 0.060]], [[0.004, -0.016, 0.008], [0.010, -0.034, 0.016], [0.018, -0.050, 0.026]], [
+            {"to": 1.0, "size": 0.0052, "flat": 0.5, "root": 0.2, "tip": 0.25},
+            {"to": 0.7, "size": 0.0036, "flat": 0.5, "root": 0.2, "tip": 0.20, "off": (0.004, 0), "out": (0.014, 0.004)},
+        ], joints=2, side=side))
     return out
 
 
@@ -94,16 +135,49 @@ def earth_cloth(fig):
         run = [knot + [side * 0.006, 0.0, 0.012], knot + [side * 0.022, -0.045, -0.006], knot + [side * 0.040, -0.14, -0.016],
                knot + [side * 0.052, -0.14 - (long - 0.14) * 0.55, -0.022], knot + [side * 0.058, -long, -0.024]]
         out.append(drape.ribbon(b, name, "hips", run, 0.046, "sash", (0, 0, -1), tip=1.35, slant=slant, curl=0.05))
-    mid, away, wide = tail_from(fig)
-    run = [mid - away * 0.012, mid + away * 0.030, mid + away * 0.060 + [0, 0.004, 0.03], mid + [0, -0.015, 0.140], mid + [0, -0.12, 0.170],
-           mid + [0, -0.25, 0.165], mid + [0, -0.40, 0.140]]
-    out.append(drape.hair(b, "tail", "head", run, [
-        {"to": 1.00, "size": wide * 1.12, "flat": 0.80, "root": 0.84, "tip": 0.34, "wave": 0.010, "ridge": 0.04},
-        {"to": 1.06, "size": wide * 0.84, "flat": 0.72, "root": 0.62, "tip": 0.36, "off": (0.018, 0.006), "out": (0.046, 0.012), "wave": 0.014},
-        {"to": 0.90, "size": wide * 0.80, "flat": 0.72, "root": 0.62, "tip": 0.32, "off": (-0.018, 0.004), "out": (-0.050, 0.014), "wave": 0.012, "phase": 1.1},
-        {"to": 0.74, "size": wide * 0.46, "flat": 0.80, "root": 0.70, "tip": 0.28, "off": (0.004, 0.018), "out": (0.010, 0.050), "wave": 0.010, "phase": 2.0},
-    ], "hair", joints=6, stiff=0.08, radius=0.030))
+    out.append(tail(fig, 0.42, [
+        {"to": 1.00, "size": 1.24, "flat": 0.80, "root": 0.68, "tip": 0.46, "wave": 0.008, "curl": (0.006, 0.034), "ridge": 0.03},
+        {"to": 1.06, "size": 0.92, "flat": 0.74, "root": 0.62, "tip": 0.46, "off": (0.012, 0.004), "out": (0.034, 0.000), "curl": (0.040, 0.022), "wave": 0.010},
+        {"to": 0.92, "size": 0.90, "flat": 0.74, "root": 0.62, "tip": 0.42, "off": (-0.013, 0.004), "out": (-0.036, 0.010), "curl": (-0.036, 0.040), "wave": 0.010, "phase": 1.1},
+        {"to": 0.78, "size": 0.54, "flat": 0.80, "root": 0.70, "tip": 0.38, "split": 0.3, "off": (0.002, 0.014), "out": (0.008, 0.046), "curl": (0.010, 0.044), "phase": 2.0},
+    ], stiff=0.08))
     return out
+
+
+def fringe(fig, falls):
+    """Hair parted in the middle: on each side a broad lock runs along the
+    wave over the forehead and falls past the temple, and a few wisps stand
+    off at the nape. `falls` is how far down each side hangs, left and right."""
+    out = []
+    for name, side, fall in (("l", -1.0, falls[0]), ("r", 1.0, falls[1])):
+        out.append(lock(fig, "temple_" + name, [[0.010, 1.690, -0.110], [0.030, 1.705, -0.115], [0.060, 1.690, -0.100]],
+                        [[0.020, -0.020 * fall, -0.010], [0.029, -0.055 * fall, -0.002], [0.027, -0.092 * fall, 0.006], [0.016, -0.124 * fall, 0.006]], [
+            {"to": 1.0, "size": 0.0135, "flat": 0.42, "root": 0.25, "tip": 0.40},
+            {"to": 0.86, "size": 0.0090, "flat": 0.45, "root": 0.2, "tip": 0.36, "off": (0.004, 0.003), "out": (0.018, 0.006), "curl": (0.012, 0.002)},
+            {"to": 0.74, "size": 0.0062, "flat": 0.5, "root": 0.2, "tip": 0.34, "off": (-0.005, 0.002), "out": (-0.017, 0.002), "split": 0.3},
+        ], joints=4, side=side, stiff=0.36))
+        out.append(lock(fig, "nape_" + name, [[0.028, 1.560, 0.080], [0.034, 1.520, 0.060]], [[0.004, -0.018, 0.008], [0.009, -0.036, 0.016], [0.016, -0.052, 0.026]], [
+            {"to": 1.0, "size": 0.0058, "flat": 0.5, "root": 0.2, "tip": 0.25},
+            {"to": 0.7, "size": 0.0040, "flat": 0.5, "root": 0.2, "tip": 0.20, "off": (0.004, 0), "out": (0.014, 0.004)},
+        ], joints=2, side=side))
+    return out
+
+
+def water_cloth(fig):
+    b = fig.bones
+    low, skirt = under_the_belt(fig, 0.44)
+    return [
+        # A wrap that opens over the right thigh, with rounded corners.
+        drape.panel(b, "wrap", "hips", skirt, 158, 166, low + 0.008, 0.33, "tunic", "trim", 0.016, hem=True, flare=0.065, widen=3, corner=-0.075,
+                    strands=12, cols=113, rows=32, pleats=7.0, pleat=0.006),
+        tail(fig, 0.27, [
+            {"to": 1.00, "size": 1.26, "flat": 0.80, "root": 0.66, "tip": 0.40, "wave": 0.006, "curl": (0.006, 0.040)},
+            {"to": 1.08, "size": 0.94, "flat": 0.74, "root": 0.62, "tip": 0.42, "off": (0.012, 0.004), "out": (0.030, -0.004), "curl": (0.034, 0.020), "wave": 0.008},
+            {"to": 0.86, "size": 0.92, "flat": 0.74, "root": 0.62, "tip": 0.36, "off": (-0.013, 0.004), "out": (-0.034, 0.008), "curl": (-0.040, 0.038), "wave": 0.008, "phase": 1.1},
+            {"to": 0.66, "size": 0.60, "flat": 0.80, "root": 0.70, "tip": 0.34, "split": 0.25, "off": (0.004, 0.016), "out": (0.012, 0.050), "curl": (0.016, 0.050), "phase": 2.0},
+            {"to": 0.50, "size": 0.40, "flat": 0.80, "root": 0.70, "tip": 0.30, "split": 0.20, "off": (-0.010, 0.018), "out": (-0.030, 0.044), "curl": (-0.026, 0.052)},
+        ], joints=5, stiff=0.10),
+    ] + fringe(fig, (1.05, 0.90))
 
 
 ## Where the drawings are that a model was made from.
@@ -148,6 +222,29 @@ PLANS = {
             # The pale seams are drawn on the boot and are no part of their own.
             {"name": "boots", "like": ["573413", "5f3b19", "533012", "dcab6b", "e3af78"], "shines": 0.30, "where": both(below(0.405, 200), above(0.022, 200))},
             {"name": "soles", "like": ["2b2520", "3b2311"], "where": below(0.035, 200)},
+        ],
+    },
+    # The navy one: blue sleeves with pale cuffs under a wrap edged in pale
+    # blue, a black sash, dark trousers and boots.
+    "water": {
+        "tall": 1.81,
+        "triangles": 60000,
+        "cut": bob,
+        "drape": water_cloth,
+        "regions": [
+            {"name": "skin", "like": ["d4b29d", "dab097", "d1ac95", "cfa890", "dbad90", "ac846c"], "where": above(0.72, 200), "marks": 0.6},
+            {"name": "hair", "like": ["2d2821", "373028", "332b23", "231f19", "3b3229"], "shines": 0.20,
+             "where": both(above(1.541, 200), off_the_face(0.070, 1.55, 1.690, -0.02))},
+            {"name": "tie", "like": ["2d4462", "253c5c", "32508a", "1f3f7a"], "where": above(1.696, 200), "hold": 1.4},
+            {"name": "tunic", "like": ["1f3a4f", "16334a", "294358", "243f53", "1d384d"], "where": both(between(1.086, 1.51, 200), within(0.196))},
+            {"name": "trim", "like": ["8b9aa6", "95a0ab", "98a0a9", "a3a7ac"], "where": both(between(1.086, 1.551, 200), within(0.233)), "hold": 1.2, "marks": 0.0},
+            {"name": "sleeves", "like": ["364f6a", "3a5a86", "2c4a73"], "where": both(between(1.034, 1.468, 200), beyond(0.155))},
+            {"name": "cuffs", "like": ["8a98a5", "95a0ab", "7f8d99"], "where": both(between(1.034, 1.344, 200), beyond(0.233)), "marks": 0.0},
+            {"name": "sash", "like": ["1e1f1a", "25251f", "2e2f28"], "where": between(0.987, 1.129, 200)},
+            {"name": "trousers", "like": ["5f4a3c", "604e3f", "684e3e", "5d4b3d"], "where": between(0.362, 1.055, 200)},
+            {"name": "band", "like": ["1f3649", "213747", "293c4c"], "where": between(0.310, 0.405, 200), "hold": 1.4},
+            {"name": "boots", "like": ["20201e", "232220", "2a2927"], "where": both(below(0.364, 200), above(0.0165, 200))},
+            {"name": "soles", "like": ["a0a1a3", "9a9896", "676563"], "where": below(0.035, 200)},
         ],
     },
 }

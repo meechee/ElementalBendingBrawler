@@ -134,7 +134,7 @@ class Figure:
         g = Glb(path)
         at = g.at * [-1, 1, -1]
         at -= [0, at[:, 1].min(), 0]
-        self.high, self.high_tri, _, _, whole = weld(at * TALL / at[:, 1].max(), g.tri)
+        self.high, self.high_tri, _, _, whole = weld(at * self.plan.get("tall", TALL) / at[:, 1].max(), g.tri)
         self.picture, self.corner_uv = g.pictures["colour"], g.uv[g.tri][whole]
         self.n = normals(self.high, self.high_tri)
         self.clock("read: %d triangles" % len(self.high_tri))
@@ -185,6 +185,8 @@ class Figure:
         mid, half = (head.max(0) + head.min(0)) / 2, (head.max(0) - head.min(0)) / 2
         ball = unit((self.high - mid) / half ** 2)
         self.soft = [unit(s + (ball - s) * 0.62 * on[:, None]) for s in self.soft]
+        # And it is what one looks at: it turns to the light sooner.
+        self.fair = on * self.plan.get("fair", 0.16)
         self.crease = hollow(self.high, self.high_tri, self.n)
         shut = kept("shut", [self.high, self.high_tri], lambda: [occlusion(self.high, self.high_tri, self.n)])[0]
         for _ in range(8):
@@ -213,7 +215,8 @@ class Figure:
         v, tri = [self.low], [self.low_tri]
         hull = [normals(self.low, self.low_tri)]
         calm = [unit(blend(self.soft[self.plan.get("calm", 2)], self.high_tri, t, bary))]
-        shut = [blend(self.shut[:, None], self.high_tri, t, bary)[:, 0]]
+        # What light seldom gets to is dark sooner, a face later.
+        bias = [blend((self.fair - np.clip((self.shut - 0.55) * 1.2, 0, 0.6))[:, None], self.high_tri, t, bary)[:, 0]]
         lift = [np.zeros(len(self.low))]
         owner = [np.full(len(self.low_tri), -1)]
         self.starts = []
@@ -224,7 +227,7 @@ class Figure:
             tri.append(piece.t + count)
             hull.append(piece.hull)
             calm.append(piece.calm)
-            shut.append(np.zeros(len(piece.v)))
+            bias.append(-piece.dark)
             lift.append(piece.lift)
             owner.append(np.full(len(piece.t), k))
             w = np.zeros((len(piece.v), len(self.bones.names)))
@@ -236,7 +239,7 @@ class Figure:
             full.append(w + (skin - w) * piece.sewn[:, None])
             count += len(piece.v)
         self.v, self.tri, self.owner = np.concatenate(v), np.concatenate(tri), np.concatenate(owner)
-        self.hull, self.calm, self.shaded, self.lift = (np.concatenate(x) for x in (hull, calm, shut, lift))
+        self.hull, self.calm, self.bias, self.lift = (np.concatenate(x) for x in (hull, calm, bias, lift))
         full = np.concatenate(full)
         self.bone_of = np.argsort(-full, axis=1)[:, :4]
         weight = np.take_along_axis(full, self.bone_of, 1)
@@ -312,7 +315,8 @@ class Figure:
         deep = blend(self.crease[:, None], self.high_tri, ft, fb)[:, 0] * self.plan.get("crease_scale", 1.0)
         if "face" in self.plan:
             # The features are drawn by the face, in whatever mood it is.
-            drawn = face.covers(self.plan["face"], spots[:, 0], spots[:, 1]) * (spots[:, 2] < self.bones.at["head"][2] - 0.02) * (mine == self.regions.index("skin"))
+            head = self.bones.at["head"]
+            drawn = ((spots[:, 2] < head[2] - 0.02) & (spots[:, 1] > head[1] - 0.045) & (np.abs(spots[:, 0]) < 0.075) & (mine == self.regions.index("skin"))).astype(float)
             mark, deep = mark * (1 - drawn), deep * (1 - drawn)
         return mine, other, far, deep, mark
 
@@ -377,7 +381,7 @@ class Figure:
             head["bones"].append({"name": n, "parent": p, "at": [round(float(x), 5) for x in s.at[n]]})
         m = self.vmap
         c = np.ones((len(m), 3))
-        c[:, 1] = 0.5 - 0.5 * np.clip((self.shaded[m] - 0.55) * 1.2, 0, 0.6)
+        c[:, 1] = np.clip(0.5 + 0.5 * self.bias[m], 0, 1)
         head["parts"].append({"mat": "body", "node": "", "group": "", "line": 3.0, "painted": True,
                               "v": put(self.v[m], "<f4"), "n": put(self.hull[m], "<f4"), "s": put(self.calm[m], "<f4"), "c": put(c, "<f4"), "up": put(self.lift[m], "<f4"),
                               "uv": put(self.uv, "<f4"), "bi": put(self.bone_of[m], "<i4"), "bw": put(self.weight[m], "<f4"),
