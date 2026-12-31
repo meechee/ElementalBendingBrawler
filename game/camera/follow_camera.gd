@@ -3,11 +3,10 @@ extends Camera3D
 ## Third-person camera: behind and a little above one fighter, widening as
 ## the nearest opponent gets further away. Mouse or right stick turns it.
 ##
-## Cover behind the fighter never pushes the camera into a view that loses
-## them. Low cover (boulders, low walls) is looked over. Pillars and the
-## stone fighters raise never move the camera: whichever stands in the way
-## goes glassy instead. For anything else that is tall the
-## camera chooses, from a handful of boom angles and lengths, the one that
+## Cover never moves the camera: whichever stone stands in the way goes glassy
+## instead, so walking past one never makes the picture jump. It follows the
+## fighter with some give, and a dash runs ahead of it before it catches up.
+## For anything tall that is not cover the camera chooses, from a handful of boom angles and lengths, the one that
 ## keeps the fighter in sight with the least change. With their back to the
 ## rim it goes on back into the stands, which open up round it. An arena with
 ## a solid wall leaves it no room, and there it ends up above the fighter
@@ -40,6 +39,7 @@ const BODY: float = 0.55
 const MAX_ELEVATION: float = 1.2
 ## Keep the fighter this far inside the top and bottom of the frame.
 const FRAME_MARGIN: float = 0.09
+const LEAST_MARGIN: float = 0.03
 ## Boom angles and lengths tried each frame.
 const ELEVATION_STEPS: int = 8
 const DISTANCE_STEPS: int = 7
@@ -64,6 +64,22 @@ const ASIDE_AT: Vector2 = Vector2(2.2, 6.5)
 ## The camera goes past the rim only as far as it looks away from it: none of
 ## the way when it looks along the wall, all the way from the second share.
 const INTO_STANDS: Vector2 = Vector2(0.25, 0.85)
+
+## The camera comes after the fighter on a spring that never swings: this
+## stiff, turns a second. At a walk it is a third of a metre behind, and a
+## dash gets a metre and a half ahead of it.
+const GIVE: float = 34.0
+## For somebody coming at the camera it gives this much less, or it would nod
+## to keep their feet in the picture.
+const GIVE_WAY: float = 0.35
+## Further than this in one go is a new place and not a move.
+const NEW_PLACE: float = 5.0
+## Share of the way the boom eases to its place each second.
+const EASE: float = 8.0
+
+## Where the eye slides along the inside of a rim that opens up, it keeps this
+## far off it: the columns stand out from the wall.
+const OFF_RIM: float = 0.85
 
 ## How glassy a stone in the way gets (0 to 1), and how fast (a second).
 const GLASS: float = 0.80
@@ -94,10 +110,14 @@ var stage_fov: float = FOV
 ## The two a staged shot is of, if it is of two: stone in front of them fades.
 var stage_pair: Array[Fighter] = []
 
+## Where the camera takes the fighter to be: them, a moment ago.
+var _centre: Vector3 = Vector3.INF
+var _centre_speed: Vector3 = Vector3.ZERO
+var _want: float = BASE_DISTANCE
 var _distance: float = BASE_DISTANCE
 var _elevation: float = 0.25
 var _room: float = 100.0
-## Shakes, knocks, trailing and the lens at speed.
+## Shakes, knocks and the lens at speed.
 var feel := CameraFeel.new()
 ## Stone that is glassy now: its instance id -> how much.
 var _glass: Dictionary[int, float] = {}
@@ -205,7 +225,7 @@ func _process(delta: float) -> void:
 		if absf(y) > 0.2:
 			pitch = clampf(pitch - y * STICK_SPEED * PlayerSettings.value(&"look_speed") * 0.6 * _upright() * delta, -0.9, 0.15)
 	_feel(delta)
-	_place(clampf(delta * 8.0, 0.0, 1.0))
+	_place(clampf(delta * EASE, 0.0, 0.99))
 	_see_through(delta)
 
 
@@ -216,8 +236,7 @@ func _feel(delta: float) -> void:
 	var speed: float = Vector2(target.vel.x, target.vel.z).length()
 	var gathering: bool = target.current_slot == Sim.SLOT_SIGNATURE and target.current != null \
 		and target.current.phase() == 0
-	feel.step(delta, target.vel if free else Vector3.ZERO,
-		(speed - pace) / maxf(pace * (Fighter.RUN_SCALE - 1.0), 0.1) if free else 0.0,
+	feel.step(delta, (speed - pace) / maxf(pace * (Fighter.RUN_SCALE - 1.0), 0.1) if free else 0.0,
 		target.current_slot == Sim.SLOT_MOBILITY, gathering)
 
 
@@ -321,12 +340,9 @@ func _drawn_in_the_way() -> Dictionary[int, float]:
 	return out
 
 
-## Whether the eye goes where it likes and leaves it to the stone to clear:
-## pillars and raised stone, unless a pillar is low enough to look over. It
-## climbs to look over the rest, and what still hides the fighter fades too.
+## Whether the eye goes where it likes and leaves it to the stone to clear.
 static func _goes_glassy(o: CollisionWorld.Obstacle) -> bool:
-	var c := o.owner as Cover
-	return c != null and (c.kind == Cover.Kind.RAISED or c.kind == Cover.Kind.PILLAR and o.height > HEAD)
+	return o.owner is Cover
 
 
 ## Where a world point lands in the picture for a screen `aspect` (width over
@@ -341,17 +357,38 @@ func frame_point(point: Vector3, aspect: float) -> Vector3:
 	return Vector3(local.x / depth / (half * aspect), local.y / depth / half, depth)
 
 
+## Come after the fighter, who is at `there` now. It neither starts nor stops
+## with a jerk, however sudden the dash.
+func _come_after(there: Vector3, delta: float) -> void:
+	if _centre.distance_to(there) > NEW_PLACE or _centre == Vector3.INF:
+		_centre = there
+		_centre_speed = Vector3.ZERO
+		return
+	var left: float = delta
+	while left > 0.0:
+		var dt: float = minf(left, 1.0 / 240.0)
+		left -= dt
+		_centre_speed += ((there - _centre) * GIVE - _centre_speed * 2.0) * GIVE * dt
+		_centre += _centre_speed * dt
+
+
 func _place(blend: float) -> void:
-	var centre: Vector3 = target.get_global_transform_interpolated().origin if target.is_inside_tree() else target.pos
+	var body: Vector3 = target.get_global_transform_interpolated().origin if target.is_inside_tree() else target.pos
+	if blend >= 1.0:
+		_centre = Vector3.INF
+	_come_after(body, blend / EASE)
 	var want: float = BASE_DISTANCE
 	if world != null:
 		var near: Fighter = world.nearest_enemy(target, true)
 		if near != null:
 			want += clampf((near.pos2().distance_to(target.pos2()) - 5.0) * 0.2, 0.0, MAX_EXTRA)
+	# Somebody who steps out of sight must not pull the camera in at once.
+	_want = want if blend >= 1.0 else lerpf(_want, want, blend * 0.35)
 	var back := Vector3(sin(yaw), 0, cos(yaw))
 	var right := Vector3(cos(yaw), 0, -sin(yaw))
+	var centre: Vector3 = _centre + back * maxf(0.0, (body - _centre).dot(back)) * GIVE_WAY
 
-	var boom: Vector3 = _solve(centre, back, right, -pitch, want)
+	var boom: Vector3 = _solve(centre, back, right, -pitch, _want)
 	# Tighten quickly so nothing is ever clipped; relax gently.
 	var tighten: float = minf(1.0, blend * 2.5)
 	var relax: float = 1.0 if blend >= 1.0 else blend * 0.6
@@ -363,7 +400,7 @@ func _place(blend: float) -> void:
 	# The over-the-shoulder offset closes up as the camera comes in.
 	var shoulder: float = SHOULDER * clampf(reach / 3.2, 0.0, 1.0)
 	var eye: Vector3 = centre + right * shoulder + back * reach \
-		+ Vector3.UP * (PIVOT_HEIGHT + _distance * sin(_elevation) + LIFT) + feel.trail + feel.push
+		+ Vector3.UP * (PIVOT_HEIGHT + _distance * sin(_elevation) + LIFT) + feel.push
 	if world != null:
 		# Never further out than the arena allows, never inside stone.
 		var flat := Vector2(eye.x, eye.z)
@@ -383,19 +420,11 @@ func _place(blend: float) -> void:
 	var tilt: float = _tilt_to(eye, look, forward)
 	var wide: float = lens(Vector2(eye.x - centre.x, eye.z - centre.z).dot(Vector2(back.x, back.z))) + feel.wider
 	var half: float = deg_to_rad(wide) * 0.5
-	var inside: float = atan(tan(half) * (1.0 - FRAME_MARGIN))
-	# The fighter is a body, not a line: from nearly overhead it is the back
-	# of the shoulders that leaves the bottom of the frame first, and the toes
-	# the top. So the tilt is held by the front and back of the feet, the
-	# shoulders and the head.
-	var lowest: float = -INF
-	var highest: float = INF
-	for height: float in [0.0, SHOULDERS, HEAD]:
-		for along: float in [-BODY, BODY]:
-			var angle: float = _tilt_to(eye, centre + forward * along + Vector3.UP * height, forward)
-			lowest = maxf(lowest, angle - inside)
-			highest = minf(highest, angle + inside)
-	tilt = clampf(tilt, lowest, highest) if lowest <= highest else (lowest + highest) * 0.5
+	# Twice: with room to spare for where the camera takes them to be, and with
+	# next to none for where they are, so that somebody who jumps back at the
+	# camera does not make it nod.
+	tilt = _whole(tilt, eye, centre, forward, half, FRAME_MARGIN)
+	tilt = _whole(tilt, eye, body, forward, half, LEAST_MARGIN)
 	tilt = clampf(tilt, -1.54, 1.2)
 	var turn: Vector3 = feel.tilt()
 	var shift: Vector2 = feel.shift()
@@ -416,11 +445,29 @@ func _place(blend: float) -> void:
 		rotate_object_local(Vector3.BACK, turn.z)
 
 
+## The tilt nearest to `tilt` that has a fighter standing at `at` whole in the
+## picture. They are a body, not a line: from nearly overhead it is the back of
+## the shoulders that leaves the bottom of the frame first, and the toes the
+## top. So it is held by the front and back of the feet, the shoulders and the
+## head.
+static func _whole(tilt: float, eye: Vector3, at: Vector3, forward: Vector3, half: float, margin: float) -> float:
+	var inside: float = atan(tan(half) * (1.0 - margin))
+	var lowest: float = -INF
+	var highest: float = INF
+	for height: float in [0.0, SHOULDERS, HEAD]:
+		for along: float in [-BODY, BODY]:
+			var angle: float = _tilt_to(eye, at + forward * along + Vector3.UP * height, forward)
+			lowest = maxf(lowest, angle - inside)
+			highest = minf(highest, angle + inside)
+	return clampf(tilt, lowest, highest) if lowest <= highest else (lowest + highest) * 0.5
+
+
 ## How far from the centre the eye may be, near `at` and looking away from
 ## `back`.
 func _reach_of(at: Vector2, back: Vector2) -> float:
 	var past: float = smoothstep(INTO_STANDS.x, INTO_STANDS.y, back.dot(at.normalized()))
-	return world.collision.arena_radius - CLEARANCE + world.collision.camera_room * past
+	var off: float = lerpf(OFF_RIM, CLEARANCE, past) if world.collision.camera_room > 0.0 else CLEARANCE
+	return world.collision.arena_radius - off + world.collision.camera_room * past
 
 
 ## The lens, in degrees, for an eye this far behind the fighter.
@@ -454,7 +501,11 @@ func _solve(centre: Vector3, back: Vector3, right: Vector3, wished: float, want:
 		func(hit: Array) -> bool: return not _goes_glassy(hit[1]))
 	hits.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
 	# Room behind the fighter before the eye is as far out as it may go.
-	var wall_room: float = minf(CollisionWorld.exit_circle(from, to - from, _reach_of(to, back2)), 1.0) * length
+	# Where the rim opens up there is always enough: along it the eye slides on
+	# the inside of the wall instead of stopping short (see _place).
+	var wall_room: float = length
+	if col.camera_room <= 0.0:
+		wall_room *= minf(CollisionWorld.exit_circle(from, to - from, _reach_of(to, back2)), 1.0)
 	var best := Vector3(wished, want, wall_room)
 	var best_cost: float = INF
 	for ei: int in ELEVATION_STEPS:

@@ -25,7 +25,9 @@ var _picture: int = -1
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_born = Stepped.tick()
-	position = Vector3(0, 1.02, -0.10)
+	# Ahead of the lead palm, so that from the side it does not pass in
+	# front of their face.
+	position = Vector3(0, 1.02, -0.60)
 	rotation.x = 0.16
 	for i: int in TURNS.size():
 		var mi: MeshInstance3D = WaterFx.body(2 + i * 9, 5.0 + i * 2.0)

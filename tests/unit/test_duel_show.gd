@@ -44,6 +44,53 @@ func test_a_knockout_slows_time_and_gives_it_back() -> void:
 	eq(Engine.physics_ticks_per_second, usual, "leaving in the middle of it leaves nothing slow")
 
 
+func test_a_knockout_keeps_the_one_thrown_high_in_the_picture() -> void:
+	var scene: MatchScene = _duel_scene()
+	scene.director.skip_intro()
+	for i: int in 70:
+		await get_tree().physics_frame
+	var director: DuelDirector = scene.director
+	var up: Fighter = scene.world.fighters[1]
+	var stays: Fighter = scene.world.fighters[0]
+	for high: float in [0.0, 1.5, 4.0]:
+		up.pos = Vector3(stays.pos.x + 3.0, high, stays.pos.z)
+		up.vel = Vector3.ZERO
+		director._subject = up
+		director._other = stays
+		scene.camera.stage_pair.assign([up, stays])
+		director._frame_knockout()
+		scene.camera.stage = 1.0
+		scene.camera._place(1.0)
+		for f: Fighter in [up, stays]:
+			var head: Vector3 = scene.camera.frame_point(f.pos + Vector3(0, 1.75, 0), 16.0 / 9.0)
+			var foot: Vector3 = scene.camera.frame_point(f.pos, 16.0 / 9.0)
+			# The strip that calls it ends 386 of 1080 down.
+			check(head.z > 0.0 and absf(head.x) < 0.95 and head.y < 1.0 - 2.0 * 386.0 / 1080.0,
+				"%.1f m up: the head of %s is under the words, at %s" % [high, f.display_name, head])
+			check(foot.y > -1.0, "%.1f m up: and the feet are in the picture, at %.2f" % [high, foot.y])
+	scene.free()
+
+
+func test_hits_in_a_row_are_counted_until_they_are_answered() -> void:
+	var call := SideCall.new()
+	add_child(call)
+	for i: int in 3:
+		call.landed(5.0)
+		call._process(0.3)
+	eq(call.blows, 3, "three quick ones are one row")
+	near(call.took, 15.0, 0.001, "with what they took")
+	call._process(SideCall.ROW)
+	call.landed(8.0)
+	eq(call.blows, 1, "one that comes late starts again")
+	call.landed(8.0)
+	call.broken()
+	call.landed(3.0)
+	eq(call.blows, 1, "and so does one after being hit back")
+	check(SideCall.there(0.0) <= 0.001 and SideCall.there(SideCall.STAYS * 0.5) >= 0.999 \
+		and SideCall.there(SideCall.STAYS + SideCall.GOES) <= 0.001, "it comes in, stays and goes")
+	call.free()
+
+
 func test_tally_counts_both_sides() -> void:
 	var w: SimWorld = make_world()
 	var tally := DuelTally.new()
