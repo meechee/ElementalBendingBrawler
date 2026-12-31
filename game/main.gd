@@ -19,6 +19,9 @@ extends Node
 ##                    CI runs this against the exported build to prove the
 ##                    packed game finds its data and plays.
 
+## Music and menu sounds. It outlives every screen, so the theme never
+## starts over between them.
+var house: HouseSound
 var _title: TitleScreen
 var _menu: SetupMenu
 var _scene: MatchScene
@@ -38,6 +41,8 @@ func _ready() -> void:
 	# otherwise, in the menu or on the command line.
 	DisplaySettings.apply_at_startup(get_window(), args)
 	PlayerSettings.apply()
+	house = HouseSound.new()
+	add_child(house)
 	if args.has("--demo") or _selfcheck:
 		var cfg: MatchConfig = MatchConfig.free_for_all(
 			[&"earth", &"water", &"air", &"fire", &"earth", &"fire"], &"bot")
@@ -67,7 +72,21 @@ func _physics_process(_delta: float) -> void:
 		"PASSED" if ok else "FAILED", GameInfo.TITLE, ElementRegistry.ids().size(),
 		GraphicsSettings.tiers().size(), _scene.world.fighters.size(), moved, _scene.world.tick,
 		DisplaySettings.startup_decision, get_window().size.x, get_window().size.y])
-	get_tree().quit(0 if ok else 1)
+	_leave(0 if ok else 1)
+
+
+## Quit with the music stopped first. The mixer lets go of a sound a moment
+## after it is stopped, and quitting before that is reported as a leak.
+func _leave(code: int = 0) -> void:
+	if _scene != null:
+		_scene.queue_free()
+		_scene = null
+	house.stop()
+	for i: int in 6:
+		await get_tree().process_frame
+		# The mixer keeps real time, whatever clock the game is run on.
+		OS.delay_msec(20)
+	get_tree().quit(code)
 
 
 func _tier_from_args() -> GraphicsTier:
@@ -107,16 +126,18 @@ func _clear() -> void:
 	_pause = null
 	_result = null
 	_over = false
+	house.hushed = false
 
 
 func show_title(page: StringName = &"main") -> void:
 	_clear()
+	house.set_mood(&"title")
 	_title = TitleScreen.new()
 	add_child(_title)
 	_title.duel_requested.connect(start_duel)
 	_title.custom_requested.connect(show_custom)
 	_title.viewer_requested.connect(_open_viewer)
-	_title.quit_requested.connect(func() -> void: get_tree().quit())
+	_title.quit_requested.connect(_leave)
 	if page != &"main":
 		_title.show_page(page)
 
@@ -124,6 +145,7 @@ func show_title(page: StringName = &"main") -> void:
 ## Six seats to fill as you like.
 func show_custom() -> void:
 	_clear()
+	house.set_mood(&"title")
 	_menu = SetupMenu.new()
 	add_child(_menu)
 	_menu.start_requested.connect(_start_custom)
@@ -164,6 +186,7 @@ func _start_custom(cfg: MatchConfig) -> void:
 func _open_viewer(trade: StringName = &"earth") -> void:
 	var tier: GraphicsTier = _tier_from_args()
 	_clear()
+	house.set_mood(&"off")
 	_viewer = MoveViewer.new()
 	_viewer.name = "MoveViewer"
 	add_child(_viewer)
@@ -181,6 +204,9 @@ func _start(cfg: MatchConfig) -> void:
 		show_title()
 		return
 	_scene.finished.connect(_on_finished)
+	_scene.sound.mood_changed.connect(house.set_mood)
+	_scene.sound.shook.connect(house.duck)
+	house.set_mood(&"wait")
 
 
 func _on_finished() -> void:
@@ -197,7 +223,9 @@ func _on_finished() -> void:
 
 
 func _open_pause() -> void:
+	house.hushed = true
 	_pause = PauseMenu.new()
+	_pause.resumed.connect(func() -> void: house.hushed = false)
 	_pause.left.connect(show_title)
 	_pause.restarted.connect(func() -> void:
 		if _duel_level >= 0:

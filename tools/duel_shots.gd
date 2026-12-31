@@ -6,6 +6,10 @@ extends SceneTree
 ##   godot --path . --fixed-fps 60 -s tools/duel_shots.gd -- <out_dir> [seed=1] [rounds=1] [levels=2,2]
 ##         [clip=<from>-<to>] [step=2] [part=1/1] [tier=<id>] [only=<moment>,<moment>] [list] [--window=<W>x<H>]
 ##
+## To get the sound of the same duel, frame for frame:
+##   godot --path . --fixed-fps 60 --write-movie <dir>/m.png -s tools/duel_shots.gd -- <dir> list --window=64x64
+## writes <dir>/m.wav beside the (tiny, empty) frames.
+##
 ## Times are frames at 60 a second, slow motion included, so a clip plays at
 ## real speed. "list" prints what happens on which frame and draws nothing.
 
@@ -75,6 +79,12 @@ func _initialize() -> void:
 		quit(1)
 		return
 	_hud = scene.hud
+	# The theme, for when this is run with --write-movie to get the sound.
+	var house := HouseSound.new()
+	root.add_child(house)
+	house.set_mood(&"wait")
+	scene.sound.mood_changed.connect(house.set_mood)
+	scene.sound.shook.connect(house.duck)
 	if from >= 0:
 		var span: int = to - from
 		var first: int = from + span * (part.x - 1) / part.y
