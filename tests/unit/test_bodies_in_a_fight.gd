@@ -361,8 +361,8 @@ func test_the_move_viewer_looks_through_stone() -> void:
 
 
 ## A take is played through once, unseen, to measure it. The blows of that run
-## must not jolt the picture as the take begins. And slowed down, a shake is
-## only a few jumps of the whole picture.
+## must not jolt the picture as the take begins. And slowed down, the picture
+## stays still for whoever studies the move.
 func test_the_move_viewer_shakes_only_for_a_blow_that_is_seen() -> void:
 	var stage := MoveStage.new()
 	add_child(stage)
@@ -391,6 +391,27 @@ func test_the_move_viewer_shakes_only_for_a_blow_that_is_seen() -> void:
 	cam.add_shake(0.4)
 	near(jolt.call(), 0.0, 0.0001, "slowed down, the picture stays still")
 	stage.free()
+
+
+## The shake used to hold for five ticks and then jump, 12 times a second,
+## which stuttered beside fighters that move on every tick.
+func test_the_move_viewer_sways_and_never_jumps() -> void:
+	var cam := OrbitCamera.new()
+	add_child(cam)
+	cam.snap()
+	cam.add_shake(0.5)
+	var held: int = 0
+	var furthest: float = 0.0
+	var was: Vector3 = cam.global_position
+	for i: int in 24:
+		cam.advance(Sim.DT)
+		var step: float = cam.global_position.distance_to(was)
+		held += int(step < 0.0001)
+		furthest = maxf(furthest, step)
+		was = cam.global_position
+	check(held == 0, "the picture moves on every tick, it held for %d" % held)
+	check(furthest < 0.06, "%.3f m at most from one tick to the next" % furthest)
+	cam.free()
 
 
 ## The slab of a heavy comes up in front of whoever it throws. It is what the

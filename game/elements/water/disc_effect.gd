@@ -36,7 +36,7 @@ func setup(_def: ElementDef, data: MoveData) -> void:
 		] as Array[Dictionary])]
 	_disc.mesh = _cut[_radius][0]
 	add_child(_disc)
-	_rim = Paint.node(_cut[_radius][1], Paint.stroke([WaterFx.FOAM, Color.WHITE, Color("b9d6f6")] as Array[Color], 3, {&"lie_flat": 1.0, &"ragged": 0.3}))
+	_rim = Paint.node(_cut[_radius][1], Paint.stroke([WaterFx.FOAM, Color.WHITE, WaterFx.LIGHT.lerp(WaterFx.FOAM, 0.4)] as Array[Color], 3, {&"lie_flat": 1.0, &"ragged": 0.3}))
 	_rim.position.y = _radius * 0.15
 	_disc.add_child(_rim)
 	for i: int in 2:
@@ -66,7 +66,7 @@ func _process(_delta: float) -> void:
 	_picture = Stepped.picture()
 	_disc.rotation = Vector3(0.10 * sin(_picture * 1.1), _picture * 0.85, 0.12 * cos(_picture * 0.9))
 	# There are none yet as it leaves the hand.
-	var long: float = LONG * clampf(0.2 + Stepped.age(_born) * 0.35, 0.0, 1.0)
+	var long: float = LONG * clampf(0.05 + Stepped.age(_born) * 0.40, 0.0, 1.0)
 	for i: int in _tails.size():
 		var line := PackedVector3Array()
 		for k: int in POINTS:

@@ -1,8 +1,8 @@
 class_name OrbitCamera
 extends Camera3D
 ## The move viewer's camera: it circles a point, and that point follows the
-## fighter. Drag to turn it, wheel to move in and out. Shakes are stepped on
-## the drawing clock, like the match cameras.
+## fighter. Drag to turn it, wheel to move in and out. A blow shakes it as it
+## shakes the player's camera: a sway, with no jump from one frame to the next.
 
 const NEAREST: float = 2.2
 const FURTHEST: float = 22.0
@@ -35,9 +35,7 @@ var home := Vector3(0, 0, 1)
 ## without ever being looked through itself.
 var _sight: FollowCamera
 var _stage: MoveStage
-var _shake: float = 0.0
-var _shake_drawing: int = -1
-var _shake_offset := Vector3.ZERO
+var _feel := CameraFeel.new()
 
 
 func _init() -> void:
@@ -62,12 +60,12 @@ func zoom(factor: float) -> void:
 	distance = clampf(distance * factor, NEAREST, FURTHEST)
 
 
-## Slowed down, a shake is a few jumps of the whole picture and nothing else,
-## so there is none.
+## Slowed down there is none: the picture stays still for whoever studies the
+## move.
 func add_shake(amount: float) -> void:
 	if _stage != null and is_instance_valid(_stage) and _stage.speed < 1.0:
 		return
-	_shake = minf(_shake + amount, 0.5)
+	_feel.shake(amount * PlayerSettings.value(&"shake"))
 
 
 ## Stone between this camera and whoever is on show on `stage` goes glassy, as
@@ -106,8 +104,7 @@ func _clear_the_view(most: float) -> void:
 ## shake left over from ticks nobody saw (a take is played through once,
 ## unseen, to measure it) would jolt the picture as the take begins.
 func snap() -> void:
-	_shake = 0.0
-	_shake_offset = Vector3.ZERO
+	_feel.rest()
 	focus = want_focus
 	_place()
 	_clear_the_view(1.0)
@@ -121,13 +118,7 @@ func _process(delta: float) -> void:
 ## at a time call this themselves, with the time between two pictures.
 func advance(delta: float) -> void:
 	focus = focus.lerp(want_focus, clampf(delta * follow_speed, 0.0, 1.0))
-	var d: int = Stepped.drawing()
-	if d != _shake_drawing:
-		_shake_drawing = d
-		_shake_offset = Vector3(DrawnFx.rnd(d, 1) - 0.5, DrawnFx.rnd(d, 2) - 0.5, 0.0) * _shake
-		_shake *= 0.55
-		if _shake < 0.004:
-			_shake = 0.0
+	_feel.step(delta, 0.0, false, false)
 	_place()
 	_clear_the_view(delta * FollowCamera.GLASS_SPEED)
 
@@ -140,4 +131,11 @@ func _place() -> void:
 	# Never under the floor.
 	at.y = maxf(at.y, 0.25)
 	look_at_from_position(at, focus)
-	position += basis * _shake_offset
+	_sway()
+
+
+## What is left of a blow, on top of where the camera stands.
+func _sway() -> void:
+	var shift: Vector2 = _feel.shift()
+	position += basis * Vector3(shift.x, shift.y, 0.0)
+	basis *= Basis.from_euler(_feel.tilt())

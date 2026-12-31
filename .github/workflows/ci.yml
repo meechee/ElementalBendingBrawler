@@ -39,6 +39,7 @@ jobs:
           name: test-logs
           path: build/test-logs/
           if-no-files-found: warn
+          retention-days: 3
 
   soak:
     name: 200 bot matches
@@ -100,6 +101,7 @@ jobs:
             build/test-logs/capture.log
             build/test-logs/display.log
           if-no-files-found: warn
+          retention-days: 3
 
   export:
     name: Build Windows and macOS
@@ -119,18 +121,6 @@ jobs:
         run: tools/ci/install_godot.sh --templates
       - name: Export and self-check the packed build
         run: tools/export.sh
-      - name: Upload Windows build
-        uses: actions/upload-artifact@v4
-        with:
-          name: ElementalCombat-windows
-          path: build/windows/
-          if-no-files-found: error
-      - name: Upload macOS build
-        uses: actions/upload-artifact@v4
-        with:
-          name: ElementalCombat-macos
-          path: build/macos/
-          if-no-files-found: error
       - name: Upload export logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -138,3 +128,4 @@ jobs:
           name: export-logs
           path: build/test-logs/
           if-no-files-found: warn
+          retention-days: 3

@@ -85,6 +85,14 @@ static func throw(mi: MeshInstance3D, root: Vector3, tip: Vector3, thick: float,
 		Vector3.UP if side.length_squared() > 0.0001 else Vector3.BACK)
 
 
+## Bright scraps that fly on out of a flame, thin and quick, and go out red.
+static func sparks(fire: FlameField, from: Vector3, speed: Vector3, count: int, seed_value: int) -> void:
+	for i: int in count:
+		var off := Vector3(DrawnFx.rnd(seed_value, i) - 0.5, DrawnFx.rnd(seed_value, i + 30) - 0.3, DrawnFx.rnd(seed_value, i + 60) - 0.5)
+		fire.lick(from + off * 0.3, (speed + off * speed.length() * 1.3) * lerpf(0.5, 1.2, DrawnFx.rnd(seed_value, i + 90)),
+			lerpf(0.05, 0.11, DrawnFx.rnd(seed_value, i + 120)), lerpf(0.35, 0.75, DrawnFx.rnd(seed_value, i + 150)), 1.0, 1.2, 2.2, 1.5)
+
+
 ## The light in the air round a flame: a soft card, `wide` metres across.
 static func halo(wide: float, strength: float) -> MeshInstance3D:
 	if _glow == null:

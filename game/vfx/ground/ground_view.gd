@@ -207,9 +207,9 @@ class FloorNode extends MarkNode:
 		_paint.shader = MARK
 		_paint.set_shader_parameter(&"burning", fire)
 		_paint.set_shader_parameter(&"seed", float(id % 61))
-		_paint.set_shader_parameter(&"body_color", def.main)
-		_paint.set_shader_parameter(&"light_color", def.accent)
-		_paint.set_shader_parameter(&"deep_color", def.shadow)
+		_paint.set_shader_parameter(&"body_color", def.main if fire else WaterFx.MAIN)
+		_paint.set_shader_parameter(&"light_color", def.accent if fire else WaterFx.FOAM)
+		_paint.set_shader_parameter(&"deep_color", def.shadow if fire else WaterFx.DARK)
 		_plane = MeshInstance3D.new()
 		_plane.mesh = PlaneMesh.new()
 		_plane.material_override = _paint
