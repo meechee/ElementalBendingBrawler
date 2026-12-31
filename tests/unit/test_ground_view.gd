@@ -1,0 +1,118 @@
+extends TestCase
+## The drawing of the marks: one node to a mark, and what the player may not
+## see is not drawn. Nothing here looks at pixels; tools/ground_shots.gd does.
+
+
+func _scene() -> Dictionary:
+	var w: SimWorld = make_world()
+	var own: Fighter = add_fighter(w, &"earth", Vector2(0, 6), 0)
+	var foe: Fighter = add_fighter(w, &"water", Vector2(0, -2), 1)
+	var cam := FollowCamera.new()
+	add_child(cam)
+	cam.follow(own, w)
+	var view := GroundView.new()
+	view.attach(w, cam)
+	add_child(view)
+	return {"w": w, "own": own, "foe": foe, "cam": cam, "view": view}
+
+
+## Redraw now, `times` drawings in a row, without waiting for the clock.
+func _draw(view: GroundView, times: int = 1) -> void:
+	for i: int in times:
+		view._last_drawing = -1
+		view._process(0.0)
+
+
+func _add(w: SimWorld, kind: Ground.Kind, at: Vector2) -> void:
+	w.ground._add(kind, at, [2.0, 1.5, 3.0][kind], 300, -1)
+
+
+func test_one_drawing_for_each_mark() -> void:
+	var s: Dictionary = _scene()
+	var w: SimWorld = s["w"]
+	var view: GroundView = s["view"]
+	_add(w, Ground.Kind.WET, Vector2(5, 0))
+	_add(w, Ground.Kind.FIRE, Vector2(-5, 0))
+	_add(w, Ground.Kind.STEAM, Vector2(9, 9))
+	_draw(view, 3)
+	eq(view._marks.size(), 3, "three marks, three drawings")
+	var first: Node3D = view._marks.values()[0]
+	near(first.position.x, 5.0, 0.001, "in its place")
+	check(first.position.y > 0.0 and first.position.y < 0.06, "on the floor")
+	w.ground.clear()
+	_draw(view)
+	eq(view._marks.size(), 0, "gone with the marks")
+
+
+func test_a_fighter_steam_hides_is_not_drawn() -> void:
+	var s: Dictionary = _scene()
+	var w: SimWorld = s["w"]
+	var view: GroundView = s["view"]
+	var own: Fighter = s["own"]
+	var foe: Fighter = s["foe"]
+	_draw(view)
+	check(foe.visible, "seen in the open")
+	_add(w, Ground.Kind.STEAM, foe.pos2())
+	_draw(view)
+	check(not foe.visible, "not drawn in steam")
+	check(own.visible, "the player always is")
+	foe.shown_ticks = 30
+	_draw(view)
+	check(foe.visible, "drawn when an attack gives them away")
+	foe.shown_ticks = 0
+	view.camera = null
+	_draw(view)
+	check(foe.visible, "a shared camera hides nobody")
+
+
+func test_steam_round_the_player_thins_to_mist() -> void:
+	var s: Dictionary = _scene()
+	var w: SimWorld = s["w"]
+	var view: GroundView = s["view"]
+	_add(w, Ground.Kind.STEAM, (s["own"] as Fighter).pos2())
+	_add(w, Ground.Kind.STEAM, Vector2(0, -8))
+	_draw(view, 5)
+	var clouds: Array = view._marks.values()
+	eq((clouds[0] as GroundView.SteamNode)._thin, 1.0, "the cloud they stand in")
+	eq((clouds[1] as GroundView.SteamNode)._thin, 0.0, "not the one across the floor")
+
+
+func test_mud_and_heat_show_on_the_stone_and_clear_again() -> void:
+	var s: Dictionary = _scene()
+	var w: SimWorld = s["w"]
+	var view: GroundView = s["view"]
+	var stone: Cover = Cover.spawn_raised(w, Vector2(4, 0), 0.6, 1.4, 30.0, 6000, 0)
+	var whole := Node3D.new()
+	whole.name = "Whole"
+	var body := MeshInstance3D.new()
+	body.mesh = BoxMesh.new()
+	whole.add_child(body)
+	stone.add_child(whole)
+	_draw(view)
+	eq(body.material_overlay, null, "plain stone")
+	stone.heat(60)
+	_draw(view)
+	check(body.material_overlay != null, "glowing")
+	step(w, 70)
+	_draw(view)
+	eq(body.material_overlay, null, "cold again")
+	stone.soak(0.5)
+	_draw(view)
+	check(body.material_overlay != null, "muddy")
+	stone.crumble(0)
+	_draw(view)
+	check(view._stones.is_empty(), "nothing kept for a stone that fell")
+
+
+func test_a_painted_stone_may_vanish_at_any_time() -> void:
+	var s: Dictionary = _scene()
+	var w: SimWorld = s["w"]
+	var view: GroundView = s["view"]
+	var stone: Cover = Cover.spawn_raised(w, Vector2(4, 0), 0.6, 1.4, 30.0, 6000, 0)
+	stone.heat(60)
+	_draw(view)
+	eq(view._stones.size(), 1, "painted")
+	w.entities.erase(stone)
+	stone.free()
+	_draw(view)
+	check(view._stones.is_empty(), "forgotten once it is freed")

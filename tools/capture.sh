@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Renders screenshots of a six-bot brawl in both screen shapes (16:9 and
-# 21:9) and from both cameras, and fails on any shader or script error.
+# 21:9) and from both cameras, then the marks a fight leaves on the floor,
+# and fails on any shader or script error.
 # This is the only automated check that the shaders compile: headless mode
 # uses a dummy renderer and never touches them.
 #
@@ -24,8 +25,10 @@ run 1920 1080
 run 1920 1080 follow
 run 2560 1080
 run 2560 1080 follow
+"$GODOT" --path . --fixed-fps 60 -s tools/ground_shots.gd -- "$OUT" tier=medium --window=1280x720 >> "$LOG" 2>&1 || fail=1
 grep -E "^saved|CAPTURE_RESULT" "$LOG" || true
 [ "$(grep -c '^CAPTURE_RESULT saved=4 expected=4' "$LOG")" -eq 4 ] || { echo "!! Not every capture finished"; fail=1; }
+grep -qE "^GROUND_SHOTS_RESULT saved=5 expected=5" "$LOG" || { echo "!! Not every floor picture was saved"; fail=1; }
 if grep -nE "SHADER ERROR|SCRIPT ERROR|Parse Error|Shader compilation failed" "$LOG"; then
   echo "!! Errors while rendering"; fail=1
 fi

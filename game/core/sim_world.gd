@@ -11,12 +11,13 @@ signal combat_event(event: CombatEvent)
 signal cue(cue_name: StringName, position: Vector3, element_id: StringName, data: Dictionary)
 
 const MAX_EVENTS: int = 512
-const MAX_RAISED_COVER: int = 8
 
 var tick: int = 0
 var collision := CollisionWorld.new()
 var fighters: Array[Fighter] = []
 var entities: Array[SimEntity] = []
+## Water, fire and steam on the floor.
+var ground := Ground.new()
 var friendly_fire: bool = false
 var events: Array[CombatEvent] = []
 ## When true, every tick's inputs are kept in `input_history` for replays.
@@ -25,6 +26,10 @@ var input_history: Array[PackedByteArray] = []
 ## When true, each tick's state hash is kept in `hash_history`.
 var record_hashes: bool = false
 var hash_history: PackedInt64Array = PackedInt64Array()
+
+
+func _init() -> void:
+	ground.world = self
 
 
 func add_fighter(f: Fighter) -> void:
@@ -73,6 +78,7 @@ func step() -> void:
 			e.on_removed()
 			e.queue_free()
 	entities = kept
+	ground.step()
 	for f: Fighter in fighters:
 		f.sync_node()
 	if record_hashes:
@@ -104,10 +110,14 @@ func enemies_of(f: Fighter) -> Array[Fighter]:
 	return out
 
 
-func nearest_enemy(f: Fighter) -> Fighter:
+## The nearest enemy, or with `seen_only` the nearest one that `f` can make
+## out: a fighter standing in steam does not count.
+func nearest_enemy(f: Fighter, seen_only: bool = false) -> Fighter:
 	var best: Fighter = null
 	var best_d: float = INF
 	for o: Fighter in enemies_of(f):
+		if seen_only and ground.hides(o, f):
+			continue
 		var d: float = o.pos2().distance_squared_to(f.pos2())
 		if d < best_d:
 			best_d = d
@@ -150,6 +160,7 @@ func covers() -> Array[Cover]:
 
 ## Remove everything a round leaves behind and restore permanent cover.
 func reset_round() -> void:
+	ground.clear()
 	var kept: Array[SimEntity] = []
 	for e: SimEntity in entities:
 		if e.transient:
@@ -171,6 +182,7 @@ func state_hash() -> int:
 		bytes.append_array(f.capture_state().encode())
 	for e: SimEntity in entities:
 		bytes.append_array(e.state_bytes())
+	bytes.append_array(ground.encode())
 	return hash(bytes)
 
 

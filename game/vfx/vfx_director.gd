@@ -6,7 +6,13 @@ extends Node3D
 ## The effects lane owns this file from here on.
 
 var world: SimWorld
-var camera: Camera3D
+var camera: Camera3D:
+	set(value):
+		camera = value
+		if ground != null:
+			ground.camera = value
+## The marks on the floor and the state of the stones.
+var ground: GroundView
 
 
 func attach(sim_world: SimWorld, view: Camera3D) -> void:
@@ -14,6 +20,9 @@ func attach(sim_world: SimWorld, view: Camera3D) -> void:
 	camera = view
 	world.combat_event.connect(_on_event)
 	world.cue.connect(_on_cue)
+	ground = GroundView.new()
+	ground.attach(world, camera)
+	add_child(ground)
 
 
 ## Put one of every effect in the scene, out of sight under the floor, and
@@ -41,6 +50,22 @@ func prewarm() -> Node3D:
 	# Opaque and see-through flat colours are two different shaders.
 	stage.add_child(DustRing.make(Vector3(0, 0, 4), 1.0, Color(0.9, 0.86, 0.76)))
 	stage.add_child(DustRing.make(Vector3(2, 0, 4), 1.0, Color(0.9, 0.86, 0.76, 0.6)))
+	for kind: Ground.Kind in [Ground.Kind.WET, Ground.Kind.FIRE, Ground.Kind.STEAM]:
+		var mark := Ground.Mark.new()
+		mark.kind = kind
+		mark.ticks_left = 600
+		var drawn: GroundView.MarkNode = GroundView.make(kind, kind + 1)
+		drawn.position = Vector3(kind * 3.0 - 3.0, 0, 6)
+		stage.add_child(drawn)
+		drawn.show_mark(mark, Stepped.drawing(), false)
+	var stone := MeshInstance3D.new()
+	stone.mesh = Shapes.rock(0.5, 3)
+	stone.position = Vector3(4, 0, 4)
+	stone.material_override = Toon.material(Color.GRAY, Color.DIM_GRAY, 0.0)
+	var paint := ShaderMaterial.new()
+	paint.shader = GroundView.STONE_STATE
+	stone.material_overlay = paint
+	stage.add_child(stone)
 	var plain := PlainSwing.new()
 	plain.setup(null, load("res://game/core/combat/moves/defaults/light.tres") as MoveData)
 	stage.add_child(plain)
@@ -100,6 +125,23 @@ func _on_cue(cue_name: StringName, at: Vector3, element_id: StringName, _data: D
 			add_child(DustRing.make(at, 2.0, Color(0.85, 0.8, 0.7)))
 			_star(at + Vector3(0, 0.8, 0), 1.3, Color(0.95, 0.9, 0.8), Color(0.7, 0.65, 0.58), 6)
 			_shake(0.18)
+		&"splash":
+			add_child(DustRing.make(at, Ground.RULES.wet_radius, ElementRegistry.get_element(&"water").accent))
+		&"steam":
+			add_child(DustRing.make(at, Ground.RULES.steam_radius, GroundView.SteamNode.LIGHT))
+		&"steam_cleared":
+			add_child(DustRing.make(at, Ground.RULES.steam_radius * 1.15, ElementRegistry.get_element(&"air").accent))
+		&"fire_fed":
+			add_child(DustRing.make(at, Ground.RULES.fed_radius * 1.1, ElementRegistry.get_element(&"air").main))
+		&"stone_muddied":
+			add_child(DustRing.make(at, 1.1, Color("8a7a63")))
+		&"stone_burst":
+			var fire: ElementDef = ElementRegistry.get_element(&"fire")
+			_star(at + Vector3(0, 0.8, 0), 1.5, fire.accent, fire.main, 9)
+			add_child(DustRing.make(at, Ground.RULES.burst_radius, fire.main))
+			_shake(0.3)
+		&"burned":
+			_star(at + Vector3(0, 0.25, 0), 0.32, def.accent, def.main, 5)
 
 
 ## Reach of a hit star at size 1, in metres, on its biggest drawing.

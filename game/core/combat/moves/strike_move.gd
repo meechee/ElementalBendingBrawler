@@ -25,6 +25,7 @@ func on_tick() -> void:
 	if t == data.startup + 1:
 		w.fire_cue(&"swing", fighter.pos, fighter.element.id if fighter.element != null else &"",
 			{"data": data, "facing": fighter.facing, "slot": fighter.slot})
+		w.ground.strike(fighter, data)
 	var half_arc: float = deg_to_rad(data.arc_degrees) * 0.5
 	for target: Fighter in w.fighters:
 		if not w.can_hit(fighter.slot, target) or _already_hit.has(target.slot):

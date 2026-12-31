@@ -89,10 +89,44 @@ func test_rock_can_be_aimed_after_raising() -> void:
 	check((s[2] as Fighter).health < Fighter.MAX_HEALTH, "turned and sent it sideways")
 
 
+func test_a_rock_off_to_the_side_flies_at_whoever_is_faced() -> void:
+	# The Stonewright has walked away from the line between rock and target.
+	# Sent along the facing, the rock would pass the target by three metres.
+	var w: SimWorld = make_world()
+	var a: Fighter = add_fighter(w, &"earth", Vector2(3, 0))
+	var b: Fighter = add_fighter(w, &"fire", Vector2(3, -9))
+	script_of(a).tap(InputRecord.RANGED)
+	step(w, 45)
+	eq(_raised(w).size(), 1, "a rock stands")
+	a.set_pos2(Vector2(0, 0))
+	script_of(a).held.aim = (b.pos2() - a.pos2()).normalized()
+	script_of(a).tap(InputRecord.RANGED)
+	step(w, 90)
+	check(b.health < Fighter.MAX_HEALTH, "it still hits")
+
+
+func test_a_rock_is_not_steered_at_someone_steam_hides() -> void:
+	var w: SimWorld = make_world()
+	var a: Fighter = add_fighter(w, &"earth", Vector2(3, 0))
+	var b: Fighter = add_fighter(w, &"fire", Vector2(3, -9))
+	script_of(a).tap(InputRecord.RANGED)
+	step(w, 45)
+	a.set_pos2(Vector2(-1, 0))
+	w.ground._add(Ground.Kind.STEAM, b.pos2(), 3.0, 600, -1)
+	script_of(a).held.aim = (b.pos2() - a.pos2()).normalized()
+	script_of(a).tap(InputRecord.RANGED)
+	step(w, 12)
+	var shots: Array = w.entities.filter(func(e: SimEntity) -> bool: return e is Projectile)
+	eq(shots.size(), 1, "sent")
+	if shots.size() == 1:
+		var straight_at: Vector2 = (b.pos2() - Vector2(shots[0].pos.x, shots[0].pos.z)).normalized()
+		check(rad_to_deg(absf(straight_at.angle_to(shots[0].dir))) > 1.0, "but not at the hidden fighter")
+
+
 func test_unsent_rock_crumbles() -> void:
 	var s: Array = _setup()
 	var w: SimWorld = s[0]
-	var life: int = int((s[1] as Fighter).element.moves[Sim.SLOT_RANGED].params["rock_lifetime"])
+	var life: int = w.ground.rules.stone_ticks
 	script_of(s[1]).tap(InputRecord.RANGED)
 	step(w, 20)
 	var obstacle_count: int = w.collision.obstacles.size()
@@ -100,7 +134,7 @@ func test_unsent_rock_crumbles() -> void:
 	step(w, life - 10)
 	eq(_raised(w).size(), 1, "still standing just before its time")
 	step(w, 20)
-	eq(_raised(w).size(), 0, "crumbled after four seconds")
+	eq(_raised(w).size(), 0, "crumbled when its time was up")
 	eq(w.collision.obstacles.size(), 0, "and left the collision world")
 	check(not events_of(w, CombatEvent.Type.COVER_CHANGED).is_empty(), "cover change event")
 
@@ -134,15 +168,24 @@ func test_sends_a_nearby_arena_boulder_when_it_has_no_rock() -> void:
 	eq(a.breath, Fighter.MAX_BREATH, "for free")
 
 
-func test_raised_earth_is_capped_at_eight() -> void:
+func test_raised_earth_is_capped() -> void:
+	# Three for each fighter: their own oldest goes. Eight in the arena: the
+	# oldest of all goes.
 	var w: SimWorld = make_world()
-	var first: Cover = Cover.spawn_raised(w, Vector2(-8, 0), 0.5, 1.3, 30.0, 6000, 0)
-	for i: int in 8:
+	var rules: GroundRules = w.ground.rules
+	var stones: Array[Cover] = []
+	for i: int in rules.stones_per_fighter + 1:
 		w.tick += 1
-		Cover.spawn_raised(w, Vector2(-6 + i * 1.5, 0), 0.5, 1.3, 30.0, 6000, 0)
+		stones.append(Cover.spawn_raised(w, Vector2(-8 + i * 1.5, 0), 0.5, 1.3, 30.0, 6000, 1))
 	step(w)
-	eq(_raised(w).size(), SimWorld.MAX_RAISED_COVER, "eight at most")
-	check(not first.alive, "the oldest went first")
+	eq(_raised(w).size(), rules.stones_per_fighter, "three for one fighter")
+	check(not stones[0].alive, "their own oldest went")
+	for i: int in 6:
+		w.tick += 1
+		Cover.spawn_raised(w, Vector2(-8 + i * 1.5, 4), 0.5, 1.3, 30.0, 6000, 2 + i / 2)
+	step(w)
+	eq(_raised(w).size(), rules.stones_in_arena, "eight in the arena")
+	check(not stones[1].alive, "the oldest of all went")
 
 
 func test_no_room_no_rock() -> void:

@@ -11,6 +11,10 @@ enum Mode { RAISE, LAUNCH }
 
 ## How far the rock may shift sideways to find clear ground, in metres.
 const NUDGE: float = 0.6
+## Whoever stands within this angle of the way the Stonewright faces is the
+## one the rock is sent at; with nobody there it goes to a point this far off.
+const AIM_DEGREES: float = 15.0
+const AIM_AHEAD: float = 12.0
 
 var rock: Cover
 var _mode: Mode = Mode.RAISE
@@ -95,7 +99,7 @@ func _raise() -> void:
 		if p.distance_to(fighter.pos2()) < radius + Fighter.RADIUS - 0.05:
 			continue
 		rock = Cover.spawn_raised(w, p, radius, float(data.params["rock_height"]),
-			float(data.params["rock_toughness"]), int(data.params["rock_lifetime"]), fighter.slot)
+			w.ground.rules.stone_durability, w.ground.rules.stone_ticks, fighter.slot)
 		var visual: Node3D = data.effect.new()
 		visual.name = "Whole"
 		visual.call(&"setup", fighter.element, data)
@@ -107,12 +111,32 @@ func _raise() -> void:
 	rock = null
 
 
+## The rock seldom stands exactly between the Stonewright and the target: one
+## of them has moved since it came up. So it does not fly along the facing but
+## from where it stands to whoever is being faced.
+func _way_from(origin: Vector2) -> Vector2:
+	var at: Vector2 = fighter.pos2() + fighter.facing * AIM_AHEAD
+	var best: float = deg_to_rad(AIM_DEGREES)
+	for f: Fighter in fighter.world.fighters:
+		if not fighter.world.can_hit(fighter.slot, f) or fighter.world.ground.hides(f, fighter):
+			continue
+		var off: float = absf(fighter.facing.angle_to(f.pos2() - fighter.pos2()))
+		if off < best:
+			best = off
+			at = f.pos2()
+	var way: Vector2 = at - origin
+	return way if way.length() > 0.1 else fighter.facing
+
+
 func _launch() -> void:
 	if _target == null or not is_instance_valid(_target) or not _target.is_solid():
 		return
 	var origin: Vector2 = _target.obstacle.center
+	var glowing: bool = _target.glow_left > 0
 	_target.consume(fighter.slot)
 	if _target == rock:
 		rock = null
 	_target = null
-	Projectile.launch(fighter, data, origin, fighter.facing)
+	var sent: Projectile = Projectile.launch(fighter, data, origin, _way_from(origin))
+	if glowing:
+		sent.hit.damage += fighter.world.ground.rules.glow_sent_damage

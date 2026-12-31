@@ -37,6 +37,14 @@ starting values unless noted, and every one is there to be tuned.
 | 27 | Palette rules in code | Earth's rock is warm grey with a malachite band and moss-tinted dust (`EarthStone`); every air shape has a lavender edge at least as heavy as its fill; fire's cores are peach-white and nothing in fire is yellow. | The bible's palette. The element colours themselves live in each `element.tres` and are pinned by a test. |
 | 28 | Camera keeps the whole body | The follow camera's tilt limits are taken over feet, shoulders and head, a little in front of and behind the fighter's centre. | With the camera nearly overhead (back against tall cover) the part of the body nearest the bottom of the frame is the shoulders, not the feet. 249 of 93,985 frames over 24 bot fights lost them; none do now, on 16:9 and 21:9. |
 | 29 | Screenshot tool steps in real frames | `tools/capture.gd` steps one tick per engine frame with drawing switched off between shots. | Drawn effects age on the engine's frame clock. Stepping the fight in a tight loop froze every hit star since the last shot into the picture, so earlier screenshots looked more cluttered than the game. |
+| 30 | Marks are circles | What a fight leaves on the floor is a list of circles with timers, decided in the simulation. The painted edge wanders a little either side of the true one. | Cheap to hash, replay and send. Exact shapes would cost far more and nobody could tell in play. |
+| 31 | Tidewright special leaves water | The last disc of Skipping Stones leaves a wet patch where it lands. | With marks from heavies and the dash only, six bots kept 1.5 marks on the floor and made 3 clouds a minute. This gives about 2.2 marks and 5 clouds. Giving the Emberwright's special fire too made it busier, and fire then won 29 of 48 matches. |
+| 32 | Steam and sight | A fighter in steam is made out within 1.5 m, by anyone in the same cloud, by teammates, and for one second after attacking or being hit. A cloud also blocks a view that passes through it. Whoever stands inside sees out. | The drawn cloud is solid, so the rule matches the picture, and hiding has a price. |
+| 33 | Close attacks wear stone | Light and heavy attacks damage raised stone and boulders within their reach. | Only shots did before, and a slab in your face that ignores blows reads as a fault. |
+| 34 | Glow needs half a second | A stone lit by fire bursts on the next hit only after 30 ticks. Water puts a glow out. | Otherwise one Spark Volley both lights and bursts it, and nobody can react. |
+| 35 | Steam and the player | Steam is opaque. A cloud the player stands in, or that comes between them and their camera, thins to a painted ring of mist on the floor. | The player must always see their own fighter and where the cloud ends. |
+| 36 | A sent rock flies at whoever is faced | Stomp and Send aims from where the rock stands to the enemy within 15 degrees of the way the Stonewright faces, not along the facing. A fighter hidden by steam is not picked. | One of the two has nearly always moved since the rock came up, so a rock sent along the facing flew past. In 10 bot duels against fire, 5 of 85 presses landed and earth won none; after the fix, and with the bot no longer waiting to send a rock that costs nothing, earth won 10 of 30. |
+| 37 | Raised stone is at least 1.3 m tall | The rules file sets a least height, and the slab uses it over its own number when that is lower. | At 1.1 m the top was exactly as high as a shot flies, so a slab stopped nothing. |
 
 ## Built in part
 
@@ -67,9 +75,13 @@ starting values unless noted, and every one is there to be tuned.
 - **Bot:** one placeholder level that chases, closes to its own trade's reach, strikes, shoots and
   sometimes guards. It does not use cover on purpose and never uses the signature.
 
+- **The fight changes the arena:** the marks, the reactions, a first drawing of each and bots that read
+  them. No sounds, nothing on the HUD to say "you are hidden", and guards and signatures leave no marks
+  until those moves are real. Six bots at the limits have been looked at from above; six players have not.
+
 ## Not built
 
-Knockdown and get-up invulnerability. Element interactions (steam, mud, embers, glowing rock). Spectator
+Knockdown and get-up invulnerability. Spectator
 pebbles. Teams in the menu (the core supports them and they are tested). A pause menu, key rebinding and
 any setting besides the graphics tier and the window. Sound. Real characters, faces, hair, clothing and animation. The
 character creator. Lobbies and codes.
@@ -88,3 +100,5 @@ shadows and floor outlines are clean, and no frame is over 30 ms after the loadi
 4. The follow camera with the back against a pillar or the cistern wall, and at the start of a round.
 5. Clean 1% lows with nothing else using the graphics card, and frame rate on High, Medium and Low.
 6. Mouse look and soft lock feel right with real hands.
+7. Frame rate with every mark at its limit (six wet, six burning, three clouds, eight stones). It has only
+   been drawn on a software driver.

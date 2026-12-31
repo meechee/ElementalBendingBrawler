@@ -23,6 +23,10 @@ const GRAZE_SLACK: float = 0.05
 const TOUCH: float = 0.02
 var _grazed: Array[CollisionWorld.Obstacle] = []
 var _grazed_edge: bool = false
+## What this shot does to the floor (see GroundRules.touches), and how far it
+## has flown, for one that touches the floor along its way.
+var _touch: Dictionary = {}
+var _flown: float = 0.0
 
 
 ## Build and spawn a projectile for `data`, starting just in front of
@@ -48,12 +52,19 @@ static func launch(owner: Fighter, data: MoveData, origin: Vector2, direction: V
 	else:
 		visual = _default_visual(owner.element, data)
 	p.add_child(visual)
+	p._touch = owner.world.ground.rule_for(p.element_id, data.slot)
 	owner.world.spawn(p)
 	p._note_grazed()
 	p.rotation.y = atan2(-p.dir.x, -p.dir.y)
 	p.reset_physics_interpolation()
 	owner.world.fire_cue(&"launch", p.pos, p.element_id, {"move": data.id})
 	return p
+
+
+## This shot still reacts with the marks it meets, but leaves none itself.
+func leave_no_mark() -> void:
+	_touch = _touch.duplicate()
+	_touch.erase("leaves")
 
 
 func sim_step() -> void:
@@ -93,15 +104,21 @@ func sim_step() -> void:
 			if o != null and o.owner is Cover:
 				(o.owner as Cover).take_damage(hit.damage, owner_slot)
 			world.fire_cue(&"impact_cover", pos, element_id, {"move": hit.move_id})
+		# After the hit itself: a spark damages the stone, then heats it.
+		world.ground.shot_ended(_touch, element_id, point, owner_slot)
 		return
 	pos.x = b.x
 	pos.z = b.y
 	position = pos
 	rotation.y = atan2(-dir.x, -dir.y)
 	_drop_cleared(b)
+	var stepped: float = a.distance_to(b)
+	_flown += stepped
+	world.ground.shot_moved(_touch, element_id, b, _flown, stepped, owner_slot)
 	ticks_left -= 1
 	if ticks_left <= 0:
 		alive = false
+		world.ground.shot_ended(_touch, element_id, b, owner_slot)
 		world.fire_cue(&"fade", pos, element_id, {"move": hit.move_id})
 
 

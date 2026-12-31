@@ -71,7 +71,7 @@ func sample(fighter: Fighter, world: SimWorld) -> InputRecord:
 	elif look.length() > 0.4:
 		r.aim = (right * look.x + forward * look.y).normalized()
 	else:
-		var near: Fighter = world.nearest_enemy(fighter)
+		var near: Fighter = world.nearest_enemy(fighter, true)
 		if near != null and near.pos2().distance_to(fighter.pos2()) < 14.0:
 			r.aim = (near.pos2() - fighter.pos2()).normalized()
 	return r
@@ -85,6 +85,9 @@ func _soft_lock(fighter: Fighter, world: SimWorld, forward: Vector2) -> Vector2:
 		var off: Vector2 = enemy.pos2() - fighter.pos2()
 		var d: float = off.length()
 		if d < 0.3 or d > SOFT_LOCK_RANGE:
+			continue
+		if world.ground.hides(enemy, fighter):
+			# The aim must not point at someone the steam hides.
 			continue
 		var angle: float = absf(forward.angle_to(off))
 		if angle < best_angle:

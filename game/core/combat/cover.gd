@@ -21,6 +21,11 @@ var respawn_ticks: int = 0
 var lifetime: int = 0
 var owner_slot: int = -1
 var spawn_tick: int = 0
+## Raised stone that water has turned to mud: weaker and shorter-lived.
+var muddy: bool = false
+## Ticks this stone goes on glowing. A hit while it glows bursts it.
+var glow_left: int = 0
+var _glow_arm: int = 0
 
 var _respawn_left: int = 0
 var _life_left: int = 0
@@ -34,7 +39,8 @@ func configure(cover_kind: Kind, toughness: float, cracks_at: float) -> void:
 	transient = cover_kind == Kind.RAISED
 
 
-## Earth made by a fighter. Capped per world: the oldest piece crumbles first.
+## Earth made by a fighter. Capped for each fighter and for the arena: the
+## oldest piece crumbles first.
 static func spawn_raised(w: SimWorld, center: Vector2, radius: float, height: float,
 		toughness: float, life_ticks: int, by_slot: int) -> Cover:
 	var c := Cover.new()
@@ -51,8 +57,11 @@ static func spawn_raised(w: SimWorld, center: Vector2, radius: float, height: fl
 	for other: Cover in w.covers():
 		if other.kind == Kind.RAISED and other.state != State.RUBBLE:
 			raised.append(other)
-	if raised.size() > SimWorld.MAX_RAISED_COVER:
-		raised.sort_custom(func(a: Cover, b: Cover) -> bool: return a.spawn_tick < b.spawn_tick)
+	raised.sort_custom(func(a: Cover, b: Cover) -> bool: return a.spawn_tick < b.spawn_tick)
+	var own: Array[Cover] = raised.filter(func(o: Cover) -> bool: return o.owner_slot == by_slot)
+	if own.size() > w.ground.rules.stones_per_fighter:
+		own[0].crumble(-1)
+	elif raised.size() > w.ground.rules.stones_in_arena:
 		raised[0].crumble(-1)
 	return c
 
@@ -63,6 +72,9 @@ func is_solid() -> bool:
 
 func take_damage(amount: float, source_slot: int) -> void:
 	if max_durability <= 0.0 or state == State.RUBBLE or amount <= 0.0:
+		return
+	if is_ready_to_burst():
+		burst(source_slot)
 		return
 	durability = maxf(0.0, durability - amount)
 	if durability <= 0.0:
@@ -75,6 +87,7 @@ func crumble(source_slot: int, sent: bool = false) -> void:
 	if state == State.RUBBLE:
 		return
 	durability = 0.0
+	glow_left = 0
 	_respawn_left = respawn_ticks
 	_set_state(State.RUBBLE, source_slot, sent)
 	if kind == Kind.RAISED:
@@ -92,16 +105,72 @@ func consume(source_slot: int) -> void:
 			node.visible = false
 
 
+## Water has reached a raised stone and turns it to mud: `share` of its
+## durability and of the time it had left remains. Once only. It also puts
+## out the glow of any stone.
+func soak(share: float) -> void:
+	if not is_solid():
+		return
+	glow_left = 0
+	if kind != Kind.RAISED or muddy:
+		return
+	muddy = true
+	durability *= share
+	_life_left = maxi(1, ceili(_life_left * share))
+	if world != null:
+		world.fire_cue(&"stone_muddied", position)
+
+
+## Fire has reached a loose stone. More fire keeps it hot.
+func heat(ticks: int) -> void:
+	if not is_solid() or kind not in [Kind.RAISED, Kind.BOULDER]:
+		return
+	if glow_left <= 0 and world != null:
+		_glow_arm = world.ground.rules.glow_arm_ticks
+		world.fire_cue(&"stone_glows", position)
+	glow_left = ticks
+
+
+func is_ready_to_burst() -> bool:
+	return is_solid() and glow_left > 0 and _glow_arm <= 0
+
+
+## A glowing stone flies apart and hurts everyone near it that whoever
+## struck it could hurt.
+func burst(source_slot: int) -> void:
+	var rules: GroundRules = world.ground.rules
+	var center: Vector2 = obstacle.center
+	crumble(source_slot)
+	world.fire_cue(&"stone_burst", position)
+	for f: Fighter in world.fighters:
+		var away: Vector2 = f.pos2() - center
+		if away.length() > rules.burst_radius + Fighter.RADIUS or not world.can_hit(source_slot, f):
+			continue
+		var hit := HitInfo.new()
+		hit.damage = rules.burst_damage
+		hit.knockback = rules.burst_knockback
+		hit.direction = away.normalized() if away.length() > 0.01 else Vector2.RIGHT
+		hit.source = source_slot
+		hit.move_id = &"stone_burst"
+		hit.element_id = &"fire"
+		hit.position = f.chest()
+		f.receive_hit(hit)
+
+
 func restore() -> void:
 	if kind == Kind.RAISED:
 		return
 	durability = max_durability
+	glow_left = 0
 	_respawn_left = 0
 	if state != State.WHOLE:
 		_set_state(State.WHOLE, -1)
 
 
 func sim_step() -> void:
+	if glow_left > 0:
+		glow_left -= 1
+		_glow_arm = maxi(0, _glow_arm - 1)
 	if lifetime > 0 and state != State.RUBBLE:
 		_life_left -= 1
 		if _life_left <= 0:
@@ -123,6 +192,9 @@ func state_bytes() -> PackedByteArray:
 	var s := StreamPeerBuffer.new()
 	s.put_u8(kind)
 	s.put_u8(state)
+	s.put_u8(1 if muddy else 0)
+	s.put_u16(glow_left)
+	s.put_u8(_glow_arm)
 	s.put_float(durability)
 	s.put_u16(_life_left)
 	s.put_u16(_respawn_left)
