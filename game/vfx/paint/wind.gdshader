@@ -58,11 +58,16 @@ void fragment() {
 	// The streaks wander a little from side to side as they go.
 	float lane = side * lanes + (noise(vec2(along * 0.35, seed)) - 0.5) * 1.1 + seed;
 	float streak = noise(vec2(along * 0.16, lane)) * 0.64 + noise(vec2(along * 0.34 + 9.0, lane * 2.1 + 3.0)) * 0.36;
+	// Left to chance a whole band was white for a second at a time, and hid
+	// the fighter inside it. There is always blue between two whites.
+	// The gaps are of all widths, and drift as they go along.
+	float gaps = cos(lane * 4.3 + 1.1 * sin(lane * 1.7 + seed) + 1.2 * noise(vec2(along * 0.22, seed + 5.0)));
+	streak = mix(streak, 0.5 + 0.5 * gaps, 0.42);
 	// In front of the eye it opens up, so that it never hides the fight.
 	float close = 1.0 - smoothstep(near_eye.x, near_eye.y, length(VERTEX));
 	// And so it does across the face of whoever it is wound round.
 	float across_them = before_them(VERTEX, VIEW_MATRIX);
-	float gone = clamp(max(max(wear * 1.05, COLOR.r), max(close * 0.8, across_them * 0.72)), 0.0, 1.0);
+	float gone = clamp(max(max(wear * 1.05, COLOR.r), max(close * 0.8, across_them * 1.1)), 0.0, 1.0);
 	// The band itself, and the light spilling over its edge.
 	float width = 0.80 * (1.0 - 0.45 * gone);
 	float in_it = 1.0 - smoothstep(width - 0.05, width, out_to);

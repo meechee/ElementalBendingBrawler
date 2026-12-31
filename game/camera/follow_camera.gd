@@ -40,6 +40,9 @@ const MAX_ELEVATION: float = 1.2
 ## Keep the fighter this far inside the top and bottom of the frame.
 const FRAME_MARGIN: float = 0.09
 const LEAST_MARGIN: float = 0.03
+## How fast a bend of the view to keep a fighter whole is given up again, a
+## second.
+const STRAIGHTENS: float = 7.0
 ## Boom angles and lengths tried each frame.
 const ELEVATION_STEPS: int = 8
 const DISTANCE_STEPS: int = 7
@@ -135,6 +138,8 @@ var _want: float = BASE_DISTANCE
 ## How far the eye has moved out over the shoulder, and its speed.
 var _open: float = 0.0
 var _open_speed: float = 0.0
+## How much further the view is bent than it would be, to keep them whole.
+var _bent: float = 0.0
 var _distance: float = BASE_DISTANCE
 var _elevation: float = 0.25
 var _room: float = 100.0
@@ -521,7 +526,12 @@ func _place(blend: float) -> void:
 	# next to none for where they are, so that somebody who jumps back at the
 	# camera does not make it nod.
 	tilt = _whole(tilt, eye, centre, forward, half, FRAME_MARGIN)
-	tilt = _whole(tilt, eye, body, forward, half, LEAST_MARGIN)
+	# It bends as far as it has to at once, and straightens up at its leisure.
+	# When they land the eye is still coming down after them, and the moment
+	# their feet were back in the picture it jerked up by two degrees.
+	var bent: float = _whole(tilt, eye, body, forward, half, LEAST_MARGIN) - tilt
+	_bent = bent if blend >= 1.0 or absf(bent) > absf(_bent) else lerpf(_bent, bent, 1.0 - exp(-STRAIGHTENS * blend / EASE))
+	tilt = _whole(tilt + _bent, eye, body, forward, half, LEAST_MARGIN)
 	tilt = clampf(tilt, -1.54, 1.2)
 	var turn: Vector3 = feel.tilt()
 	var shift: Vector2 = feel.shift()

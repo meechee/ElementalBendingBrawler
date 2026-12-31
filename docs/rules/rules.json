@@ -1,0 +1,1538 @@
+{
+  "units": "Times in ticks, 60 a second. Lengths in metres, speeds in metres a second, angles in degrees unless a name says otherwise.",
+  "fighter": {
+    "radius": 0.45,
+    "height": 1.8,
+    "chest": 1.1,
+    "walk_speed": 6.0,
+    "gravity": 30.0,
+    "knock_decel": 25.0,
+    "max_health": 100.0,
+    "max_breath": 100.0,
+    "max_focus": 100.0,
+    "breath_regen": 0.3333,
+    "breath_delay": 30,
+    "guard_reduction": 0.7,
+    "guard_move_scale": 0.35,
+    "guard_hold_drain": 0.1,
+    "guard_breath_per_blocked": 1.0,
+    "guard_break_stun": 45,
+    "guard_push_scale": 0.25,
+    "buffer_ticks": 10,
+    "string_ticks": 24,
+    "perfect_ticks": 6,
+    "perfect_rest": 20,
+    "turn_share": 0.22,
+    "turn_least": 4.0,
+    "turn_most": 16.0,
+    "drawn_turn": 36.0,
+    "square_ticks": 14,
+    "walked_off_ticks": 3,
+    "speed_up": 37.0,
+    "slow_down": 55.0,
+    "run_up": 24,
+    "run_scale": 1.36,
+    "run_kept": 0.5,
+    "skid": 30.0,
+    "slam_speed": 7.0,
+    "slam_damage": 4.0,
+    "slam_stun": 12,
+    "slam_stone": 18.0,
+    "hard_landing": 7.0,
+    "floored": 16,
+    "getup_ticks": 20,
+    "combo_free": 3,
+    "combo_less": 0.12,
+    "combo_least": 0.4,
+    "juggle_pop": 6.5,
+    "juggle_less": 0.8,
+    "slip_breath": 15.0,
+    "slip_focus": 6.0,
+    "slowed": 0.7,
+    "focus_per_dealt": 1.25,
+    "focus_per_taken": 0.625,
+    "round_burst": 0.5,
+    "round_pulls": 0.3
+  },
+  "links": {
+    "dodge_after": 0.35,
+    "link_after": 0.6,
+    "guard_after": 0.6,
+    "walk_after": 0.5,
+    "least": 3
+  },
+  "burst_of_movement": {
+    "sets_off": [
+      0.42,
+      0.8,
+      0.96
+    ],
+    "comes_in": 0.8
+  },
+  "aim_help": {
+    "deadzone": 0.25,
+    "help_near": 22.0,
+    "help_far": 7.0,
+    "help_from": [
+      2.5,
+      10.0
+    ],
+    "help_range": 26.0,
+    "meets_at": 12.0
+  },
+  "duel": {
+    "health": 190.0,
+    "rounds_to_win": 3,
+    "round_ticks": 5400,
+    "countdown_ticks": 80,
+    "after_round_ticks": 170
+  },
+  "trades": {
+    "earth": {
+      "trade": "Stonewright",
+      "walk_speed": 5.502,
+      "run_speed": 7.4827,
+      "moves": {
+        "light": {
+          "name": "Mason's Three",
+          "blows": [
+            {
+              "startup": 10,
+              "active": 3,
+              "recovery": 12,
+              "cooldown": 0,
+              "move_scale": 0.75,
+              "damage": 4.0,
+              "knockback": 3.5,
+              "lift": 0.0,
+              "hitstun": 17,
+              "hit_pause": 4,
+              "breaks_guard": false,
+              "stands": 0.0,
+              "reach": 10.0,
+              "radius": 0.16,
+              "speed": 20.0,
+              "breath_cost": 0.0,
+              "focus_cost": 0.0,
+              "extras": {
+                "far_scale": 0.5,
+                "far_from": 4.0,
+                "count": 1
+              }
+            },
+            {
+              "startup": 10,
+              "active": 3,
+              "recovery": 12,
+              "cooldown": 0,
+              "move_scale": 0.75,
+              "damage": 4.0,
+              "knockback": 3.5,
+              "lift": 0.0,
+              "hitstun": 17,
+              "hit_pause": 4,
+              "breaks_guard": false,
+              "stands": 0.0,
+              "reach": 10.0,
+              "radius": 0.16,
+              "speed": 20.0,
+              "breath_cost": 0.0,
+              "focus_cost": 0.0,
+              "extras": {
+                "far_scale": 0.5,
+                "far_from": 4.0,
+                "count": 1
+              }
+            },
+            {
+              "startup": 10,
+              "active": 3,
+              "recovery": 18,
+              "cooldown": 0,
+              "move_scale": 0.75,
+              "damage": 6.0,
+              "knockback": 10.0,
+              "lift": 0.0,
+              "hitstun": 22,
+              "hit_pause": 6,
+              "breaks_guard": false,
+              "stands": 0.0,
+              "reach": 10.0,
+              "radius": 0.22,
+              "speed": 24.0,
+              "breath_cost": 0.0,
+              "focus_cost": 0.0,
+              "extras": {
+                "far_scale": 0.5,
+                "far_from": 4.0,
+                "count": 1
+              }
+            }
+          ]
+        },
+        "heavy": {
+          "name": "Heave the Lintel",
+          "blows": [
+            {
+              "startup": 25,
+              "active": 6,
+              "recovery": 25,
+              "cooldown": 0,
+              "move_scale": 0.0,
+              "damage": 14.0,
+              "knockback": 12.0,
+              "lift": 11.0,
+              "hitstun": 26,
+              "hit_pause": 6,
+              "breaks_guard": true,
+              "stands": 7.0,
+              "reach": 2.0,
+              "radius": 0.75,
+              "breath_cost": 15.0,
+              "focus_cost": 0.0,
+              "extras": {
+                "slab_height": 1.3
+              }
+            }
+          ]
+        },
+        "ranged": {
+          "name": "Stomp and Send",
+          "blows": [
+            {
+              "startup": 15,
+              "active": 1,
+              "recovery": 4,
+              "cooldown": 5,
+              "move_scale": 0.0,
+              "damage": 22.0,
+              "knockback": 14.0,
+              "lift": 4.0,
+              "hitstun": 22,
+              "hit_pause": 8,
+              "breaks_guard": false,
+              "stands": 7.0,
+              "reach": 30.0,
+              "radius": 0.55,
+              "speed": 24.0,
+              "breath_cost": 30.0,
+              "focus_cost": 0.0,
+              "extras": {
+                "launch_move_scale": 0.7,
+                "grab_range": 3.0,
+                "launch_recovery": 12,
+                "launch_startup": 10,
+                "raise_distance": 1.6,
+                "rock_height": 1.3
+              }
+            }
+          ]
+        },
+        "guard": {
+          "name": "Terrace",
+          "blows": [
+            {
+              "cooldown": 0,
+              "damage": 8.0,
+              "knockback": 11.0,
+              "lift": 0.0,
+              "hitstun": 20,
+              "hit_pause": 6,
+              "breaks_guard": false,
+              "stands": 0.0,
+              "reach": 3.0,
+              "radius": 0.8,
+              "speed": 15.0,
+              "breath_cost": 0.0,
+              "focus_cost": 0.0,
+              "extras": {}
+            }
+          ]
+        },
+        "mobility": {
+          "name": "Ground Swell",
+          "blows": [
+            {
+              "startup": 3,
+              "active": 17,
+              "recovery": 5,
+              "cooldown": 0,
+              "move_scale": 0.0,
+              "reach": 6.0,
+              "breath_cost": 20.0,
+              "focus_cost": 0.0,
+              "safe_from": 2,
+              "safe_until": 11,
+              "extras": {}
+            }
+          ]
+        },
+        "signature": {
+          "name": "Quarry Day",
+          "blows": [
+            {
+              "startup": 40,
+              "active": 45,
+              "recovery": 40,
+              "cooldown": 0,
+              "move_scale": 0.0,
+              "damage": 35.0,
+              "knockback": 15.0,
+              "lift": 10.0,
+              "hitstun": 34,
+              "hit_pause": 10,
+              "breaks_guard": true,
+              "stands": 7.0,
+              "reach": 9.0,
+              "radius": 0.55,
+              "breath_cost": 0.0,
+              "focus_cost": 100.0,
+              "extras": {
+                "band": 1.3,
+                "heights": [
+                  1.0,
+                  1.4,
+                  1.9
+                ],
+                "pillars": [
+                  6,
+                  9,
+                  14
+                ],
+                "ring_gap": 15,
+                "rings": [
+                  3.0,
+                  6.0,
+                  9.0
+                ],
+                "standing": 3,
+                "standing_lifetime": 720,
+                "standing_toughness": 30.0
+              }
+            }
+          ]
+        }
+      }
+    },
+    "water": {
+      "trade": "Tidewright",
+      "walk_speed": 6.0,
+      "run_speed": 8.16,
+      "moves": {
+        "light": {
+          "name": "Running Line",
+          "blows": [
+            {
+              "startup": 8,
+              "active": 4,
+              "recovery": 10,
+              "cooldown": 0,
+              "move_scale": 1.0,
+              "damage": 4.0,
+              "knockback": 3.5,
+              "lift": 0.0,
+              "hitstun": 14,
+              "hit_pause": 3,
+              "breaks_guard": false,
+              "stands": 0.0,
+              "reach": 5.0,
+              "arc_degrees": 50.0,
+              "breath_cost": 0.0,
+              "focus_cost": 0.0,
+              "extras": {
+                "lunge": 0.0
+              }
+            },
+            {
+              "startup": 8,
+              "active": 4,
+              "recovery": 10,
+              "cooldown": 0,
+              "move_scale": 1.0,
+              "damage": 5.0,
+              "knockback": 3.5,
+              "lift": 0.0,
+              "hitstun": 14,
+              "hit_pause": 3,
+              "breaks_guard": false,
+              "stands": 0.0,
+              "reach": 5.0,
+              "arc_degrees": 50.0,
+              "breath_cost": 0.0,
+              "focus_cost": 0.0,
+              "extras": {
+                "lunge": 0.0
+              }
+            },
+            {
+              "startup": 8,
+              "active": 4,
+              "recovery": 14,
+              "cooldown": 0,
+              "move_scale": 1.0,
+              "damage": 6.0,
+              "knockback": 3.5,
+              "lift": 0.0,
+              "hitstun": 16,
+              "hit_pause": 4,
+              "breaks_guard": false,
+              "stands": 0.0,
+              "reach": 7.0,
+              "arc_degrees": 20.0,
+              "breath_cost": 0.0,
+              "focus_cost": 0.0,
+              "extras": {
+                "lunge": 0.0,
+                "pulls": 1.5
+              }
+            }
+          ]
+        },
+        "heavy": {
+          "name": "Sluice Gate",
+          "blows": [
+            {
+              "startup": 20,
+              "active": 12,
+              "recovery": 20,
+              "cooldown": 0,
+              "move_scale": 0.5,
+              "damage": 15.0,
+              "knockback": 16.0,
+              "lift": 0.0,
+              "hitstun": 24,
+              "hit_pause": 6,
+              "breaks_guard": true,
+              "stands": 0.0,
+              "reach": 8.0,
+              "radius": 0.85,
+              "speed": 16.0,
+              "breath_cost": 15.0,
+              "focus_cost": 0.0,
+              "extras": {
+                "count": 1
+              }
+            }
+          ]
+        },
+        "ranged": {
+          "name": "Skipping Stones",
+          "blows": [
+            {
+              "startup": 15,
+              "active": 3,
+              "recovery": 15,
+              "cooldown": 0,
+              "move_scale": 1.0,
+              "damage": 7.0,
+              "knockback": 4.0,
+              "lift": 0.0,
+              "hitstun": 5,
+              "hit_pause": 2,
+              "breaks_guard": false,
+              "stands": 0.0,
+              "reach": 22.0,
+              "radius": 0.4,
+              "speed": 26.0,
+              "breath_cost": 30.0,
+              "focus_cost": 0.0,
+              "extras": {
+                "count": 3,
+                "interval": 8,
+                "last_hitstun": 14,
+                "skips": 1,
+                "slows": 60
+              }
+            }
+          ]
+        },
+        "guard": {
+          "name": "Turn the Current",
+          "blows": [
+            {
+              "cooldown": 0,
+              "damage": 0.0,
+              "knockback": 6.0,
+              "lift": 0.0,
+              "hitstun": 26,
+              "hit_pause": 5,
+              "breaks_guard": false,
+              "stands": 0.0,
+              "reach": 5.5,
+              "breath_cost": 0.0,
+              "focus_cost": 0.0,
+              "extras": {
+                "aside": 0.9,
+                "beyond": 1.5
+              }
+            }
+          ]
+        },
+        "mobility": {
+          "name": "Slipstream",
+          "blows": [
+            {
+              "startup": 3,
+              "active": 14,
+              "recovery": 3,
+              "cooldown": 0,
+              "move_scale": 0.25,
+              "reach": 7.0,
+              "breath_cost": 20.0,
+              "focus_cost": 0.0,
+              "safe_from": 2,
+              "safe_until": 10,
+              "extras": {
+                "steer": 45.0
+              }
+            }
+          ]
+        },
+        "signature": {
+          "name": "High Water",
+          "blows": [
+            {
+              "startup": 45,
+              "active": 30,
+              "recovery": 35,
+              "cooldown": 0,
+              "move_scale": 0.3,
+              "damage": 35.0,
+              "knockback": 15.0,
+              "lift": 8.0,
+              "hitstun": 34,
+              "hit_pause": 10,
+              "breaks_guard": true,
+              "stands": 0.0,
+              "reach": 12.0,
+              "breath_cost": 0.0,
+              "focus_cost": 100.0,
+              "extras": {
+                "falls": 14,
+                "hangs": 5,
+                "pools": [
+                  4.0,
+                  9.0
+                ],
+                "width": 3.0
+              }
+            }
+          ]
+        }
+      }
+    },
+    "air": {
+      "trade": "Galewright",
+      "walk_speed": 6.9,
+      "run_speed": 9.384,
+      "moves": {
+        "light": {
+          "name": "Threading Palms",
+          "blows": [
+            {
+              "startup": 6,
+              "active": 3,
+              "recovery": 12,
+              "cooldown": 0,
+              "move_scale": 1.0,
+              "damage": 3.0,
+              "knockback": 3.0,
+              "lift": 0.0,
+              "hitstun": 12,
+              "hit_pause": 3,
+              "breaks_guard": false,
+              "stands": 0.0,
+              "reach": 8.0,
+              "radius": 0.3,
+              "speed": 26.0,
+              "breath_cost": 0.0,
+              "focus_cost": 0.0,
+              "extras": {
+                "aside": 1.0,
+                "far_from": 4.0,
+                "far_scale": 0.5,
+                "round_within": 6.0,
+                "step_degrees": 30.0,
+                "step_most": 2.0,
+                "step_ticks": 9
+              }
+            },
+            {
+              "startup": 6,
+              "active": 3,
+              "recovery": 12,
+              "cooldown": 0,
+              "move_scale": 1.0,
+              "damage": 3.0,
+              "knockback": 3.0,
+              "lift": 0.0,
+              "hitstun": 12,
+              "hit_pause": 3,
+              "breaks_guard": false,
+              "stands": 0.0,
+              "reach": 8.0,
+              "radius": 0.3,
+              "speed": 26.0,
+              "breath_cost": 0.0,
+              "focus_cost": 0.0,
+              "extras": {
+                "aside": 1.0,
+                "far_from": 4.0,
+                "far_scale": 0.5,
+                "round_within": 6.0,
+                "step_degrees": 30.0,
+                "step_most": 2.0,
+                "step_ticks": 9
+              }
+            },
+            {
+              "startup": 6,
+              "active": 3,
+              "recovery": 14,
+              "cooldown": 0,
+              "move_scale": 1.0,
+              "damage": 4.0,
+              "knockback": 3.0,
+              "lift": 0.0,
+              "hitstun": 16,
+              "hit_pause": 3,
+              "breaks_guard": false,
+              "stands": 0.0,
+              "reach": 8.0,
+              "radius": 0.3,
+              "speed": 26.0,
+              "breath_cost": 0.0,
+              "focus_cost": 0.0,
+              "extras": {
+                "aside": 1.0,
+                "far_from": 4.0,
+                "far_scale": 0.5,
+                "round_within": 6.0,
+                "step_degrees": 60.0,
+                "step_most": 3.5,
+                "step_ticks": 13
+              }
+            }
+          ]
+        },
+        "heavy": {
+          "name": "Mill Turn",
+          "blows": [
+            {
+              "startup": 20,
+              "active": 8,
+              "recovery": 25,
+              "cooldown": 0,
+              "move_scale": 0.5,
+              "damage": 10.0,
+              "knockback": 13.0,
+              "lift": 2.0,
+              "hitstun": 20,
+              "hit_pause": 5,
+              "breaks_guard": true,
+              "stands": 0.0,
+              "reach": 3.0,
+              "arc_degrees": 360.0,
+              "breath_cost": 15.0,
+              "focus_cost": 0.0,
+              "extras": {
+                "lunge": 0.0
+              }
+            }
+          ]
+        },
+        "ranged": {
+          "name": "Bent Reed",
+          "blows": [
+            {
+              "startup": 15,
+              "active": 3,
+              "recovery": 15,
+              "cooldown": 0,
+              "move_scale": 0.7,
+              "damage": 12.0,
+              "knockback": 13.0,
+              "lift": 0.0,
+              "hitstun": 16,
+              "hit_pause": 4,
+              "breaks_guard": false,
+              "stands": 0.0,
+              "reach": 20.0,
+              "radius": 0.6,
+              "speed": 20.0,
+              "breath_cost": 30.0,
+              "focus_cost": 0.0,
+              "extras": {
+                "ahead": 12.0,
+                "bend_degrees": 60.0
+              }
+            }
+          ]
+        },
+        "guard": {
+          "name": "Weathervane",
+          "blows": [
+            {
+              "cooldown": 0,
+              "damage": 0.0,
+              "knockback": 6.0,
+              "lift": 0.0,
+              "hitstun": 18,
+              "hit_pause": 3,
+              "breaks_guard": false,
+              "stands": 0.0,
+              "reach": 5.0,
+              "breath_cost": 0.0,
+              "focus_cost": 0.0,
+              "extras": {
+                "aside_degrees": 50.0,
+                "behind": 1.5,
+                "round_ticks": 10
+              }
+            }
+          ]
+        },
+        "mobility": {
+          "name": "Circle Slip",
+          "blows": [
+            {
+              "startup": 2,
+              "active": 12,
+              "recovery": 4,
+              "cooldown": 0,
+              "move_scale": 0.25,
+              "reach": 5.0,
+              "breath_cost": 20.0,
+              "focus_cost": 0.0,
+              "safe_from": 2,
+              "safe_until": 10,
+              "extras": {
+                "marks_within": 14.0,
+                "steer": 60.0,
+                "updraft": {
+                  "startup": 5,
+                  "active": 40,
+                  "recovery": 5,
+                  "cooldown": 0,
+                  "move_scale": 0.0,
+                  "reach": 3.4,
+                  "breath_cost": 20.0,
+                  "focus_cost": 0.0,
+                  "safe_from": 4,
+                  "safe_until": 12,
+                  "extras": {
+                    "hangs": 14,
+                    "rises": 14
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "signature": {
+          "name": "Tower Wind",
+          "blows": [
+            {
+              "startup": 40,
+              "active": 60,
+              "recovery": 30,
+              "cooldown": 0,
+              "move_scale": 1.0,
+              "damage": 28.0,
+              "knockback": 15.0,
+              "lift": 10.0,
+              "hitstun": 34,
+              "hit_pause": 10,
+              "breaks_guard": true,
+              "stands": 0.0,
+              "reach": 6.0,
+              "breath_cost": 0.0,
+              "focus_cost": 100.0,
+              "extras": {
+                "carries": 2.7,
+                "catches": 8.0,
+                "lifts": 1.7,
+                "opens": 14,
+                "stone": {
+                  "startup": 10,
+                  "active": 3,
+                  "recovery": 12,
+                  "cooldown": 0,
+                  "move_scale": 0.25,
+                  "damage": 6.0,
+                  "knockback": 10.0,
+                  "lift": 0.0,
+                  "hitstun": 18,
+                  "hit_pause": 4,
+                  "breaks_guard": false,
+                  "stands": 0.0,
+                  "reach": 10.0,
+                  "radius": 0.45,
+                  "speed": 17.0,
+                  "breath_cost": 0.0,
+                  "focus_cost": 0.0,
+                  "extras": {}
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "fire": {
+      "trade": "Emberwright",
+      "walk_speed": 6.3,
+      "run_speed": 8.568,
+      "moves": {
+        "light": {
+          "name": "Bellows Combo",
+          "blows": [
+            {
+              "startup": 8,
+              "active": 3,
+              "recovery": 12,
+              "cooldown": 0,
+              "move_scale": 0.5,
+              "damage": 5.0,
+              "knockback": 5.0,
+              "lift": 0.0,
+              "hitstun": 14,
+              "hit_pause": 4,
+              "breaks_guard": false,
+              "stands": 0.0,
+              "reach": 3.0,
+              "arc_degrees": 50.0,
+              "breath_cost": 0.0,
+              "focus_cost": 0.0,
+              "extras": {
+                "carries": 2.2
+              }
+            },
+            {
+              "startup": 8,
+              "active": 3,
+              "recovery": 12,
+              "cooldown": 0,
+              "move_scale": 0.5,
+              "damage": 5.0,
+              "knockback": 5.0,
+              "lift": 0.0,
+              "hitstun": 14,
+              "hit_pause": 4,
+              "breaks_guard": false,
+              "stands": 0.0,
+              "reach": 3.0,
+              "arc_degrees": 50.0,
+              "breath_cost": 0.0,
+              "focus_cost": 0.0,
+              "extras": {
+                "carries": 1.5
+              }
+            },
+            {
+              "startup": 8,
+              "active": 3,
+              "recovery": 18,
+              "cooldown": 0,
+              "move_scale": 0.5,
+              "damage": 8.0,
+              "knockback": 9.0,
+              "lift": 0.0,
+              "hitstun": 16,
+              "hit_pause": 5,
+              "breaks_guard": false,
+              "stands": 0.0,
+              "reach": 3.0,
+              "arc_degrees": 30.0,
+              "breath_cost": 0.0,
+              "focus_cost": 0.0,
+              "extras": {
+                "carries": 2.2
+              }
+            }
+          ]
+        },
+        "heavy": {
+          "name": "Kiln Door",
+          "blows": [
+            {
+              "startup": 25,
+              "active": 15,
+              "recovery": 25,
+              "cooldown": 0,
+              "move_scale": 0.0,
+              "damage": 16.0,
+              "knockback": 10.0,
+              "lift": 3.0,
+              "hitstun": 24,
+              "hit_pause": 7,
+              "breaks_guard": true,
+              "stands": 5.0,
+              "reach": 3.0,
+              "arc_degrees": 150.0,
+              "breath_cost": 15.0,
+              "focus_cost": 0.0,
+              "extras": {
+                "carries": 1.0,
+                "carried_by": 20
+              }
+            }
+          ]
+        },
+        "ranged": {
+          "name": "Spark Volley",
+          "blows": [
+            {
+              "startup": 10,
+              "active": 3,
+              "recovery": 20,
+              "cooldown": 0,
+              "move_scale": 0.6,
+              "damage": 6.0,
+              "knockback": 3.0,
+              "lift": 0.0,
+              "hitstun": 4,
+              "hit_pause": 2,
+              "breaks_guard": false,
+              "stands": 0.0,
+              "reach": 24.0,
+              "radius": 0.2,
+              "speed": 30.0,
+              "breath_cost": 30.0,
+              "focus_cost": 0.0,
+              "extras": {
+                "burst": 1.0,
+                "burst_knockback": 8.0,
+                "count": 4,
+                "interval": 7,
+                "last_hitstun": 12
+              }
+            }
+          ]
+        },
+        "guard": {
+          "name": "Backdraft",
+          "blows": [
+            {
+              "cooldown": 0,
+              "damage": 6.0,
+              "knockback": 9.0,
+              "lift": 0.0,
+              "hitstun": 20,
+              "hit_pause": 5,
+              "breaks_guard": false,
+              "stands": 0.0,
+              "reach": 2.0,
+              "arc_degrees": 100.0,
+              "breath_cost": 0.0,
+              "focus_cost": 0.0,
+              "extras": {
+                "rock_share": 0.5
+              }
+            }
+          ]
+        },
+        "mobility": {
+          "name": "Flue Jump",
+          "blows": [
+            {
+              "startup": 3,
+              "active": 17,
+              "recovery": 5,
+              "cooldown": 0,
+              "move_scale": 0.25,
+              "damage": 10.0,
+              "knockback": 10.0,
+              "lift": 3.0,
+              "hitstun": 20,
+              "hit_pause": 6,
+              "breaks_guard": false,
+              "stands": 0.0,
+              "reach": 8.0,
+              "radius": 1.5,
+              "breath_cost": 20.0,
+              "focus_cost": 0.0,
+              "safe_from": 2,
+              "safe_until": 10,
+              "extras": {
+                "kick_from": 7,
+                "kick_recovery": 12
+              }
+            }
+          ]
+        },
+        "signature": {
+          "name": "Firing Day",
+          "blows": [
+            {
+              "startup": 40,
+              "active": 25,
+              "recovery": 45,
+              "cooldown": 0,
+              "move_scale": 0.3,
+              "damage": 40.0,
+              "knockback": 15.0,
+              "lift": 10.0,
+              "hitstun": 34,
+              "hit_pause": 10,
+              "breaks_guard": true,
+              "stands": 0.0,
+              "reach": 10.0,
+              "arc_degrees": 60.0,
+              "breath_cost": 0.0,
+              "focus_cost": 100.0,
+              "extras": {
+                "fires": [
+                  3.5,
+                  7.5
+                ],
+                "leaps": 3.0,
+                "leaps_from": 22,
+                "rolls": 12
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "floor": {
+    "stone_ticks": 720,
+    "stone_durability": 30.0,
+    "stone_least_height": 1.3,
+    "slab_size": [
+      2.0,
+      0.6
+    ],
+    "stones_per_fighter": 3,
+    "stones_in_arena": 8,
+    "mud_share": 0.5,
+    "wet_radius": 2.0,
+    "wet_ticks": 480,
+    "wet_per_fighter": 2,
+    "wet_in_arena": 6,
+    "wet_trade": "water",
+    "wet_walk": 1.15,
+    "wet_breath": 0.75,
+    "wet_slide": 1.0,
+    "wet_never_slides": "air",
+    "fire_radius": 1.5,
+    "fire_ticks": 300,
+    "fires_per_fighter": 2,
+    "fires_in_arena": 6,
+    "burn_damage": 1.0,
+    "burn_every": 20,
+    "fed_radius": 2.25,
+    "fed_ticks": 300,
+    "steam_radius": 3.0,
+    "steam_ticks": 240,
+    "steam_in_arena": 3,
+    "steam_reveal": 1.5,
+    "steam_shown_ticks": 60,
+    "steam_blocks": 0.75,
+    "glow_ticks": 360,
+    "glow_arm_ticks": 30,
+    "burst_radius": 2.0,
+    "burst_damage": 8.0,
+    "burst_knockback": 8.0,
+    "glow_sent_damage": 6.0,
+    "touches": {
+      "water/light": {
+        "where": "front",
+        "at": 3.0,
+        "radius": 0.7
+      },
+      "water/heavy": {
+        "where": "path",
+        "spacing": 1.0,
+        "radius": 0.9,
+        "leaves": true
+      },
+      "water/ranged": {
+        "where": "end",
+        "radius": 0.8,
+        "leaves": true
+      },
+      "water/mobility": {
+        "where": "start",
+        "radius": 1.0,
+        "leaves": true
+      },
+      "fire/light": {
+        "where": "front",
+        "at": 1.4,
+        "radius": 0.7
+      },
+      "fire/heavy": {
+        "where": "front",
+        "at": 1.6,
+        "radius": 1.4,
+        "leaves": true
+      },
+      "fire/ranged": {
+        "where": "end",
+        "radius": 0.5
+      },
+      "earth/heavy": {
+        "where": "front",
+        "at": 2.0,
+        "radius": 0.75
+      },
+      "air/light": {
+        "where": "path",
+        "spacing": 0.5,
+        "radius": 0.6
+      },
+      "air/heavy": {
+        "where": "front",
+        "at": 0.0,
+        "radius": 3.0,
+        "feeds": true
+      },
+      "air/ranged": {
+        "where": "path",
+        "spacing": 0.5,
+        "radius": 0.9,
+        "feeds": true
+      },
+      "air/signature": {
+        "where": "front",
+        "at": 0.0,
+        "radius": 6.0,
+        "feeds": true
+      }
+    }
+  },
+  "arena": {
+    "radius": 18.0,
+    "starts_facing_the_middle": {
+      "2": [
+        [
+          0.0,
+          13.5
+        ],
+        [
+          0.0,
+          -13.5
+        ]
+      ],
+      "3": [
+        [
+          0.0,
+          13.5
+        ],
+        [
+          11.6913,
+          -6.75
+        ],
+        [
+          -11.6913,
+          -6.75
+        ]
+      ],
+      "4": [
+        [
+          0.0,
+          13.5
+        ],
+        [
+          11.6913,
+          6.75
+        ],
+        [
+          0.0,
+          -13.5
+        ],
+        [
+          -11.6913,
+          -6.75
+        ]
+      ],
+      "5": [
+        [
+          0.0,
+          13.5
+        ],
+        [
+          11.6913,
+          6.75
+        ],
+        [
+          11.6913,
+          -6.75
+        ],
+        [
+          0.0,
+          -13.5
+        ],
+        [
+          -11.6913,
+          -6.75
+        ]
+      ],
+      "6": [
+        [
+          0.0,
+          13.5
+        ],
+        [
+          11.6913,
+          6.75
+        ],
+        [
+          11.6913,
+          -6.75
+        ],
+        [
+          0.0,
+          -13.5
+        ],
+        [
+          -11.6913,
+          -6.75
+        ],
+        [
+          -11.6913,
+          6.75
+        ]
+      ]
+    },
+    "cover": [
+      {
+        "kind": "low_wall",
+        "at": [
+          0.0,
+          10.5
+        ],
+        "height": 1.2,
+        "half_size": [
+          2.0,
+          0.4
+        ],
+        "turned_degrees": 0.0,
+        "durability": 60.0,
+        "cracks_at": 30.0,
+        "comes_back_after": 0
+      },
+      {
+        "kind": "pillar",
+        "at": [
+          3.75,
+          6.4952
+        ],
+        "height": 4.0,
+        "radius": 0.75,
+        "durability": 0.0,
+        "cracks_at": 0.0,
+        "comes_back_after": 0
+      },
+      {
+        "kind": "low_wall",
+        "at": [
+          9.0933,
+          5.25
+        ],
+        "height": 1.2,
+        "half_size": [
+          2.0,
+          0.4
+        ],
+        "turned_degrees": -60.0,
+        "durability": 60.0,
+        "cracks_at": 30.0,
+        "comes_back_after": 0
+      },
+      {
+        "kind": "boulder",
+        "at": [
+          7.5,
+          0.0
+        ],
+        "height": 1.8,
+        "radius": 0.95,
+        "durability": 40.0,
+        "cracks_at": 20.0,
+        "comes_back_after": 1800
+      },
+      {
+        "kind": "low_wall",
+        "at": [
+          9.0933,
+          -5.25
+        ],
+        "height": 1.2,
+        "half_size": [
+          2.0,
+          0.4
+        ],
+        "turned_degrees": -120.0,
+        "durability": 60.0,
+        "cracks_at": 30.0,
+        "comes_back_after": 0
+      },
+      {
+        "kind": "pillar",
+        "at": [
+          3.75,
+          -6.4952
+        ],
+        "height": 4.0,
+        "radius": 0.75,
+        "durability": 0.0,
+        "cracks_at": 0.0,
+        "comes_back_after": 0
+      },
+      {
+        "kind": "low_wall",
+        "at": [
+          0.0,
+          -10.5
+        ],
+        "height": 1.2,
+        "half_size": [
+          2.0,
+          0.4
+        ],
+        "turned_degrees": -180.0,
+        "durability": 60.0,
+        "cracks_at": 30.0,
+        "comes_back_after": 0
+      },
+      {
+        "kind": "boulder",
+        "at": [
+          -3.75,
+          -6.4952
+        ],
+        "height": 1.8,
+        "radius": 0.95,
+        "durability": 40.0,
+        "cracks_at": 20.0,
+        "comes_back_after": 1800
+      },
+      {
+        "kind": "low_wall",
+        "at": [
+          -9.0933,
+          -5.25
+        ],
+        "height": 1.2,
+        "half_size": [
+          2.0,
+          0.4
+        ],
+        "turned_degrees": -240.0,
+        "durability": 60.0,
+        "cracks_at": 30.0,
+        "comes_back_after": 0
+      },
+      {
+        "kind": "pillar",
+        "at": [
+          -7.5,
+          0.0
+        ],
+        "height": 4.0,
+        "radius": 0.75,
+        "durability": 0.0,
+        "cracks_at": 0.0,
+        "comes_back_after": 0
+      },
+      {
+        "kind": "low_wall",
+        "at": [
+          -9.0933,
+          5.25
+        ],
+        "height": 1.2,
+        "half_size": [
+          2.0,
+          0.4
+        ],
+        "turned_degrees": -300.0,
+        "durability": 60.0,
+        "cracks_at": 30.0,
+        "comes_back_after": 0
+      },
+      {
+        "kind": "boulder",
+        "at": [
+          -3.75,
+          6.4952
+        ],
+        "height": 1.8,
+        "radius": 0.95,
+        "durability": 40.0,
+        "cracks_at": 20.0,
+        "comes_back_after": 1800
+      }
+    ]
+  },
+  "bots": {
+    "level_names": [
+      "Easy",
+      "Normal",
+      "Hard"
+    ],
+    "reaction": [
+      30,
+      18,
+      11
+    ],
+    "think": [
+      15,
+      10,
+      7
+    ],
+    "aim_error": [
+      9.0,
+      4.5,
+      1.5
+    ],
+    "turn": [
+      7.0,
+      11.0,
+      16.0
+    ],
+    "mistakes": [
+      0.35,
+      0.14,
+      0.04
+    ],
+    "defends": [
+      0.35,
+      0.65,
+      0.88
+    ],
+    "perfect": [
+      0.05,
+      0.25,
+      0.55
+    ],
+    "uses_cover": [
+      0.1,
+      0.4,
+      0.75
+    ],
+    "follows": [
+      0.25,
+      0.6,
+      0.85
+    ],
+    "rolls_up": [
+      0.1,
+      0.35,
+      0.65
+    ],
+    "rest_least": [
+      90,
+      60,
+      42
+    ],
+    "rest_most": [
+      200,
+      150,
+      115
+    ],
+    "patience": 330,
+    "left_open": 24,
+    "close": 2.9,
+    "lash": 4.4,
+    "squares_within": 4.2
+  },
+  "camera": {
+    "mouse_sensitivity": 0.0028,
+    "stick_speed": 2.6,
+    "base_distance": 3.6,
+    "max_extra": 1.2,
+    "min_distance": 2.4,
+    "pivot_height": 1.5,
+    "lift": 0.05,
+    "shoulder": 0.95,
+    "look_ahead": 4.5,
+    "look_height": 1.15,
+    "view_ahead": 7.0,
+    "clearance": 0.35,
+    "head": 1.9,
+    "shoulders": 1.4,
+    "body": 0.55,
+    "max_elevation": 1.2,
+    "frame_margin": 0.09,
+    "least_margin": 0.03,
+    "straightens": 7.0,
+    "elevation_steps": 8,
+    "distance_steps": 7,
+    "fov": 52.0,
+    "wide_fov": 74.0,
+    "widest": 80.0,
+    "wide_at": [
+      0.7,
+      2.6
+    ],
+    "lock_turn": 7.0,
+    "lock_pitch": -0.1,
+    "lock_aside": 0.4,
+    "aside_at": [
+      2.2,
+      6.5
+    ],
+    "opens": 0.75,
+    "opens_at": [
+      2.2,
+      4.6
+    ],
+    "opens_pace": 6.0,
+    "into_stands": [
+      0.25,
+      0.85
+    ],
+    "give": 34.0,
+    "give_way": 0.35,
+    "new_place": 5.0,
+    "ease": 8.0,
+    "off_rim": 0.85,
+    "glass": 0.87,
+    "fills_view": 2.2,
+    "glass_speed": 8.0,
+    "ink_first": 6.0,
+    "close_up": [
+      0.5,
+      1.9
+    ],
+    "stone_half": 0.7
+  },
+  "camera_feel": {
+    "calm": 1.7,
+    "takes_hold": 15.0,
+    "shake_metres": [
+      0.095,
+      0.08
+    ],
+    "shake_hertz": [
+      7.0,
+      11.0
+    ],
+    "spring": 21.0,
+    "damping": 0.62,
+    "run_wider": 5.0,
+    "dash_wider": 9.0,
+    "gather_closer": 6.0
+  },
+  "knockout_scene": {
+    "face_ticks": 84,
+    "glide_ticks": 54,
+    "intro_ticks": 270,
+    "slow": 0.2,
+    "slow_seconds": 0.85,
+    "recover_seconds": 0.45,
+    "knockout_seconds": 2.0,
+    "blow_seconds": 0.15,
+    "longest_pause": 0.35,
+    "places_a_frame": 5,
+    "side_on": 5.0,
+    "deep": 3.0,
+    "winner_aside": -0.95,
+    "heads_at": 0.38,
+    "feet_at": 0.94
+  }
+}

@@ -148,12 +148,16 @@ static func dress_stone(paint: ShaderMaterial, hot: bool, drawing: int, strength
 func _paint_stone(c: Cover, paint: ShaderMaterial) -> void:
 	for n: StringName in [&"Whole", &"Cracked"]:
 		var holder: Node = c.get_node_or_null(NodePath(n))
-		if holder == null:
-			continue
-		for part: Node in holder.find_children("*", "MeshInstance3D", true, false) + [holder]:
-			# The dust that comes up with a stone is not stone.
-			if part is MeshInstance3D and part.name != &"Line" and not Paint.is_paint(part as MeshInstance3D):
-				(part as MeshInstance3D).material_overlay = paint
+		if holder != null:
+			paint_parts(holder, paint)
+
+
+## Lay `paint` over everything under `holder` that is stone.
+static func paint_parts(holder: Node, paint: ShaderMaterial) -> void:
+	for part: Node in holder.find_children("*", "MeshInstance3D", true, false) + [holder]:
+		# The dust that comes up with a stone is not stone.
+		if part is MeshInstance3D and part.name != &"Line" and not Paint.is_paint(part as MeshInstance3D):
+			(part as MeshInstance3D).material_overlay = paint
 
 
 class MarkNode extends Node3D:

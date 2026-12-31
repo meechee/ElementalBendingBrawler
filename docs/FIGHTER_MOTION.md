@@ -39,7 +39,7 @@ Four rules hold everywhere, so that a clip never has to think about them:
   own side (`RigPose.EASY`). In a spin it goes round with the chest. A key
   half way is only needed for a way round that is meant to be another one.
 
-Three more things are the body's own business and not a clip's:
+Four more things are the body's own business and not a clip's:
 
 - **It breathes**, more slowly at the start of a round than after a long
   exchange. Below 40% health the breath gets short and deep and the shoulders
@@ -50,6 +50,10 @@ Three more things are the body's own business and not a clip's:
 - **Thrown bodies tumble.** Off the floor with nothing to push against
   (`RigMotion.adrift`) the whole body rolls over in the air, and is the right
   way up again when it lands.
+- **Nobody lies inside a wall.** On its back a body is twice as long as the
+  circle the rules know it by. With a wall or a stone behind it the whole body
+  is moved over (`FighterRig._make_room`), and comes back under its own feet
+  while it gets up.
 
 You write **clips**. You never write a transition: a clip starts from
 wherever the body is, whatever it was doing, and what comes after it starts
