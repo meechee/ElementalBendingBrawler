@@ -110,6 +110,49 @@ func test_a_cobbles_dust_ends_where_the_cobble_does() -> void:
 	w.free()
 
 
+## The wind of a Stonewright's dash stays behind them and below the shoulder
+## they had there, and is gone soon after they are out of it.
+func test_a_dash_leaves_a_low_wake() -> void:
+	var w: SimWorld = make_world()
+	var a: Fighter = add_fighter(w, &"earth", Vector2(0, 6))
+	step(w, 5)
+	script_of(a).tap(InputRecord.MOBILITY)
+	var wake: FxRush = null
+	var from: float = a.pos.z
+	var seen: int = 0
+	var highest: float = 0.0
+	var closest: float = INF
+	var ended: int = -1
+	for i: int in 120:
+		step(w)
+		Stepped.tick_override = i
+		if wake == null and a.current_slot == Sim.SLOT_MOBILITY:
+			wake = FxRush.behind_of(a, Vector2(0, -1), a.current.data.reach)
+			w.add_child(wake)
+		if wake == null:
+			continue
+		if ended < 0 and a.current_slot != Sim.SLOT_MOBILITY:
+			ended = i
+		wake.call(&"_process", 0.0)
+		if wake.is_queued_for_deletion():
+			check(ended < 0 or i <= ended + int(FxRush.DRY + 1.0) * Sim.POSE_TICKS, "it is gone %d ticks after the dash" % (i - ended))
+			break
+		for line: MeshInstance3D in wake._lines:
+			if line.visible:
+				seen += 1
+				for end: Vector3 in [Vector3.ZERO, Vector3(0, 0, -1)]:
+					var at: Vector3 = line.global_transform * end
+					highest = maxf(highest, at.y - a.pos.y)
+					closest = minf(closest, at.z - a.pos.z)
+	Stepped.tick_override = -1
+	check(from - a.pos.z > 4.0, "they went %.1f m" % (from - a.pos.z))
+	check(seen > 20, "there was a wake to see (%d)" % seen)
+	check(highest < 1.15, "never higher than a low shoulder (%.2f m)" % highest)
+	check(closest > 0.2, "always behind them (%.2f m)" % closest)
+	check(wake != null and wake.is_queued_for_deletion(), "and it goes")
+	w.free()
+
+
 ## Three stamps in half a second in one place: the newest dust is there in full
 ## and the older dust gives way to it.
 func test_dust_does_not_pile_up() -> void:
