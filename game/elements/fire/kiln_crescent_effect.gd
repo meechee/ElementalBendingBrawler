@@ -32,10 +32,10 @@ func _build() -> void:
 		var t: MeshInstance3D = FireFx.body(20 + i, 9.0, 0.8, 1.1)
 		add_child(t)
 		_tongues.append(t)
-	_scorch = Paint.node(Paint.many([
+	_scorch = Paint.node(Paint.once("kiln scorch %.2f %.0f" % [_far, data.arc_degrees], func() -> Array[Dictionary]: return [
 		{"points": Paint.arc(_far, data.arc_degrees * 0.5, -data.arc_degrees), "width": 0.55, "shape": Vector3(0.2, 1.0, 0.1)},
 		{"points": Paint.arc(_far * 0.84, data.arc_degrees * 0.38, -data.arc_degrees * 0.7), "width": 0.22, "shape": Vector3(0.1, 1.0, 0.1)},
-	] as Array[Dictionary]), Paint.stroke(FireFx.SCORCH, 4, {&"lie_flat": 1.0, &"ragged": 0.6, &"dry_from": 0.4}))
+	]), Paint.stroke(FireFx.SCORCH, 4, {&"lie_flat": 1.0, &"ragged": 0.6, &"dry_from": 0.4}))
 	_scorch.position.y = 0.035
 	add_child(_scorch)
 	_halo = FireFx.halo(6.0, 0.30)

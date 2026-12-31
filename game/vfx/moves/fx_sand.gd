@@ -35,15 +35,20 @@ func _build() -> void:
 	drawings = ceili((sqrt(2.0 * (drop + DEEP * size) / FALLS) + BEHIND * HANDFULS) / (Sim.POSE_TICKS * Sim.DT))
 	for i: int in HANDFULS:
 		var tones: Array[Color] = EarthFx.DUST_TONES
-		var grains: MeshInstance3D = Paint.node(_handful(posmod(seed_value + i * 2, Paint.VARIANTS)), Paint.stroke(tones, seed_value + i, Paint.CLEAN))
+		var grains: MeshInstance3D = Paint.node(handful(posmod(seed_value + i * 2, Paint.VARIANTS)), Paint.stroke(tones, seed_value + i, Paint.CLEAN))
 		add_child(grains)
 		_falling.append(grains)
 
 
+static func kept() -> int:
+	return _kept.size()
+
+
 ## Short upright strokes as fine as the fighter's own lines: any broader and
 ## it is rice, not sand.
-static func _handful(variant: int) -> ArrayMesh:
+static func handful(variant: int) -> ArrayMesh:
 	if not _kept.has(variant):
+		BrushStock.note(&"handful", [])
 		var strokes: Array[Dictionary] = []
 		for i: int in GRAINS:
 			var out: float = 0.055 * sqrt(rnd(variant, i + 1))

@@ -20,6 +20,11 @@ extends Node
 ##                    CI runs this against the exported build to prove the
 ##                    packed game finds its data and plays.
 
+## Seconds the card with both names stands before a first fight, and before
+## the same two meet again.
+const FIRST_CARD: float = 2.4
+const AGAIN_CARD: float = 0.8
+
 ## Music and menu sounds. It outlives every screen, so the theme never
 ## starts over between them.
 var house: HouseSound
@@ -29,6 +34,8 @@ var _scene: MatchScene
 var _viewer: MoveViewer
 var _pause: PauseMenu
 var _result: DuelResult
+## The card with both names, from the click until the match is there to hold it.
+var _sheet: CanvasLayer
 var _over: bool = false
 ## The bot level of the duel being played, or -1 for a custom match.
 var _duel_level: int = -1
@@ -141,7 +148,7 @@ func _duel_from_args() -> int:
 
 ## Take down whatever is up.
 func _clear() -> void:
-	for up: Node in [_title, _menu, _scene, _viewer, _pause, _result]:
+	for up: Node in [_title, _menu, _scene, _viewer, _pause, _result, _sheet]:
 		if up != null and is_instance_valid(up):
 			up.queue_free()
 	_title = null
@@ -150,6 +157,7 @@ func _clear() -> void:
 	_viewer = null
 	_pause = null
 	_result = null
+	_sheet = null
 	_over = false
 	house.hushed = false
 
@@ -210,7 +218,7 @@ func start_duel(level: int, again: bool = false) -> void:
 	if _last_input_was_pad():
 		cfg.combatants[0].controller = &"gamepad"
 		cfg.combatants[0].device = _pad
-	_start(cfg)
+	_start(cfg, AGAIN_CARD if again else FIRST_CARD)
 	_duel_level = level
 
 
@@ -231,10 +239,26 @@ func _open_viewer(trade: StringName = &"earth") -> void:
 	_viewer.closed.connect(show_title)
 
 
-func _start(cfg: MatchConfig) -> void:
+func _start(cfg: MatchConfig, card_seconds: float = FIRST_CARD) -> void:
 	_clear()
+	if DisplayServer.get_name() != "headless":
+		# Building a match takes a good part of a second. A click is answered
+		# at once with the card, and the work waits until everything on it has
+		# come to rest, where nobody can see that the picture stands still.
+		var sheet: CanvasLayer = VersusCard.sheet(cfg)
+		_sheet = sheet
+		add_child(sheet)
+		while _sheet == sheet and (sheet.get_child(0) as VersusCard).age < VersusCard.AT_REST:
+			await get_tree().process_frame
+		if _sheet != sheet:
+			return  # something else was asked for in the meantime
 	_scene = MatchScene.new()
+	_scene.card_seconds = card_seconds
 	add_child(_scene)
+	if _sheet != null:
+		_sheet.reparent(_scene)
+		_scene.curtain = _sheet
+		_sheet = null
 	var problems: PackedStringArray = _scene.start(cfg, _tier_from_args())
 	if not problems.is_empty():
 		push_error("Match could not start: %s" % ", ".join(problems))

@@ -5,6 +5,18 @@ extends Node3D
 
 const POINTS: int = 10
 const LONG: float = 1.9
+## Corners of the disc, which is seen large as it leaves the hand.
+const SIDES: int = 56
+## From the middle of the top round the edge to the middle below, as shares of
+## the radius, and how much foam there is on each.
+const RINGS: Array[Vector2] = [
+	Vector2(0.02, 0.130), Vector2(0.30, 0.128), Vector2(0.55, 0.120), Vector2(0.72, 0.105), Vector2(0.86, 0.080), Vector2(0.95, 0.045),
+	Vector2(1.0, 0.0), Vector2(0.95, -0.045), Vector2(0.86, -0.078), Vector2(0.55, -0.110), Vector2(0.02, -0.120),
+]
+const FOAM: PackedFloat32Array = [0.30, 0.18, 0.10, 0.24, 0.45, 0.70, 0.90, 0.55, 0.20, 0.06, 0.0]
+
+## The disc and the strokes on it, cut once for each radius.
+static var _cut: Dictionary[float, Array] = {}
 
 var _disc: MeshInstance3D
 var _rim: MeshInstance3D
@@ -17,26 +29,31 @@ var _born: int = 0
 func setup(_def: ElementDef, data: MoveData) -> void:
 	_radius = data.radius
 	_disc = WaterFx.body(4, 0.0)
-	# A lens: rings from the middle of the top round to the middle below.
-	var rows: Array[PackedVector3Array] = []
-	for ring: Vector2 in [Vector2(0.02, 0.13), Vector2(0.55, 0.12), Vector2(0.86, 0.075), Vector2(1.0, 0.0), Vector2(0.86, -0.075), Vector2(0.02, -0.12)]:
-		var row := PackedVector3Array()
-		for i: int in 21:
-			var a: float = TAU * i / 20
-			row.append(Vector3(cos(a) * ring.x, ring.y, sin(a) * ring.x) * _radius)
-		rows.append(row)
-	_disc.mesh = Bodies.sheet(rows, PackedFloat32Array([0.30, 0.10, 0.45, 0.9, 0.2, 0.0]))
+	if not _cut.has(_radius):
+		_cut[_radius] = [_lens(_radius), Paint.many([
+			{"points": Paint.arc(_radius * 0.62, 20, 130), "width": 0.07, "shape": Vector3(0.2, 1.0, 0.0)},
+			{"points": Paint.arc(_radius * 0.62, 200, 130), "width": 0.07, "shape": Vector3(0.2, 1.0, 0.0)},
+		] as Array[Dictionary])]
+	_disc.mesh = _cut[_radius][0]
 	add_child(_disc)
-	_rim = Paint.node(Paint.many([
-		{"points": Paint.arc(_radius * 0.62, 20, 130), "width": 0.07, "shape": Vector3(0.2, 1.0, 0.0)},
-		{"points": Paint.arc(_radius * 0.62, 200, 130), "width": 0.07, "shape": Vector3(0.2, 1.0, 0.0)},
-	] as Array[Dictionary]), Paint.stroke([WaterFx.FOAM, Color.WHITE, Color("b9d6f6")] as Array[Color], 3, {&"lie_flat": 1.0, &"ragged": 0.3}))
+	_rim = Paint.node(_cut[_radius][1], Paint.stroke([WaterFx.FOAM, Color.WHITE, Color("b9d6f6")] as Array[Color], 3, {&"lie_flat": 1.0, &"ragged": 0.3}))
 	_rim.position.y = _radius * 0.15
 	_disc.add_child(_rim)
 	for i: int in 2:
 		var tail: MeshInstance3D = WaterFx.body(9 + i * 7, 8.0)
 		add_child(tail)
 		_tails.append(tail)
+
+
+static func _lens(radius: float) -> ArrayMesh:
+	var rows: Array[PackedVector3Array] = []
+	for ring: Vector2 in RINGS:
+		var row := PackedVector3Array()
+		for i: int in SIDES + 1:
+			var a: float = TAU * i / SIDES
+			row.append(Vector3(cos(a) * ring.x, ring.y, sin(a) * ring.x) * radius)
+		rows.append(row)
+	return Bodies.sheet(rows, FOAM)
 
 
 func _ready() -> void:

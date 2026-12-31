@@ -13,12 +13,15 @@ var _hit: Array[int] = []
 var _from: Vector2 = Vector2.ZERO
 var _way: Vector2 = Vector2.ZERO
 var _length: float = 0.0
+## How far the front had come on the tick before.
+var _down_to: float = 0.0
 
 
 func begin(inp: InputRecord) -> void:
 	super(inp)
 	_hit.clear()
 	_length = 0.0
+	_down_to = 0.0
 	fighter.world.fire_cue(&"column_rises", fighter.pos, fighter.element.id, {"slot": fighter.slot, "data": data})
 
 
@@ -70,7 +73,10 @@ func on_tick() -> void:
 		_hit.append(target.slot)
 		if target.receive_hit(hit) != HitInfo.Result.IGNORED:
 			fighter.add_hit_pause(data.hit_pause)
-	var before: float = far - _length / float(data.params["falls"])
+	# It lies still once it has come down, so where it was is remembered: every
+	# part of it lands once.
+	var before: float = _down_to
+	_down_to = far
 	for at: float in data.params["pools"]:
 		if at > before and at <= far:
 			w.ground.pour(fighter, _from + _way * at)

@@ -19,6 +19,10 @@ static var _card: QuadMesh
 static var _kept: Dictionary[String, ArrayMesh] = {}
 
 
+static func kept() -> int:
+	return _kept.size()
+
+
 ## Paint for strokes. `tones` is [main, light, dark].
 static func stroke(tones: Array[Color], seed_value: int, options: Dictionary = {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
@@ -83,6 +87,14 @@ static func many(strokes: Array[Dictionary]) -> ArrayMesh:
 	return st.commit()
 
 
+## The strokes that `lay` returns, as one mesh, laid the first time `key` is
+## asked for and kept.
+static func once(key: String, lay: Callable) -> ArrayMesh:
+	if not _kept.has(key):
+		_kept[key] = many(lay.call())
+	return _kept[key]
+
+
 ## A splash: strokes thrown out from the origin and ending in points, around
 ## `axis` within `open` degrees of it (180 for all round). `near` is the share
 ## of the length left bare in the middle; `flat` 1 lays them all in the plane
@@ -97,6 +109,7 @@ static func splash(any_seed: int, count: int, length: float, width: float, axis:
 	var key: String = "%d %d %.2f %.3f %s %.0f %.2f %.1f %.1f" % [seed_value, count, length, width, axis, open, near, flat, shape.x]
 	if _kept.has(key):
 		return _kept[key]
+	BrushStock.note(&"splash", [count, length, width, axis, open, near, flat, shape])
 	var strokes: Array[Dictionary] = []
 	var a: Vector3 = axis.normalized()
 	var u: Vector3 = a.cross(Vector3.UP if absf(a.y) < 0.9 else Vector3.RIGHT).normalized()
@@ -128,6 +141,7 @@ static func crown(any_seed: int, count: int, inner: float, reach: float, tall: f
 	var key: String = "crown %d %d %.2f %.2f %.2f %.3f %s" % [seed_value, count, inner, reach, tall, width, shape]
 	if _kept.has(key):
 		return _kept[key]
+	BrushStock.note(&"crown", [count, inner, reach, tall, width, shape])
 	var strokes: Array[Dictionary] = []
 	for i: int in count:
 		var turn: float = TAU * (i + 0.8 * DrawnFx.rnd(seed_value, i + 1)) / count

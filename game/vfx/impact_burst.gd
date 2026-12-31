@@ -42,7 +42,7 @@ static func make(at: Vector3, size: float, first: Color, second: Color, points: 
 	b._layer(Paint.splash(own, points + 3, LONG * 1.06, 0.15, Vector3.BACK, 90.0, 0.34, 1.0, Paint.LEAF), under, own, nearer)
 	b._layer(Paint.splash(own, points + 3, LONG, 0.10, Vector3.BACK, 90.0, 0.37, 1.0, Paint.LEAF), body, own + 5, nearer + 0.03)
 	b._layer(Paint.splash(own + 2, points + 4, LONG * 0.82, 0.08, Vector3.BACK, 90.0, 0.40, 1.0, Paint.LEAF), over, own + 9, nearer + 0.06)
-	b._crumbs = Paint.node(_crumb_ring(posmod(own, 3), points + 5), Paint.stroke(body, own + 2, Paint.CLEAN.merged({&"forward": nearer})))
+	b._crumbs = Paint.node(crumb_ring(posmod(own, CRUMBS), points + 5), Paint.stroke(body, own + 2, Paint.CLEAN.merged({&"forward": nearer})))
 	b.add_child(b._crumbs)
 	b._spark = MeshInstance3D.new()
 	b._spark.mesh = Shapes.star(points, 0.07, 0.26)
@@ -60,13 +60,20 @@ func _layer(mesh: ArrayMesh, tones: Array[Color], own: int, forward: float) -> v
 	_layers.append(mi)
 
 
+## How many different rings of crumbs there are of each number.
+const CRUMBS: int = 3
 static var _crumb_kept: Dictionary[int, ArrayMesh] = {}
 
 
+static func kept() -> int:
+	return _crumb_kept.size()
+
+
 ## Short dabs on a circle of radius one, each pointing outward.
-static func _crumb_ring(variant: int, count: int) -> ArrayMesh:
+static func crumb_ring(variant: int, count: int) -> ArrayMesh:
 	var key: int = variant * 100 + count
 	if not _crumb_kept.has(key):
+		BrushStock.note(&"crumbs", [count])
 		var dabs: Array[Dictionary] = []
 		for i: int in count:
 			var a: float = TAU * (i + 0.8 * DrawnFx.rnd(variant, i + 200)) / count

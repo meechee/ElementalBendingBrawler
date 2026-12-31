@@ -69,7 +69,7 @@ func _build() -> void:
 		_billows.append(billow)
 	if airborne or way != Vector3.ZERO:
 		return
-	_sweeps = Paint.node(_swept(posmod(seed_value, Paint.VARIANTS), 3 + int(size * 2.0)), Paint.stroke(tones, seed_value, {&"lie_flat": 1.0, &"dry_from": 0.95, &"ragged": 0.08, &"bristles": 1.6, &"drag": 1.1, &"head": 0.0}))
+	_sweeps = Paint.node(swept(posmod(seed_value, Paint.VARIANTS), 3 + int(size * 2.0)), Paint.stroke(tones, seed_value, {&"lie_flat": 1.0, &"dry_from": 0.95, &"ragged": 0.08, &"bristles": 1.6, &"drag": 1.1, &"head": 0.0}))
 	_sweeps.position.y = 0.03
 	add_child(_sweeps)
 
@@ -95,10 +95,15 @@ func _make_room() -> void:
 	_hanging.append(self)
 
 
+static func kept() -> int:
+	return _kept.size()
+
+
 ## The strokes along the ground, laid once for each variant and number.
-static func _swept(variant: int, count: int) -> ArrayMesh:
+static func swept(variant: int, count: int) -> ArrayMesh:
 	var key: int = variant * 100 + count
 	if not _kept.has(key):
+		BrushStock.note(&"swept", [count])
 		var strokes: Array[Dictionary] = []
 		for i: int in count:
 			var from: float = 360.0 * rnd(variant, i + 60)

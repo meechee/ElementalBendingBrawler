@@ -60,6 +60,13 @@ const LOCK_PITCH: float = -0.10
 ## second.
 const LOCK_ASIDE: float = 0.40
 const ASIDE_AT: Vector2 = Vector2(2.2, 6.5)
+## Without the lock the view is the player's and nothing turns it. There the eye
+## moves this much further out over the shoulder (metres) while an opponent close
+## in front would be hidden by the player's own body: all of it from the first
+## distance, none from the second, and at this pace.
+const OPENS: float = 0.75
+const OPENS_AT: Vector2 = Vector2(2.2, 4.6)
+const OPENS_PACE: float = 6.0
 
 ## The camera goes past the rim only as far as it looks away from it: none of
 ## the way when it looks along the wall, all the way from the second share.
@@ -125,6 +132,9 @@ var _centre_speed: Vector3 = Vector3.ZERO
 ## How fast the lock is turning the picture, radians a second.
 var _turning: float = 0.0
 var _want: float = BASE_DISTANCE
+## How far the eye has moved out over the shoulder, and its speed.
+var _open: float = 0.0
+var _open_speed: float = 0.0
 var _distance: float = BASE_DISTANCE
 var _elevation: float = 0.25
 var _room: float = 100.0
@@ -425,6 +435,34 @@ func _come_after(there: Vector3, delta: float) -> void:
 		_centre += _centre_speed * dt
 
 
+## See OPENS. With `delta` below 0 it is there at once.
+func _open_up(delta: float, back: Vector2, right: Vector2) -> void:
+	var want: float = 0.0
+	var enemy: Fighter = world.nearest_enemy(target, true) if world != null and not lock else null
+	if enemy != null:
+		var off: Vector2 = enemy.pos2() - target.pos2()
+		var ahead: float = -off.dot(back)
+		if ahead > 0.2:
+			# Where the line from the eye to them passes the player, seen from
+			# the usual place over the shoulder: beside the body or through it.
+			var share: float = _distance / (_distance + ahead)
+			var past: float = lerpf(SHOULDER, off.dot(right), share)
+			want = OPENS * smoothstep(-0.80, -0.35, past) * (1.0 - smoothstep(0.45, 0.80, past)) \
+				* (1.0 - smoothstep(OPENS_AT.x, OPENS_AT.y, off.length()))
+			# Not further into the stands: there it would show their inside.
+			var out: Vector2 = target.pos2() + back * _distance + right * SHOULDER
+			var gone: float = out.length() - world.collision.arena_radius
+			want *= 1.0 - smoothstep(-0.8, 0.4, gone) if out.dot(right) > 0.0 else 1.0
+	if delta < 0.0:
+		_open = want
+		_open_speed = 0.0
+		return
+	var left: float = _open - want
+	var push: float = (_open_speed + OPENS_PACE * left) * delta
+	_open_speed = (_open_speed - OPENS_PACE * push) * exp(-OPENS_PACE * delta)
+	_open = want + (left + push) * exp(-OPENS_PACE * delta)
+
+
 func _place(blend: float) -> void:
 	var body: Vector3 = target.get_global_transform_interpolated().origin if target.is_inside_tree() else target.pos
 	if blend >= 1.0:
@@ -450,8 +488,9 @@ func _place(blend: float) -> void:
 	# Stone the camera cannot see over stops it dead; it never passes through.
 	_room = boom.z if boom.z < _room else lerpf(_room, boom.z, relax)
 	var reach: float = minf(_distance * cos(_elevation), _room)
+	_open_up(blend / EASE if blend < 1.0 else -1.0, Vector2(back.x, back.z), Vector2(right.x, right.z))
 	# The over-the-shoulder offset closes up as the camera comes in.
-	var shoulder: float = SHOULDER * clampf(reach / 3.2, 0.0, 1.0)
+	var shoulder: float = (SHOULDER + _open) * clampf(reach / 3.2, 0.0, 1.0)
 	var eye: Vector3 = centre + right * shoulder + back * reach \
 		+ Vector3.UP * (PIVOT_HEIGHT + _distance * sin(_elevation) + LIFT) + feel.push
 	if world != null:
