@@ -28,11 +28,11 @@ void vertex() {
 void fragment() {
 	ALBEDO = vec3(1.0);
 	float along = dot(local_pos, normalize(band_axis)) / band_every + band_shift;
-	// Mineral bands wander a little; they are never ruled lines.
-	along += 0.09 * sin(dot(local_pos, vec3(7.1, 2.3, 9.4)) / max(band_every, 0.05) * 0.35);
+	// Strata wander a little; they are never ruled lines, and never waves.
+	along += 0.035 * sin(dot(local_pos, vec3(7.1, 2.3, 9.4)) / max(band_every, 0.05) * 0.35);
 	float f = fract(along);
 	float wide = step(f, band_width);
-	float thin = step(abs(f - band_width - 0.13), 0.03);
+	float thin = step(abs(f - band_width - 0.10), 0.022);
 	in_band = max(wide, thin) * step(0.001, band_width);
 }
 

@@ -31,8 +31,8 @@ static func material(seed_value: int, size: float, def: ElementDef = null, bands
 	if upright:
 		axis = Vector3(axis.x * 0.5, 1.0, axis.z * 0.5)
 	m.set_shader_parameter(&"band_axis", axis.normalized())
-	m.set_shader_parameter(&"band_every", maxf(size * 1.15, 0.12))
-	m.set_shader_parameter(&"band_width", 0.2 * bands)
+	m.set_shader_parameter(&"band_every", maxf(size * 1.45, 0.14))
+	m.set_shader_parameter(&"band_width", 0.15 * bands)
 	m.set_shader_parameter(&"band_shift", DrawnFx.rnd(seed_value, 14))
 	return m
 
@@ -51,20 +51,21 @@ static func stone(radius: float, seed_value: int, squash: Vector3 = Vector3.ONE,
 	return node
 
 
-## A squared block, for walls, pillars and paving: a box knocked a little out
-## of true, with one or two bands running through it like strata.
+## A quarried block, for slabs, pillars and walls: knocked a little out of
+## true, corners split off, one band of malachite running through it like a
+## stratum. `cuts` is how many corners are gone.
 static func block(size: Vector3, seed_value: int, def: ElementDef = null, tint: float = 0.0,
-		bands: float = 1.0) -> Node3D:
+		bands: float = 1.0, cuts: int = 3) -> Node3D:
 	var node := Node3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = size
+	var made: Array = Hewn.block(size, seed_value, cuts)
 	var mi := MeshInstance3D.new()
 	mi.name = "Stone"
-	mi.mesh = mesh
+	mi.mesh = made[0]
 	mi.material_override = material(seed_value, size.y * 0.9, def, bands, true, tint)
-	mi.rotation = Vector3(DrawnFx.rnd(seed_value, 1) - 0.5, DrawnFx.rnd(seed_value, 2) - 0.5, DrawnFx.rnd(seed_value, 3) - 0.5) * 0.08
+	mi.rotation = Vector3(DrawnFx.rnd(seed_value, 1) - 0.5, DrawnFx.rnd(seed_value, 2) - 0.5, DrawnFx.rnd(seed_value, 3) - 0.5) * 0.06
 	node.add_child(mi)
-	var hull: MeshInstance3D = Shapes.hull_instance(Shapes.smooth_hull(mesh), LINE, Toon.LINE_FINE)
+	var big: bool = maxf(size.x, maxf(size.y, size.z)) >= 0.45
+	var hull: MeshInstance3D = Shapes.hull_instance(made[1], LINE, Toon.LINE_SILHOUETTE if big else Toon.LINE_FINE)
 	hull.rotation = mi.rotation
 	node.add_child(hull)
 	return node

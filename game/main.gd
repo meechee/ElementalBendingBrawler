@@ -3,6 +3,8 @@ extends Node
 ##
 ## Command line (after `--`):
 ##   --demo           skip the menu and run a six-bot brawl
+##   --viewer[=trade] skip the menu and open the move viewer (earth, water,
+##                    air or fire; earth when no trade is named)
 ##   --tier=<id>      ultra, high, medium or low for this run
 ##
 ## The window opens fullscreen at the screen's own resolution. The menu's
@@ -15,6 +17,7 @@ extends Node
 
 var _menu: SetupMenu
 var _scene: MatchScene
+var _viewer: MoveViewer
 var _over: bool = false
 var _selfcheck: bool = false
 
@@ -32,6 +35,8 @@ func _ready() -> void:
 			cfg.combatants[i].display_name = "Bot %d" % (i + 1)
 			cfg.combatants[i].look = LookRecord.randomised(500 + i * 13)
 		_start(cfg)
+	elif _viewer_trade_from_args() != &"":
+		_open_viewer(_viewer_trade_from_args())
 	else:
 		_show_menu()
 
@@ -59,14 +64,42 @@ func _tier_from_args() -> GraphicsTier:
 	return null
 
 
+func _viewer_trade_from_args() -> StringName:
+	for arg: String in OS.get_cmdline_user_args():
+		if arg == "--viewer":
+			return &"earth"
+		if arg.begins_with("--viewer="):
+			return StringName(arg.trim_prefix("--viewer="))
+	return &""
+
+
 func _show_menu() -> void:
 	if _scene != null:
 		_scene.queue_free()
 		_scene = null
+	if _viewer != null:
+		_viewer.queue_free()
+		_viewer = null
 	_over = false
 	_menu = SetupMenu.new()
 	add_child(_menu)
 	_menu.start_requested.connect(_start)
+	_menu.viewer_requested.connect(_open_viewer)
+
+
+## The move viewer (game/viewer) in place of the menu.
+func _open_viewer(trade: StringName = &"earth") -> void:
+	var tier: GraphicsTier = _tier_from_args()
+	if tier == null and _menu != null:
+		tier = _menu.selected_tier()
+	if _menu != null:
+		_menu.queue_free()
+		_menu = null
+	_viewer = MoveViewer.new()
+	_viewer.name = "MoveViewer"
+	add_child(_viewer)
+	_viewer.open(trade if ElementRegistry.get_element(trade) != null else &"earth", tier)
+	_viewer.closed.connect(_show_menu)
 
 
 func _start(cfg: MatchConfig) -> void:

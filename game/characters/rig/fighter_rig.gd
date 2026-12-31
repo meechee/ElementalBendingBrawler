@@ -7,8 +7,11 @@ extends FighterVisual
 
 ## A light pressed within this many ticks of the last one continues the string.
 const STRING_WINDOW: int = 24
+const HIT_FLASH := Color(1.0, 0.97, 0.88)
 
 var body: RigBody
+## Colours that replace the look's own, by material name. Set before bind().
+var tints: Dictionary = {}
 ## Where effects set off by the body are added. World space.
 var fx_root: Node3D
 ## The move clip and tick on screen, for the move viewer.
@@ -39,7 +42,7 @@ func bind(target: Fighter) -> void:
 	body = RigBody.new()
 	body.name = "Body"
 	add_child(body)
-	body.build(_trade, target.look)
+	body.build(_trade, target.look, tints)
 	scale = Vector3.ONE * [0.97, 1.0, 1.03][target.look.get_part(&"height") % 3]
 	fx_root = target.world if target.world != null else target.get_parent() as Node3D
 	if target.world != null:
@@ -285,14 +288,12 @@ func _fire_events(from: RigClip, at: float) -> void:
 
 func _light() -> void:
 	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
+	# The drawing a hit lands on, the body is one flat warm white: the old
+	# trick for making a blow read. The element's colour is in the burst.
 	var flash: float = 0.0
-	var flash_colour := Color.WHITE
 	if fighter.world != null and fighter.world.tick - fighter.last_hit_tick <= 3 and fighter.hit_pause > 0:
 		flash = 1.0
-		var def: ElementDef = ElementRegistry.get_element(fighter.last_hit_element)
-		if def != null:
-			flash_colour = def.accent
-	body.set_key_light(RigBody.key_light_for(cam), flash, flash_colour)
+	body.set_key_light(RigBody.key_light_for(cam), flash, HIT_FLASH)
 
 
 ## World-space point on the body: hand_r, foot_l, chest ...
