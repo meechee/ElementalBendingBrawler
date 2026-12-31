@@ -10,6 +10,10 @@ const CLOUD: Shader = preload("res://game/vfx/paint/cloud.gdshader")
 ## Splashes are built once per kind in a few variants, so a hit in the middle
 ## of a fight builds nothing.
 const VARIANTS: int = 5
+## A stroke that comes to a point at both ends, and paint for it: clean sides,
+## nothing running dry. Age it with `full`.
+const LEAF := Vector3(0.0, 1.0, 0.0)
+const CLEAN: Dictionary = {&"dry_from": 0.95, &"ragged": 0.0, &"bristles": 1.0, &"drag": 1.0, &"head": 0.0}
 
 static var _card: QuadMesh
 static var _kept: Dictionary[String, ArrayMesh] = {}
@@ -82,14 +86,15 @@ static func many(strokes: Array[Dictionary]) -> ArrayMesh:
 ## A splash: strokes thrown out from the origin and ending in points, around
 ## `axis` within `open` degrees of it (180 for all round). `near` is the share
 ## of the length left bare in the middle; `flat` 1 lays them all in the plane
-## the axis stands on.
+## the axis stands on; `shape` is as for through(): thick at the root unless
+## told otherwise, LEAF for a point at both ends.
 static func splash(any_seed: int, count: int, length: float, width: float, axis: Vector3, open: float, near: float = 0.10,
-		flat: float = 0.0) -> ArrayMesh:
+		flat: float = 0.0, shape: Vector3 = Vector3(1.0, 0.58, 0.0)) -> ArrayMesh:
 	var seed_value: int = posmod(any_seed, VARIANTS)
 	# In steps nobody can see, so that hits of nearly the same size share one.
 	length = snappedf(length, 0.1)
 	width = maxf(snappedf(width, 0.02), 0.02)
-	var key: String = "%d %d %.2f %.3f %s %.0f %.2f %.1f" % [seed_value, count, length, width, axis, open, near, flat]
+	var key: String = "%d %d %.2f %.3f %s %.0f %.2f %.1f %.1f" % [seed_value, count, length, width, axis, open, near, flat, shape.x]
 	if _kept.has(key):
 		return _kept[key]
 	var strokes: Array[Dictionary] = []
@@ -105,7 +110,7 @@ static func splash(any_seed: int, count: int, length: float, width: float, axis:
 		var bend: Vector3 = way.cross(a) * reach * (DrawnFx.rnd(seed_value, i + 120) - 0.5) * 0.22
 		strokes.append({
 			"points": PackedVector3Array([way * reach * near, way * reach * 0.45 + bend, way * reach]),
-			"width": width * (0.6 + 0.8 * DrawnFx.rnd(seed_value, i + 160)), "shape": Vector3(1.0, 0.58, 0.0),
+			"width": width * (0.6 + 0.8 * DrawnFx.rnd(seed_value, i + 160)), "shape": shape,
 		})
 	_kept[key] = many(strokes)
 	return _kept[key]

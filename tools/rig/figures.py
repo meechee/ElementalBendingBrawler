@@ -1,6 +1,8 @@
 """What each generated fighter is made of: the parts to tell apart, by the
 colours they were painted in and roughly where they are. Our space: forward
 is -z, the fighter's left is -x, the floor is y = 0, metres."""
+import os
+
 import numpy as np
 
 import drape
@@ -200,8 +202,9 @@ def air_cloth(fig):
     ] + fringe(fig, (0.86, 1.0))
 
 
-## Where the drawings are that a model was made from.
-ART = "/mnt/project-files/animation/model3d/"
+## Where the drawings are that the faces are read from: the project's shared
+## files, or wherever a copy of them has been put.
+ART = os.path.join(os.environ.get("FIGHTER_ART", "/mnt/project-files/animation/model3d"), "")
 
 PLANS = {
     # Mitch's red fighter: a wine-red wrap with black bands.

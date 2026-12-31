@@ -71,7 +71,7 @@ static func build() -> Dictionary[StringName, RigClip]:
 ## the elbows wide. The head never bobs.
 static func _tread(r: RigPose) -> RigClip:
 	var contact: RigPose = p(null, {
-		"hip": v(-0.02, 0.66, 0), "hip_rot": v(12, 16, 0), "trunk": v(14, -34, 0), "look": v(2, 0, 0),
+		"hip": v(-0.02, 0.73, 0), "hip_rot": v(12, 16, 0), "trunk": v(14, -34, 0), "look": v(2, 0, 0),
 		"foot_r": v(0.22, 0.03, 0.52), "step_r": v(-20, -10, 0), "knee_r": v(0.5, 0, 1),
 		"foot_l": v(-0.22, 0.05, -0.52), "step_l": v(48, 14, 0), "knee_l": v(-0.5, 0, 1),
 		"hand_l": v(-0.02, -0.16, 0.36), "elbow_l": v(-1, -0.5, -0.1), "aim_l": v(0.3, 0.5, 1), "face_l": v(1, 0, 0),
@@ -79,17 +79,17 @@ static func _tread(r: RigPose) -> RigClip:
 		"grip_l": &"fist", "grip_r": &"fist", "expression": &"grit",
 	})
 	var down: RigPose = p(contact, {
-		"hip": v(0.03, 0.63, 0), "hip_rot": v(14, 8, 0), "trunk": v(16, -16, 0),
+		"hip": v(0.03, 0.70, 0), "hip_rot": v(14, 8, 0), "trunk": v(16, -16, 0),
 		"foot_r": v(0.24, 0, 0.22), "step_r": v(0, -12, 0), "foot_l": v(-0.24, 0.26, -0.40), "step_l": v(70, 14, 0),
 		"hand_l": v(-0.06, -0.24, 0.26), "hand_r": v(0.14, -0.30, -0.12),
 	})
 	var passing: RigPose = p(contact, {
-		"hip": v(0.05, 0.65, 0), "hip_rot": v(13, -4, 0), "trunk": v(15, 8, 0),
+		"hip": v(0.05, 0.72, 0), "hip_rot": v(13, -4, 0), "trunk": v(15, 8, 0),
 		"foot_r": v(0.24, 0, -0.12), "step_r": v(6, -12, 0), "foot_l": v(-0.26, 0.24, 0.10), "step_l": v(18, 14, 0),
 		"hand_l": v(-0.12, -0.32, 0.06), "hand_r": v(0.10, -0.30, 0.10), "elbow_l": v(-1, 0, -0.6), "elbow_r": v(1, 0, -0.4),
 	})
 	var reach: RigPose = p(contact, {
-		"hip": v(0.03, 0.67, 0), "hip_rot": v(12, -14, 0), "trunk": v(14, 28, 0),
+		"hip": v(0.03, 0.74, 0), "hip_rot": v(12, -14, 0), "trunk": v(14, 28, 0),
 		"foot_r": v(0.23, 0.02, -0.42), "step_r": v(34, -12, 0), "foot_l": v(-0.24, 0.16, 0.44), "step_l": v(-14, 12, 0),
 		"hand_l": v(-0.16, -0.28, -0.22), "elbow_l": v(-1, 0.3, -0.6), "hand_r": v(0.02, -0.18, 0.32), "elbow_r": v(1, -0.5, -0.1),
 	})

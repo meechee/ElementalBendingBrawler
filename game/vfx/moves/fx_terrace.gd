@@ -23,7 +23,7 @@ func _ready() -> void:
 		for i: int in count:
 			var width: float = 1.5 / count
 			var x: float = (i - (count - 1) * 0.5) * width
-			var block: Node3D = EarthFx.block(Vector3(width - 0.03, 0.30, 0.26), row * 10 + i, element, 0.05 * ((row + i) % 2))
+			var block: Node3D = EarthFx.block(Vector3(width - 0.03, 0.30, 0.26), row * 10 + i, 0.05 * ((row + i) % 2))
 			block.position = Vector3(x, 0.16 + row * 0.31, -0.95 + x * x * 0.32)
 			block.rotation.y = -x * 0.62
 			_wall.add_child(block)

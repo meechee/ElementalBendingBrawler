@@ -119,7 +119,7 @@ static func reactions(ready: RigPose) -> Dictionary[StringName, RigClip]:
 	var under: RigPose = p(flung_a, {
 		"hip": v(0, 0.84, 0), "hip_rot": v(4, 14, 0), "trunk": v(22, 10, 0), "look": v(16, 0, 0),
 		"hand_l": v(-0.40, 0.10, 0.12), "hand_r": v(0.42, 0.04, 0.04), "elbow_l": v(-1, -0.3, -0.4), "elbow_r": v(1, -0.3, -0.4),
-		"foot_l": v(-0.30, 0.20, 0.26), "step_l": v(24, 12, 0), "foot_r": v(0.32, 0.12, -0.14), "step_r": v(30, -28, 0), "expression": &"grit",
+		"foot_l": v(-0.30, 0.10, 0.24), "step_l": v(24, 12, 0), "foot_r": v(0.32, 0.04, -0.14), "step_r": v(30, -28, 0), "expression": &"grit",
 	})
 	out[&"flung"] = RigClip.timed(&"flung", 33.0).key(0, folded).key(9, flung_a).key(18, over).key(33, under).within(3.0)
 
@@ -130,8 +130,49 @@ static func reactions(ready: RigPose) -> Dictionary[StringName, RigClip]:
 		"hand_l": v(-0.04, -0.49, 0.14), "aim_l": v(-0.3, -1, 0.3), "elbow_l": v(-1, 0, -0.2),
 		"hand_r": v(0.34, -0.10, -0.24), "elbow_r": v(1, 0.2, -0.6), "grip_l": &"palm", "expression": &"grit",
 	})
-	out[&"land"] = RigClip.timed(&"land", 20.0).key(0, crouch, HIT).key(7, p(crouch, {"hip": v(0, 0.40, 0.0), "trunk": v(37, 10, 0)})).key(20, ready, FLOW).within(5.0) \
+	out[&"land"] = RigClip.timed(&"land", 20.0).key(0, crouch, SLOW).key(7, p(crouch, {"hip": v(0, 0.40, 0.0), "trunk": v(37, 10, 0)})).key(20, ready, FLOW).within(7.0) \
 		.event(1, &"dust", {"bone": &"foot_l", "size": 0.9}).event(1, &"dust", {"bone": &"foot_r", "size": 0.7})
+
+	# Coming down from a big throw nobody gets their feet under them: laid back
+	# with the arms and legs trailing up behind the fall...
+	var laid: RigPose = p(flung_a, {
+		"hip": v(0, 0.36, 0.06), "hip_rot": v(-70, 6, -4), "trunk": v(4, 8, 0), "look": v(-38, 0, 0),
+		"hand_l": v(-0.34, 0.30, 0.24), "hand_r": v(0.36, 0.24, 0.28), "elbow_l": v(-1, 0.3, 0), "elbow_r": v(1, 0.2, 0),
+		"foot_l": v(-0.20, 0.72, 0.52), "step_l": v(-24, 14, 0), "foot_r": v(0.20, 0.50, 0.66), "step_r": v(-14, -14, 0),
+		"knee_l": v(-0.3, 1, 0.3), "knee_r": v(0.3, 1, 0.3),
+	})
+	out[&"flung_down"] = RigClip.timed(&"flung_down", 33.0).key(0, folded).key(9, flung_a).key(19, over).key(33, laid).within(3.0)
+
+	# ...flat on the back with both arms slapping the floor, the legs thrown
+	# over by the fall, then swung down again, and up behind a planted hand
+	# with one leg drawn through underneath. Free to move from DOWN on.
+	var slap: RigPose = p(null, {
+		"hip": v(0, 0.125, 0.06), "hip_rot": v(-86, 4, 0), "trunk": v(2, 0, 0), "look": v(-60, 0, 0),
+		"hand_l": v(-0.42, 0.02, 0.10), "hand_r": v(0.42, 0.02, 0.12), "aim_l": v(-1, 0, 0.5), "aim_r": v(1, 0, 0.5),
+		"face_l": v(0, -1, 0), "face_r": v(0, -1, 0), "elbow_l": v(-0.6, 0.6, 0.2), "elbow_r": v(0.6, 0.6, 0.2),
+		"foot_l": v(-0.18, 0.74, 0.48), "step_l": v(-30, 14, 0), "foot_r": v(0.20, 0.58, 0.60), "step_r": v(-20, -14, 0),
+		"knee_l": v(-0.3, 1, 0.1), "knee_r": v(0.3, 1, 0.1), "expression": &"pain", "grip_l": &"palm", "grip_r": &"palm",
+	})
+	var over_top: RigPose = p(slap, {
+		"hip": v(0, 0.235, 0.00), "hip_rot": v(-102, 6, 0), "trunk": v(34, 0, 0), "look": v(-40, 0, 0),
+		"foot_l": v(-0.16, 0.92, 0.10), "foot_r": v(0.18, 0.86, 0.24), "step_l": v(-20, 14, 0), "step_r": v(-10, -14, 0),
+	})
+	var sat: RigPose = p(slap, {
+		"hip": v(0.03, 0.150, -0.02), "hip_rot": v(-34, 16, 8), "trunk": v(28, 6, -4), "look": v(-2, 0, 0),
+		"hand_l": v(-0.06, -0.06, 0.42), "aim_l": v(0.1, 0.5, 1), "face_l": v(0.4, -0.2, 0.9), "elbow_l": v(-1, -0.4, 0),
+		"hand_r": v(0.24, -0.40, -0.20), "aim_r": v(0.7, -0.3, -0.7), "face_r": v(0, -1, 0), "elbow_r": v(0.7, 0.2, -0.8),
+		"foot_l": v(-0.24, 0.02, 0.46), "step_l": v(-6, 12, 0), "foot_r": v(0.30, 0.10, 0.34), "step_r": v(24, -40, 0),
+		"knee_l": v(-0.3, 1, 0.2), "knee_r": v(0.9, 0.8, 0.2), "expression": &"grit",
+	})
+	var post: RigPose = p(sat, {
+		"hip": v(0.04, 0.40, 0.00), "hip_rot": v(16, 10, 6), "trunk": v(30, 4, -6), "look": v(2, 0, 0),
+		"hand_l": v(-0.08, -0.12, 0.40), "hand_r": v(0.24, -0.47, -0.04), "aim_r": v(0.7, -0.7, -0.2),
+		"foot_l": v(-0.28, 0, 0.34), "step_l": v(0, 10, 0), "foot_r": v(0.26, 0.07, -0.16), "step_r": v(44, -40, 0),
+		"knee_l": v(-0.3, 0.4, 1), "knee_r": v(0.8, 0.2, 0.8),
+	})
+	out[&"crash"] = RigClip.timed(&"crash", 30.0).key(0, slap, HIT).key(6, over_top, FLOW).key(14, sat, FLOW).key(20, post, FLOW).key(30, ready, FLOW) \
+		.within(2.0).with_legs() \
+		.event(1, &"thud", {"size": 0.6}).event(19, &"dust", {"bone": &"foot_r", "size": 0.4})
 
 	# Knocked out: thrown back, lands flat, one bounce, still.
 	var tip: RigPose = p(flung_a, {"hip": v(0, 0.62, -0.30), "hip_rot": v(-66, 0, 4), "foot_l": v(-0.18, 0.30, 0.40), "foot_r": v(0.20, 0.12, 0.44)})
@@ -152,4 +193,13 @@ static func reactions(ready: RigPose) -> Dictionary[StringName, RigClip]:
 	})
 	out[&"knockdown"] = RigClip.timed(&"knockdown", 60.0).key(0, flung_a).key(10, tip, FLOW).key(20, land, HIT) \
 		.key(25, bounce, SNAP).key(35, flat, HIT).event(20, &"thud").event(35, &"dust", {"bone": &"hips", "size": 1.2})
+
+	# The same end for someone who was thrown high first and falls into it.
+	var hop: RigPose = p(slap, {
+		"hip": v(0, 0.25, 0.03), "hip_rot": v(-79, 2, 0), "trunk": v(-8, 0, 0), "look": v(-66, 0, 0),
+		"hand_l": v(-0.34, 0.16, 0.06), "hand_r": v(0.34, 0.14, 0.08), "foot_l": v(-0.20, 0.44, 0.76), "foot_r": v(0.22, 0.36, 0.82),
+	})
+	out[&"down"] = RigClip.timed(&"down", 40.0).key(0, slap, HIT).key(6, hop, SNAP) \
+		.key(17, p(flat, {"hip": v(0, 0.115, 0.0), "foot_l": v(-0.26, 0.085, 0.80), "foot_r": v(0.20, 0.085, 0.84)}), HIT) \
+		.within(2.0).with_legs().event(1, &"thud", {"size": 0.7}).event(17, &"dust", {"bone": &"hips", "size": 0.5})
 	return out

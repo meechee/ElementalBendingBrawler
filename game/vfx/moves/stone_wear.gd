@@ -38,7 +38,7 @@ func _on_state(state: Cover.State) -> void:
 		return
 	_since = Stepped.tick()
 	var seed_value: int = int(_stone.global_position.x * 97.0 + _stone.global_position.z * 53.0) if _stone.is_inside_tree() else 0
-	var shed: Node3D = EarthFx.chips(5, _size * 1.15, 0.07, seed_value, _def, EarthFx.floor_under(_stone))
+	var shed: Node3D = EarthFx.chips(5, _size * 1.15, 0.07, seed_value, EarthFx.floor_under(_stone))
 	_stone.add_child(shed)
 	_stone.add_child(FxDust.make(0.7, seed_value + 1))
 	_step(0)
