@@ -59,7 +59,7 @@ Start the game and choose **Fight**. Under it is the foundation every later piec
 - Rounds and matches for 2 to 6 fighters (**Custom match**), with a simpler practice bot.
 - The first pass of the look: two-tone cel shading, inverted-hull outlines, poses held at 12 drawings a
   second, a painted backdrop without lines, and four graphics levels, picked in the menu and remembered.
-- 313 automated tests, a 200-match bot soak, a render check, a launch of the real game in every
+- 338 automated tests, a 200-match bot soak, a render check, a launch of the real game in every
   display choice, and Windows and macOS builds on every pull request.
 
 What it is **not** yet: only the Stonewright has a drawn fighter, clips and a real signature; there is
@@ -123,6 +123,10 @@ Developer ID certificate and notarization.
 | Fullscreen or window | F11 | |
 | Turn to the opponent and stay on them (lock) | Tab or middle click | Press the right stick |
 | Pause: settings, start over, leave | Esc | Start |
+
+Press early: a press is kept for a moment and used as soon as the fighter can. Light three times, or held,
+is a string of three. A light or heavy that lands leads straight into a stronger attack, a dodge gets you
+out of most things, and a dodge through a blow costs almost nothing. Dodge as you hit the floor to roll up.
 
 With one local player, a panel in the bottom right corner lists these buttons with the names of your own
 trade's moves and what each costs. A move you cannot afford right now is dimmed.
