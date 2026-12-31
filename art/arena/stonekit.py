@@ -26,6 +26,7 @@ import numpy as np
 from scipy.spatial import ConvexHull
 from mapbox_earcut import triangulate_float64
 
+TAU = 2 * np.pi
 
 def flat(u, v, d):
     """Paving: u is x, v is z, d is up."""
@@ -238,6 +239,21 @@ class Kit:
         pts += self.rng.uniform(-jitter, jitter, pts.shape)
         self.solid(pts, merge=0.97, **kw)
 
+    def block(self, lo, hi, tone=0.5, growth=0.0):
+        """A plain box with no worn edges: for things far away."""
+        lo, hi = np.asarray(lo, float), np.asarray(hi, float)
+        ident, off = self.rng.random(), self.rng.random(2) * 40.0
+        for axis in range(3):
+            for end in (0, 1):
+                a, b = (axis + 1) % 3, (axis + 2) % 3
+                c = np.zeros((4, 3))
+                c[:, axis] = hi[axis] if end else lo[axis]
+                c[:, a] = [lo[a], hi[a], hi[a], lo[a]]
+                c[:, b] = [lo[b], lo[b], hi[b], hi[b]]
+                n = np.zeros(3); n[axis] = 1.0 if end else -1.0
+                uv = np.stack([c[:, 0] + c[:, 2], c[:, 1] + (c[:, 2] if axis == 1 else 0)], 1) + off
+                self.tri(np.stack([c[[0, 1, 2]], c[[0, 2, 3]]]), n, np.array([tone, 0.5, 1.0, growth]), np.stack([uv[[0, 1, 2]], uv[[0, 2, 3]]]), np.array([1.0, ident]))
+
     # -- plain shapes, for timber, iron and cloth ------------------------
     def beam(self, a, b, width, depth=None, tone=0.5, up=(0, 1, 0), growth=0.0, taper=1.0, ink=False, chamfer=0.0):
         """A squared timber from a to b."""
@@ -291,6 +307,79 @@ class Kit:
                     j = nx[i]
                     f += [[k * sides + i, k * sides + j, (k + 1) * sides + j], [k * sides + i, (k + 1) * sides + j, (k + 1) * sides + i]]
             self.lines.append((v, np.array(f), "lathe"))
+
+    def tube(self, points, radii, sides=10, tone=0.5, growth=0.0, ink=True, squash=1.0, up=(0, 1, 0), edge=0.5, cap=True):
+        """A round limb along a line of points: ridges, horns, ropes, a dragon.
+        `radii` is one number for each point. `squash` flattens it across `up`.
+        UV runs along the line and round the limb, both in metres; UV2.x is 1
+        on the side turned to `up` and 0 on the side turned away."""
+        P = np.asarray(points, float)
+        n = len(P)
+        R = np.broadcast_to(np.asarray(radii, float), (n,))
+        T = np.gradient(P, axis=0)
+        T /= np.maximum(np.linalg.norm(T, axis=1), 1e-9)[:, None]
+        U = np.broadcast_to(np.asarray(up, float), (n, 3)).copy()
+        U -= T * (U * T).sum(1)[:, None]
+        for i in range(n):  # where the line runs along `up`, keep the last frame
+            if np.linalg.norm(U[i]) < 0.15:
+                U[i] = U[i - 1] if i else np.cross(T[i], [1.0, 0.0, 0.0])
+        U /= np.maximum(np.linalg.norm(U, axis=1), 1e-9)[:, None]
+        S = np.cross(T, U)
+        ang = np.arange(sides + 1) / sides * TAU
+        c, s = np.cos(ang)[None, :, None], np.sin(ang)[None, :, None]
+        N = U[:, None] * c / squash + S[:, None] * s
+        N /= np.linalg.norm(N, axis=2)[..., None]
+        V = P[:, None] + (U[:, None] * c * squash + S[:, None] * s) * R[:, None, None]
+        run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))])
+        ident = self.rng.random()
+        W = np.stack([np.repeat(run[:, None], sides + 1, 1), ang[None] / TAU * np.maximum(R, 0.02)[:, None] * TAU], -1)
+        E = np.stack([np.broadcast_to(np.cos(ang) * 0.5 + 0.5, (n, sides + 1)), np.full((n, sides + 1), ident)], -1)
+        def quads(A):
+            a, b, c_, d = A[:-1, :-1], A[:-1, 1:], A[1:, 1:], A[1:, :-1]
+            return np.concatenate([np.stack([a, b, c_], 2).reshape(-1, 3, A.shape[-1]), np.stack([a, c_, d], 2).reshape(-1, 3, A.shape[-1])])
+        nor = quads(N)
+        self.tri(quads(V), nor.mean(1), np.array([tone, edge, 1.0, growth]), quads(W), quads(E), normals=nor)
+        if cap:
+            for i, way in ((0, -1.0), (n - 1, 1.0)):
+                if R[i] < 0.004:
+                    continue
+                fan = np.stack([np.zeros(sides - 2, int), np.arange(1, sides - 1), np.arange(2, sides)], 1)
+                self.tri(V[i][fan], T[i] * way, np.array([tone, edge, 1.0, growth]), W[i][fan], E[i][fan])
+        if ink:
+            v = V[:, :-1].reshape(-1, 3)
+            i, j = np.meshgrid(np.arange(n - 1), np.arange(sides), indexing="ij")
+            i, j, k = i.reshape(-1), j.reshape(-1), (j.reshape(-1) + 1) % sides
+            f = np.concatenate([np.stack([i * sides + j, i * sides + k, (i + 1) * sides + k], 1), np.stack([i * sides + j, (i + 1) * sides + k, (i + 1) * sides + j], 1)])
+            want = N[:, :-1].reshape(-1, 3)[f].mean(1)
+            fn = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
+            bad = (fn * want).sum(1) < 0
+            f[bad] = f[bad][:, ::-1]
+            self.lines.append((v, f, "tube"))
+        return V
+
+    def sheet(self, P, uv, uv2, facing, tone=0.5, edge=0.5, growth=0.0, smooth=True, ink=False):
+        """A bent surface from a grid of points (rows, columns, 3), seen from
+        the side `facing` points to (one direction, or one for each point)."""
+        P = np.asarray(P, float)
+        F = np.broadcast_to(np.asarray(facing, float), P.shape)
+        N = np.cross(np.gradient(P, axis=0), np.gradient(P, axis=1))
+        N /= np.maximum(np.linalg.norm(N, axis=2), 1e-12)[..., None]
+        N[(N * F).sum(2) < 0] *= -1
+        def quads(A):
+            a, b, c, d = A[:-1, :-1], A[:-1, 1:], A[1:, 1:], A[1:, :-1]
+            return np.concatenate([np.stack([a, b, c], 2).reshape(-1, 3, A.shape[-1]), np.stack([a, c, d], 2).reshape(-1, 3, A.shape[-1])])
+        uv2 = np.broadcast_to(np.asarray(uv2, float), P.shape[:2] + (2,))
+        self.tri(quads(P), quads(F).mean(1), np.array([tone, edge, 1.0, growth]), quads(np.asarray(uv, float)), quads(uv2),
+                 normals=quads(N) if smooth else None)
+        if ink:
+            r, c = P.shape[:2]
+            i = np.arange(r * c).reshape(r, c)
+            f = np.concatenate([np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:]], -1).reshape(-1, 3), np.stack([i[:-1, :-1], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 3)])
+            v = P.reshape(-1, 3)
+            fn = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
+            bad = (fn * F.reshape(-1, 3)[f].mean(1)).sum(1) < 0
+            f[bad] = f[bad][:, ::-1]
+            self.lines.append((v, f, "sheet"))
 
     # -- output ----------------------------------------------------------
     def arrays(self):

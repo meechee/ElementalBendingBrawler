@@ -1,14 +1,16 @@
 shader_type spatial;
 render_mode ambient_light_disabled, specular_disabled;
-// What lies between the paving stones: packed sand, darker in the joints'
-// shade, with moss where it stays damp. Sits just under the stones.
+// What lies under the broken rim: dark earth in the joints, and in a few
+// places embers that still glow through the cracks. `embers` lists them: x, z,
+// how far they reach.
 
 #include "shade.gdshaderinc"
 
 uniform sampler2D brush : repeat_enable, filter_linear_mipmap_anisotropic;
-uniform vec3 joint : source_color = vec3(0.555, 0.455, 0.365);
-uniform vec3 sand : source_color = vec3(0.790, 0.665, 0.485);
-uniform vec3 moss : source_color = vec3(0.60, 0.60, 0.37);
+uniform vec3 joint : source_color = vec3(0.150, 0.125, 0.100);
+uniform vec3 hot : source_color = vec3(1.000, 0.560, 0.130);
+uniform vec3 warm : source_color = vec3(0.820, 0.250, 0.060);
+uniform vec3 embers[8];
 
 varying vec3 world_pos;
 
@@ -18,21 +20,20 @@ void vertex() {
 
 void fragment() {
 	vec3 b = texture(brush, world_pos.xz * 0.42).rgb;
-	vec3 wide = texture(brush, world_pos.xz * 0.06).rgb;
-	float r = length(world_pos.xz);
-	vec3 col = mix(joint, joint * 1.22, smoothstep(0.45, 0.6, b.r));
-	// The broken verge at the foot of the wall is open sand.
-	float verge = smoothstep(17.2, 17.3, r);
-	col = mix(col, mix(sand * 0.86, sand, smoothstep(0.42, 0.55, b.r)), verge);
-	float leaf = smoothstep(0.60, 0.66, wide.r * 0.75 + b.r * 0.3 + verge * 0.06);
-	col = mix(col, moss * mix(0.78, 1.0, smoothstep(0.4, 0.6, b.r)), leaf * 0.85);
-	ALBEDO = col;
+	ALBEDO = mix(joint, joint * 1.8, smoothstep(0.45, 0.6, b.r));
+	float heat = 0.0;
+	for (int i = 0; i < 8; i++) {
+		heat = max(heat, 1.0 - distance(world_pos.xz, embers[i].xy) / max(embers[i].z, 0.01));
+	}
+	// It breathes, a drawing at a time.
+	heat += (value_noise(world_pos.xz * 3.0 + DRAWING * 0.06) - 0.5) * 0.35;
+	EMISSION = mix(warm, hot, smoothstep(0.35, 0.65, heat)) * smoothstep(0.05, 0.22, heat);
 }
 
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		DIFFUSE_LIGHT += mix(SHADE, vec3(1.0), sun_edge(ATTENUATION, dot(NORMAL, LIGHT), 0.1));
 	} else {
-		DIFFUSE_LIGHT += LIGHT_COLOR * flame_bands(ATTENUATION) * 0.016;
+		DIFFUSE_LIGHT += LIGHT_COLOR * flame_pool(ATTENUATION) * 0.02;
 	}
 }
