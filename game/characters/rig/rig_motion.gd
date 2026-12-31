@@ -178,12 +178,26 @@ static func _blank() -> PackedVector3Array:
 ## into the first key instead: the opening of a scene.
 ## `carry` is speed the hips bring with them though the fighter has stopped,
 ## world metres a tick: a landing.
-func play(clip: RigClip, timing: Vector3i = Vector3i(10, 3, 12), scale: float = 1.0, at_once: bool = false, carry := Vector3.ZERO) -> void:
-	clip_at = 0.0
+func play(clip: RigClip, timing: Vector3i = Vector3i(10, 3, 12), scale: float = 1.0, at_once: bool = false, carry := Vector3.ZERO, begun: float = 0.0) -> void:
+	clip_at = begun
 	_unwind(_blank())
 	if at_once:
 		_track = RigTrack.lay(clip, timing, scale)
 		cut = true
+	elif begun > 0.0:
+		# A move that turns into something else part way is picked up where it
+		# is. The way there from the body's pose is let go of, not stitched in:
+		# the clip's own first key is already behind it.
+		_track = RigTrack.lay(clip, timing, scale)
+		var next: PackedVector3Array = _track.row(begun)
+		var last: PackedVector3Array = _track.row(maxf(begun - 1.0, 0.0))
+		_unwind(next)
+		for i: int in RigPose.ROW:
+			_slip[i] = _core[i] - next[i]
+			_slip_speed[i] = (_core[i] - _core_was[i]) - (next[i] - last[i])
+		_slipping = true
+		_clip_feet = true
+		return
 	else:
 		var from: PackedVector3Array = _core.duplicate()
 		var speed: PackedVector3Array = _blank()

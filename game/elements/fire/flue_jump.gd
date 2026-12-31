@@ -34,6 +34,11 @@ func kicks() -> bool:
 	return _kicks
 
 
+## Drawing only: the plain flight and the one with a leg out are two clips.
+func pose() -> StringName:
+	return &"kick" if _kicks else super()
+
+
 func total_ticks() -> int:
 	return settles_at() + (int(data.params["kick_recovery"]) if _kicks else data.recovery)
 
