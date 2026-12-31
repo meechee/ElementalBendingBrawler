@@ -19,6 +19,10 @@ const LANDING: int = 16
 ## written with. Faster, and if the move lets the feet go, it is played over
 ## the stride.
 const STRIDE_SPEED: float = 1.3
+## While a blow holds the fighter it landed on, the drawn body rattles along
+## the way it was pushed: metres to either side for a light blow and for one
+## of 12 damage and up.
+const RATTLE: Array[float] = [0.05, 0.09]
 
 ## Poses shown a second. 0 is as many as the screen shows. The picture tools
 ## use this to set drawn-on-twos beside full motion.
@@ -56,6 +60,13 @@ var _props: Array[Node3D] = []
 var _pose := RigPose.new()
 var _drawn_tick: int = -1
 var _held: PackedVector3Array
+## The rattle now and a tick ago, the way it goes, how far, and how many
+## ticks it had to begin with.
+var _rattle := Vector3.ZERO
+var _rattle_was := Vector3.ZERO
+var _rattle_way := Vector3.ZERO
+var _rattle_far: float = 0.0
+var _rattle_ticks: int = 0
 
 
 func bind(target: Fighter) -> void:
@@ -102,6 +113,11 @@ func _on_event(e: CombatEvent) -> void:
 	if e.target == fighter.slot and e.type in [CombatEvent.Type.HIT, CombatEvent.Type.GUARD, CombatEvent.Type.GUARD_BREAK, CombatEvent.Type.PERFECT_GUARD]:
 		var power: float = maxf(e.amount, 5.0)
 		motion.jolt(_push_of(e), power if e.type == CombatEvent.Type.HIT else power * 0.45)
+	if e.target == fighter.slot and (e.type == CombatEvent.Type.HIT or e.type == CombatEvent.Type.GUARD_BREAK):
+		var push: Vector3 = _push_of(e)
+		_rattle_way = Vector3(push.x, 0.0, push.z).normalized()
+		_rattle_far = lerpf(RATTLE[0], RATTLE[1], clampf((e.amount - 5.0) / 7.0, 0.0, 1.0))
+		_rattle_ticks = 0
 
 
 ## The way a blow pushes: how the fighter is being shoved, or else straight
@@ -322,9 +338,27 @@ func advance() -> void:
 	body.global_transform = motion.root
 	body.step(_pose, motion.root, motion.cut)
 	motion.seen()
+	_shake()
 	_fire_events()
 	_footfalls()
 	_since += 1
+
+
+## Only the picture rattles, and only of the one who was hit: whoever threw
+## the blow holds dead still. It changes side every tick and dies away with
+## the pause.
+func _shake() -> void:
+	_rattle_was = _rattle
+	_rattle = Vector3.ZERO
+	if _rattle_far <= 0.0:
+		return
+	var left: int = fighter.hit_pause
+	if left <= 0:
+		_rattle_far = 0.0
+		return
+	_rattle_ticks = maxi(_rattle_ticks, left)
+	var side: float = 1.0 if (_rattle_ticks - left) % 2 == 0 else -1.0
+	_rattle = _rattle_way * _rattle_far * side * float(left) / float(_rattle_ticks)
 
 
 func _tell_motion() -> void:
@@ -421,6 +455,9 @@ func reset() -> void:
 	_fired.clear()
 	_drawn_tick = -1
 	_held = PackedVector3Array()
+	_rattle = Vector3.ZERO
+	_rattle_was = Vector3.ZERO
+	_rattle_far = 0.0
 	motion.place(fighter.pos, rad_to_deg(atan2(-fighter.facing.x, -fighter.facing.y)))
 	_pose.read(motion.row)
 	_wear()
@@ -437,6 +474,7 @@ func _process(_delta: float) -> void:
 	_light()
 	var part: float = Stepped.part()
 	body.global_transform = motion.root_was.interpolate_with(motion.root, part)
+	body.global_position += _rattle_was.lerp(_rattle, part)
 	if drawings > 0:
 		# Held drawings, counted from the start of what the body is doing, so
 		# a blow always lands on a new one.
