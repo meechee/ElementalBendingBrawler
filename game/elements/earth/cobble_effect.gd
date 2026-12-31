@@ -68,6 +68,6 @@ func _process(_delta: float) -> void:
 	if _from == Vector3.INF:
 		_from = here
 	_place(Vector2(here.x - _from.x, here.z - _from.z).length() / _reach)
-	var d: int = Stepped.drawing()
+	var d: float = Stepped.picture() * 0.6
 	for i: int in _stones.size():
 		_stones[i].rotation = Vector3(d * (1.1 + i * 0.4), d * 0.5 + i, 0)

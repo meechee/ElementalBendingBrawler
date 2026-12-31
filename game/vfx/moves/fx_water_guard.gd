@@ -19,7 +19,7 @@ const SPEED: float = 8.5
 var _arms: Array[MeshInstance3D] = []
 var _born: int = 0
 var _leaving: int = -1
-var _picture: int = -1
+var _picture: float = -1.0
 
 
 func _ready() -> void:
@@ -55,15 +55,16 @@ func _draw() -> void:
 			queue_free()
 			return
 	var closed: float = Stepped.along([0.45, 0.85, 1.0], Stepped.age(_born))
-	var turn: float = -(Stepped.tick() - _born) * Sim.DT * SPEED
+	var there: float = Stepped.opens(_born)
+	var turn: float = -Stepped.since(_born) * Sim.DT * SPEED
 	for i: int in _arms.size():
 		var line := PackedVector3Array()
 		for k: int in POINTS:
 			var u: float = float(k) / (POINTS - 1)
-			var a: float = turn + [0.0, PI, PI * 0.5][i] + TAU * TURNS[i] * closed * u
+			var a: float = turn + [0.0, PI, PI * 0.5][i] + TAU * TURNS[i] * closed * there * u
 			# It keeps to the rim at first and then draws in.
 			var draws_in: float = smoothstep(0.35, 1.0, u)
 			var r: float = lerpf(RIM, EYE, draws_in) * lerpf(1.25, 1.0, closed) * (1.0 + 0.55 * gone) * (1.0 + 0.04 * sin(a * 3.0 - turn * 2.0))
 			line.append(Vector3(cos(a) * r, sin(a) * r * 0.94, -DEEP * draws_in - 0.16 * sin(a * 2.0 + turn)))
-		Bodies.along(_arms[i], line, WaterFx.ribbon_radii(POINTS, THICK[i] * (1.0 - 0.3 * gone), 0.28), WaterFx.tip_foam(POINTS), 1.0, Vector3.BACK)
+		Bodies.along(_arms[i], line, WaterFx.ribbon_radii(POINTS, THICK[i] * there * (1.0 - 0.3 * gone), 0.28), WaterFx.tip_foam(POINTS), 1.0, Vector3.BACK)
 		WaterFx.wear(_arms[i], gone)

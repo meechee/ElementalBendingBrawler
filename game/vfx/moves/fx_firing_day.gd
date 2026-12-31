@@ -23,7 +23,8 @@ var _scorch: MeshInstance3D
 var _halo: MeshInstance3D
 var _born: int = 0
 var _over: int = -1
-var _picture: int = -1
+var _picture: float = -1.0
+var _shown := Shown.new()
 var _far: float = 0.0
 
 
@@ -89,7 +90,7 @@ func _draw() -> void:
 			return
 	var age: float = Stepped.age(_born)
 	var whole: float = float(move.data.reach)
-	var far: float = maxf(_far, 0.6)
+	var far: float = maxf(_shown.at(_far), 0.6)
 	var share: float = far / whole
 	var from: Vector3 = _from + _way * lerpf(0.5, 1.5, share) + Vector3(0, lerpf(1.35, 0.95, share), 0)
 	for i: int in TURNS.size():

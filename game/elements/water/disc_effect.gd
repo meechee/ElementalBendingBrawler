@@ -22,7 +22,7 @@ var _disc: MeshInstance3D
 var _rim: MeshInstance3D
 var _tails: Array[MeshInstance3D] = []
 var _radius: float = 0.4
-var _picture: int = -1
+var _picture: float = -1.0
 var _born: int = 0
 
 

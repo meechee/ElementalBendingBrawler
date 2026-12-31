@@ -35,7 +35,7 @@ var until: int = -1
 var _bands: Array[MeshInstance3D] = []
 var _born: int = 0
 var _over: int = -1
-var _picture: int = -1
+var _picture: float = -1.0
 var _at := Vector3.ZERO
 
 
@@ -78,13 +78,13 @@ func _is_over() -> bool:
 	return who.current != move or who.status != Fighter.Status.MOVE or (move != null and not stays and move.phase() > 0)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _over < 0 and _is_over():
 		let_go()
 	if is_instance_valid(who):
 		# It goes where they go, but does not jump there.
 		var there: Vector3 = who.get_global_transform_interpolated().origin if who.is_inside_tree() else who.pos
-		_at = there if _picture < 0 or _over < 0 else _at.lerp(there, 0.3)
+		_at = there if _picture < 0 or _over < 0 else _at.lerp(there, 1.0 - pow(0.7, delta * Sim.TICK_RATE))
 		position = _at
 	if Stepped.picture() != _picture:
 		_draw()
@@ -92,14 +92,15 @@ func _process(_delta: float) -> void:
 
 func _draw() -> void:
 	_picture = Stepped.picture()
-	var up: float = clampf((Stepped.age(_born) + 0.6) / WINDS_UP, 0.0, 1.0)
+	var to_go: float = 1.0 - clampf(Stepped.age(_born) / WINDS_UP, 0.0, 1.0)
+	var up: float = 1.0 - to_go * to_go
 	var gone: float = 0.0
 	if _over >= 0:
 		gone = Stepped.age(_over) / LETS_GO
 		if gone >= 1.0 or gone < 0.0:
 			queue_free()
 			return
-	var spin: float = (Stepped.tick() - _born) * Sim.DT * speed
+	var spin: float = Stepped.since(_born) * Sim.DT * speed
 	for i: int in _bands.size():
 		var points := PackedVector3Array()
 		# The head leads: it is the end that has climbed highest.
@@ -110,7 +111,7 @@ func _draw() -> void:
 			var a: float = way * (u * turns * TAU + spin + PI * i)
 			var r: float = Stepped.along(OUT, u * (OUT.size() - 1)) * (1.0 if i == 0 else 1.14) * (1.0 + 0.9 * sqrt(gone))
 			points.append(Vector3(sin(a) * r, 0.10 + u * u * (3.0 - 2.0 * u) * high * (1.0 + 0.35 * gone), -cos(a) * r))
-		var across: float = broad * (1.0 if i == 0 else 0.42) * (1.0 - 0.3 * gone)
+		var across: float = broad * (1.0 if i == 0 else 0.42) * (1.0 - 0.3 * gone) * Stepped.opens(_born)
 		if wet:
 			Bodies.along(_bands[i], points, WaterFx.ribbon_radii(POINTS, across, 0.35), WaterFx.tip_foam(POINTS, 0.18, 0.8))
 			WaterFx.wear(_bands[i], gone)

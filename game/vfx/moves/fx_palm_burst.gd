@@ -85,7 +85,7 @@ func _draw_age(age: float) -> void:
 	_ahead.position.z = Stepped.along([0.0, -0.45, -0.80, -1.05], age)
 	for mi: MeshInstance3D in [_ring, _ahead]:
 		mi.visible = age < (2.0 if mi == _ring else 3.0)
-		(mi.material_override as ShaderMaterial).set_shader_parameter(&"full", Stepped.along([1.0, 0.85, 0.45, 0.10], age))
+		(mi.material_override as ShaderMaterial).set_shader_parameter(&"full", Stepped.along([1.0, 0.75, 0.0] if mi == _ring else [1.0, 0.85, 0.45, 0.0], age))
 	var t: float = (age + 0.6) * TICK
 	for i: int in _chips.size():
 		_chips[i].position = Vector3(0, 0, -0.18) + _throws[i] * t + Vector3(0, -0.5 * FALL * t * t, 0)

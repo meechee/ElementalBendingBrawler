@@ -1,5 +1,7 @@
 shader_type spatial;
-render_mode unshaded;
+render_mode unshaded, depth_draw_always;
+// It writes its depth as glass too, or the faces inside a stone made of several
+// lumps would be painted over the ones in front.
 // Painted stone. Each face is one flat tone picked by which way it looks,
 // with a worn, lighter border on the edges that face the light, a darker one
 // on those that do not, a drawn line where faces meet, and dry brushwork over

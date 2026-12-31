@@ -6,7 +6,7 @@ extends DrawnFx
 
 const OUT: Array[float] = [0.15, 0.60, 0.88, 1.0]
 const OPEN: Array[float] = [0.35, 0.75, 1.0, 1.1]
-const WEAR: Array[float] = [0.0, 0.05, 0.40, 0.82]
+const WEAR: Array[float] = [0.0, 0.05, 0.36, 0.72, 1.0]
 
 var way := Vector3.FORWARD
 var count: int = 3

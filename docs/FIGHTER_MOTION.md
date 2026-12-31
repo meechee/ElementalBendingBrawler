@@ -20,7 +20,7 @@ move it is in, how many ticks into it. The rig only watches and draws.
 
 A pose is solved once a tick and drawn at whatever rate the screen runs.
 
-Three rules hold everywhere, so that a clip never has to think about them:
+Four rules hold everywhere, so that a clip never has to think about them:
 
 - **Feet stand on the floor, not on the body.** A foot that is down stays
   where it is in the arena while the body goes over it, in a run and in a
@@ -34,6 +34,10 @@ Three rules hold everywhere, so that a clip never has to think about them:
 - **No step is longer than the legs.** The hips stay where the pose has them.
 - **A knee and an elbow keep their side.** The clip says where they should
   point; they get there over a few ticks and never flip across.
+- **Hands swing round the shoulder.** Between two keys a hand never goes
+  straight across: it keeps the arm's length and comes round in front of its
+  own side (`RigPose.EASY`). In a spin it goes round with the chest. A key
+  half way is only needed for a way round that is meant to be another one.
 
 Three more things are the body's own business and not a clip's:
 
@@ -49,7 +53,11 @@ Three more things are the body's own business and not a clip's:
 
 You write **clips**. You never write a transition: a clip starts from
 wherever the body is, whatever it was doing, and what comes after it starts
-from wherever your clip was cut off. A light can be cut by the next light
+from wherever your clip was cut off. Whatever was moving goes on moving: the
+hands, the hips, a foot in the air. A body that is hit is at its fastest as
+the blow lands. An attack is on the clock of the rules, so its gather is cut
+short when the hands have far to come; a guard or a landing may take up to
+`RigTrack.LATER` ticks longer instead. Only a new round is a cut. A light can be cut by the next light
 just after it lands, and any attack by a dodge. So the pose at the blow and
 the way into it matter most, and the settle may never be seen.
 
@@ -154,7 +162,9 @@ c[&"water_x"] = RigClip.move(&"water_x") \
   the whole body, or `hip_rot.y` and `look.y` 360 over planted feet. The body
   forgets whole circles when the clip ends, so it never unwinds.
 - A light thrown on the run borrows the legs of the run. Where the legs are
-  the move (a kick, a lunge) add `.with_legs()` and they stay the clip's.
+  the move (a kick, a lunge) add `.with_legs()` and they stay the clip's. A
+  clip whose hips go round by more than half a circle keeps its own legs
+  without being asked (`RigClip.spins()`).
 - Keep feet that are planted in the same place from key to key. A foot that
   has to go somewhere steps there by itself; both at once is a hop. If the
   move carries the body forwards, leave the feet where they belong under the
@@ -210,7 +220,10 @@ godot --headless --path . -s tools/rig/motion_check.gd -- water light heavy
 # with the move it happens in and the moment
 godot --headless --path . -s tools/rig/match_check.gd -- pair=water,air seed=1
 
-# that moment as a strip, to see whether it is a fault or a good fast blow
+# the jumps of one tick only, in a duel put on the screen the way the game does it
+godot --headless --path . --fixed-fps 60 -s tools/rig/fight_jumps.gd -- trades=air,earth
+
+# a moment of match_check as a strip, to see whether it is a fault or a good fast blow
 xvfb-run -a godot --path . --fixed-fps 60 -s tools/rig/match_check.gd -- --window=640x360 \
     pair=water,air seed=1 at=1:812:0 out=build/x.png
 
@@ -226,6 +239,11 @@ xvfb-run -a godot --path . --fixed-fps 60 -s tools/rig/take_strip.gd -- --window
 xvfb-run -a godot --path . --windowed --resolution 768x432 --fixed-fps 60 \
     -s tools/viewer_shots.gd -- build/shots/x trade=water take=light every=2 view=side
 ```
+
+With `slow=3` the last of these films at a third of the speed and still at
+sixty pictures a second, as the move viewer shows slow motion. The stones and
+the dust are the same on every run (`seed=1`), so a part of a take can be
+filmed again and fits the rest.
 
 For a clip, the same tool gives a take its sound, tick for tick. It takes no
 pictures then; `SOUND` in its output says at which frame the take begins:

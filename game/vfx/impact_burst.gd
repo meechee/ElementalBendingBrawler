@@ -8,7 +8,7 @@ extends Node3D
 ## crumbs after four. It faces the camera. No white-out, no soft particles.
 
 const GROW: Array[float] = [0.62, 1.0, 1.14, 1.20]
-const FULL: Array[float] = [1.0, 0.85, 0.42, 0.10]
+const FULL: Array[float] = [1.0, 0.85, 0.42, 0.0]
 ## Where the crumbs are on each drawing, as a multiple of the burst's size.
 const THROW: Array[float] = [0.55, 1.0, 1.34, 1.56]
 const SPARK := Color("fff3d2")
@@ -88,17 +88,20 @@ static func crumb_ring(variant: int, count: int) -> ArrayMesh:
 
 
 func _ready() -> void:
-	_born = Stepped.tick()
+	_born = Stepped.landing()
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	visible = Stepped.has_come(_born)
 	_show(0)
 
 
 func _process(delta: float) -> void:
 	_gained += Stepped.gained(delta)
-	var age: float = Stepped.age(_born - int(_gained))
-	if age >= GROW.size() or age < 0:
+	var age: float = Stepped.age(_born - _gained)
+	if age >= GROW.size() or Stepped.turned_back(_born - _gained):
 		queue_free()
 		return
+	age = maxf(age, 0.0)
+	visible = Stepped.has_come(_born)
 	_face()
 	if age != _shown:
 		_show(age)
@@ -114,7 +117,7 @@ func _face() -> void:
 	var off: float = maxf(cam.global_position.distance_to(global_position), 0.5)
 	var share: float = maxf(1.0 - (_nearer + 0.08) / off, 0.25)
 	_spark.position = to_local(cam.global_position) * (1.0 - share)
-	_spark.scale = Vector3.ONE * _size * share
+	_spark.scale = Vector3.ONE * _size * share * maxf(1.0 - maxf(_shown, 0.0), 0.01)
 
 
 func _show(age: float) -> void:
@@ -126,5 +129,5 @@ func _show(age: float) -> void:
 		_layers[i].rotation.z = 0.12 * age * (1.0 if i % 2 == 0 else -1.0)
 		(_layers[i].material_override as ShaderMaterial).set_shader_parameter(&"full", Stepped.along(FULL, age))
 	_crumbs.scale = Vector3.ONE * _size * Stepped.along(THROW, age)
-	(_crumbs.material_override as ShaderMaterial).set_shader_parameter(&"full", lerpf(0.4, 1.0, Stepped.along(FULL, age)))
+	(_crumbs.material_override as ShaderMaterial).set_shader_parameter(&"full", Stepped.along([1.0, 0.9, 0.65, 0.4, 0.0], age))
 	_spark.visible = age < 1.0

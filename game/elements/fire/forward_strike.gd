@@ -8,10 +8,11 @@ extends StrikeMove
 
 ## How far apart it leaves the two of them, middle to middle.
 const STOPS_AT: float = 1.35
-## It sets off this much faster than it averages and ends as much slower.
+## It sets off this much faster than it averages and ends as much slower (see
+## Stride).
 const BURST: float = 0.4
 
-var _speed: float = 0.0
+var _far: float = 0.0
 var _from: int = 0
 var _to: int = 0
 
@@ -24,17 +25,16 @@ func begin(inp: InputRecord) -> void:
 	var target: Fighter = fighter.in_front(far + data.reach, CLOSES_WITHIN)
 	if target != null:
 		far = clampf(target.pos2().distance_to(fighter.pos2()) - STOPS_AT, 0.0, far)
-	_speed = far / ((_to - _from) * Sim.DT)
+	_far = far
 
 
 func drives() -> bool:
-	return _speed > 0.0 and t >= _from and t < _to
+	return _far > 0.0 and t >= _from and t < _to
 
 
 func control_velocity(inp: InputRecord) -> Vector2:
 	if drives():
-		var gone: float = float(t - _from) / (_to - _from - 1)
-		return fighter.facing * _speed * (1.0 + BURST * (1.0 - 2.0 * gone))
+		return fighter.facing * (_far / Sim.DT) * Stride.share(t - _from, _to - _from, BURST)
 	return onward(inp.move, fighter.facing) * fighter.walk_speed() * fighter.run_scale() * move_scale()
 
 

@@ -119,7 +119,9 @@ static func on_hit(rig: FighterRig, e: CombatEvent) -> void:
 			var size: float = FxCobbleTrail.COBBLE if slot == Sim.SLOT_LIGHT else move.radius
 			# On the body, with the stone's own size in front of it.
 			var at: Vector3 = VfxDirector.landed_at(e, rig.fighter.world.fighter_in_slot(e.target), rig.fighter)
-			_add(root, FxShatter.make(def, _seed(rig), size, way), at - way.normalized() * size * 0.5)
+			var broken: FxShatter = FxShatter.make(def, _seed(rig), size, way)
+			broken.waits = true
+			_add(root, broken, at - way.normalized() * size * 0.5)
 
 
 ## The drawn body of a fighter, or null while they are a mannequin.
@@ -128,6 +130,14 @@ static func rig_of(f: Fighter) -> FighterRig:
 		if child is FighterRig:
 			return child as FighterRig
 	return null
+
+
+## Where they stand in the frame that is being shown.
+static func seen_at(who: Fighter) -> Vector3:
+	var rig: FighterRig = rig_of(who)
+	if rig == null or rig.motion == null:
+		return who.pos
+	return rig.motion.root_was.origin.lerp(rig.motion.root.origin, Stepped.part())
 
 
 ## Where effects that outlive their maker go, for a node that is not a rig: a

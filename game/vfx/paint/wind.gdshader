@@ -49,8 +49,7 @@ void vertex() {
 }
 
 void fragment() {
-	// Twenty pictures a second, like every other drawn effect.
-	float now = floor(TIME * 20.0) / 20.0;
+	float now = TIME;
 	// Where it is across the band as the eye sees it, -1 to 1.
 	vec3 across = cross(runs, VIEW);
 	float side = dot(across, across) > 0.0001 ? dot(normalize(NORMAL), normalize(across)) : 0.0;
@@ -81,5 +80,6 @@ void fragment() {
 	float body = mix(tint + 0.22 * (1.0 - smoothstep(0.18, 0.42, streak)), 0.97, bright) * left;
 	ALBEDO = mix(main_color, col, in_it);
 	// Right before the eye even its white lines are slabs across the picture.
-	ALPHA = mix(spill, body, in_it) * (1.0 - 0.72 * across_them) * (1.0 - 0.94 * close * close);
+	// The strongest streaks would outlast even a band that is worn out.
+	ALPHA = mix(spill, body, in_it) * (1.0 - 0.72 * across_them) * (1.0 - 0.94 * close * close) * (1.0 - smoothstep(0.72, 1.0, wear));
 }

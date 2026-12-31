@@ -20,6 +20,9 @@ enum Ease {
 	SNAP, ## leave fast, arrive early
 }
 
+## Degrees the hips can go round in a clip and still leave the legs to a run.
+const WINDS: float = 180.0
+
 var name: StringName
 var beats: bool = true
 var loop: bool = false
@@ -33,6 +36,8 @@ var own_legs: bool = false
 var keys: Array[Dictionary] = []
 ## Things the body sets off: {at, kind, ...}. See FighterRig.
 var events: Array[Dictionary] = []
+## Whether it spins, once somebody has asked. -1 before that.
+var _spins: int = -1
 
 
 static func move(clip_name: StringName) -> RigClip:
@@ -86,6 +91,20 @@ func event(at: float, kind: StringName, extra: Dictionary = {}) -> RigClip:
 func with_legs() -> RigClip:
 	own_legs = true
 	return self
+
+
+## The body turns right round in it. Legs that ran on under that would have to
+## be wound up like a spring, so such a clip always keeps its own.
+func spins() -> bool:
+	if _spins < 0:
+		var least: float = INF
+		var most: float = -INF
+		for k: Dictionary in keys:
+			var pose: RigPose = k["pose"]
+			least = minf(least, pose.turn + pose.hip_rot.y)
+			most = maxf(most, pose.turn + pose.hip_rot.y)
+		_spins = 1 if most - least > WINDS else 0
+	return _spins == 1
 
 
 func within(ticks: float) -> RigClip:

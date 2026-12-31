@@ -12,12 +12,10 @@ const STAYS: float = 14.0
 
 var fighter: Fighter
 var rig: FighterRig
-var _paths: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array()]
+var _paths: Array[Traced] = [Traced.new(), Traced.new()]
 var _floor_from: Vector3 = Vector3.INF
 var _jets: Array[MeshInstance3D] = []
 var _scorch: MeshInstance3D
-var _last_tick: int = -1
-var _picture: int = -1
 var _over: int = -1
 
 
@@ -71,31 +69,24 @@ func _follow() -> void:
 		queue_free()
 		return
 	var now: int = Stepped.tick()
-	if now == _last_tick:
-		return
-	_last_tick = now
 	if fighter.current_slot != Sim.SLOT_MOBILITY or fighter.status != Fighter.Status.MOVE or fighter.current.phase() == 2:
 		_over = now
 		return
 	for i: int in HEELS.size():
 		var at: Vector3 = rig.point(HEELS[i]) if rig != null and is_instance_valid(rig) else fighter.pos + Vector3(0.14 * (i * 2 - 1), 0.5, 0)
-		_paths[i].append(at)
-		if _paths[i].size() > LONG:
-			_paths[i].remove_at(0)
+		_paths[i].mark(at)
+		_paths[i].keep(LONG)
 	if fighter.current.phase() == 1 and _floor_from == Vector3.INF:
 		_floor_from = fighter.pos * Vector3(1, 0, 1)
-	# It goes too fast to be drawn at the effects' own pace: a jet that lagged
-	# three ticks would come from a metre and a half behind the heel.
-	_picture = Stepped.picture()
 	for i: int in HEELS.size():
-		_stream(_jets[i], _paths[i])
+		_stream(_jets[i], _paths[i].points(LONG - 1.0, LONG))
 	if _floor_from != Vector3.INF:
-		var went: Vector3 = _floor_from - fighter.pos * Vector3(1, 0, 1)
+		var went: Vector3 = _floor_from - MoveFx.seen_at(fighter) * Vector3(1, 0, 1)
 		_scorch.visible = went.length() > 0.5
 		if _scorch.visible:
 			# Its head is where they are; it runs back from there.
 			_scorch.transform = Transform3D(Basis.looking_at(-went.normalized()) * Basis.from_scale(Vector3(1.0, 1.0, went.length())),
-				fighter.pos * Vector3(1, 0, 1) + Vector3(0, 0.03, 0))
+				MoveFx.seen_at(fighter) * Vector3(1, 0, 1) + Vector3(0, 0.03, 0))
 
 
 func _stream(mi: MeshInstance3D, path: PackedVector3Array) -> void:
@@ -107,5 +98,5 @@ func _stream(mi: MeshInstance3D, path: PackedVector3Array) -> void:
 	for i: int in n:
 		var u: float = float(i) / (n - 1)
 		# The tip is what they left behind, and it has had time to climb.
-		points.append(path[i] + Vector3(0.05 * sin(i * 1.3 + _picture), 0.24 * (1.0 - u) * (1.0 - u), 0))
+		points.append(path[i] + Vector3(0.05 * sin(i * 1.3 + Stepped.picture()), 0.24 * (1.0 - u) * (1.0 - u), 0))
 	Bodies.along(mi, points, FireFx.tongue(n, 0.36, 0.62, 0.45), FireFx.heat(n, 0.55))

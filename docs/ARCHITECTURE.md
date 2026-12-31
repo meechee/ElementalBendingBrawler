@@ -74,12 +74,15 @@ Add `game/elements/<id>/element.tres` (an `ElementDef`) and a `moves/` folder. I
 
 Set the move's `effect` to a script. For a close attack (`StrikeMove`), extend `SwingEffect`: build the
 shapes in `_build()` along -Z from the fighter's feet, and change them in `_show(age)`. `age` counts
-drawings of 5 ticks but arrives in parts (0, 0.6, 1.2 and so on), twenty times a second: look values up
-with `Stepped.along([...], age)`, and compare with `<`, never `==`. The
-strike fires the cue `swing` with `{data, facing, slot}` on its first active tick and `VfxDirector`
-places the effect. For a thrown thing (`ProjectileMove`), the effect is the body of the projectile: a
-`Node3D` with `setup(element, data)`, centred at chest height. `VfxDirector.prewarm()` shows one of
-every move's effect behind the loading curtain, so a new effect needs no registration there either.
+drawings of 5 ticks and is asked for on every frame, for the very moment the frame shows: look values up
+with `Stepped.along([...], age)`, which runs through them without a corner, and compare with `<`, never
+`==`. Turn things by `Stepped.since(born)`, let them sway by `Stepped.picture()`, and never use either as a
+random seed: at every frame that is noise. A trail behind something is a `Traced`; a number the rules change
+once a tick is shown through `Shown`. The strike fires the cue `swing` with `{data, facing, slot}` on its
+first active tick and `VfxDirector` places the effect. For a thrown thing (`ProjectileMove`), the effect is
+the body of the projectile: a `Node3D` with `setup(element, data)`, centred at chest height.
+`VfxDirector.prewarm()` shows one of every move's effect behind the loading curtain, so a new effect needs
+no registration there either.
 
 Build no mesh while the fight runs if it can be helped: cutting one in script takes milliseconds, and a
 dozen on one frame is a stutter. Keep a few variants in a static dictionary, a metre big, and scale the
@@ -171,7 +174,8 @@ what each attack does to the floor, by `<element>/<slot>`. A new attack needs a 
   the rest are the bed under the flagstones, roofs, cloth, crowd, sky, flame, grass and small drifting
   things. Cover has the widest ink line, scenery a finer one. `shade.gdshaderinc` holds the one shade tint.
 - `painted.gdshader`: painted surfaces outside the arena's own, with the same shade tint.
-- `Stepped.drawing()` is the 12-a-second clock for poses and drawn effects.
+- `Stepped.drawing()` is the 12-a-second clock drawn effects are timed in. Fighters and stone move
+  smoothly (`Stepped.part()`, `Stepped.flow()`).
 - `GraphicsSettings.apply()` sets MSAA, render scale, post-process AA, shadow size and shadow filter
   from the tier; `apply_to_sun()` sets the cascades, their blending and how far shadows reach for the
   camera in use.

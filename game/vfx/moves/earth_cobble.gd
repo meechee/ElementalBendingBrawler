@@ -1,6 +1,6 @@
 extends Node3D
-## Mason's Three: a cobble sent off a short bridge hand. It tumbles on the
-## drawing clock with a few thin lines of speed coming off its edges.
+## Mason's Three: a cobble sent off a short bridge hand. It tumbles with a few
+## thin lines of speed coming off its edges.
 ##
 ## Two things here are the picture and not the rule, so that the player can
 ## see the throw from a camera behind and above the thrower. The cobble is
@@ -24,6 +24,9 @@ var _trails: Array[FxCobbleTrail] = []
 ## and then along the true line: there is no fist it has to leave from.
 var _yaw: float = 0.0
 var _turned: bool = false
+## The way the shot has come.
+var _way := Traced.new()
+var _born: int = 0
 
 
 func setup(def: ElementDef, data: MoveData) -> void:
@@ -32,6 +35,7 @@ func setup(def: ElementDef, data: MoveData) -> void:
 
 
 func _ready() -> void:
+	_born = Stepped.tick()
 	# The string goes lead hand, rear hand, both: left, right, one each side.
 	match _string():
 		1:
@@ -92,18 +96,20 @@ func _process(_delta: float) -> void:
 		_stop()
 		_turned = true
 		_begin(shot)
+	_way.put(shot.global_position)
 	var come: float = _come(shot)
 	_place(come / _reach)
 	for trail: FxCobbleTrail in _trails:
 		trail.come = come
-	var d: int = Stepped.picture()
+	var n: float = Stepped.age(_born) * Sim.POSE_TICKS / Stepped.FX_TICKS
 	for i: int in _stones.size():
-		_stones[i].rotation = Vector3(d * 0.66 + i, d * 0.3, 0)
+		_stones[i].rotation = Vector3(n * 0.66 + i, n * 0.3, 0)
+	var d: float = Stepped.picture()
 	for i: int in _lines.size():
 		# Never longer than the way it has come: the thrower stands behind it.
 		_lines[i].visible = come > 0.4
-		_lines[i].scale.z = minf(come / (SIZE * 6.0), 1.0) * (1.0 if (d + i) % 2 == 0 else 0.72)
-		_lines[i].rotation.z = ((d * 2 + i * 5) % 9) * 0.7
+		_lines[i].scale.z = minf(come / (SIZE * 6.0), 1.0) * (0.86 + 0.14 * sin(d * 1.7 + i * PI))
+		_lines[i].rotation.z = d * 0.45 + i * 2.1
 
 
 func _exit_tree() -> void:
@@ -114,6 +120,7 @@ func _exit_tree() -> void:
 ## the stone has broken on somebody.
 func _begin(shot: Node3D) -> void:
 	_from = shot.global_position
+	_way = Traced.new()
 	_yaw = shot.global_rotation.y
 	var root: Node3D = MoveFx.root_near(self)
 	if root == null or _turned:
@@ -135,5 +142,5 @@ func _stop() -> void:
 
 
 func _come(shot: Node3D) -> float:
-	var here: Vector3 = shot.global_position
+	var here: Vector3 = _way.seen() if not _way.is_empty() else shot.global_position
 	return Vector2(here.x - _from.x, here.z - _from.z).length()

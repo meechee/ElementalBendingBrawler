@@ -35,7 +35,7 @@ var puffs: float = 0.0
 var _over: int = -1
 var _lines: Array[MeshInstance3D] = []
 var _puffs: Array[MeshInstance3D] = []
-var _picture: int = -1
+var _picture: float = -1.0
 
 
 ## Where the middle of it was after `s` metres, in this node's own space.

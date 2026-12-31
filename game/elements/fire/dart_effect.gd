@@ -7,7 +7,7 @@ const POINTS: int = 10
 var _body: MeshInstance3D
 var _tail: MeshInstance3D
 var _born: int = 0
-var _picture: int = -1
+var _picture: float = -1.0
 
 
 func setup(_def: ElementDef, data: MoveData) -> void:

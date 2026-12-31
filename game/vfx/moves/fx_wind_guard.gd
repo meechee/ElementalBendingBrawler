@@ -17,7 +17,7 @@ const POINTS: int = 20
 var _arcs: Array[MeshInstance3D] = []
 var _born: int = 0
 var _leaving: int = -1
-var _picture: int = -1
+var _picture: float = -1.0
 
 
 func _ready() -> void:
@@ -49,13 +49,14 @@ func _draw() -> void:
 			queue_free()
 			return
 	var open: float = Stepped.along([0.5, 0.95, 1.06, 1.0], Stepped.age(_born))
-	var now: float = (Stepped.tick() - _born) * Sim.DT
+	var now: float = Stepped.since(_born) * Sim.DT
+	var there: float = Stepped.opens(_born)
 	for i: int in TIPS.size():
 		var way: float = signf(TURNS[i])
-		var points: PackedVector3Array = WindFx.arc(WIDE[i] * open + 0.45 * gone, rad_to_deg(-now * TURNS[i]) + 120.0 * i, way * SWEEPS[i] * open, 0.0, 0.0, 0.0, POINTS)
+		var points: PackedVector3Array = WindFx.arc(WIDE[i] * open + 0.45 * gone, rad_to_deg(-now * TURNS[i]) + 120.0 * i, way * SWEEPS[i] * open * there, 0.0, 0.0, 0.0, POINTS)
 		var tip: Basis = Basis(Vector3.RIGHT, TIPS[i].x) * Basis(Vector3.BACK, TIPS[i].y)
 		for k: int in points.size():
 			points[k] = tip * points[k] + Vector3(0, MIDDLE, 0)
-		Bodies.along(_arcs[i], points, WindFx.taper(POINTS, THICK[i], 0.35), WindFx.thinning(POINTS, 0.45, 0.6))
+		Bodies.along(_arcs[i], points, WindFx.taper(POINTS, THICK[i] * there, 0.35), WindFx.thinning(POINTS, 0.45, 0.6))
 		WindFx.wear(_arcs[i], gone)
 		Bodies.keep_clear(_arcs[i], get_parent() as Fighter, 0.0, 0.34)

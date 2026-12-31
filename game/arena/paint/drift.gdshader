@@ -45,7 +45,7 @@ void vertex() {
 		// A mote drifting past the lens would fill the picture: thin it out.
 		size *= smoothstep(1.5, 5.0, distance(centre, CAMERA_POSITION_WORLD));
 	}
-	size *= step(opening(MODEL_MATRIX[3].xyz, CAMERA_POSITION_WORLD), -0.4);
+	size *= step(opening_round(MODEL_MATRIX[3].xyz, CAMERA_POSITION_WORLD), -0.4);
 	vec3 right = INV_VIEW_MATRIX[0].xyz;
 	vec3 up = mode == BIRDS || mode == SMOKE ? vec3(0.0, 1.0, 0.0) : INV_VIEW_MATRIX[1].xyz;
 	vec3 at = centre + (right * VERTEX.x + up * VERTEX.y) * size;
