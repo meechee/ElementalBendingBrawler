@@ -33,4 +33,4 @@ func _place() -> void:
 	var right: Vector3 = _ahead.cross(Vector3.UP)
 	var eye: Vector3 = at + right * shoulder - _ahead * behind * cos(pitch) + Vector3.UP * (lift + behind * sin(pitch))
 	look_at_from_position(eye, at + _ahead * look_ahead + right * shoulder + Vector3.UP * look_height)
-	position += basis * _shake_offset
+	_sway()
