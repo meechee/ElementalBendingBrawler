@@ -6,7 +6,7 @@ extends RefCounted
 ## second press is ":send").
 
 ## Clips every trade needs before the rig can stand in a match.
-const STATES: Array[StringName] = [&"idle", &"run", &"guard", &"hit", &"hit_heavy", &"flung", &"knockdown"]
+const STATES: Array[StringName] = [&"idle", &"run", &"guard", &"hit", &"hit_heavy", &"flung", &"land", &"knockdown"]
 
 static var _clips: Dictionary[StringName, Dictionary] = {}
 
@@ -27,6 +27,12 @@ static func clip(trade_id: StringName, clip_name: StringName) -> RigClip:
 
 static func has_clip(trade_id: StringName, clip_name: StringName) -> bool:
 	return trade(trade_id).has(clip_name)
+
+
+## How the trade's legs carry it.
+static func stride(_trade_id: StringName) -> RigStride:
+	# Only the Stonewright walks on its own legs so far.
+	return RigStride.new()
 
 
 ## The clip for a move, falling back through its variants.

@@ -51,11 +51,10 @@ func _initialize() -> void:
 			var spot: Vector3 = Vector3(0, 40, 0) + cam.basis.x * ((i - (int(shown[row][2]) - 1) * 0.5) * gap) + cam.basis.y * (((shown.size() - 1) * 0.5 - row) * tall - 0.85)
 			body.position = spot
 			body.rotation_degrees.y = 180.0 + float(opt["yaw"])
-			var light: Vector3 = body.basis.inverse() * RigBody.key_light_for(cam) if false else RigBody.key_light_for(cam)
-			body.set_key_light(light)
+			body.set_key_light(RigBody.key_light_for(cam))
 			for k: int in i + 1:
 				var at: float = k * 5.0
-				body.show_pose(clip.sample(RigClip.beat_at(at, shown[row][1]) if clip.beats else at), k == 0)
+				body.show_pose(clip.sample(at, shown[row][1]), k == 0)
 			if black:
 				var flat := StandardMaterial3D.new()
 				flat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
