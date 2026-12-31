@@ -24,7 +24,8 @@ var _middle := Vector3.ZERO
 var _born: int = 0
 var _over: int = -1
 var _thrown: bool = false
-var _picture: int = -1
+var _picture: float = -1.0
+var _shown := Shown.new()
 var _width: float = 0.0
 
 
@@ -102,9 +103,10 @@ func _draw() -> void:
 		if gone >= 1.0 or gone < 0.0:
 			queue_free()
 			return
-	var now: float = (Stepped.tick() - _born) * Sim.DT
-	var out: float = maxf(_width, 0.8) * (1.0 + (0.45 if _thrown else 0.1) * sqrt(gone))
-	var full: float = clampf(_width / 6.0, 0.15, 1.0)
+	var now: float = Stepped.since(_born) * Sim.DT
+	var wide: float = _shown.at(_width)
+	var out: float = maxf(wide, 0.8) * (1.0 + (0.45 if _thrown else 0.1) * sqrt(gone))
+	var full: float = clampf(wide / 6.0, 0.15, 1.0)
 	for i: int in ARMS:
 		var turn: float = TAU * i / ARMS + now * TURNS
 		_arm(_low[i], turn, 1.3, out, 0.30, 0.55, 2.3, 0.85 * full, 0.35)
@@ -133,7 +135,7 @@ func _arm(mi: MeshInstance3D, turn: float, near: float, far: float, low: float, 
 
 
 func _ride(stone: Node3D, i: int, now: float) -> void:
-	var since: float = (Stepped.tick() - int(stone.get_meta(&"since"))) * Sim.DT
+	var since: float = Stepped.since(int(stone.get_meta(&"since"))) * Sim.DT
 	var from: Vector3 = stone.get_meta(&"from")
 	var a: float = atan2(from.z, from.x) + since * 2.6
 	var up: float = 1.0 - exp(-since * 5.0)

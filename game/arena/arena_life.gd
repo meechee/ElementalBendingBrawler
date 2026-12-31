@@ -6,14 +6,15 @@ extends Node
 
 ## Damage that brings the whole crowd to its feet.
 const BIG_HIT: float = 28.0
+## How quickly the stands take up a cheer: this many times over in a second.
+const GETS_UP: float = 11.0
 
 var world: SimWorld
 var cheer: float = 0.0
 
 var _crowd: ShaderMaterial
 var _flames: Array[BrazierFlame] = []
-var _last: int = -1
-var _shown: float = -1.0
+var _shown: float = 0.0
 
 
 func attach(sim_world: SimWorld, arena: Node3D) -> void:
@@ -39,15 +40,14 @@ func _on_event(e: CombatEvent) -> void:
 func _process(delta: float) -> void:
 	# A roar holds for a moment, then the stands settle over a few seconds.
 	cheer = move_toward(cheer, 0.0, delta * 0.35)
-	var d: int = Stepped.drawing()
-	if d == _last or is_equal_approx(cheer, _shown):
+	if is_equal_approx(cheer, _shown):
 		return
-	_last = d
-	_shown = cheer
+	# They need a moment to get up.
+	_shown = lerpf(_shown, cheer, 1.0 - exp(-GETS_UP * delta)) if absf(cheer - _shown) > 0.002 else cheer
 	if _crowd != null:
-		_crowd.set_shader_parameter(&"cheer", cheer)
+		_crowd.set_shader_parameter(&"cheer", _shown)
 	# Fire is a mark of danger elsewhere, so only a real moment lifts it.
-	var leap: float = smoothstep(0.45, 1.0, cheer)
+	var leap: float = smoothstep(0.45, 1.0, _shown)
 	for f: BrazierFlame in _flames:
 		if is_instance_valid(f):
 			f.flare(leap)

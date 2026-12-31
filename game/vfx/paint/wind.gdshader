@@ -49,8 +49,7 @@ void vertex() {
 }
 
 void fragment() {
-	// Twenty pictures a second, like every other drawn effect.
-	float now = floor(TIME * 20.0) / 20.0;
+	float now = TIME;
 	// Where it is across the band as the eye sees it, -1 to 1.
 	vec3 across = cross(runs, VIEW);
 	float side = dot(across, across) > 0.0001 ? dot(normalize(NORMAL), normalize(across)) : 0.0;

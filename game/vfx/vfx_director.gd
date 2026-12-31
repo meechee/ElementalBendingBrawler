@@ -65,7 +65,7 @@ func prewarm() -> Node3D:
 		var drawn: GroundView.MarkNode = GroundView.make(kind, kind + 1)
 		drawn.position = Vector3(kind * 3.0 - 3.0, 0, 6)
 		stage.add_child(drawn)
-		drawn.show_mark(mark, Stepped.drawing(), false)
+		drawn.show_mark(mark, Stepped.moment() / Sim.POSE_TICKS, false)
 	var stock := Node3D.new()
 	stock.name = "Stock"
 	stage.add_child(stock)

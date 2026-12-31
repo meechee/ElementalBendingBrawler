@@ -130,6 +130,14 @@ static func rig_of(f: Fighter) -> FighterRig:
 	return null
 
 
+## Where they stand in the frame that is being shown.
+static func seen_at(who: Fighter) -> Vector3:
+	var rig: FighterRig = rig_of(who)
+	if rig == null or rig.motion == null:
+		return who.pos
+	return rig.motion.root_was.origin.lerp(rig.motion.root.origin, Stepped.part())
+
+
 ## Where effects that outlive their maker go, for a node that is not a rig: a
 ## thrown stone leaves its dust behind.
 static func root_near(node: Node) -> Node3D:

@@ -80,8 +80,8 @@ func _place(blend: float) -> void:
 			_eye = _eye.lerp(wanted, 0.3)
 		eye = _eye
 	if _shake > 0.0:
-		var d: int = Stepped.drawing()
-		eye += Vector3(float(hash([d, 1]) % 100) / 100.0 - 0.5, float(hash([d, 2]) % 100) / 100.0 - 0.5, 0) * _shake
+		var beat: float = Stepped.moment()
+		eye += Vector3(sin(beat * 0.61) + sin(beat * 0.37 + 1.0), sin(beat * 0.53 + 2.0) + sin(beat * 0.41), 0) * 0.25 * _shake
 	global_position = eye
 	var tilt: float = deg_to_rad(ELEVATION)
 	look_at(eye - back * cos(tilt) - Vector3.UP * sin(tilt))

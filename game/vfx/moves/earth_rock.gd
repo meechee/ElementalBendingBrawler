@@ -6,6 +6,8 @@ extends Node3D
 
 ## Pebbles that fly with a thrown rock.
 const PEBBLES: int = 9
+## It drags dust up off the floor every so many ticks.
+const DUST_EACH: int = 9
 
 var _born: int = -1
 var _rising: bool = false
@@ -18,9 +20,10 @@ var _chips: Node3D
 var _element: ElementDef
 var _radius: float = 0.6
 var _seed: int = 0
-var _drawn: int = -1
-## The drawing on which it was thrown.
+## The tick on which it was thrown, and the way it has come since.
 var _left: int = 0
+var _way := Traced.new()
+var _next_dust: int = 0
 
 
 func setup(def: ElementDef, data: MoveData) -> void:
@@ -54,7 +57,7 @@ func _ready() -> void:
 func _launch() -> void:
 	_flying = true
 	_from = global_position
-	_left = Stepped.picture()
+	_left = Stepped.tick()
 	for i: int in PEBBLES:
 		var size: float = _radius * maxf(0.21 - 0.028 * i, 0.06) * (0.85 + 0.3 * rnd(i + 3))
 		var pebble: Node3D = EarthFx.stone(size, _seed + i * 5, Vector3(1.0, 0.85, 1.1))
@@ -76,9 +79,9 @@ func _launch() -> void:
 		_trail.append(mi)
 
 
-## Where a pebble is, `n` drawings after the throw and `come` metres on. Each
-## has a place round the rock, and falls behind and down from it.
-func _pebble_at(i: int, n: int, come: float) -> Vector3:
+## Where a pebble is, `n` beats (twenty a second) after the throw and `come`
+## metres on. Each has a place round the rock, and falls behind and down from it.
+func _pebble_at(i: int, n: float, come: float) -> Vector3:
 	var a: float = TAU * (i * 0.618 + 0.15 * rnd(i + 200))
 	var wide: float = _radius * (1.45 + 0.50 * rnd(i + 210))
 	var back: float = _radius * (-0.55 + 0.42 * i + 0.4 * rnd(i + 220)) + n * (0.05 + 0.06 * rnd(i + 230))
@@ -95,32 +98,30 @@ func _process(_delta: float) -> void:
 	# leave nothing more behind.
 	if get_parent() != null and get_parent().is_queued_for_deletion():
 		return
-	var d: int = Stepped.picture()
 	if _rising:
 		_step(Stepped.age(_born))
 	elif _born < 0:
 		if not _flying:
 			_launch()
-		if d == _drawn:
-			return
-		_drawn = d
-		# Thrown: it tumbles on the drawing clock, and its paint is laid on
-		# again every drawing.
+		# Thrown: it tumbles.
+		var d: float = Stepped.picture()
 		_body.rotation = Vector3(d * 0.54, d * 0.22, 0)
 		# Never longer than the way the stone has come: the thrower stands
 		# right behind it.
-		var way: float = global_position.distance_to(_from)
+		_way.put(global_position)
+		var way: float = _way.seen().distance_to(_from)
 		var come: float = clampf(way / (_radius * 6.0), 0.12, 1.0)
 		for i: int in _trail.size():
 			# On the drawing it leaves the hand there is nothing behind it yet.
 			_trail[i].visible = come > 0.35
-			_trail[i].scale.z = come * (1.0 if (d + i) % 2 == 0 else 0.74)
-			_trail[i].rotation.z = ((d * 2 + i * 5) % 9) * 0.7
+			_trail[i].scale.z = come * (0.87 + 0.13 * sin(d * 1.7 + i * PI))
+			_trail[i].rotation.z = d * 0.45 + i * 2.1
 		for i: int in _pebbles.size():
-			_pebbles[i].position = _pebble_at(i, d - _left, way)
+			_pebbles[i].position = _pebble_at(i, Stepped.since(_left) / Stepped.FX_TICKS, way)
 			_pebbles[i].rotation = Vector3(d * (0.5 + 0.5 * rnd(i + 250)) + i, i * 1.7, d * 0.23)
-		if d % 3 == 0:
-			_drag_dust(d)
+		if Stepped.tick() >= _next_dust:
+			_next_dust = Stepped.tick() + DUST_EACH
+			_drag_dust(_next_dust)
 
 
 ## Dust sucked up off the floor under the flying rock, left where it was.

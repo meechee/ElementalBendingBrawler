@@ -95,7 +95,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_gained += Stepped.gained(delta)
-	var age: float = Stepped.age(_born - int(_gained))
+	var age: float = Stepped.age(_born - _gained)
 	if age >= GROW.size() or age < 0:
 		queue_free()
 		return

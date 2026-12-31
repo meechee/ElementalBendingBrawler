@@ -75,7 +75,7 @@ func _init() -> void:
 
 ## This moment in ticks, between two of them too.
 static func now() -> float:
-	return float(Stepped.tick()) - 1.0 + Stepped.part()
+	return Stepped.moment()
 
 
 ## Let one lick go from `from` at `speed` metres a second. `size` is how thick

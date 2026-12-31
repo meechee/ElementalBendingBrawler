@@ -7,30 +7,75 @@ func _between(value: float, least: float, most: float, what: String) -> void:
 	check(value >= least and value <= most, "%s: %.3f is not within %.3f and %.3f" % [what, value, least, most])
 
 
-func test_effects_are_drawn_twenty_times_a_second_and_last_as_long_as_before() -> void:
+func test_effects_follow_the_frame_on_show_and_last_as_long_as_before() -> void:
 	Stepped.tick_override = 100
 	var burst: ImpactBurst = ImpactBurst.make(Vector3.ZERO, 1.0, Color.WHITE, Color.GRAY)
 	add_child(burst)
 	var pictures: Dictionary[float, bool] = {}
 	var lasted: int = 0
-	for t: int in 60:
-		Stepped.tick_override = 100 + t
+	# Three frames to a tick, as on a fast screen.
+	for frame: int in 180:
+		Stepped.tick_override = 100 + frame / 3
+		Stepped.part_override = (frame % 3 + 1) / 3.0
 		pictures[Stepped.age(100)] = true
 		burst._process(0.0)
 		if burst.is_queued_for_deletion():
 			break
-		lasted = t + 1
-	eq(Stepped.age(100), floorf((Stepped.tick_override - 100) / 3.0) * 0.6, "a new picture every three ticks")
+		lasted = Stepped.tick() - 99
+	near(Stepped.age(100), (Stepped.moment() - 100.0) / Sim.POSE_TICKS, 0.001, "it is where the frame is")
 	_between(lasted, ImpactBurst.GROW.size() * Sim.POSE_TICKS - 1, ImpactBurst.GROW.size() * Sim.POSE_TICKS + 3, "ticks a hit star lasts")
-	eq(pictures.size(), ceili(float(lasted) / 3.0) + (1 if lasted % 3 == 0 else 0), "pictures of it")
+	check(pictures.size() >= (lasted - 1) * 3, "a new picture on every frame: %d in %d ticks" % [pictures.size(), lasted])
+	Stepped.tick_override = 50
+	check(Stepped.age(100) < 0.0, "and it knows when the clock was turned back")
 	Stepped.tick_override = -1
+	Stepped.part_override = 1.0
 	burst.free()
 
 
-func test_a_value_glides_from_one_drawing_to_the_next() -> void:
+func test_a_value_runs_through_its_drawings_without_a_corner() -> void:
 	near(Stepped.along([1.0, 2.0, 4.0], 0.0), 1.0, 0.001, "on the first")
-	near(Stepped.along([1.0, 2.0, 4.0], 1.5), 3.0, 0.001, "half way to the third")
+	near(Stepped.along([1.0, 2.0, 4.0], 1.0), 2.0, 0.001, "on the second")
 	near(Stepped.along([1.0, 2.0, 4.0], 9.0), 4.0, 0.001, "and it stays on the last")
+	var values: Array[float] = [-0.85, 0.10, -0.03, 0.0]
+	var before: float = Stepped.along(values, 0.0)
+	var pace: float = INF
+	for i: int in range(1, 301):
+		var at: float = i / 100.0
+		var here: float = Stepped.along(values, at)
+		var low: float = minf(values[int(at - 0.005)], values[int(at - 0.005) + 1])
+		var high: float = maxf(values[int(at - 0.005)], values[int(at - 0.005) + 1])
+		check(here >= low - 0.001 and here <= high + 0.001, "it goes no further than its drawings do, at %.2f" % at)
+		if pace != INF:
+			check(absf(here - before - pace) < 0.0015, "no corner at %.2f" % at)
+		pace = here - before
+		before = here
+
+
+func test_a_trail_does_not_depend_on_the_frame_rate() -> void:
+	# The same way walked at one frame a tick and at three; a quarter turn.
+	var ways: Array[PackedVector3Array] = []
+	for frames: int in [1, 3]:
+		var way := Traced.new()
+		for t: int in 24:
+			Stepped.tick_override = 200 + t
+			for f: int in frames:
+				Stepped.part_override = float(f + 1) / frames
+				var a: float = Stepped.moment() * 0.07
+				way.mark(Vector3(cos(a), 0.0, sin(a)))
+				way.keep(12.0)
+		ways.append(way.points(12.0, 9))
+		check(way.lasted() <= 14.0, "it forgets what is behind the trail: %.1f" % way.lasted())
+	for i: int in 9:
+		near(ways[0][i].distance_to(ways[1][i]), 0.0, 0.005, "point %d" % i)
+	# A body the rules move is drawn between two ticks, and so is its trail.
+	var put := Traced.new()
+	for t: int in 3:
+		Stepped.tick_override = 300 + t
+		put.put(Vector3(t, 0, 0))
+	Stepped.part_override = 0.25
+	near(put.seen().x, 1.25, 0.001, "between the last tick and this one")
+	Stepped.tick_override = -1
+	Stepped.part_override = 1.0
 
 
 func test_the_camera_shakes_without_jumping_and_comes_to_rest() -> void:
