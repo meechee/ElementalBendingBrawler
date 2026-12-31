@@ -347,10 +347,27 @@ static func _jump(c: Dictionary[StringName, RigClip], r: RigPose) -> void:
 	tuck = tuck.mirrored()
 	spear = spear.mirrored()
 	touch = touch.mirrored()
-	var jump: RigClip = RigClip.move(&"fire_flue_jump").key(0.5, haunches).key(1.18, off, FLOW).key(1.5, tuck, FLOW).key(1.78, spear, FLOW).key(1.92, spear, FLOW).key(2.4, touch, FLOW).home(r, 0.35).with_legs() \
+	# It comes down exactly where the stance has it, so nothing shuffles after.
+	touch.foot_l = r.foot_l
+	touch.step_l = r.step_l
+	# With no kick asked for, the same leap stays folded: knees up, over what
+	# is on the floor, and the front leg reaches for the landing.
+	var over: RigPose = p(tuck, {
+		"hip": v(0, 0.98, 0.02), "hip_rot": v(16, 0, 0), "trunk": v(26, 0, 0), "look": v(-8, 0, 0),
+		"foot_l": v(-0.10, 0.62, 0.20), "step_l": v(14, 0, 0), "foot_r": v(0.11, 0.56, -0.10), "step_r": v(48, 0, 0),
+	})
+	var reach: RigPose = p(touch, {
+		"hip": v(0, 0.82, 0.0), "hip_rot": v(6, -14, 0), "trunk": v(18, 6, 0),
+		"foot_l": v(-0.11, 0.26, 0.42), "step_l": v(-14, 0, 0), "foot_r": v(0.12, 0.34, -0.40), "step_r": v(60, -8, 0),
+	})
+	var plain: RigClip = RigClip.move(&"fire_flue_jump").key(0.5, haunches).key(1.12, off, FLOW).key(1.42, over, FLOW).key(1.78, reach, FLOW).key(2.8, touch, FLOW).home(r, 0.35).with_legs() \
 		.event(1, &"flame_jet", {"bone": &"foot_l"}).event(1, &"flame_jet", {"bone": &"foot_r"}).event(1, &"dust", {"bone": &"hips", "size": 0.8})
-	c[&"fire_flue_jump"] = jump
-	c[&"dash"] = jump
+	c[&"fire_flue_jump"] = plain
+	c[&"dash"] = plain
+	# The rules have the leg out from seven ticks into a flight of seventeen
+	# until it lands. The picture says the same.
+	c[&"fire_flue_jump:kick"] = RigClip.move(&"fire_flue_jump:kick").key(0.5, haunches).key(1.08, off, FLOW).key(1.24, tuck, FLOW).key(1.42, spear, FLOW).key(1.74, spear, FLOW).key(2.3, touch, FLOW).home(r, 0.45).with_legs() \
+		.event(1, &"flame_jet", {"bone": &"foot_l"}).event(1, &"flame_jet", {"bone": &"foot_r"}).event(1, &"dust", {"bone": &"hips", "size": 0.8})
 
 
 ## Signature, Firing Day. A breath that opens the whole body like a flue,
