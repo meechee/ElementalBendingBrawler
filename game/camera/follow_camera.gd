@@ -77,6 +77,10 @@ const NEW_PLACE: float = 5.0
 ## Share of the way the boom eases to its place each second.
 const EASE: float = 8.0
 
+## Where the eye slides along the inside of a rim that opens up, it keeps this
+## far off it: the columns stand out from the wall.
+const OFF_RIM: float = 0.85
+
 ## How glassy a stone in the way gets (0 to 1), and how fast (a second).
 const GLASS: float = 0.80
 ## The nearer a stone is to the eye the more of the picture it fills, so from
@@ -462,7 +466,8 @@ static func _whole(tilt: float, eye: Vector3, at: Vector3, forward: Vector3, hal
 ## `back`.
 func _reach_of(at: Vector2, back: Vector2) -> float:
 	var past: float = smoothstep(INTO_STANDS.x, INTO_STANDS.y, back.dot(at.normalized()))
-	return world.collision.arena_radius - CLEARANCE + world.collision.camera_room * past
+	var off: float = lerpf(OFF_RIM, CLEARANCE, past) if world.collision.camera_room > 0.0 else CLEARANCE
+	return world.collision.arena_radius - off + world.collision.camera_room * past
 
 
 ## The lens, in degrees, for an eye this far behind the fighter.

@@ -102,3 +102,4 @@ func _draw() -> void:
 		else:
 			Bodies.along(_bands[i], points, WindFx.taper(POINTS, across, 0.62), WindFx.thinning(POINTS, 0.6, 0.7))
 			WindFx.wear(_bands[i], gone)
+			Bodies.keep_clear(_bands[i], who)

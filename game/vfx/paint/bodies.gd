@@ -17,6 +17,19 @@ const MOST: int = 32
 static var _hose: ArrayMesh
 
 
+## Let `who` be seen through `mi` wherever it passes in front of them: from
+## their head as far `down` as that, metres, and so far `round` it. Its paint
+## must ask before_them() (see flow.gdshaderinc).
+static func keep_clear(mi: MeshInstance3D, who: Fighter, down: float = 0.0, round_it: float = 0.30) -> void:
+	if not is_instance_valid(who):
+		return
+	var rig: FighterRig = MoveFx.rig_of(who)
+	var head: Vector3 = rig.point(&"head") + Vector3(0, 0.06, 0) if rig != null else who.pos + Vector3(0, 1.6, 0)
+	var paint: ShaderMaterial = mi.material_override
+	paint.set_shader_parameter(&"clear_top", Vector4(head.x, head.y, head.z, round_it))
+	paint.set_shader_parameter(&"clear_low", Vector3(head.x, maxf(head.y - down, who.pos.y + 0.2), head.z))
+
+
 ## Make `mi` a round body along `points`, head first, smooth however few there
 ## are. `radii` and `foam` have one value a point. Its material must be one
 ## that bends (see flow.gdshaderinc). `flat` below 1 presses it flat towards

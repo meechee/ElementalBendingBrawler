@@ -58,3 +58,4 @@ func _draw() -> void:
 			points[k] = tip * points[k] + Vector3(0, MIDDLE, 0)
 		Bodies.along(_arcs[i], points, WindFx.taper(POINTS, THICK[i], 0.35), WindFx.thinning(POINTS, 0.45, 0.6))
 		WindFx.wear(_arcs[i], gone)
+		Bodies.keep_clear(_arcs[i], get_parent() as Fighter, 0.0, 0.34)
