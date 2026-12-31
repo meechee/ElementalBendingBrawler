@@ -42,8 +42,13 @@ static func spawn(rig: FighterRig, e: Dictionary) -> void:
 			_add(root, swell, Vector3.ZERO)
 		&"puff":
 			var puff: FxDust = FxDust.make(size, _seed(rig))
+			if e.get("blown", false):
+				puff = FxDust.blown(Vector3(rig.fighter.facing.x, 0.0, rig.fighter.facing.y), size, _seed(rig))
 			puff.airborne = true
 			_add(root, puff, rig.point(e.get("bone", &"hand_r")))
+		&"sand":
+			var hand: Vector3 = rig.point(e.get("bone", &"hand_r"))
+			_add(root, FxSand.make(size, _seed(rig), hand.y - rig.fighter.pos.y), hand)
 		&"stone_set":
 			var stone: FxSetStone = FxSetStone.make(def, _seed(rig), e["block"])
 			_add(root, stone, rig.floor_ahead(float(e.get("ahead", 0.0)), float(e.get("side", 0.0))), facing)
@@ -53,6 +58,18 @@ static func spawn(rig: FighterRig, e: Dictionary) -> void:
 			load_.carry(rig, int(e["until"]), rig.floor_ahead(float(e.get("ahead", 0.0)), float(e.get("side", 0.0))))
 			_add(root, load_, Vector3.ZERO, facing)
 			rig.add_prop(load_)
+		&"element_on":
+			# An entrance or a win: the element on the hands, or on a foot.
+			var trail: FxSceneTrail = FxSceneTrail.on(rig, e)
+			_add(root, trail, Vector3.ZERO)
+			rig.add_prop(trail)
+		&"element_round":
+			var coil: FxCoil = FxCoil.round_of(rig.fighter, 0.42 * size, float(e.get("turns", 1.6)), float(e.get("high", 1.42)))
+			coil.until = Stepped.tick() + int(e["for"])
+			_add(root, coil, Vector3.ZERO)
+			rig.add_prop(coil)
+		&"splash":
+			_add(root, FxSplash.make(size, _seed(rig)), _floor_point(rig, e))
 		&"spark_flash":
 			var ahead := Vector3(rig.fighter.facing.x, 0.05, rig.fighter.facing.y)
 			_add(root, FxFlame.burst(ahead, 3, 0.55 * size, 34.0, _seed(rig)), rig.point(e.get("bone", &"hand_r")))

@@ -511,6 +511,7 @@ func _tell_motion() -> void:
 	motion.gazing = 0.0
 	motion.hopping = _state in REACTIONS
 	motion.adrift = _state == &"flung"
+	motion.weary = 1.0 - smoothstep(0.15, 0.4, fighter.health / fighter.max_health) if fighter.health > 0.0 else 0.0
 	if walking_on:
 		motion.legs_free = _state != &"land" or _since > 4
 		# Pushed along by a blow or carried by the wind, not walking.
