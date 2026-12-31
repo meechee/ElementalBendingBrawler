@@ -1,6 +1,6 @@
 extends SceneTree
-## A moving picture of the empty arena: water, canvas, crowd, flame and mills
-## on their own clock. Saves one numbered picture for each frame, so the clip
+## A moving picture of the empty arena: fire, banners, crowd and clouds on
+## their own clock. Saves one numbered picture for each frame, so the clip
 ## is smooth however slowly the machine draws. Join them with ffmpeg.
 ##
 ##   godot --path . --fixed-fps 24 -s tools/arena_clip.gd -- <out_dir> shot=<name> [frames=<first few>] [tier=<id>] [--window=<W>x<H>]
@@ -10,8 +10,8 @@ const ToolWindow := preload("res://tools/tool_window.gd")
 ## name: [seconds, eye from, eye to, look from, look to, field of view]
 const SHOTS: Dictionary[String, Array] = {
 	"push": [4.0, Vector3(1.6, 2.9, 17.2), Vector3(-1.2, 2.5, 12.6), Vector3(0, 2.6, 0), Vector3(-0.6, 2.2, 0), 62.0],
-	"sluice": [3.0, Vector3(9.2, 1.5, 4.2), Vector3(10.6, 1.3, 2.8), Vector3(18.0, 2.2, 0), Vector3(17.6, 1.9, 0), 55.0],
-	"crowd": [4.0, Vector3(4.0, 1.9, 4.6), Vector3(5.2, 1.9, 3.6), Vector3(16.6, 7.2, 13.0), Vector3(18.4, 7.4, 9.0), 40.0],
+	"rim": [3.0, Vector3(9.6, 1.5, 2.4), Vector3(11.2, 1.4, 1.0), Vector3(18.0, 2.4, -4.6), Vector3(18.0, 2.2, -5.4), 55.0],
+	"crowd": [4.0, Vector3(6.0, 2.0, 7.0), Vector3(6.8, 2.0, 7.6), Vector3(14.6, 3.6, 16.6), Vector3(16.0, 3.8, 15.4), 44.0],
 }
 
 

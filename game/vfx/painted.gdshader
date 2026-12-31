@@ -7,7 +7,7 @@ render_mode ambient_light_disabled, specular_disabled;
 
 uniform vec3 color_a : source_color = vec3(0.86, 0.80, 0.68);
 uniform vec3 color_b : source_color = vec3(0.74, 0.69, 0.60);
-uniform vec3 shadow_tint : source_color = vec3(0.596, 0.620, 0.744);
+uniform vec3 shadow_tint : source_color = vec3(0.660, 0.600, 0.620);
 uniform float scale = 0.35;
 uniform float streak = 1.0;
 // A face the sun only grazes is painted as shade. See toon.gdshader.

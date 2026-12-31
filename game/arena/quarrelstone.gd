@@ -1,8 +1,8 @@
 class_name Quarrelstone
 extends Arena
-## The Quarrelstone: a drained circular cistern, 36 m across. The middle is
-## open fighting floor around a brazier; the cover stands in two rings
-## outside it.
+## The Quarrelstone: a round floor of packed sand, 36 m across, with full
+## stands about it. The middle is open fighting floor around a great fire
+## bowl; the cover stands in two rings outside it.
 ##
 ## Every fighter starts 3 m behind a low wall of their own. Between each pair
 ## of neighbours stands one piece of tall cover, by turns a pillar (never
@@ -53,7 +53,7 @@ func _build_cover(with_visuals: bool) -> void:
 	var brazier: Cover = add_round_cover(Cover.Kind.PILLAR, Vector2.ZERO, BRAZIER_RADIUS, BRAZIER_HEIGHT)
 	brazier.name = "Brazier"
 	var stone: ShaderMaterial = ArenaPaint.cover_stone() if with_visuals else null
-	var timber: ShaderMaterial = ArenaPaint.timber() if with_visuals else null
+	var lacquer: ShaderMaterial = ArenaPaint.lacquer() if with_visuals else null
 	if with_visuals:
 		ArenaDressing.brazier(brazier)
 	for w: int in WEDGES:
@@ -65,13 +65,13 @@ func _build_cover(with_visuals: bool) -> void:
 			-a, WALL_HEIGHT, WALL_TOUGHNESS, WALL_CRACKS_AT)
 		wall.name = "Wall%d" % w
 		if with_visuals:
-			ArenaDressing.low_wall(wall, w % 3, w, stone, timber)
+			ArenaDressing.low_wall(wall, w % 3, w, stone)
 		if w % 2 == 0:
 			var pillar: Cover = add_round_cover(Cover.Kind.PILLAR, _polar(STONE_RING, mid),
 				PILLAR_RADIUS, PILLAR_HEIGHT)
 			pillar.name = "Pillar%d" % w
 			if with_visuals:
-				ArenaDressing.pillar(pillar, w / 2, stone)
+				ArenaDressing.pillar(pillar, w / 2, stone, lacquer)
 		else:
 			var boulder: Cover = add_round_cover(Cover.Kind.BOULDER, _polar(STONE_RING, mid),
 				BOULDER_RADIUS, BOULDER_HEIGHT, BOULDER_TOUGHNESS, BOULDER_CRACKS_AT, BOULDER_RESPAWN)

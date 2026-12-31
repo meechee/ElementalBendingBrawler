@@ -7,13 +7,14 @@ render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
 
 const int SMOKE = 0;
 const int DUST = 1;
-const int SPLASH = 2;
-const int BIRDS = 3;
-const int EMBERS = 4;
+const int BIRDS = 2;
+const int EMBERS = 3;
 
 uniform int mode = 0;
 uniform vec3 tone_a : source_color = vec3(0.90, 0.86, 0.78);
 uniform vec3 tone_b : source_color = vec3(0.77, 0.72, 0.67);
+// How much of what is behind it a puff of smoke hides.
+uniform float thick = 0.8;
 uniform sampler2D brush : repeat_enable, filter_linear_mipmap;
 
 varying vec4 who;
@@ -25,17 +26,12 @@ void vertex() {
 	vec3 centre = MODEL_MATRIX[3].xyz;
 	float size = who.y;
 	if (mode == SMOKE) {
-		age = fract(t * 0.045 + who.x);
-		centre += vec3(age * 7.0 + sin(age * 5.0 + who.x * 9.0) * 0.5, age * 11.0, age * -2.0);
+		age = fract(t * 0.16 + who.x);
+		centre += vec3(age * 1.9 + sin(age * 5.0 + who.x * 9.0) * 0.3, age * 5.2, age * -0.7) * size;
 		size *= mix(0.35, 1.5, sqrt(age));
 	} else if (mode == DUST) {
 		age = fract(t * 0.03 + who.x);
 		centre += vec3(sin(t * 0.21 + who.x * 50.0) * 1.6, sin(t * 0.17 + who.x * 31.0) * 0.8, cos(t * 0.19 + who.x * 17.0) * 1.6);
-	} else if (mode == SPLASH) {
-		age = fract(t * 1.6 + who.x);
-		float a = who.z * TAU;
-		centre += vec3(cos(a) * age * 0.55, 1.5 * age - 1.9 * age * age, sin(a) * age * 0.55);
-		size *= 1.0 - age * 0.55;
 	} else if (mode == BIRDS) {
 		float a = t * 0.06 * (0.7 + who.z) + who.x * TAU;
 		centre += vec3(cos(a) * (16.0 + who.z * 14.0), sin(t * 0.3 + who.x * 9.0) * 2.0, sin(a) * (16.0 + who.z * 14.0));
@@ -63,7 +59,7 @@ void fragment() {
 		float a = 1.0 - smoothstep(0.66 - edge, 0.72 - edge, d);
 		float lit = smoothstep(-0.05, 0.05, p.x * -0.6 - p.y * 0.7 + (texture(brush, UV * 0.6 + who.x).r - 0.5) * 0.7);
 		ALBEDO = mix(tone_b, tone_a, lit);
-		ALPHA = a * 0.8 * smoothstep(0.0, 0.08, age) * (1.0 - smoothstep(0.5, 1.0, age));
+		ALPHA = a * thick * smoothstep(0.0, 0.08, age) * (1.0 - smoothstep(0.5, 1.0, age));
 	} else if (mode == DUST) {
 		ALBEDO = tone_a;
 		ALPHA = (1.0 - smoothstep(0.6, 1.0, d)) * 0.55 * sin(age * PI);

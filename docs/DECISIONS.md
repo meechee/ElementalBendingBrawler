@@ -70,12 +70,17 @@ starting values unless noted, and every one is there to be tuned.
 |---|---|---|---|
 | A1 | Models from code | The stonework is modelled by Python in `art/arena/` and painted by shaders. No image generator, no downloaded models, no paid tools. | Every stone can be changed and rebuilt in a minute, and there is no question about who owns it. |
 | A2 | No Git LFS for the models | The packed meshes (about 6 MB) are a plain file in git. | A computer without git-lfs checks out a text pointer, and the arena would be empty. Revisit if the file starts changing every week. |
-| A3 | Sun | From the side of the first start, 38 degrees up, so the rim's hard shadow lies over about a third of the floor and stops short of the brazier. | The bible's big floor shadow, kept off the middle where most of a fight happens. |
-| A4 | One shade tint, and it is cool | `SHADE_TINT` in `game/arena/paint/shade.gdshaderinc`, the same in `game/vfx/painted.gdshader`. | Warm stone against cool shade is what makes the sun feel hot. The first warm-grey tint looked like red brick. |
-| A5 | Nothing solid without cover | Rubble, tufts and scatter stay outside the water channel. The floor's only relief is painted. | Players would hide behind it. A test checks every corner of every mesh. |
-| A6 | Crowd | Flat figures in the wall's own colours, drawn in one go per figure type, on the 12-a-second clock. They jump for a big hit and roar at a knockout. | The bible asks for people as shapes, never details. |
-| A7 | What the tiers change | Only how full the stands are, whether they move, and the dust. | Two players on different settings must see the same fight. |
-| A8 | No light shafts, fog volumes or water reflections | Left out on purpose. | They would lay soft gradients over a look made of hard-edged paint, and cost the most on weak machines. |
+| A3 | A new look | Mitch replaced the sandstone cistern with a picture on 2026-12-30: packed sand, a black and white disc, fire bowls, full stands, red dragon columns, torn banners, green roofs, blue sky. | "Use this as the baseline for our premium arena now." |
+| A4 | Same fight | Size, starts, cover spots and collision did not change. The brazier became a great fire bowl on the disc, the pillars red column stumps, the low walls lengths of broken rim. | The duel was tuned on this layout. |
+| A5 | Fire bowls in the wall | The picture stands its six bowls on the sand. Ours stand in alcoves in the rim. | On the sand each would be a new piece of cover. |
+| A6 | Our own marks | Banners carry three balanced stones. The picture's emblem, and anything from a show or another game, stays out. | The game must be original. |
+| A7 | Sun | Higher than before (56 degrees), from the side of the first start. One warm shade tint, `SHADE_TINT` in `game/arena/paint/shade.gdshaderinc`, the same in `game/vfx/painted.gdshader`. | The picture is lit so, and the sand stays clear of the rim's shadow. |
+| A8 | Lighter sand than the picture | A step paler, and darker only near the kerb. | The Stonewright's ochre was 1.2 to 1 against the picture's sand and is 1.5 to 1 now. Navy, white and wine red are 2.2 to 5.4, for colour-blind eyes too (simulated). |
+| A9 | Nothing solid without cover | Rubble and tufts stay at the foot of the wall. The stones round the disc, the skids and the scorches are painted flat. | Players would hide behind them. A test checks every corner of every mesh. |
+| A10 | Ink on everything | Cover has the widest line, the rim a finer one, the town the finest. Before, only cover had one. | The picture is drawn that way, and the order still says what stops a rock. |
+| A11 | Crowd | About 1,000 painted cut-outs in one draw, darker towards the back, on the 12-a-second clock. A few are restless; they jump for a big hit and roar at a knockout, and the fires leap with them. | Full stands, quieter than the fight and cheap. |
+| A12 | What the tiers change | Only how full the stands are, whether they move, and the dust. | Two players on different settings must see the same fight. |
+| A13 | No light shafts, fog volumes or reflections | Left out on purpose. | They would lay soft gradients over a look made of hard-edged paint, and cost the most on weak machines. |
 
 ## Built in part
 
@@ -99,8 +104,7 @@ starting values unless noted, and every one is there to be tuned.
 - **Spark Volley:** four darts on one press. The fourth does not burst.
 - **Cover:** durability and three drawn states. Boulders do not roll or get pushed. Broken boulders
   return after 30 seconds, and wait if a fighter stands on the spot.
-- **Brazier and channel:** drawn. The brazier is unbreakable cover, and feet in the water leave rings.
-  Neither gives a bonus.
+- **Brazier:** drawn, and unbreakable cover. It gives no bonus. The first map's water channel is gone.
 - **Network:** only the path is proven. Two copies of the simulation stay identical trading inputs with
   a fixed input delay. Host authority, prediction, snapshots and correction are the lobby lane's work,
   and one test is written to fail on purpose once snapshots exist, as a reminder.

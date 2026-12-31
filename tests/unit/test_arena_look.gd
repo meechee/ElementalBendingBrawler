@@ -45,7 +45,7 @@ func _tint(code: String, before: String) -> String:
 
 
 func test_nothing_looks_solid_without_being_cover() -> void:
-	# Inside the channel, anything drawn above a centimetre must be a Cover:
+	# On the sand, anything drawn above a centimetre must be a Cover:
 	# otherwise players dodge behind things that do not stop a rock.
 	var arena: Quarrelstone = _build()
 	var looked: int = 0
@@ -60,23 +60,34 @@ func test_nothing_looks_solid_without_being_cover() -> void:
 		for s: int in mi.mesh.get_surface_count():
 			for v: Vector3 in mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array:
 				var p: Vector3 = to * v
-				if p.y > 0.01 and p.y < 4.0 and Vector2(p.x, p.z).length() < ArenaDressing.CHANNEL_INNER:
+				if p.y > 0.01 and p.y < 4.0 and Vector2(p.x, p.z).length() < ArenaDressing.KERB:
 					worst = maxf(worst, p.y)
 		looked += 1
 		eq(worst, 0.0, "%s rises from the fighting floor" % mi.name)
 	check(looked > 10, "the rim was looked at (%d pieces)" % looked)
 
 
-func test_every_ink_line_is_called_line() -> void:
-	# Mud and heat are painted over cover by skipping meshes named Line.
+func test_every_ink_line_is_called_line_and_cover_has_the_widest() -> void:
+	# Mud and heat are painted over cover by skipping meshes named Line. And
+	# the scenery's lines stay finer than cover's, so what stops a rock is
+	# drawn in front of what does not.
 	var lines: int = 0
+	var cover_finest: float = INF
+	var scenery_widest: float = 0.0
 	for mi: MeshInstance3D in _drawn(_build()):
 		var paint := mi.material_override as ShaderMaterial
 		var is_line: bool = paint != null and paint.shader.resource_path.ends_with("outline.gdshader")
 		lines += int(is_line)
 		eq(is_line, mi.name == &"Line", "%s is named for what it is" % mi.get_path())
-		check(not is_line or _in_cover(mi), "%s: only cover has a line, never the walls" % mi.get_path())
+		if is_line:
+			var width: float = paint.get_shader_parameter(&"width_px")
+			if _in_cover(mi):
+				cover_finest = minf(cover_finest, width)
+			else:
+				scenery_widest = maxf(scenery_widest, width)
 	check(lines >= 13, "every piece of cover has a line (%d)" % lines)
+	check(scenery_widest > 0.0 and scenery_widest < cover_finest,
+		"scenery is drawn with a finer line (%.1f) than cover (%.1f)" % [scenery_widest, cover_finest])
 
 
 func test_one_sun_casts_the_shadows() -> void:
