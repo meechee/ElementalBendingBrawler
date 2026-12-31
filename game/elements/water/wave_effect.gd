@@ -38,6 +38,8 @@ var _born: int = 0
 var _broke: int = -1
 var _def: ElementDef
 var _data: MoveData
+## Who sent it: thrown from close to, it must not hide them.
+var _from: Fighter
 var _body: MeshInstance3D
 var _inside: MeshInstance3D
 var _trails: Array[MeshInstance3D] = []
@@ -70,6 +72,10 @@ func setup(def: ElementDef, data: MoveData) -> void:
 func _ready() -> void:
 	if _broke < 0:
 		_born = Stepped.tick()
+		if get_parent() is Projectile:
+			var shot := get_parent() as Projectile
+			if shot.world != null:
+				_from = shot.world.fighter_in_slot(shot.owner_slot)
 	_draw()
 
 
@@ -82,17 +88,19 @@ func _exit_tree() -> void:
 	var world: Node = shot.get_parent()
 	if world == null or world.is_queued_for_deletion():
 		return
-	_go_on.call_deferred(world.get_instance_id(), get_script(), _def, _data, _born, shot.transform * transform)
+	_go_on.call_deferred(world.get_instance_id(), get_script(), _def, _data, _born, _from, shot.transform * transform)
 
 
 ## Made only once it is sure there is still a place to put it.
-static func _go_on(world_id: int, script: GDScript, def: ElementDef, data: MoveData, born: int, at: Transform3D) -> void:
+static func _go_on(world_id: int, script: GDScript, def: ElementDef, data: MoveData, born: int, from: Variant, at: Transform3D) -> void:
 	var world: Node = instance_from_id(world_id) as Node
 	if world == null or not world.is_inside_tree() or world.is_queued_for_deletion():
 		return
 	var rest: Node3D = script.new()
 	rest.call(&"setup", def, data)
 	rest.set(&"_born", born)
+	if is_instance_valid(from):
+		rest.set(&"_from", from)
 	rest.set(&"_broke", Stepped.tick())
 	rest.transform = at
 	world.add_child(rest)
@@ -128,6 +136,9 @@ func _draw() -> void:
 	for part: Node3D in [_body, _inside]:
 		part.position.y = -Fighter.CHEST
 		part.scale = Vector3(1.0, high, high * lerpf(0.55, 1.0, back))
+	if is_instance_valid(_from):
+		for part: MeshInstance3D in [_body, _inside] + _trails + _claws:
+			Bodies.keep_clear(part, _from, 1.05, 0.42)
 	for i: int in CLAWS.size():
 		_claw(i, high * TALL, back, age)
 	for i: int in TRAILS:

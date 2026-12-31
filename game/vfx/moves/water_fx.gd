@@ -36,6 +36,7 @@ static func body(seed_value: int, flow: float = 5.0) -> MeshInstance3D:
 static func fine(mi: MeshInstance3D) -> void:
 	var m: ShaderMaterial = mi.material_override
 	m.set_shader_parameter(&"crests", 0.0)
+	m.set_shader_parameter(&"curling", 0.0)
 	m.set_shader_parameter(&"lanes", 0.7)
 
 

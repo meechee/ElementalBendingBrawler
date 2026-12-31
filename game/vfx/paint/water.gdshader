@@ -29,6 +29,9 @@ uniform float lanes = 1.5;
 uniform float wander = 0.34;
 // How far the crests are cut in from the side, as a share of half its width.
 uniform float crests = 0.42;
+// 1 draws the foam as curls, 0 as one ragged white tip: curls on a small body
+// seen end on wrap round it into a wheel.
+uniform float curling = 1.0;
 
 varying vec3 world_up;
 varying vec3 runs;
@@ -121,6 +124,8 @@ void fragment() {
 	float breaks = smoothstep(0.42, 0.66, noise(vec2(along * 0.33, seed + 5.0 + step(0.0, side) * 9.0)) + up * 0.16);
 	float bite = sheet ? 0.0 : crests * breaks * hook * (0.6 + 0.6 * hash(vec2(floor(turn), seed)));
 	float gone = max(worn * 1.12 - (hair * 0.62 + drops * 0.38), max(dry - hair, bite - deep));
+	// It opens in hairs before a fighter it must not hide.
+	gone = max(gone, before_them(VERTEX, VIEW_MATRIX) * 1.3 - hair);
 	if (gone > 0.0) {
 		discard;
 	}
@@ -147,13 +152,13 @@ void fragment() {
 	if (full > 0.02 || worn > 0.05) {
 		vec2 at = vec2(along * 0.55 + UV.x * 3.0, sheet ? side * 2.6 : side * 1.35 + 9.0) + seed;
 		vec2 curl = curls(at * vec2(1.35, 1.0));
-		float crowd = full * 1.5 - curl.x * 0.60 - 0.26;
+		float crowd = full * 1.5 - mix(0.25 + 0.55 * hair, curl.x, curling) * 0.60 - 0.26;
 		float fine = max(fwidth(crowd), 0.002);
 		float white = smoothstep(-fine, fine, crowd);
 		col = mix(col, foam_color, white);
 		// A comma of pale blue inside each and ink round the whole.
 		float inside = smoothstep(0.30, 0.34, curl.x) * smoothstep(0.02, 0.05, curl.y) * step(0.0, sin(curl.x * 9.0 + at.y * 4.0));
-		col = mix(col, light_color, white * inside * 0.85);
+		col = mix(col, light_color, white * inside * 0.85 * curling);
 		float ring = 1.0 - smoothstep(0.045, 0.045 + fine, abs(crowd - 0.02));
 		col = mix(col, ink_color, ring * step(0.05, full));
 	}

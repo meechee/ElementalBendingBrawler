@@ -51,7 +51,7 @@ func _build() -> void:
 		var up: float = lerpf(2.0, 3.6, rnd(seed_value, i + 40)) * (1.15 if drop else 1.0)
 		var throw: Vector3 = Vector3(cos(a) * out, up, sin(a) * out) + lean * 2.4
 		_throws.append(throw)
-		_thick.append(0.075 if drop else lerpf(0.15, 0.28, rnd(seed_value, i + 60)) * share)
+		_thick.append(0.075 if drop else lerpf(0.10, 0.20, rnd(seed_value, i + 60)) * share)
 		var mi: MeshInstance3D = WaterFx.body(seed_value + i * 5, 3.0)
 		WaterFx.fine(mi)
 		add_child(mi)
