@@ -125,7 +125,7 @@ static func fire_bowl(parent: Node3D, bronze: Material, coals: Material, line_px
 
 static func ground(parent: Node3D, radius: float) -> void:
 	var sand := MeshInstance3D.new()
-	sand.name = "Sand"
+	sand.name = "Floor"
 	sand.mesh = _disc([Vector2(0.0, 0.0), Vector2(5.0, 0.0), Vector2(10.0, 0.0), Vector2(KERB - 0.75, 0.0),
 		Vector2(KERB - 0.2, -KERB_DROP), Vector2(KERB + 0.12, -KERB_DROP)], 128)
 	sand.material_override = ArenaPaint.sand()
@@ -139,6 +139,18 @@ static func ground(parent: Node3D, radius: float) -> void:
 	bed.material_override = ArenaPaint.bed()
 	no_shadow(bed)
 	parent.add_child(bed)
+	# A wisp of smoke and a few sparks where it still smoulders.
+	var wisps: Array[Transform3D] = []
+	var sparks: Array[Transform3D] = []
+	for e: Vector2 in ArenaPaint.EMBERS:
+		var a: float = deg_to_rad(e.x)
+		for i: int in 5:
+			var at := Transform3D(Basis.IDENTITY, Vector3(sin(a) * e.y + sin(i * 2.4) * 0.3, 0.0, cos(a) * e.y + cos(i * 2.4) * 0.3))
+			sparks.append(at)
+			if i < 3:
+				wisps.append(at)
+	parent.add_child(cards("Smoulder", 0, wisps, 0.30, 0.46, {"tone_a": Color("6b5f54"), "tone_b": Color("4f463f"), "thick": 0.30}, 6, true))
+	parent.add_child(cards("Sparks", 3, sparks, 0.012, 0.026, {"tone_a": Color("ffd98a"), "tone_b": Color("ff7a26")}, 8))
 	inked(parent, &"Scatter", ArenaPaint.masonry(), ArenaPaint.STONE_INK, RIM_LINE)
 	no_shadow(piece(parent, &"Grass", ArenaPaint.make(ArenaPaint.GRASS)))
 
@@ -259,6 +271,7 @@ static func skyline(parent: Node3D, _radius: float) -> void:
 	var red: ShaderMaterial = ArenaPaint.town_red()
 	var trim: ShaderMaterial = ArenaPaint.town_trim()
 	var tile: ShaderMaterial = ArenaPaint.make(ArenaPaint.ROOF)
+	var footing: ShaderMaterial = ArenaPaint.town_wall()
 	# model, metres out, degrees, foot, size, turned
 	for spec: Array in [
 		[&"Gatehouse", 30.4, 0.0, 7.2, 1.0, 0.0], [&"Gatehouse", 30.4, 180.0, 7.2, 1.0, 0.0],
@@ -277,6 +290,16 @@ static func skyline(parent: Node3D, _radius: float) -> void:
 		at.scale = Vector3.ONE * float(spec[4])
 		var model: String = spec[0]
 		no_shadow(piece(at, StringName(model + "Red"), red))
+		# What it stands on. The stands hide it, but not every yard has stands.
+		var box: AABB = ArenaModels.mesh(StringName(model + "Red")).get_aabb()
+		var base := BoxMesh.new()
+		base.size = Vector3(box.size.x * 0.96, float(spec[3]) + 0.5, box.size.z * 0.96)
+		var under := MeshInstance3D.new()
+		under.name = "Base"
+		under.mesh = base
+		under.position = Vector3(box.get_center().x, box.position.y + 0.5 - base.size.y * 0.5, box.get_center().z)
+		under.material_override = footing
+		at.add_child(no_shadow(under))
 		no_shadow(inked(at, StringName(model + "Tile"), tile, ArenaPaint.TOWN_INK, TOWN_LINE))
 		no_shadow(inked(at, StringName(model + "Trim"), trim, ArenaPaint.TOWN_INK, TOWN_LINE))
 	var leaf: ShaderMaterial = ArenaPaint.leaves()
@@ -290,7 +313,7 @@ static func skyline(parent: Node3D, _radius: float) -> void:
 	var flock: Array[Transform3D] = []
 	for i: int in 7:
 		flock.append(Transform3D(Basis.IDENTITY, Vector3(-20.0 + i * 2.0, 27.0 + (i % 3) * 1.6, -30.0)))
-	root.add_child(cards("Birds", 3, flock, 0.55, 0.8, {"tone_b": Color("4d5560")}, 9, true))
+	root.add_child(cards("Birds", 2, flock, 0.55, 0.8, {"tone_b": Color("4d5560")}, 9, true))
 
 
 static func _stand(root: Node3D, r: float, degrees: float) -> Node3D:
@@ -384,7 +407,7 @@ static func cards(node_name: String, mode: int, spots: Array[Transform3D], small
 	var values: Dictionary = {"mode": mode}
 	values.merge(colours)
 	node.material_override = ArenaPaint.make(ArenaPaint.DRIFT, values)
-	node.extra_cull_margin = 40.0 if mode in [0, 3] else 4.0
+	node.extra_cull_margin = 40.0 if mode == 2 else 4.0
 	no_shadow(node)
 	return node
 

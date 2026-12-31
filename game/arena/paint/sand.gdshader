@@ -14,10 +14,10 @@ uniform sampler2D cracks : repeat_enable, filter_linear_mipmap_anisotropic;
 // Half the width of floor.webp, in metres (FLOOR_HALF in paint_textures.py).
 uniform float reach = 15.9;
 
-uniform vec3 dark : source_color = vec3(0.725, 0.520, 0.320);
-uniform vec3 mid : source_color = vec3(0.790, 0.590, 0.375);
-uniform vec3 pale : source_color = vec3(0.850, 0.675, 0.455);
-uniform vec3 scuff : source_color = vec3(0.885, 0.735, 0.525);
+uniform vec3 dark : source_color = vec3(0.775, 0.575, 0.365);
+uniform vec3 mid : source_color = vec3(0.845, 0.655, 0.430);
+uniform vec3 pale : source_color = vec3(0.890, 0.730, 0.515);
+uniform vec3 scuff : source_color = vec3(0.920, 0.790, 0.595);
 uniform vec3 skid : source_color = vec3(0.600, 0.395, 0.215);
 uniform vec3 skid_deep : source_color = vec3(0.420, 0.262, 0.150);
 uniform vec3 pebble : source_color = vec3(0.215, 0.168, 0.135);
@@ -51,13 +51,13 @@ void fragment() {
 
 	// Sand: three tones in overlapping strokes, never a hard cut between.
 	float tone = 0.5 + (wide.r - 0.5) * 0.62 + (broad.r - 0.5) * 0.46 + (fine.r - 0.5) * 0.26;
-	vec3 sand = mix(dark, mid, smoothstep(0.24, 0.42, tone));
+	vec3 sand = mix(dark, mid, smoothstep(0.20, 0.38, tone));
 	sand = mix(sand, pale, smoothstep(0.54, 0.74, tone));
 	sand = mix(sand, scuff, smoothstep(0.45, 0.85, broad.g) * 0.16);
 	sand = mix(sand, dark, smoothstep(0.55, 0.9, fine.b) * 0.30);
 
 	// Bleached in the middle, where the sun and most of the feet are.
-	sand *= mix(1.05, 0.90, smoothstep(4.0, 15.5, r + (wide.r - 0.5) * 4.0));
+	sand *= mix(1.03, 0.92, smoothstep(6.0, 15.5, r + (wide.r - 0.5) * 4.0));
 
 	vec2 at = p / (reach * 2.0) + 0.5;
 	vec3 m = texture(marks, at).rgb;

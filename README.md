@@ -24,10 +24,11 @@ Start the game and choose **Fight**. Under it is the foundation every later piec
 - **Sound and music**, every note and thud made by the scripts in `tools/sound/`: nothing is recorded or
   bought. The theme has four layers that come in as a duel heats up.
 - A simulation that runs at 60 ticks a second with no graphics, so it can be tested and replayed exactly.
-- One arena, the Quarrelstone: a 36 m cistern with an open middle around a brazier. Every fighter starts
+- One arena, the Quarrelstone: a 36 m ring of packed sand inside a broken stone rim, with a great
+  fire bowl on a cracked black and white disc in the middle. Every fighter starts
   behind a low wall of their own; between neighbours stands a pillar or a boulder, by turns, so every
   start mirrors the next. Cover blocks movement and shots. Walls and boulders crack and break.
-  Its stonework, running water, canvas and crowd are modelled and painted by scripts in `art/arena/`.
+  Its stonework, dragon columns, banners, crowd and town are modelled and painted by scripts in `art/arena/`.
 - Fighters with movement, health, breath, guard, knockback, hit pause and knockouts.
 - An element interface. Every attack button is the trade's own element, and damage climbs light, heavy,
   special, signature:
@@ -219,7 +220,7 @@ export_presets.cfg     Windows, macOS and Linux (smoke test) builds
 game/
   shared/              interfaces every lane depends on (change-controlled)
   core/                simulation: fighter, combat, cover, rounds, input sources
-  arena/               the Quarrelstone: layout and placeholder dressing
+  arena/               the Quarrelstone: layout, cover, paint and models
   camera/              third-person and shared cameras
   elements/<id>/       element.tres, moves/*.tres, and that element's scripts
   vfx/                 toon, outline and painted shaders, graphics tiers, drawn effects

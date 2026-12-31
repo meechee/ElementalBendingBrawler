@@ -27,7 +27,7 @@ void fragment() {
 	}
 	// It breathes, a drawing at a time.
 	heat += (value_noise(world_pos.xz * 3.0 + DRAWING * 0.06) - 0.5) * 0.35;
-	EMISSION = mix(warm, hot, smoothstep(0.35, 0.65, heat)) * smoothstep(0.05, 0.22, heat);
+	EMISSION = mix(warm, hot, smoothstep(0.30, 0.62, heat)) * smoothstep(0.05, 0.22, heat) * 1.15;
 }
 
 void light() {

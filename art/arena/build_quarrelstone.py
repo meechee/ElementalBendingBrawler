@@ -88,8 +88,8 @@ def flags():
     lie flat: feet cross them. Only the joints and cracks are real depth."""
     k = Kit(11)
     rng = k.rng
-    splits = [jagged(rng, polar(r - 0.75, np.radians(d - 2.2)), polar(r + 0.7, np.radians(d + 1.6)), 0.05) for d, r in EMBERS]
-    splits += [jagged(rng, polar(r - 0.1, np.radians(d - 0.2)), polar(r + 0.5, np.radians(d - 3.4)), 0.032) for d, r in EMBERS]
+    splits = [jagged(rng, polar(r - 0.75, np.radians(d - 2.2)), polar(r + 0.7, np.radians(d + 1.6)), 0.078) for d, r in EMBERS]
+    splits += [jagged(rng, polar(r - 0.1, np.radians(d - 0.2)), polar(r + 0.5, np.radians(d - 3.4)), 0.050) for d, r in EMBERS]
     burnt = unary_union(splits)
     def course(r0, r1, count, wander):
         cuts = (np.arange(count) + rng.uniform(-0.24, 0.24, count)) / count * TAU + rng.random() * TAU
@@ -108,7 +108,7 @@ def flags():
             for p in parts:
                 p = p.difference(burnt)
                 for g in rounded(p, rng.uniform(0.012, 0.026), 0.03):
-                    if g.area < 0.05 or g.interiors:
+                    if g.area < 0.05 or g.interiors or g.buffer(-0.08).is_empty:  # no slivers
                         continue
                     k.pillow(outline(g), flat, tone=clip01(tone + rng.uniform(-0.06, 0.06)), depth=0.085, chamfer=0.036, chip=0.16, step=0.34, wobble=0.018,
                              light=(-0.75, 0.66), rim=0.2, proud=rng.uniform(-0.004, 0.006), growth=0.12)

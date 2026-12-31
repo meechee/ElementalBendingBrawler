@@ -158,6 +158,12 @@ static func town_trim() -> ShaderMaterial:
 		"haze_from": 24.0, "haze_to": 80.0, "haze_most": 0.14})
 
 
+## What the town's houses stand on: a plain box, so its paint is one tone.
+static func town_wall() -> ShaderMaterial:
+	return make(STONE, {"dark": Color("3f4133"), "mid": Color("3f4133"), "pale": Color("4b4d3c"), "lip_light": Color("4b4d3c"), "lip_dark": Color("3f4133"),
+		"dabs": 0.0, "broad": 0.3, "streaks": 0.0, "cracks": 0.0, "growth": 0.0, "bounce": 0.0, "worn_rim": 0.0, "tucked": 0.0, "edges": 0.0, "haze_most": 0.14})
+
+
 static func leaves() -> ShaderMaterial:
 	return make(STONE, {"dark": Color("4d6b5d"), "mid": Color("66866f"), "pale": Color("88a583"), "lip_light": Color("a9c19b"), "lip_dark": Color("3c5549"),
 		"brush_scale": 0.09, "cracks": 0.0, "growth": 0.0, "bounce": 0.0, "worn_rim": 0.2, "haze_from": 20.0, "haze_to": 62.0, "haze_most": 0.42, "sun_graze": -0.12})

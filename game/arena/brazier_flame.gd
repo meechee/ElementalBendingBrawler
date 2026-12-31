@@ -29,7 +29,7 @@ func _ready() -> void:
 	var spots: Array[Transform3D] = []
 	for i: int in 12:
 		spots.append(Transform3D(Basis.IDENTITY, Vector3(sin(i * 2.4) * 0.3, 0.8, cos(i * 2.4) * 0.3)))
-	add_child(ArenaDressing.cards("Embers", 4, spots, 0.018, 0.042,
+	add_child(ArenaDressing.cards("Embers", 3, spots, 0.018, 0.042,
 		{"tone_a": Color("ffe9a0"), "tone_b": Color("ff8a2e")}, 12))
 	_light = OmniLight3D.new()
 	_light.light_color = Color(1.0, 0.56, 0.22)
