@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="GraphicsTier" format=3]
+
+[ext_resource type="Script" path="res://game/shared/graphics_tier.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"ultra"
+display_name = "Ultra"
+target_resolution = Vector2i(3440, 1440)
+target_fps = 160
+msaa = 8
+render_scale = 1.0
+fxaa = false
+shadow_size = 8192
+shadow_splits = 4
+shadow_distance = 62.0
+shadow_filter = 5
+shadow_blend = true
+extra_shadow_lights = 4
+debris = true

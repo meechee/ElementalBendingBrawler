@@ -1,0 +1,174 @@
+class_name VfxDirector
+extends Node3D
+## Listens to the simulation's events and cues and draws the reactions:
+## impact stars, dust rings, camera shake. The simulation never waits on or
+## knows about any of this, so it can be swapped or switched off freely.
+## The effects lane owns this file from here on.
+
+var world: SimWorld
+var camera: Camera3D
+
+
+func attach(sim_world: SimWorld, view: Camera3D) -> void:
+	world = sim_world
+	camera = view
+	world.combat_event.connect(_on_event)
+	world.cue.connect(_on_cue)
+
+
+## Put one of every effect in the scene, out of sight under the floor, and
+## return the node holding them. Drawing them for a few frames makes the
+## renderer prepare their shaders before the fight, so the first real hit or
+## thrown rock does not stall a frame. The caller frees the node.
+func prewarm() -> Node3D:
+	var stage := Node3D.new()
+	stage.name = "Prewarm"
+	stage.position = Vector3(0, -4.0, 0)
+	add_child(stage)
+	var slot: int = 0
+	for id: StringName in ElementRegistry.ids():
+		var def: ElementDef = ElementRegistry.get_element(id)
+		for move: MoveData in def.moves.values():
+			if move.effect == null:
+				continue
+			var effect: Node3D = move.effect.new()
+			if effect.has_method(&"setup"):
+				effect.call(&"setup", def, move)
+			effect.position = Vector3(slot % 6 - 2.5, 0, slot / 6 - 2.0) * 1.5
+			stage.add_child(effect)
+			slot += 1
+		stage.add_child(ImpactBurst.make(Vector3(slot % 6, 0, 3), 0.5, def.accent, def.main))
+	# Opaque and see-through flat colours are two different shaders.
+	stage.add_child(DustRing.make(Vector3(0, 0, 4), 1.0, Color(0.9, 0.86, 0.76)))
+	stage.add_child(DustRing.make(Vector3(2, 0, 4), 1.0, Color(0.9, 0.86, 0.76, 0.6)))
+	var plain := PlainSwing.new()
+	plain.setup(null, load("res://game/core/combat/moves/defaults/light.tres") as MoveData)
+	stage.add_child(plain)
+	return stage
+
+
+func _on_event(e: CombatEvent) -> void:
+	var def: ElementDef = ElementRegistry.get_element(e.element_id)
+	var first: Color = def.accent if def != null else Color(1.0, 0.95, 0.8)
+	var second: Color = def.main if def != null else Color(0.9, 0.8, 0.6)
+	match e.type:
+		CombatEvent.Type.HIT:
+			# Sized by the hit, but never so big that it hides the fight from
+			# the third-person camera.
+			_star(e.position, hit_size(e.amount), first, second)
+			_shake(0.05 + e.amount * 0.012)
+		CombatEvent.Type.GUARD:
+			_star(e.position, 0.6, Color(0.9, 0.95, 1.0), Color(0.7, 0.8, 0.95), 4)
+		CombatEvent.Type.GUARD_BREAK:
+			_star(e.position, 1.5, first, Color.WHITE, 9)
+			_shake(0.3)
+		CombatEvent.Type.KNOCKOUT:
+			_star(e.position + Vector3(0, 1.2, 0), 1.7, first, second, 11)
+			add_child(DustRing.make(e.position, 2.4, Color(0.95, 0.9, 0.8)))
+			_shake(0.5)
+
+
+func _on_cue(cue_name: StringName, at: Vector3, element_id: StringName, _data: Dictionary) -> void:
+	var def: ElementDef = ElementRegistry.get_element(element_id)
+	match cue_name:
+		&"swing":
+			_swing(at, def, _data)
+		&"dash":
+			add_child(DustRing.make(at, 1.1, Color(0.9, 0.86, 0.76)))
+		&"no_focus", &"no_breath":
+			# The button was pressed and the move could not start: a small grey
+			# puff, so the press never looks ignored.
+			_star(at + Vector3(0, 0.9, 0), 0.4, Color(0.75, 0.75, 0.78), Color(0.6, 0.6, 0.64), 5)
+		&"stomp":
+			add_child(DustRing.make(at, 1.6, EarthStone.dust(def).darkened(0.25)))
+			_shake(0.12)
+		&"rock_raised":
+			add_child(DustRing.make(at, 1.0, EarthStone.dust(def)))
+		&"launch":
+			# A thrown stone leaves a kick of mossy dust where it left the floor.
+			if element_id == &"earth":
+				add_child(DustRing.make(at, 0.7, EarthStone.dust(def)))
+		&"impact_cover":
+			_star(at, 0.55, Color(0.95, 0.92, 0.85),
+				def.main if def != null else Color.GRAY, 5)
+		&"cover_cracked":
+			add_child(DustRing.make(at, 1.4, Color(0.85, 0.8, 0.7)))
+		&"cover_sent":
+			# A stone driven off whole leaves only the dust where it stood.
+			add_child(DustRing.make(at, 1.3, EarthStone.dust(ElementRegistry.get_element(&"earth"))))
+		&"cover_rubble":
+			add_child(DustRing.make(at, 2.0, Color(0.85, 0.8, 0.7)))
+			_star(at + Vector3(0, 0.8, 0), 1.3, Color(0.95, 0.9, 0.8), Color(0.7, 0.65, 0.58), 6)
+			_shake(0.18)
+
+
+## Reach of a hit star at size 1, in metres, on its biggest drawing.
+const STAR_REACH: float = 0.9
+## The most of the picture's height a star's reach may take. A burst right in
+## front of the third-person camera would otherwise fill the screen.
+const MAX_ON_SCREEN: float = 0.2
+
+
+## The largest size a star `distance` metres from a camera with this vertical
+## field of view (in degrees) may be drawn at.
+static func screen_cap(distance: float, fov_degrees: float) -> float:
+	return maxf(0.05, distance * tan(deg_to_rad(fov_degrees) * 0.5) * 2.0 * MAX_ON_SCREEN / STAR_REACH)
+
+
+## An impact star, held small enough for the camera in use.
+func _star(at: Vector3, size: float, first: Color, second: Color, points: int = 7) -> void:
+	var view: Camera3D = camera if is_instance_valid(camera) else null
+	if view != null and view.is_inside_tree():
+		size = minf(size, screen_cap(view.global_position.distance_to(at), view.fov))
+	add_child(ImpactBurst.make(at, size, first, second, points))
+
+
+## How big the star on a hit is drawn. A light hit gets a small one, so the
+## element that landed is what shows and not the star; a signature fills out.
+static func hit_size(damage: float) -> float:
+	return clampf(0.2 + damage * 0.036, 0.3, 1.25)
+
+
+## The drawn effect of a close attack: the move's own effect script if it has
+## one, or a plain crescent so that no strike is ever invisible.
+func _swing(at: Vector3, def: ElementDef, info: Dictionary) -> void:
+	var move: MoveData = info.get("data") as MoveData
+	var facing: Vector2 = info.get("facing", Vector2(0, -1))
+	if move == null:
+		return
+	var effect: Node3D
+	if move.effect != null and def != null:
+		effect = move.effect.new()
+		if effect.has_method(&"setup"):
+			effect.call(&"setup", def, move)
+	else:
+		var plain := PlainSwing.new()
+		plain.setup(def, move)
+		effect = plain
+	effect.position = at
+	effect.rotation.y = atan2(-facing.x, -facing.y)
+	add_child(effect)
+
+
+func _shake(amount: float) -> void:
+	if camera != null and is_instance_valid(camera) and camera.has_method(&"add_shake"):
+		camera.call(&"add_shake", amount)
+
+
+## Fallback for a strike with no effect of its own.
+class PlainSwing extends SwingEffect:
+	var _arc: MeshInstance3D
+
+	func _build() -> void:
+		drawings = 2
+		var colour: Color = element.accent if element != null else Color(1.0, 0.97, 0.9)
+		var radius: float = maxf(0.6, data.reach * 0.75)
+		if data.arc_degrees >= 359.0:
+			_arc = flat_part(Shapes.ring(radius * 0.9, radius, 32), colour, Vector3(0, Fighter.CHEST, 0))
+		else:
+			_arc = flat_part(Shapes.crescent(radius, 0.22, minf(data.arc_degrees, 170.0)), colour,
+				Vector3(0, Fighter.CHEST, 0))
+			_arc.rotation = Vector3(0.35, PI, 0)
+
+	func _show(age: int) -> void:
+		_arc.scale = Vector3.ONE * (1.0 + age * 0.15)

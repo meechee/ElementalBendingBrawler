@@ -1,0 +1,230 @@
+extends TestCase
+## The player's camera must never lose the fighter it follows: not off the
+## bottom of the frame, not behind cover, not from inside stone. Checked on
+## 16:9 and on a 21:9 ultrawide.
+
+const ASPECTS: Array[float] = [16.0 / 9.0, 21.0 / 9.0]
+const EDGE: float = 0.95
+
+
+func _camera(w: SimWorld, f: Fighter) -> FollowCamera:
+	var cam := FollowCamera.new()
+	add_child(cam)
+	cam.follow(f, w)
+	return cam
+
+
+## Feet, head and both shoulders: the fighter's outline.
+func _outline(f: Fighter) -> Array[Vector3]:
+	var side := Vector3(-f.facing.y, 0, f.facing.x) * 0.45
+	return [f.pos, f.pos + Vector3.UP * Fighter.HEIGHT,
+		f.pos + Vector3.UP * 1.4 + side, f.pos + Vector3.UP * 1.4 - side]
+
+
+func _in_frame(cam: FollowCamera, f: Fighter, what: String) -> bool:
+	var ok: bool = true
+	for aspect: float in ASPECTS:
+		for p: Vector3 in _outline(f):
+			var s: Vector3 = cam.frame_point(p, aspect)
+			if s.z <= 0.0 or absf(s.x) > EDGE or absf(s.y) > EDGE:
+				ok = false
+				check(false, "%s: point %s lands at %s on a %.2f screen" % [what, p - f.pos, s, aspect])
+	return ok
+
+
+## True when the straight line from the eye to the top of the fighter's head
+## passes through no cover.
+func _head_in_sight(w: SimWorld, cam: FollowCamera, f: Fighter) -> bool:
+	var eye: Vector3 = cam.global_position
+	var head: Vector3 = f.pos + Vector3.UP * Fighter.HEIGHT
+	for i: int in 41:
+		var p: Vector3 = eye.lerp(head, float(i) / 40.0)
+		if w.collision.obstacle_at(Vector2(p.x, p.z), 0.0, p.y) != null:
+			return false
+	return true
+
+
+func _eye_is_free(w: SimWorld, cam: FollowCamera) -> bool:
+	var eye: Vector3 = cam.global_position
+	var flat := Vector2(eye.x, eye.z)
+	return flat.length() <= w.collision.arena_radius and w.collision.obstacle_at(flat, 0.2, eye.y) == null
+
+
+func test_open_floor_is_the_classic_view() -> void:
+	var w: SimWorld = make_world()
+	var f: Fighter = add_fighter(w, &"water", Vector2.ZERO)
+	var cam: FollowCamera = _camera(w, f)
+	_in_frame(cam, f, "open floor")
+	var eye: Vector3 = cam.global_position
+	near(eye.z, 6.0, 0.5, "six metres behind")
+	check(eye.y > 3.0 and eye.y < 5.0, "above head height, at %s" % eye.y)
+	check(eye.x > 0.3, "over the right shoulder")
+	# The fighter sits in the lower half, leaving the fight ahead in view.
+	var chest: Vector3 = cam.frame_point(f.chest(), 16.0 / 9.0)
+	check(chest.y < 0.0 and chest.y > -0.7, "fighter in the lower half, at %s" % chest.y)
+	var ahead: Vector3 = cam.frame_point(Vector3(0, 1.0, -8.0), 16.0 / 9.0)
+	check(ahead.z > 0.0 and absf(ahead.y) < 0.8, "an opponent eight metres ahead is on screen")
+
+
+func test_back_against_the_cistern_wall() -> void:
+	var w: SimWorld = make_world()
+	var f: Fighter = add_fighter(w, &"water", Vector2(0, w.collision.arena_radius - Fighter.RADIUS))
+	var cam: FollowCamera = _camera(w, f)
+	_in_frame(cam, f, "back to the wall")
+	check(_eye_is_free(w, cam), "the eye stays inside the cistern, at %s" % cam.global_position)
+	var ahead: Vector3 = cam.frame_point(Vector3(0, 1.0, f.pos.z - 6.0), 16.0 / 9.0)
+	check(ahead.z > 0.0 and absf(ahead.y) < 1.0, "and still sees six metres ahead (%s)" % ahead)
+
+
+func test_cover_right_behind_the_fighter() -> void:
+	# [what, radius, height, metres behind]
+	var cases: Array[Array] = [
+		["pillar close", 0.75, 4.0, 1.4], ["pillar", 0.75, 4.0, 3.0], ["pillar far", 0.75, 4.0, 5.5],
+		["boulder close", 0.95, 1.8, 1.5], ["boulder", 0.95, 1.8, 3.2],
+		["raised rock", 0.6, 1.6, 1.2], ["brazier", 0.9, 1.3, 2.0],
+	]
+	for c: Array in cases:
+		var w: SimWorld = make_world()
+		w.collision.add_circle(Vector2(0.35, float(c[3])), float(c[1]), float(c[2]))
+		var f: Fighter = add_fighter(w, &"water", Vector2.ZERO)
+		var cam: FollowCamera = _camera(w, f)
+		_in_frame(cam, f, c[0])
+		check(_eye_is_free(w, cam), "%s: eye inside stone at %s" % [c[0], cam.global_position])
+		check(_head_in_sight(w, cam, f), "%s: the fighter is hidden behind it" % c[0])
+		w.free()
+		cam.free()
+
+
+func test_low_wall_behind_is_looked_over() -> void:
+	var w: SimWorld = make_world()
+	w.collision.add_box(Vector2(0, 2.0), Vector2(2.0, 0.4), 0.0, 1.2)
+	var f: Fighter = add_fighter(w, &"water", Vector2.ZERO)
+	var cam: FollowCamera = _camera(w, f)
+	_in_frame(cam, f, "low wall")
+	check(_head_in_sight(w, cam, f), "seen over the wall")
+	near(cam.global_position.z, 6.0, 0.6, "and the camera did not come in for it")
+
+
+func test_everywhere_on_the_quarrelstone() -> void:
+	var w: SimWorld = make_world()
+	var arena := Quarrelstone.new()
+	add_child(arena)
+	arena.build(w, false)
+	var f: Fighter = add_fighter(w, &"water", Vector2.ZERO)
+	var cam: FollowCamera = _camera(w, f)
+	var places: int = 0
+	var hidden: int = 0
+	var bad: int = 0
+	for ix: int in range(-8, 9):
+		for iz: int in range(-8, 9):
+			var at := Vector2(ix * 2.15, iz * 2.15)
+			if at.length() > w.collision.arena_radius - Fighter.RADIUS:
+				continue
+			at = w.collision.resolve_circle(at, Fighter.RADIUS, 0.0)
+			for turn: int in 8:
+				var face := Vector2(0, -1).rotated(turn * TAU / 8.0)
+				f.reset_for_round(at, face)
+				cam.follow(f, w)
+				places += 1
+				if not _in_frame(cam, f, "at %s facing %s" % [at, face]) or not _eye_is_free(w, cam):
+					bad += 1
+				if not _head_in_sight(w, cam, f):
+					hidden += 1
+					check(false, "hidden at %s facing %s, eye %s" % [at, face, cam.global_position])
+	check(places > 1200, "covered the floor (%d views)" % places)
+	eq(bad, 0, "views that cut the fighter off or put the eye in stone")
+	eq(hidden, 0, "views with the fighter hidden behind cover")
+
+
+func test_a_whole_fight_never_loses_the_fighter() -> void:
+	# Fights the RTX 5080 checks caught, each run past the tick that failed:
+	# seed 11 (the first check), then seeds 6, 9 and 10, where the fighter
+	# passes just in front of a pillar or backs onto the cistern wall and the
+	# camera ends up nearly overhead. [fighters, seed, ticks]
+	var fights: Array[Array] = [[2, 11, 900], [6, 11, 900], [2, 6, 600], [6, 6, 500], [2, 9, 600], [2, 10, 1200]]
+	var six: Array[StringName] = [&"earth", &"water", &"air", &"fire", &"earth", &"fire"]
+	for fight: Array in fights:
+		var typed: Array[StringName] = six.slice(0, int(fight[0]))
+		var m: BrawlMatch = make_match(bot_config(typed, int(fight[1])))
+		var f: Fighter = m.world.fighters[0]
+		var cam: FollowCamera = _camera(m.world, f)
+		var lost: int = 0
+		var first: String = ""
+		for i: int in int(fight[2]):
+			m.step()
+			f.sync_node()
+			cam._place(0.13)
+			if f.is_knocked_out():
+				continue
+			var out: bool = false
+			for aspect: float in ASPECTS:
+				for p: Vector3 in _outline(f):
+					var s: Vector3 = cam.frame_point(p, aspect)
+					if s.z <= 0.0 or absf(s.x) > 1.0 or absf(s.y) > 1.0:
+						out = true
+						if first == "":
+							first = "tick %d, point %s at %s" % [i, p - f.pos, s]
+			if out:
+				lost += 1
+		eq(lost, 0, "ticks with the fighter partly off screen, %d fighters, seed %d (%s)" % [fight[0], fight[1], first])
+		cam.free()
+
+
+func test_from_overhead_the_whole_body_stays_in_frame() -> void:
+	# Tall cover right behind the fighter leaves the camera nowhere to go but
+	# up. Looking nearly straight down, the back of the shoulders is the
+	# first thing to leave the frame, whichever way the fighter is turned.
+	for gap: float in [0.1, 0.3, 0.6]:
+		for turn: int in 8:
+			var w: SimWorld = make_world()
+			var facing: Vector2 = Vector2.from_angle(TAU * turn / 8.0)
+			var f: Fighter = add_fighter(w, &"air", Vector2.ZERO, -1, facing)
+			var cam: FollowCamera = _camera(w, f)
+			# The camera sits behind the fighter at +Z; the pillar goes there.
+			cam.yaw = 0.0
+			w.collision.add_circle(Vector2(0, Fighter.RADIUS + gap + 0.75), 0.75, 4.0)
+			for i: int in 90:
+				cam._place(0.13)
+			_in_frame(cam, f, "pillar %.1f m behind, turned %d eighths" % [gap, turn])
+			check(_eye_is_free(w, cam), "the eye is not inside the pillar")
+			cam.free()
+			w.free()
+
+
+func test_a_new_round_never_loses_the_fighter() -> void:
+	# A round ends wherever the fighter fell, with the camera wherever the
+	# player was looking, and the next begins at the start with the cistern
+	# wall behind. The view has to be whole on the very first frame, at 60
+	# and at 160 frames a second.
+	var m: BrawlMatch = make_match(bot_config([&"earth", &"fire"] as Array[StringName], 3))
+	var f: Fighter = m.world.fighters[0]
+	var start: Vector2 = f.pos2()
+	var face: Vector2 = f.facing
+	var lost: int = 0
+	var first: String = ""
+	for blend: float in [0.05, 0.13]:
+		for spot: Vector2 in [Vector2.ZERO, Vector2(0, 8), Vector2(-9, -9), Vector2(15, 2), start + Vector2(1.5, 0)]:
+			for turn: int in 8:
+				var cam: FollowCamera = _camera(m.world, f)
+				f.pos = Vector3(spot.x, 0, spot.y)
+				f.sync_node()
+				cam.yaw = TAU * turn / 8.0
+				for i: int in 90:
+					cam._place(blend)
+				f.reset_for_round(start, face)
+				cam.new_round()
+				for i: int in 60:
+					cam._place(blend)
+					for aspect: float in ASPECTS:
+						for p: Vector3 in _outline(f):
+							var s: Vector3 = cam.frame_point(p, aspect)
+							if s.z <= 0.0 or absf(s.x) > 1.0 or absf(s.y) > 1.0:
+								lost += 1
+								if first == "":
+									first = "from %s turned %d, frame %d, point %s at %s" % [spot, turn, i, p - f.pos, s]
+				# And it looks the way the fighter faces: at the middle.
+				if blend > 0.1 and turn == 4:
+					var ahead: Vector3 = cam.frame_point(Vector3(0, 1, 0), ASPECTS[0])
+					check(ahead.z > 0.0 and absf(ahead.x) < 0.5, "the middle of the arena is ahead, at %s" % ahead)
+				cam.free()
+	eq(lost, 0, "points off screen in the first second of a round (%s)" % first)

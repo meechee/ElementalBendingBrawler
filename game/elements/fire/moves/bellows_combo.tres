@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://game/shared/move_data.gd" id="1"]
+[ext_resource type="Script" path="res://game/elements/fire/jet_effect.gd" id="3"]
+
+[resource]
+script = ExtResource("1")
+id = &"fire_bellows_combo"
+display_name = "Bellows Combo"
+slot = &"light"
+startup = 10
+active = 3
+recovery = 15
+damage = 5.0
+knockback = 5.0
+hitstun = 14
+hit_pause = 4
+reach = 2.0
+arc_degrees = 50.0
+move_scale = 0.25
+pose = &"strike"
+effect = ExtResource("3")
+params = {
+"lunge": 3.0
+}

@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://game/shared/move_data.gd" id="1"]
+[ext_resource type="Script" path="res://game/vfx/burst_ring_effect.gd" id="3"]
+
+[resource]
+script = ExtResource("1")
+id = &"focus_burst"
+display_name = "Focus Burst"
+slot = &"signature"
+startup = 20
+active = 6
+recovery = 30
+damage = 28.0
+knockback = 14.0
+lift = 5.0
+hitstun = 30
+hit_pause = 8
+breaks_guard = true
+reach = 4.0
+arc_degrees = 360.0
+focus_cost = 100.0
+move_scale = 0.0
+pose = &"heavy"
+effect = ExtResource("3")
+params = {
+"lunge": 0.0
+}
