@@ -47,7 +47,7 @@ void vertex() {
 void fragment() {
 	// Lines go a good way before the stone does: with the face turned away
 	// from the camera the shell behind it would show as a black slab.
-	if (opens > 0.5 && opening(opens_at((INV_VIEW_MATRIX * vec4(pushed_view, 1.0)).xyz, MODEL_MATRIX[3].xyz), CAMERA_POSITION_WORLD) > -7.0) {
+	if (opens > 0.5 && opening_of((INV_VIEW_MATRIX * vec4(pushed_view, 1.0)).xyz, MODEL_MATRIX[3].xyz, CAMERA_POSITION_WORLD) > -7.0) {
 		discard;
 	}
 	ALBEDO = line_color;

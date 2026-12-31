@@ -24,6 +24,10 @@ const KNOCKOUT_SECONDS: float = 2.0
 const BLOW_SECONDS: float = 0.15
 ## How many places for the camera are tried in one frame.
 const PLACES_A_FRAME: int = 5
+## Up to this many metres between the two the knockout is shown from the side.
+const SIDE_ON: float = 5.0
+## Further apart, from this far beyond one of them, with the other behind.
+const DEEP: float = 3.0
 const WINNER_ASIDE: float = -0.95
 ## At a knockout the higher of the two heads stays this far down the picture,
 ## under the strip that calls it, and the feet above the other line, as shares
@@ -246,7 +250,7 @@ func _hold_both(share: float) -> void:
 func _start_looking() -> void:
 	var a: Vector2 = _other.pos2()
 	# They are still flying: frame where they are about to land.
-	var b: Vector2 = _subject.pos2() + Vector2(_subject.vel.x, _subject.vel.z).limit_length(6.0) * 0.18
+	var b: Vector2 = _comes_to_rest(_subject)
 	var line: Vector2 = b - a if a.distance_to(b) > 0.2 else _other.facing
 	# Further back for somebody on their way up.
 	var rises: float = _subject.pos.y + maxf(_subject.vel.y, 0.0) ** 2 / (2.0 * Fighter.GRAVITY)
@@ -264,10 +268,45 @@ func _start_looking() -> void:
 				# Side-on is what shows the blow; end-on hides one behind the other.
 				var cost: float = absf(cos(turn)) * 3.0 + (high - 1.05) * 0.9 + (1.0 - scale) * 2.0
 				cost += maxf(0.0, away * 0.7 - eye.distance_to(middle)) * 2.0
+				# From far enough to the side to hold a long gap, both are specks.
+				cost += maxf(0.0, line.length() - SIDE_ON) * 2.0
 				_places.append(Vector4(eye.x, high, eye.y, cost))
+	if line.length() > SIDE_ON:
+		_add_deep_places(a, b, rises)
 	_places.sort_custom(func(p: Vector4, q: Vector4) -> bool: return p.w < q.w)
 	_best_cost = INF
 	_their_spots = [a, b]
+
+
+## Places for a blow that came from far away: low down, a few steps beyond one
+## of the two and a little aside, looking past that one at the other. One is
+## large in front and the other small but whole behind, so the gap is depth.
+## The large one is whoever goes down, unless stone hides them from close by.
+func _add_deep_places(a: Vector2, b: Vector2, rises: float) -> void:
+	var col: CollisionWorld = brawl.world.collision
+	for past: Array in [[b, (b - a).normalized(), 0.0], [a, (a - b).normalized(), 9.0]]:
+		var near: Vector2 = past[0]
+		# Someone thrown high needs more room above them.
+		var deep: float = DEEP + (rises * 1.2 if near == b else 0.0)
+		for turn: float in [0.5, -0.5, 0.75, -0.75, 1.0, -1.0]:
+			for high: float in [0.85, 1.5]:
+				var eye: Vector2 = near + (past[1] as Vector2).rotated(turn) * deep
+				eye = col.resolve_circle(eye.limit_length(col.arena_radius - 0.6), 0.35, high)
+				var cost: float = float(past[2]) + absf(absf(turn) - 0.75) + (high - 0.85) * 0.8
+				# No room there: a lens at arm's length sees a shoulder.
+				cost += maxf(0.0, deep * 0.85 - eye.distance_to(near)) * 4.0
+				_places.append(Vector4(eye.x, high, eye.y, cost))
+
+
+## Where whoever was just knocked away will stop sliding: a wall or a stone
+## in between holds them up.
+func _comes_to_rest(who: Fighter) -> Vector2:
+	var from: Vector2 = who.pos2()
+	var to: Vector2 = from + who.knock * who.knock.length() / (2.0 * Fighter.KNOCK_DECEL)
+	var share: float = 1.0
+	for hit: Array in brawl.world.collision.sweep_all(from, to, 0.4):
+		share = minf(share, hit[0])
+	return from.lerp(to, share).limit_length(brawl.world.collision.arena_radius - 0.4)
 
 
 ## Look from the next `many` places. The best placed come first, and it stops at

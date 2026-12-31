@@ -101,6 +101,38 @@ func test_a_knockout_keeps_the_one_thrown_high_in_the_picture() -> void:
 	scene.free()
 
 
+## Eleven metres apart, from the side both were specks at the picture's edges.
+func test_a_knockout_from_far_away_is_seen_from_beside_the_one_who_falls() -> void:
+	var scene: MatchScene = _duel_scene()
+	scene.director.skip_intro()
+	for i: int in 70:
+		await get_tree().physics_frame
+	var director: DuelDirector = scene.director
+	var falls: Fighter = scene.world.fighters[1]
+	var stands: Fighter = scene.world.fighters[0]
+	stands.pos = Vector3(-14.0, 0, -5.0)
+	falls.pos = Vector3(-5.0, 0, -13.0)
+	falls.knock = (falls.pos2() - stands.pos2()).normalized() * 10.0
+	director._subject = falls
+	director._other = stands
+	var rest: Vector2 = director._comes_to_rest(falls)
+	near(rest.distance_to(falls.pos2()), 2.0, 0.1, "it is known where the slide will end")
+	director._frame_knockout()
+	falls.pos = Vector3(rest.x, 0, rest.y)
+	falls.knock = Vector2.ZERO
+	director._hold_both(1.0)
+	var eye := Vector2(scene.camera.stage_eye.x, scene.camera.stage_eye.z)
+	check(eye.distance_to(rest) > 2.0 and eye.distance_to(rest) < 4.5, "a few steps from where they lie: %.1f m" % eye.distance_to(rest))
+	check(eye.distance_to(stands.pos2()) > 11.0, "and beyond them, seen from the winner")
+	scene.camera.stage_pair.assign([falls, stands])
+	scene.camera.stage = 1.0
+	scene.camera._place(1.0)
+	for f: Fighter in [falls, stands]:
+		var middle: Vector3 = scene.camera.frame_point(f.pos + Vector3(0, 0.8, 0), 16.0 / 9.0)
+		check(middle.z > 0.0 and absf(middle.x) < 0.9 and absf(middle.y) < 0.95, "%s is in the picture, at %s" % [f.display_name, middle])
+	scene.free()
+
+
 func test_hits_in_a_row_are_counted_until_they_are_answered() -> void:
 	var call := SideCall.new()
 	add_child(call)
