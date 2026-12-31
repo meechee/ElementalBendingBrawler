@@ -23,10 +23,10 @@ func _build() -> void:
 		pillar.global_position = Vector3(spots[i].x, 0.0, spots[i].y)
 		pillar.rotation.y = DrawnFx.rnd(seed_value, i) * TAU
 		pillar.call(&"rise", height * (0.85 + 0.3 * DrawnFx.rnd(seed_value, i + 40)), 7)
-	var puffs: int = clampi(int(radius * 2.0), 6, 16)
+	var puffs: int = clampi(int(radius * 1.4), 5, 12)
 	for i: int in puffs:
 		var a: float = TAU * i / puffs
-		var dust: FxDust = FxDust.make(0.9, seed_value + i)
+		var dust: FxDust = FxDust.make(0.6, seed_value + i)
 		dust.position = Vector3(cos(a), 0, sin(a)) * radius
 		add_child(dust)
 

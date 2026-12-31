@@ -9,19 +9,23 @@ const FIXED: Dictionary[StringName, Color] = {
 	&"line": Color("2b1a22"), &"mouth": Color("7a2b32"),
 }
 const OUTFITS: Dictionary[StringName, Dictionary] = {
+	# Malachite apron over undyed canvas, moss on the weighted hem, stone-grey
+	# moleskin trousers. Green is the Stonewright's and nobody else's.
 	&"earth": {
-		&"cloth_a": Color("e6d9ba"), &"cloth_b": Color("7d6250"), &"apron": Color("c98a3b"), &"pad": Color("a56a2c"),
-		&"leather": Color("5a3b2e"), &"strap": Color("8a5a38"), &"rope": Color("e2c98f"), &"wrap": Color("dcc592"),
-		&"metal": Color("d9a94a"), &"iris": Color("6d8f3f"), &"trade": Color("7fa650"),
+		&"cloth_a": Color("e6d9ba"), &"cloth_b": Color("74685a"), &"apron": Color("2fa36b"), &"trim": Color("1e6048"),
+		&"hem": Color("9bbf4a"), &"pad": Color("1e5a44"), &"leather": Color("5a3b2e"), &"strap": Color("8a5a38"),
+		&"rope": Color("e2c98f"), &"wrap": Color("dcc592"), &"metal": Color("8b9097"), &"iris": Color("3f9a5f"),
+		&"trade": Color("9bbf4a"),
 	},
 	&"water": {
-		&"cloth_a": Color("ece6d2"), &"cloth_b": Color("3f5566"), &"cuff": Color("5f7a88"), &"cape": Color("1b7f90"),
+		&"cloth_a": Color("ece6d2"), &"cloth_b": Color("2f4f72"), &"cuff": Color("5f82a8"), &"cape": Color("2590d9"),
 		&"cape_trim": Color("e0b04e"), &"leather": Color("6b4a35"), &"strap": Color("8a5c3a"), &"cork": Color("d3a873"),
-		&"metal": Color("dba63f"), &"iris": Color("1f8fa0"), &"trade": Color("1fa6b8"),
+		&"metal": Color("dba63f"), &"iris": Color("2590d9"), &"trade": Color("2590d9"),
 	},
+	# Sunny yellow quilting, cream beneath, lavender for everything that flies.
 	&"air": {
-		&"cloth_a": Color("cfc8f2"), &"shirt": Color("f3ecd8"), &"cloth_b": Color("6b648f"), &"wrap": Color("efe4c8"),
-		&"leather": Color("8b6b57"), &"trade": Color("f4dd7a"), &"iris": Color("8a78c8"),
+		&"cloth_a": Color("ffd23f"), &"shirt": Color("fff3c9"), &"cloth_b": Color("9c8fd0"), &"wrap": Color("f6ecd0"),
+		&"leather": Color("8b6b57"), &"trade": Color("cfc8f2"), &"iris": Color("8a78c8"),
 	},
 	&"fire": {
 		&"cloth_a": Color("7a2a42"), &"cloth_b": Color("564650"), &"apron": Color("463036"), &"leather": Color("5a3a30"),

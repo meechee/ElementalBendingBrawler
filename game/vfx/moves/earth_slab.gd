@@ -1,0 +1,50 @@
+extends Node3D
+## Heave the Lintel: two squared blocks with a long lintel stone across them,
+## ripped out of the floor in one piece. It stands as low cover, so it is
+## built the way the Stonewrights build everything: in staggered courses.
+
+var _born: int = -1
+var _body: Node3D
+var _chips: Node3D
+var _height: float = 1.1
+
+
+func setup(def: ElementDef, data: MoveData) -> void:
+	_height = float(data.params.get("slab_height", 1.1))
+	var wide: float = data.radius * 2.0
+	var seed_value: int = randi()
+	_body = Node3D.new()
+	add_child(_body)
+	var low: float = _height * 0.52
+	for side: float in [-1.0, 1.0]:
+		var foot: Node3D = EarthFx.block(Vector3(wide * 0.47, low, 0.5), seed_value + int(side) + 5, def, 0.06, 1.0)
+		foot.position = Vector3(side * wide * 0.245, low * 0.5, 0.0)
+		_body.add_child(foot)
+	var lintel: Node3D = EarthFx.block(Vector3(wide * 1.08, _height - low, 0.58), seed_value, def, 0.0, 1.0)
+	lintel.position = Vector3(0.0, low + (_height - low) * 0.5, 0.0)
+	lintel.rotation.y = 0.05
+	_body.add_child(lintel)
+	_chips = EarthFx.chips(7, data.radius * 1.25, 0.075, seed_value, def)
+	add_child(_chips)
+
+
+## Play the eruption: three drawings from under the floor to standing.
+func rise() -> void:
+	_born = Stepped.drawing()
+	_step(0)
+
+
+func _process(_delta: float) -> void:
+	if _born >= 0:
+		_step(Stepped.drawing() - _born)
+
+
+func _step(age: int) -> void:
+	var k: int = clampi(age, 0, 3)
+	_body.position.y = _height * [-0.8, 0.26, -0.05, 0.0][k]
+	_body.rotation.z = [0.2, -0.08, 0.03, 0.0][k]
+	_body.rotation.x = [-0.25, 0.1, -0.03, 0.0][k]
+	_chips.position.y = [0.0, 0.3, 0.06, 0.0][k]
+	_chips.scale = Vector3.ONE * [0.5, 1.2, 1.0, 1.0][k]
+	if age >= 3:
+		_born = -1

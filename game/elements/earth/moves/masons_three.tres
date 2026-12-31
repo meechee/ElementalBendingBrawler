@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://game/shared/move_data.gd" id="1"]
 [ext_resource type="Script" path="res://game/core/combat/moves/projectile_move.gd" id="2"]
-[ext_resource type="Script" path="res://game/elements/earth/cobble_effect.gd" id="3"]
+[ext_resource type="Script" path="res://game/vfx/moves/earth_cobble.gd" id="3"]
 
 [resource]
 script = ExtResource("1")

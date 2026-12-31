@@ -187,6 +187,11 @@ def stonewright():
     bib = clip(clip(between(offset(torso, 0.030), 0.90, 1.330), front, 0.01), lambda p: np.abs(p[:, 0]) - (0.128 + 0.10 * np.clip(1.16 - p[:, 1], 0, .3)), 0.012)
     st = [clip(clip(offset(torso, 0.026), lambda p, sx=sx: np.abs(p[:, 0] - sx * (0.098 + 0.05 * np.clip(p[:, 1] - 1.30, 0, 1))) - 0.021, 0.006), lambda p: 1.28 - p[:, 1]) for sx in (-1, 1)]
     m.add("apron", union([bib] + st, 0.008), (-.26, .88, -.25), (.26, 1.50, .20), CORE, keep=0.22)
+    # A darker facing along the top of the bib, and a chalk pocket below it.
+    wide = lambda p: np.abs(p[:, 0]) - (0.128 + 0.10 * np.clip(1.16 - p[:, 1], 0, .3))
+    facing = clip(clip(between(offset(torso, 0.034), 1.286, 1.334, 0.004), front, 0.01), wide, 0.012)
+    pocket = clip(clip(between(offset(torso, 0.036), 1.075, 1.185, 0.006), front, 0.01), lambda p: np.abs(p[:, 0]) - 0.066, 0.008)
+    m.add("trim", union([facing, pocket]), (-.2, 1.04, -.25), (.2, 1.36, .0), CORE, voxel=0.005, keep=0.3, line=1.3)
     for s, sx in (("l", -1), ("r", 1)):
         bn = ["hips", "apron_%s0" % s, "apron_%s1" % s]
         half = ramp(0.36, 0.099, 0.95, 0.086)
@@ -200,7 +205,7 @@ def stonewright():
                 x = sx * 0.096 + (col - (n - 1) / 2) * w
                 y = 0.405 + row * 0.046
                 hem.append(box((x, y, -(zf(np.array(y)) - 1.7 * x * x) - 0.008), (w / 2 - 0.0032, 0.0195, 0.0105), 0.007, euler(0, np.degrees(np.arctan(-3.4 * x)), 0)))
-        m.add("pad", union(hem), (sx * .1 - .13, .36, -.24), (sx * .1 + .13, .54, -.04), bn, voxel=0.0045, keep=0.3, line=1.4, soft=0.05)
+        m.add("hem", union(hem), (sx * .1 - .13, .36, -.24), (sx * .1 + .13, .54, -.04), bn, voxel=0.0045, keep=0.3, line=1.4, soft=0.05)
     belt = union([between(offset(torso, 0.040 + 0.0), 0.945, 0.972, 0.012), between(offset(torso, 0.040), 0.972, 0.999, 0.012)])
     belt = bumped(belt, lambda p: 0.004 * np.sin(np.arctan2(p[:, 0], p[:, 2]) * 34 + p[:, 1] * 150))
     knot = union([ball((-0.185, 0.968, -0.105), 0.030), ball((-0.207, 0.945, -0.085), 0.024), cone((-0.19, .96, -.11), (-0.175, 0.86, -0.135), 0.012, 0.011)], 0.012)
