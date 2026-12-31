@@ -73,7 +73,7 @@ void vertex() {
 	runs = path_count < 2 ? vec3(0.0) : (MODELVIEW_MATRIX * vec4(path_run(UV.x), 0.0)).xyz;
 	if (path_count > 1) {
 		float thick = path_at(UV.x * float(path_count - 1)).w * path_share;
-		float along = UV.x * path_long + floor(TIME * 20.0) / 20.0 * flow * 0.6;
+		float along = UV.x * path_long + TIME * flow * 0.6;
 		path_bend(VERTEX, NORMAL, UV, UV2, COLOR);
 		// Both sides wander on their own, so it is never a pipe.
 		float half_turn = cos(UV.y * TAU) * 0.8;
@@ -91,8 +91,8 @@ void fragment() {
 		up = -up;
 	}
 	float face = abs(dot(n, VIEW));
-	// Twenty pictures a second, like every other drawn effect.
-	float now = floor(TIME * 20.0) / 20.0;
+	// It runs on every frame, as smooth as the fighters.
+	float now = TIME;
 	// Where it is across the body: as the eye sees it on a round one, by the
 	// mesh on a sheet, whose UV.x runs only from 0 to 1.
 	bool sheet = path_count < 2;

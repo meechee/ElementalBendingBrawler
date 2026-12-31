@@ -7,7 +7,7 @@ const MAIN := Color("2168b8")
 const LIGHT := Color("7db8dc")
 const FOAM := Color("f4f7f0")
 const DARK := Color("143a78")
-const INK := Color("0c1830")
+const INK := Color("0e2150")
 ## Strokes thrown off it: the body's blue, a lighter one, the navy.
 const SPRAY: Array[Color] = [LIGHT, FOAM, MAIN]
 ## Lines on the floor behind something that skims it.
