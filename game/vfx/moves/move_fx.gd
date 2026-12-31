@@ -69,7 +69,7 @@ static func spawn(rig: FighterRig, e: Dictionary) -> void:
 			_add(root, coil, Vector3.ZERO)
 			rig.add_prop(coil)
 		&"splash":
-			_add(root, FxSplash.make(size, _seed(rig)), _floor_point(rig, e))
+			_add(root, FxSpill.make(size, _seed(rig)), _floor_point(rig, e))
 		&"spark_flash":
 			var ahead := Vector3(rig.fighter.facing.x, 0.05, rig.fighter.facing.y)
 			_add(root, FxFlame.burst(ahead, 3, 0.55 * size, 34.0, _seed(rig)), rig.point(e.get("bone", &"hand_r")))

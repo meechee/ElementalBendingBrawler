@@ -185,7 +185,7 @@ move, so it is put on with an event:
 
 | Event | What it does |
 | --- | --- |
-| `element_on` | `bones`, `for` ticks, `size`: a flame that sits on the fist or streams off the leg, water or wind drawn along behind the hands. |
+| `element_on` | `bones`, `for` ticks, `size`: a flame that sits on the fist or streams off the leg, wind drawn along behind the hands, a cord of water that swings after each palm. The hand lets go of the water `drop` ticks before the end (24), and it falls. |
 | `element_round` | `for` ticks, `size`, `high`, `turns`: water or wind wound round the body. |
 | `splash` | `ahead`, `side`, `size`: water coming down on the floor. |
 | `sand` | `bone`, `size`: grains that fall from a hand to the floor. |
