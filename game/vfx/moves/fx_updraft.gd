@@ -41,4 +41,4 @@ func _draw_age(age: float) -> void:
 			var wide: float = lerpf(1.0, 0.55, clampf(u, 0.0, 1.0)) * (0.85 + 0.3 * rnd(seed_value, i)) + 0.05 * age
 			points.append(Vector3(sin(a) * wide, 0.08 + u * height * 0.92, -cos(a) * wide))
 		Bodies.along(_winds[i], points, WindFx.taper(POINTS, 0.30 + 0.16 * rnd(seed_value, i + 9), 0.35), WindFx.thinning(POINTS, 0.4, 0.7))
-		WindFx.wear(_winds[i], age / drawings * 0.7)
+		WindFx.wear(_winds[i], pow(age / drawings, 1.5))

@@ -13,6 +13,9 @@ signal stepped(at: Vector3, weight: float)
 signal showed(kind: StringName, at: Vector3, size: float)
 
 const HIT_FLASH := Color(1.0, 0.95, 0.80)
+## Ticks until it has died down, and the damage it is at its brightest for.
+const FLASH_LASTS: float = 7.0
+const FLASH_FULL: float = 14.0
 ## Ticks of getting up out of the crouch after a throw they land on their
 ## feet from. A crash onto the back lasts as long as its clip.
 const LANDING: int = 16
@@ -679,13 +682,20 @@ func _process(_delta: float) -> void:
 
 func _light() -> void:
 	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
-	# As a hit lands, the body burns warm round its edges and keeps its
-	# colours, so who was hit can still be seen. The element's colour is in
-	# the burst.
-	var flash: float = 0.0
-	if fighter.world != null and fighter.world.tick - fighter.last_hit_tick <= 3 and fighter.hit_pause > 0:
-		flash = 1.0
-	body.set_key_light(RigBody.key_light_for(cam), flash, HIT_FLASH)
+	body.set_key_light(RigBody.key_light_for(cam), _flash(), HIT_FLASH)
+
+
+## As a hit lands, the body lights up and dies down again at once: a glint for
+## a small blow, bright for a big one. It keeps its colours, so who was hit can
+## still be seen. The element's colour is in the burst.
+func _flash() -> float:
+	if fighter.world == null:
+		return 0.0
+	var gone: float = fighter.world.tick - 1.0 + Stepped.part() - fighter.last_hit_tick
+	if gone < 0.0 or gone >= FLASH_LASTS:
+		return 0.0
+	var left: float = 1.0 - gone / FLASH_LASTS
+	return lerpf(0.35, 1.0, clampf(fighter.blow_power / FLASH_FULL, 0.0, 1.0)) * left * left
 
 
 ## Where a bone is and how it is turned, in the world: for something carried.

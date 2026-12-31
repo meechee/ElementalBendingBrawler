@@ -47,3 +47,9 @@ func _show(age: float) -> void:
 	var shot := get_parent() as Projectile
 	var bend: float = shot.curve if shot != null else 0.0
 	_whole.rotation.z = lerpf(_whole.rotation.z, -signf(bend) * LEANS if bend != 0.0 else 0.12 * sin(age * 1.4), 0.6)
+
+
+## At the end of its reach it comes apart (see Projectile.see_out()).
+func thin_out(gone: float) -> void:
+	for mi: MeshInstance3D in _parts:
+		WindFx.wear(mi, gone)

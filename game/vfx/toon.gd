@@ -27,6 +27,9 @@ static func material(base: Color, shadow: Color = Color(0, 0, 0, 0),
 static func outline(color: Color, width_px: float = LINE_SILHOUETTE) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = OUTLINE
+	# As its stone turns to glass the shell has to be under it. Drawn after it,
+	# the whole stone is black for as long as there is any ink.
+	m.render_priority = -1
 	m.set_shader_parameter(&"line_color", color)
 	m.set_shader_parameter(&"width_px", width_px)
 	return m

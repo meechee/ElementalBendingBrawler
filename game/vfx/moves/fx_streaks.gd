@@ -33,4 +33,4 @@ func _build() -> void:
 func _draw_age(age: float) -> void:
 	_strokes.scale = Vector3(1.0, 1.0, Stepped.along([0.70, 1.0, 1.12, 1.18], age)) * size
 	_strokes.position = way * size * Stepped.along([-0.1, 0.35, 0.60, 0.72], age)
-	(_strokes.material_override as ShaderMaterial).set_shader_parameter(&"full", Stepped.along([1.0, 0.80, 0.35, 0.08], age))
+	(_strokes.material_override as ShaderMaterial).set_shader_parameter(&"full", Stepped.along([1.0, 0.80, 0.35, 0.0], age))

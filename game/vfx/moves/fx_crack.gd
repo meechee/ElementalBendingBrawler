@@ -94,7 +94,7 @@ func _draw_age(age: float) -> void:
 	_splash.visible = age < 3
 	if age < 3:
 		_splash.scale = Vector3(1, 0, 1) * Stepped.along([0.72, 1.05, 1.24, 1.34], age) + Vector3.UP * Stepped.along([0.75, 1.08, 1.02, 0.80], age)
-		(_splash.material_override as ShaderMaterial).set_shader_parameter(&"full", Stepped.along([1.0, 0.85, 0.42, 0.10], age))
+		(_splash.material_override as ShaderMaterial).set_shader_parameter(&"full", Stepped.along([1.0, 0.85, 0.42, 0.0], age))
 	_heave(age)
 
 

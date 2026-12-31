@@ -21,6 +21,9 @@ const LIFT_STEP: float = 0.002
 ## Drawings a mark takes to spread, and over which it breaks up at the end.
 const SPREAD_DRAWINGS: int = 3
 const WEAR_DRAWINGS: int = 12
+## A mark the rules take away at once (water boiled off, steam blown clear)
+## breaks up in this many drawings; its own end takes longer.
+const LEAVE_DRAWINGS: float = 2.6
 
 var world: SimWorld
 var camera: Camera3D
@@ -29,6 +32,8 @@ var camera: Camera3D
 var viewer: Fighter
 
 var _marks: Dictionary[int, MarkNode] = {}
+## Out of the rules, and still breaking up.
+var _leaving: Array[MarkNode] = []
 ## By the stone's instance id: the stone itself may be freed at any time.
 var _stones: Dictionary[int, ShaderMaterial] = {}
 var _last_drawing: int = -1
@@ -75,11 +80,20 @@ func _show_marks(drawing: float) -> void:
 			_marks[m.id] = node
 			add_child(node)
 		node.position = Vector3(m.at.x, LIFT + LIFT_STEP * order, m.at.y)
+		node.mark = m
 		node.show_mark(m, drawing, _in_the_way(m))
 	for id: int in _marks.keys():
 		if not seen.has(id):
-			_marks[id].queue_free()
+			_marks[id].left = drawing
+			_leaving.append(_marks[id])
 			_marks.erase(id)
+	for i: int in range(_leaving.size() - 1, -1, -1):
+		var old: MarkNode = _leaving[i]
+		if old.mark == null or old.worn(old.mark, drawing) >= 1.0 or drawing < old.left:
+			old.queue_free()
+			_leaving.remove_at(i)
+		else:
+			old.show_mark(old.mark, drawing, _in_the_way(old.mark))
 
 
 ## One mark's drawing, not yet in the scene.
@@ -144,6 +158,9 @@ func _paint_stone(c: Cover, paint: ShaderMaterial) -> void:
 
 class MarkNode extends Node3D:
 	var born: float = 0.0
+	var mark: Ground.Mark
+	## The drawing at which the rules took it away.
+	var left: float = INF
 
 	func build(_kind: Ground.Kind, id: int) -> void:
 		born = Stepped.moment() / Sim.POSE_TICKS
@@ -153,13 +170,16 @@ class MarkNode extends Node3D:
 	func show_mark(_m: Ground.Mark, _drawing: float, _low: bool) -> void:
 		pass
 
-	## 0 to 1 while the mark spreads.
+	## 0 to 1 while the mark spreads: fast at first, and it comes to rest.
 	func spread(drawing: float) -> float:
-		return clampf((drawing - born + 0.5) / SPREAD_DRAWINGS, 0.0, 1.0)
+		var to_go: float = 1.0 - clampf((drawing - born + 0.4) / SPREAD_DRAWINGS, 0.0, 1.0)
+		return 1.0 - to_go * to_go
 
-	## 0 until the last second, then up to 1.
-	static func worn(m: Ground.Mark) -> float:
-		return clampf(1.0 - float(m.ticks_left) / (WEAR_DRAWINGS * Sim.POSE_TICKS), 0.0, 1.0)
+	## 0 until the last second, then up to 1. Sooner once the rules are done
+	## with it.
+	func worn(m: Ground.Mark, drawing: float) -> float:
+		var over: float = 1.0 - float(m.ticks_left) / (WEAR_DRAWINGS * Sim.POSE_TICKS)
+		return clampf(maxf(over, 0.0) + maxf(drawing - left, 0.0) / LEAVE_DRAWINGS, 0.0, 1.0)
 
 
 ## Wet or burning ground: one painted square, and small flames on the fire.
@@ -220,7 +240,7 @@ class FloorNode extends MarkNode:
 		(_plane.mesh as PlaneMesh).size = Vector2.ONE * m.radius * 2.7
 		_paint.set_shader_parameter(&"radius", m.radius)
 		_paint.set_shader_parameter(&"spread", spread(drawing))
-		_paint.set_shader_parameter(&"worn", worn(m))
+		_paint.set_shader_parameter(&"worn", worn(m, drawing))
 		_paint.set_shader_parameter(&"drawing", float(drawing))
 		if _flames != null:
 			_light(m, drawing)
@@ -230,7 +250,7 @@ class FloorNode extends MarkNode:
 	func _light(m: Ground.Mark, drawing: float) -> void:
 		var view: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
 		var turn: float = view.global_rotation.y if view != null else 0.0
-		var life: float = spread(drawing) * (1.0 - 0.8 * worn(m))
+		var life: float = spread(drawing) * (1.0 - 0.8 * worn(m, drawing))
 		var tall: float = 0.78 if m.fed else 0.55
 		for i: int in FLAMES:
 			_dice.seed = _id * 101 + i
@@ -309,13 +329,13 @@ class SteamNode extends MarkNode:
 		(_floor.mesh as PlaneMesh).size = Vector2.ONE * m.radius * 2.7
 		_mist.set_shader_parameter(&"radius", m.radius)
 		_mist.set_shader_parameter(&"spread", spread(drawing))
-		_mist.set_shader_parameter(&"worn", worn(m))
+		_mist.set_shader_parameter(&"worn", worn(m, drawing))
 		_mist.set_shader_parameter(&"drawing", float(drawing))
 		var dice := RandomNumberGenerator.new()
 		# It wells up off the floor from small puffs, and goes as wisps: there
 		# its puffs swell and sink but stay puffs.
 		var here: float = clampf(spread(drawing), 0.0, 1.0)
-		var gone: float = clampf(maxf(_thin, worn(m)), 0.0, 1.0)
+		var gone: float = clampf(maxf(_thin, worn(m, drawing)), 0.0, 1.0)
 		_paint.set_shader_parameter(&"wear", maxf(gone, 0.5 * (1.0 - here)))
 		_cloud.visible = gone < 0.99 and here > 0.0
 		var size: float = (1.0 - 0.22 * gone) * lerpf(0.35, 1.0, here)

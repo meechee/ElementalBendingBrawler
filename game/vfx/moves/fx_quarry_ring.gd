@@ -63,4 +63,4 @@ func _puff(i: int, of: int) -> void:
 
 
 func _draw_age(age: float) -> void:
-	_cracks.set_instance_shader_parameter(&"open", Stepped.along([1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.85, 0.7, 0.5, 0.35, 0.2], age))
+	_cracks.set_instance_shader_parameter(&"open", Stepped.along([1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.85, 0.7, 0.5, 0.35, 0.2, 0.0], age))

@@ -1,5 +1,7 @@
 shader_type spatial;
-render_mode ambient_light_disabled, specular_disabled;
+render_mode ambient_light_disabled, specular_disabled, depth_draw_always;
+// It writes its depth as glass too, or the faces inside a stone made of several
+// lumps would be painted over the ones in front.
 // Painted stone, and with other colours painted lacquer, bronze, timber and
 // leaf. The models carry what the painter needs to know at every corner (see
 // art/arena/stonekit.py): the tone of each stone, which edges catch light,

@@ -57,6 +57,7 @@ func _build() -> void:
 		add_child(mi)
 	var dust: FxDust = FxDust.make(0.35 + size * 1.6, seed_value + 4)
 	dust.position = Vector3(0, -_high, 0)
+	dust.waits = waits
 	add_child(dust)
 
 
@@ -70,7 +71,7 @@ func _draw_age(age: float) -> void:
 		mi.visible = age < 3
 		if age < 3:
 			mi.scale = Vector3.ONE * Stepped.along([0.62, 1.0, 1.18, 1.28], age)
-			(mi.material_override as ShaderMaterial).set_shader_parameter(&"full", Stepped.along([1.0, 0.85, 0.42, 0.10], age))
+			(mi.material_override as ShaderMaterial).set_shader_parameter(&"full", Stepped.along([1.0, 0.85, 0.42, 0.0], age))
 	_throw(age)
 
 

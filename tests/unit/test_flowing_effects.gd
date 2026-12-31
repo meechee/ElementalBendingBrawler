@@ -178,3 +178,45 @@ func test_feet_throw_up_spray_on_wet_ground_and_dust_on_dry() -> void:
 	var viewed: Node3D = FloorFx.puff(null, Vector3.ZERO, 1.0, 3)
 	check(viewed is FxDust, "in the move viewer there is no floor to be wet")
 	viewed.free()
+
+
+## What is large comes in over a few frames and goes out over a few: nothing is
+## there at full size on its first frame, or taken away while it still shows.
+func test_wind_opens_and_thins_out() -> void:
+	var w: SimWorld = make_world()
+	var f: Fighter = add_fighter(w, &"air", Vector2.ZERO)
+	Stepped.tick_override = 50
+	var guard := FxWindGuard.new()
+	f.add_child(guard)
+	var coil: FxCoil = FxCoil.round_of(f, 0.46)
+	coil.stays = true
+	w.add_child(coil)
+	var sizes: Dictionary[String, Array] = {"guard": [], "coil": []}
+	for i: int in 16:
+		Stepped.tick_override = 50 + i
+		guard._draw()
+		coil._draw()
+		sizes["guard"].append(guard._arcs[0].material_override.get_shader_parameter(&"path_long"))
+		sizes["coil"].append(coil._bands[0].material_override.get_shader_parameter(&"path_long"))
+	for what: String in sizes:
+		var grew: Array = sizes[what]
+		check(grew[0] < grew[15] * 0.45, "%s: %.2f m at first, %.2f m in the end" % [what, grew[0], grew[15]])
+		check(grew[3] > grew[15] * 0.35, "and soon there: %.2f m after three ticks" % grew[3])
+	var shot: Projectile = Projectile.launch(f, f.moves[Sim.SLOT_LIGHT].data, Vector2.ZERO, Vector2(0, -1))
+	shot.ticks_left = 1
+	step(w)
+	check(not w.entities.has(shot) and not shot.is_queued_for_deletion(), "at the end of its reach it is only drawn")
+	var worn: float = 0.0
+	var speed: float = INF
+	for i: int in Projectile.THINS_OUT - 1:
+		var was: Vector3 = shot.position
+		step(w)
+		var now: float = (shot.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).material_override.get_shader_parameter(&"wear")
+		check(now > worn and shot.position.distance_to(was) < speed, "thinner and slower")
+		worn = now
+		speed = shot.position.distance_to(was)
+	check(worn > 0.8, "nearly nothing by the last tick (%.2f)" % worn)
+	step(w)
+	check(shot.is_queued_for_deletion(), "and gone")
+	Stepped.tick_override = -1
+	w.free()

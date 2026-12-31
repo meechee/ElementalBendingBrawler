@@ -36,6 +36,12 @@ const CORE_RADIUS: float = 0.1
 ## Cover this near the shot at the throw counts as touched.
 const GRAZE_SLACK: float = 0.05
 const TOUCH: float = 0.02
+## How much further than the rules it is shown going, metres: they stop it where
+## its round edge meets a fighter's, which is a hand's breadth off the body.
+const TO_THE_BODY: float = 0.27
+const TO_THE_ARMS: float = 0.08
+## Ticks it takes to thin out at the end of its reach, if its drawing can.
+const THINS_OUT: int = 8
 ## How far the arena wall bows away from a shot thrown along it, metres.
 const EDGE_BOW: float = 0.5
 var _grazed: Array[CollisionWorld.Obstacle] = []
@@ -143,6 +149,7 @@ func sim_step() -> void:
 		pos.z = point.y
 		position = pos
 		alive = false
+		seen_out = 1
 		if struck != null:
 			var h: HitInfo = hit.copy()
 			h.direction = dir
@@ -155,7 +162,10 @@ func sim_step() -> void:
 				on_struck.call(struck, result)
 			if alive:
 				# Caught and sent on.
+				seen_out = 0
 				return
+			var further: float = TO_THE_BODY if result == HitInfo.Result.HIT else TO_THE_ARMS
+			position += (struck.chest() - pos).limit_length(further)
 			world.fire_cue(&"impact", pos, element_id, {"move": hit.move_id})
 		else:
 			var o: CollisionWorld.Obstacle = sweep.get("obstacle")
@@ -181,9 +191,26 @@ func sim_step() -> void:
 	ticks_left -= 1
 	if ticks_left <= 0:
 		alive = false
+		seen_out = THINS_OUT if _drawn_as(&"thin_out") != null else 1
 		_go_off(null)
 		world.ground.shot_ended(_touch, element_id, b, owner_slot)
 		world.fire_cue(&"fade", pos, element_id, {"move": hit.move_id})
+
+
+## It has flown as far as it can and hurts nobody any more: it drifts on a
+## little, slower and slower, and is gone.
+func see_out() -> void:
+	var left: float = float(seen_out) / THINS_OUT
+	position += Vector3(dir.x, 0.0, dir.y) * speed * Sim.DT * left * left
+	_drawn_as(&"thin_out").call(&"thin_out", 1.0 - left)
+
+
+## Its drawing, if that can do `what`.
+func _drawn_as(what: StringName) -> Node:
+	for child: Node in get_children():
+		if child.has_method(what):
+			return child
+	return null
 
 
 ## Everyone near where it ended is hit too, but for whoever it met.

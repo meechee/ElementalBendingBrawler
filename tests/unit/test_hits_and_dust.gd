@@ -306,3 +306,82 @@ func test_stone_moves_as_smoothly_as_the_bodies() -> void:
 
 func _first_stone(of: Node3D) -> Node3D:
 	return of.get(&"_body") if of.get(&"_body") != null else (of.get(&"_stones") as Array)[0]
+
+
+## The rules stop a thrown thing where its round edge meets a fighter's, and
+## that is most of a metre from them. It is shown going on to the body, and
+## what marks the blow waits until it is there.
+func test_what_is_thrown_is_seen_to_arrive() -> void:
+	for trade: StringName in [&"earth", &"fire"]:
+		var w: SimWorld = make_world()
+		var a: Fighter = add_fighter(w, trade, Vector2(0, 3.0))
+		var b: Fighter = add_fighter(w, &"air", Vector2(0, -1.0), -1, Vector2(0, 1))
+		step(w, 5)
+		script_of(a).tap(InputRecord.LIGHT if trade == &"earth" else InputRecord.RANGED)
+		var last: Projectile = null
+		for i: int in 120:
+			step(w)
+			for e: SimEntity in w.entities:
+				if e is Projectile:
+					last = e as Projectile
+			if not events_of(w, CombatEvent.Type.HIT).is_empty():
+				break
+		check(last != null and not last.alive, "%s: it was thrown and landed" % trade)
+		check(not w.entities.has(last), "the rules are done with it")
+		check(not last.is_queued_for_deletion(), "and it is still there to be seen")
+		var short: float = Vector2(last.position.x - b.pos.x, last.position.z - b.pos.z).length() - last.radius
+		check(short < 0.25, "its edge is %.2f m from the middle of them" % short)
+		step(w)
+		check(last.is_queued_for_deletion(), "for one tick")
+		w.free()
+
+
+func test_a_blow_is_marked_when_it_lands() -> void:
+	Stepped.tick_override = 100
+	var burst: ImpactBurst = ImpactBurst.make(Vector3.UP, 1.0, Color.WHITE, Color.BROWN)
+	var streaks: FxStreaks = FxStreaks.make(Vector3.FORWARD, 1.0, EarthFx.DUST_TONES, 1)
+	streaks.waits = true
+	Stepped.part_override = 0.4
+	for mark: Node3D in [burst, streaks]:
+		add_child(mark)
+		check(not mark.visible, "%s: not while the bodies are on their way to it" % mark.get_class())
+		Stepped.part_override = 1.0
+		mark.call(&"_process", 0.0)
+		check(mark.visible, "from the moment they are there")
+		Stepped.part_override = 0.4
+		mark.free()
+	Stepped.part_override = 1.0
+	Stepped.tick_override = -1
+
+
+## Whoever is hit lights up at once, dies down without a step and keeps no
+## glow; a big blow is brighter than a small one.
+func test_the_flash_of_a_blow_dies_down() -> void:
+	var w: SimWorld = make_world()
+	var f: Fighter = add_fighter(w, &"earth", Vector2.ZERO)
+	var rig: FighterRig = MoveFx.rig_of(f)
+	if rig == null:
+		rig = FighterRig.new()
+		rig.fighter = f
+	var top: Array[float] = []
+	for harm: float in [3.0, 20.0]:
+		f.last_hit_tick = 50
+		f.blow_power = harm
+		var before: float = -1.0
+		Stepped.tick_override = 1
+		for i: int in 33:
+			w.tick = 50 + i / 4
+			Stepped.part_override = (i % 4 + 1) / 4.0
+			var now: float = rig._flash()
+			if i == 3:
+				top.append(now)
+			if i > 3:
+				check(now <= before and before - now < 0.12, "from %.2f to %.2f in a quarter of a tick" % [before, now])
+			before = now
+		eq(before, 0.0, "gone")
+	Stepped.part_override = 1.0
+	Stepped.tick_override = -1
+	check(top[0] > 0.2 and top[1] > top[0] * 1.5, "%.2f for a tap, %.2f for a big blow" % [top[0], top[1]])
+	if rig.get_parent() == null:
+		rig.free()
+	w.free()

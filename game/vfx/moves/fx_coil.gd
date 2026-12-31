@@ -92,7 +92,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	_picture = Stepped.picture()
-	var up: float = clampf((Stepped.age(_born) + 0.6) / WINDS_UP, 0.0, 1.0)
+	var up: float = Stepped.opens(_born, WINDS_UP * Sim.POSE_TICKS)
 	var gone: float = 0.0
 	if _over >= 0:
 		gone = Stepped.age(_over) / LETS_GO
@@ -110,7 +110,7 @@ func _draw() -> void:
 			var a: float = way * (u * turns * TAU + spin + PI * i)
 			var r: float = Stepped.along(OUT, u * (OUT.size() - 1)) * (1.0 if i == 0 else 1.14) * (1.0 + 0.9 * sqrt(gone))
 			points.append(Vector3(sin(a) * r, 0.10 + u * u * (3.0 - 2.0 * u) * high * (1.0 + 0.35 * gone), -cos(a) * r))
-		var across: float = broad * (1.0 if i == 0 else 0.42) * (1.0 - 0.3 * gone)
+		var across: float = broad * (1.0 if i == 0 else 0.42) * (1.0 - 0.3 * gone) * Stepped.opens(_born)
 		if wet:
 			Bodies.along(_bands[i], points, WaterFx.ribbon_radii(POINTS, across, 0.35), WaterFx.tip_foam(POINTS, 0.18, 0.8))
 			WaterFx.wear(_bands[i], gone)
