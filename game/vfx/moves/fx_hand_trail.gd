@@ -38,6 +38,9 @@ var _move: MoveBehaviour
 var _paths: Array[Traced] = []
 var _drawn: Array[MeshInstance3D] = []
 var _over: int = -1
+## Where each limb was a tick ago, and the tick its fire was last fed.
+var _was := PackedVector3Array()
+var _burnt: int = -1
 ## How many ticks of the way are drawn now.
 var _shows: float = 0.0
 ## The tick of the move, for a flame that burns down with it.
@@ -93,15 +96,17 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_born = Stepped.tick()
 	for i: int in bones.size():
+		_paths.append(Traced.new())
+		_was.append(Vector3.INF)
+		if _trade == &"fire":
+			# All of a fighter's fire is one drawing: see FlameField.
+			continue
 		var mi: MeshInstance3D = Paint.node(null, _paint(i))
 		add_child(mi)
 		_drawn.append(mi)
-		_paths.append(Traced.new())
 
 
 func _paint(i: int) -> ShaderMaterial:
-	if _trade == &"fire":
-		return FireFx.paint(i * 7 + _began, 5.0, 0.8, 1.7)
 	if _trade == &"air":
 		return WindFx.paint(i * 7 + _began, 5.0, 0.4)
 	return WaterFx.paint(i * 7 + _began, 3.0, 0.14)
@@ -135,10 +140,13 @@ func _draw_on(long: float) -> void:
 	for i: int in bones.size():
 		_paths[i].mark(rig.point(bones[i]))
 		_paths[i].keep(_long)
-		if _trade == &"fire":
-			_burn(_drawn[i], i, long)
-		else:
+		if _trade != &"fire":
 			_ribbon(_drawn[i], i, long)
+	if _trade == &"fire" and Stepped.tick() != _burnt:
+		_burnt = Stepped.tick()
+		if _over < 0:
+			for i: int in bones.size():
+				_burn(i)
 
 
 ## The move it belongs to is done with it, or was broken off.
@@ -157,26 +165,30 @@ func burns(which: int) -> float:
 	return minf(out, PILOT) if bones.size() > BONES.size() else out
 
 
-## A flame held on the fist: it stands on it when the fist is still and
-## streams back along the way it came when it is not.
-func _burn(mi: MeshInstance3D, which: int, long: float) -> void:
+## A flame held on a limb: every tick it lets one lick go, which keeps some of
+## the limb's own speed and climbs. Standing still it stands on the fist;
+## swung, it streams out behind it.
+func _burn(which: int) -> void:
+	var at: Vector3 = rig.point(bones[which])
+	var goes: Vector3 = (at - _was[which]) * Sim.TICK_RATE if _was.size() > which and _was[which] != Vector3.INF else Vector3.ZERO
+	_was[which] = at
 	var big: float = burns(which)
-	mi.visible = _paths[which].lasted() > 0.5 and big > 0.05
-	if not mi.visible:
+	if big < 0.05:
 		return
-	long = minf(long, lerpf(PILOT_LONG, _long, inverse_lerp(PILOT, 1.0, maxf(big, PILOT))))
-	var path: PackedVector3Array = _paths[which].points(maxf(long - 1.0, 0.5), FireFx.POINTS)
-	var points := PackedVector3Array()
-	for i: int in FireFx.POINTS:
-		# The tip first: the oldest of it, which has climbed the furthest.
-		var u: float = 1.0 - float(i) / (FireFx.POINTS - 1)
-		var sway: float = sin(u * 5.0 - Stepped.picture() * 1.1 + which * 2.0) * 0.10 * u * big
-		points.append(path[i] + Vector3(sway, 0.55 * big * pow(u, 1.25), sway * 0.7))
-	var grown: float = clampf(0.5 + 0.5 * Stepped.age(_born), 0.0, 1.0) * big
+	var grown: float = clampf(0.6 + 0.4 * Stepped.age(_born), 0.0, 1.0) * big
 	if _move != null and _move.phase() == 2:
 		# It burns down as they draw back.
-		grown *= lerpf(1.0, 0.45, clampf(inverse_lerp(_move.settles_at() - 14.0, _move.settles_at(), _shown.at(_move.t)), 0.0, 1.0))
-	Bodies.along(mi, points, FireFx.tongue(FireFx.POINTS, width * grown, 0.66, 0.62), FireFx.heat(FireFx.POINTS, 0.55), 0.85)
+		grown *= lerpf(1.0, 0.45, clampf(inverse_lerp(_move.settles_at() - 14.0, _move.settles_at(), _move.t), 0.0, 1.0))
+	var fast: float = goes.length()
+	var fire: FlameField = FlameField.of(fighter)
+	var now: int = Stepped.tick()
+	# One for each hand's breadth it has gone, so a fast fist leaves no beads.
+	var many: int = clampi(ceili(fast * Sim.DT / 0.16), 1, 3) if (now + which) % 2 == 0 or fast > 4.0 else 0
+	for k: int in many:
+		var back: float = float(k) / many
+		var off := Vector3(DrawnFx.rnd(now, which * 7 + k) - 0.5, 0.3, DrawnFx.rnd(now, which * 7 + k + 40) - 0.5)
+		fire.lick(at - goes * Sim.DT * back + off * 0.10 * grown, goes * 0.16 + off * 1.1, width * 0.95 * grown,
+			lerpf(0.15, 0.25, big), 0.85, 1.0, 5.0, 4.0)
 
 
 ## A hand that hardly moves leaves nothing behind it: how far this one has.

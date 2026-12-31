@@ -19,6 +19,10 @@ var _age: float = 0.0
 var _stay: float = 0.0
 ## Seconds it has been closing, or below 0 while it is up.
 var _shutting: float = -1.0
+## Half as wide as the strip is now, and as it was when this line took over
+## from another: then the strip only goes from one width to the other.
+var _half: float = 0.0
+var _half_was: float = 0.0
 
 
 func _init() -> void:
@@ -28,6 +32,7 @@ func _init() -> void:
 
 ## Show a line. `ticks` 0 leaves it up until the next one.
 func say(line: String, ticks: int = 0, under: String = "", colour: Color = UiKit.PAPER) -> void:
+	_half_was = _half if words != "" and _shutting < 0.0 else 0.0
 	words = line
 	small = under
 	accent = colour
@@ -44,6 +49,7 @@ func hush(at_once: bool = false) -> void:
 	if at_once:
 		words = ""
 		small = ""
+		_half = 0.0
 	elif _shutting < 0.0:
 		_shutting = 0.0
 	queue_redraw()
@@ -78,8 +84,10 @@ func _draw() -> void:
 	var shut: float = clampf(_shutting / SHUTS, 0.0, 1.0)
 	var middle := Vector2(WIDE * 0.5, TALL * 0.5)
 	# The strip tears out from the middle, and closes to a line.
-	UiKit.torn_strip(self, middle, (wide * 0.5 + 130.0) * lerpf(0.35, 1.0, open) * (1.0 + 0.12 * shut),
-		74.0 * lerpf(0.5, 1.0, open) * (1.0 - shut * shut), UiKit.INK, hash(words))
+	var whole: float = wide * 0.5 + 130.0
+	_half = lerpf(_half_was if _half_was > 0.0 else whole * 0.35, whole, open)
+	UiKit.torn_strip(self, middle, _half * (1.0 + 0.12 * shut),
+		74.0 * lerpf(1.0 if _half_was > 0.0 else 0.5, 1.0, open) * (1.0 - shut * shut), UiKit.INK, hash(words))
 	var seen: float = clampf(_age / (OPENS * 0.4), 0.0, 1.0) * (1.0 - shut)
 	var grow: float = lerpf(1.7, 1.0, open)
 	draw_set_transform(middle, 0.0, Vector2(grow, grow * (1.0 - shut)))

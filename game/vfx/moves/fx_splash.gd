@@ -7,13 +7,13 @@ extends DrawnFx
 const LASTS: int = 7
 ## Drawings a second, as time goes for the water in the air.
 const STEP: float = 3.0 * Sim.DT
-const POINTS: int = 9
+const POINTS: int = 7
 const DROPS: int = 3
 ## A foot in a puddle: less than this and only a few ribbons go up.
 const SMALL: float = 0.3
 const FALLS: float = 11.0
 ## How far behind its head a ribbon ends, seconds.
-const TAIL: float = 0.15
+const TAIL: float = 0.27
 
 var size: float = 1.0
 var seed_value: int = 0
@@ -39,9 +39,9 @@ func _build() -> void:
 	drawings = LASTS
 	var lean: Vector3 = Vector3(way.x, 0.0, way.z)
 	# Off a body there is less of it, and further apart, to see them through.
-	var many: int = 7 if on_floor else 5
+	var many: int = 5 if on_floor else 4
 	if size < SMALL:
-		many = 4
+		many = 3
 	var share: float = 1.0 if on_floor else 0.62
 	var fast: float = 1.0 if on_floor else 1.6
 	for i: int in many + DROPS:
@@ -51,8 +51,9 @@ func _build() -> void:
 		var up: float = lerpf(2.0, 3.6, rnd(seed_value, i + 40)) * (1.15 if drop else 1.0)
 		var throw: Vector3 = Vector3(cos(a) * out, up, sin(a) * out) + lean * 2.4
 		_throws.append(throw)
-		_thick.append(0.075 if drop else lerpf(0.15, 0.28, rnd(seed_value, i + 60)) * share)
+		_thick.append(0.075 if drop else lerpf(0.17, 0.30, rnd(seed_value, i + 60)) * share)
 		var mi: MeshInstance3D = WaterFx.body(seed_value + i * 5, 3.0)
+		WaterFx.fine(mi)
 		add_child(mi)
 		_arms.append(mi)
 	if not on_floor:
@@ -74,7 +75,7 @@ static func rings(any_seed: int) -> ArrayMesh:
 
 func _draw_age(age: float) -> void:
 	# It has already burst open on its first drawing.
-	var now: float = (age + 1.8) * STEP
+	var now: float = (age + 2.6) * STEP
 	var many: int = _arms.size() - DROPS
 	for i: int in _arms.size():
 		var drop: bool = i >= many
@@ -89,8 +90,10 @@ func _draw_age(age: float) -> void:
 			var at: Vector3 = _throws[i].rotated(Vector3.UP, 0.9 * t * (1.0 if i % 2 == 0 else -1.0)) * t
 			at.y -= 0.5 * FALLS * t * t
 			points.append(at * size)
-			# A drop at the head, drawn out thin behind it.
-			radii.append(_thick[i] * size * (0.62 if k == 0 else 1.0 - 0.88 * u) * lerpf(1.1, 0.7, age / LASTS))
+			# Pointed at the head, full a third of the way back, then drawn out.
+			var full: float = smoothstep(-0.10, 0.30, u) * (1.0 - 0.92 * smoothstep(0.30, 1.0, u))
+			# No thicker than it is long yet, or it starts as a ball.
+			radii.append(_thick[i] * size * full * lerpf(1.0, 0.6, age / LASTS) * clampf(now / TAIL, 0.3, 1.0))
 			# Blue as it breaks, white once it is in the air.
 			foam.append((0.9 if drop else 0.62) * clampf(age * 0.5, 0.0, 1.0) * (1.0 - smoothstep(0.06, 0.24, u)))
 		Bodies.along(_arms[i], points, radii, foam)

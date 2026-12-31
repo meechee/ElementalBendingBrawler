@@ -64,6 +64,7 @@ func build(trade: StringName, with_visuals: bool = true) -> Array[MoveTake]:
 	fx = Node3D.new()
 	fx.name = "BodyEffects"
 	add_child(fx)
+	world.set_meta(&"fx_root", fx)
 	# The partner is the same trade when that trade has its real body, and a
 	# Stonewright otherwise, so reactions are always shown on a finished rig.
 	var partner_trade: StringName = trade if RigFactory.ready(trade) else &"earth"

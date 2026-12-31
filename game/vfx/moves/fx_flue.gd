@@ -5,17 +5,16 @@ extends Node3D
 ## burn out in the air behind once the jump is over; the line stays longer.
 
 const HEELS: Array[StringName] = [&"foot_l", &"foot_r"]
-## Ticks of travel a jet is long, and drawings the two take to go.
+## Ticks of the heels' way that are kept, and drawings the line stays.
 const LONG: int = 11
-const DRY: float = 2.4
 const STAYS: float = 14.0
 
 var fighter: Fighter
 var rig: FighterRig
-var _paths: Array[Traced] = [Traced.new(), Traced.new()]
+var _paths: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array()]
 var _floor_from: Vector3 = Vector3.INF
-var _jets: Array[MeshInstance3D] = []
 var _scorch: MeshInstance3D
+var _last_tick: int = -1
 var _over: int = -1
 
 
@@ -28,10 +27,6 @@ static func behind(who: Fighter) -> FxFlue:
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	for i: int in HEELS.size():
-		var jet: MeshInstance3D = FireFx.body(i * 11 + 4, 7.0, 0.85, 1.0)
-		add_child(jet)
-		_jets.append(jet)
 	_scorch = Paint.node(scorch_mesh(), Paint.stroke(FireFx.SCORCH, 6, {&"lie_flat": 1.0, &"ragged": 0.7, &"dry_from": 0.5, &"bristles": 6.0}))
 	_scorch.visible = false
 	add_child(_scorch)
@@ -58,9 +53,6 @@ func _process(_delta: float) -> void:
 	if age >= STAYS or age < 0.0:
 		queue_free()
 		return
-	for jet: MeshInstance3D in _jets:
-		jet.visible = jet.visible and age < DRY
-		FireFx.wear(jet, 0.15 + 0.85 * age / DRY)
 	(_scorch.material_override as ShaderMaterial).set_shader_parameter(&"wear", clampf(age / STAYS, 0.0, 1.0))
 
 
@@ -69,34 +61,42 @@ func _follow() -> void:
 		queue_free()
 		return
 	var now: int = Stepped.tick()
+	if now == _last_tick:
+		return
+	_last_tick = now
 	if fighter.current_slot != Sim.SLOT_MOBILITY or fighter.status != Fighter.Status.MOVE or fighter.current.phase() == 2:
 		_over = now
 		return
 	for i: int in HEELS.size():
 		var at: Vector3 = rig.point(HEELS[i]) if rig != null and is_instance_valid(rig) else fighter.pos + Vector3(0.14 * (i * 2 - 1), 0.5, 0)
-		_paths[i].mark(at)
-		_paths[i].keep(LONG)
+		_paths[i].append(at)
+		if _paths[i].size() > LONG:
+			_paths[i].remove_at(0)
 	if fighter.current.phase() == 1 and _floor_from == Vector3.INF:
 		_floor_from = fighter.pos * Vector3(1, 0, 1)
+	# It goes too fast to be drawn at the effects' own pace: a jet that lagged
+	# three ticks would come from a metre and a half behind the heel.
 	for i: int in HEELS.size():
-		_stream(_jets[i], _paths[i].points(LONG - 1.0, LONG))
+		_stream(_paths[i], i)
 	if _floor_from != Vector3.INF:
-		var went: Vector3 = _floor_from - MoveFx.seen_at(fighter) * Vector3(1, 0, 1)
+		var went: Vector3 = _floor_from - fighter.pos * Vector3(1, 0, 1)
 		_scorch.visible = went.length() > 0.5
 		if _scorch.visible:
 			# Its head is where they are; it runs back from there.
 			_scorch.transform = Transform3D(Basis.looking_at(-went.normalized()) * Basis.from_scale(Vector3(1.0, 1.0, went.length())),
-				MoveFx.seen_at(fighter) * Vector3(1, 0, 1) + Vector3(0, 0.03, 0))
+				fighter.pos * Vector3(1, 0, 1) + Vector3(0, 0.03, 0))
 
 
-func _stream(mi: MeshInstance3D, path: PackedVector3Array) -> void:
+## Each heel lets licks go all along the way it has come since the last tick,
+## pushed out behind it.
+func _stream(path: PackedVector3Array, which: int) -> void:
 	var n: int = path.size()
-	mi.visible = n >= 3 and path[0].distance_to(path[n - 1]) > 0.3
-	if not mi.visible:
+	if n < 2 or path[n - 1].distance_to(path[n - 2]) < 0.02:
 		return
-	var points := PackedVector3Array()
-	for i: int in n:
-		var u: float = float(i) / (n - 1)
-		# The tip is what they left behind, and it has had time to climb.
-		points.append(path[i] + Vector3(0.05 * sin(i * 1.3 + Stepped.picture()), 0.24 * (1.0 - u) * (1.0 - u), 0))
-	Bodies.along(mi, points, FireFx.tongue(n, 0.36, 0.62, 0.45), FireFx.heat(n, 0.55))
+	var fire: FlameField = FlameField.of(fighter)
+	var went: Vector3 = path[n - 1] - path[n - 2]
+	for k: int in 2:
+		var m: int = _last_tick * 2 + k + which * 50
+		var off := Vector3(DrawnFx.rnd(m, 1) - 0.5, DrawnFx.rnd(m, 2) - 0.4, DrawnFx.rnd(m, 3) - 0.5)
+		fire.lick(path[n - 1] - went * 0.5 * k + off * 0.08, -went.normalized() * 2.5 + off * 2.0, lerpf(0.26, 0.42, DrawnFx.rnd(m, 4)),
+			lerpf(0.22, 0.42, DrawnFx.rnd(m, 5)), 0.95, 1.0, 4.0, 5.0)

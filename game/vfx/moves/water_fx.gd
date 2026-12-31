@@ -3,21 +3,25 @@ extends RefCounted
 ## What every Tidewright effect is made of: one body of deep blue water with
 ## foam only where it breaks, and splashes painted in the same three tones.
 
-const MAIN := Color("1456c8")
-const FOAM := Color("eaf6ff")
-const DARK := Color("0b2a6b")
+const MAIN := Color("2168b8")
+const LIGHT := Color("7db8dc")
+const FOAM := Color("f4f7f0")
+const DARK := Color("143a78")
+const INK := Color("0e2150")
 ## Strokes thrown off it: the body's blue, a lighter one, the navy.
-const SPRAY: Array[Color] = [Color("2f7be0"), Color("eaf6ff"), Color("1456c8")]
+const SPRAY: Array[Color] = [LIGHT, FOAM, MAIN]
 ## Lines on the floor behind something that skims it.
-const FILM: Array[Color] = [Color("5d9bea"), Color("eaf6ff"), Color("1456c8")]
+const FILM: Array[Color] = [LIGHT, FOAM, MAIN]
 
 
-static func paint(seed_value: int, flow: float = 5.0, line: float = 0.20) -> ShaderMaterial:
+static func paint(seed_value: int, flow: float = 5.0, line: float = 0.16) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://game/vfx/paint/water.gdshader")
 	m.set_shader_parameter(&"main_color", MAIN)
 	m.set_shader_parameter(&"foam_color", FOAM)
 	m.set_shader_parameter(&"dark_color", DARK)
+	m.set_shader_parameter(&"light_color", LIGHT)
+	m.set_shader_parameter(&"ink_color", INK)
 	m.set_shader_parameter(&"flow", flow)
 	m.set_shader_parameter(&"line", line)
 	m.set_shader_parameter(&"seed", float(posmod(seed_value, 97)) * 0.61)
@@ -26,6 +30,14 @@ static func paint(seed_value: int, flow: float = 5.0, line: float = 0.20) -> Sha
 
 static func body(seed_value: int, flow: float = 5.0) -> MeshInstance3D:
 	return Paint.node(null, paint(seed_value, flow))
+
+
+## For small ones: too little room for crests or more than a line or two.
+static func fine(mi: MeshInstance3D) -> void:
+	var m: ShaderMaterial = mi.material_override
+	m.set_shader_parameter(&"crests", 0.0)
+	m.set_shader_parameter(&"curling", 0.0)
+	m.set_shader_parameter(&"lanes", 0.7)
 
 
 static func wear(mi: MeshInstance3D, amount: float) -> void:

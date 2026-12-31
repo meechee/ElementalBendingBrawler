@@ -166,7 +166,8 @@ func _on_event(e: CombatEvent) -> void:
 		CombatEvent.Type.HIT:
 			# Sized by the hit, but never so big that it hides the fight from
 			# the third-person camera.
-			_star(at, hit_size(e.amount), first, second, 7, nearer)
+			# Fire's own burst is the mark of a blow of fire; the star is only its spark.
+			_star(at, hit_size(e.amount) * (0.45 if e.element_id == &"fire" else 1.0), first, second, 7, nearer)
 			_shake(0.05 + e.amount * 0.012)
 			_felt(e, at, def)
 			if e.amount >= BLAST_FROM:
@@ -183,7 +184,7 @@ func _on_event(e: CombatEvent) -> void:
 			_shake(0.3)
 			_light(at, second, 0.4)
 		CombatEvent.Type.KNOCKOUT:
-			_star(e.position + Vector3(0, 1.2, 0), 1.7, first, second, 11)
+			_star(e.position + Vector3(0, 1.2, 0), 0.6 if e.element_id == &"fire" else 1.7, first, second, 11)
 			add_child(DustRing.make(e.position, 2.4, EarthFx.DUST))
 			_shake(0.5)
 			_light(e.position, second, 1.0)
@@ -232,6 +233,8 @@ func _felt(e: CombatEvent, at: Vector3, def: ElementDef) -> void:
 	var size: float = lerpf(0.55, 1.35, strength) * _room_for(at, at + way * 2.4)
 	if def != null and def.id == &"water" and size > 0.3:
 		_mark(FxSplash.make(size * 0.85, world.tick * 13 + e.target, way, false), at - Vector3(0, 0.15, 0))
+	elif def != null and def.id == &"fire" and e.amount >= 30.0:
+		pass  # The signature is a wall of flame round them already.
 	elif def != null and def.id == &"fire" and size > 0.3:
 		_mark(FxFlame.burst(way, 3 + int(strength * 3.0), size * 0.95, 34.0, world.tick * 13 + e.target), at)
 	elif def != null and def.id == &"air" and size > 0.3:

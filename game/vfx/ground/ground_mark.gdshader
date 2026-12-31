@@ -104,7 +104,10 @@ void fragment() {
 		float deep = cut(0.5, fbm(at * 0.75 + off + slow * 0.4));
 		col = mix(body_color, mix(body_color, deep_color, 0.42), deep);
 		// Nearly solid: thin blue over orange sand turns purple.
-		alpha = mix(0.87, 0.94, deep);
+		alpha = mix(0.93, 0.97, deep);
+		// The sun is warm and would do the same, so the blue leans away from
+		// it and matches the water in the air, which takes no light.
+		col *= vec3(0.62, 1.06, 1.0);
 		float ring_at = fract(r * 1.55 - slow * 1.6 + noise(way * 2.0 + off) * 0.5);
 		float strokes = cut(0.56, noise(way * 2.8 + floor(r * 1.55 - slow * 1.6) * 5.0 + seed));
 		float ring = cut(0.0, 0.055 - abs(ring_at - 0.5)) * strokes * cut(0.22, inside);

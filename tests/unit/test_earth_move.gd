@@ -168,6 +168,46 @@ func test_sends_a_nearby_arena_boulder_when_it_has_no_rock() -> void:
 	eq(a.breath, Fighter.MAX_BREATH, "for free")
 
 
+## A boulder is bigger than what flies. It starts as it stood, as big and as
+## hot, and leaves its shell behind. (The rock that was raised for it is in
+## test_sent_stone.gd.)
+func test_a_boulder_flies_out_of_its_shell() -> void:
+	for hot: bool in [false, true]:
+		var s: Array = _setup()
+		var w: SimWorld = s[0]
+		var boulder: Cover = Cover.spawn_raised(w, Vector2(0, -1.8), 0.9, 1.8, 40.0, 6000, 1)
+		var drawn := MeshInstance3D.new()
+		drawn.name = "Whole"
+		if hot:
+			drawn.material_overlay = ShaderMaterial.new()
+		boulder.add_child(drawn)
+		Stepped.tick_override = 100
+		script_of(s[1]).tap(InputRecord.RANGED)
+		var stone: Node3D = null
+		for i: int in 40:
+			step(w)
+			for n: Node in w.get_children():
+				if n is Projectile:
+					stone = n.get_child(0)
+			if stone != null:
+				break
+		check(stone != null, "it is sent")
+		var body: Node3D = stone.get(&"_body")
+		stone.call(&"_process", 0.0)
+		near(body.global_position.y, 0.9, 0.03, "its middle is where it was")
+		near(body.global_basis.get_scale().x * float(stone.get(&"_radius")), 0.9, 0.03, "as big as it was")
+		var glows: bool = (body.find_children("*", "MeshInstance3D", true, false) + [body]).any(
+			func(n: Node) -> bool: return n is MeshInstance3D and (n as MeshInstance3D).material_overlay != null)
+		eq(glows, hot, "it glows on if it glowed")
+		check(w.get_children().any(func(n: Node) -> bool: return n is FxShatter), "the shell stays behind")
+		Stepped.tick_override = 100 + 12
+		stone.call(&"_process", 0.0)
+		near(body.global_position.y, Fighter.CHEST, 0.03, "it has climbed to where it flies")
+		near(body.global_basis.get_scale().x, 1.0, 0.02, "and is its own size")
+		Stepped.tick_override = -1
+		w.free()
+
+
 func test_raised_earth_is_capped() -> void:
 	# Three for each fighter: their own oldest goes. Eight in the arena: the
 	# oldest of all goes.

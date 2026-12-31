@@ -148,12 +148,16 @@ static func dress_stone(paint: ShaderMaterial, hot: bool, drawing: int, strength
 func _paint_stone(c: Cover, paint: ShaderMaterial) -> void:
 	for n: StringName in [&"Whole", &"Cracked"]:
 		var holder: Node = c.get_node_or_null(NodePath(n))
-		if holder == null:
-			continue
-		for part: Node in holder.find_children("*", "MeshInstance3D", true, false) + [holder]:
-			# The dust that comes up with a stone is not stone.
-			if part is MeshInstance3D and part.name != &"Line" and not Paint.is_paint(part as MeshInstance3D):
-				(part as MeshInstance3D).material_overlay = paint
+		if holder != null:
+			paint_parts(holder, paint)
+
+
+## Lay `paint` over everything under `holder` that is stone.
+static func paint_parts(holder: Node, paint: ShaderMaterial) -> void:
+	for part: Node in holder.find_children("*", "MeshInstance3D", true, false) + [holder]:
+		# The dust that comes up with a stone is not stone.
+		if part is MeshInstance3D and part.name != &"Line" and not Paint.is_paint(part as MeshInstance3D):
+			(part as MeshInstance3D).material_overlay = paint
 
 
 class MarkNode extends Node3D:
@@ -203,9 +207,9 @@ class FloorNode extends MarkNode:
 		_paint.shader = MARK
 		_paint.set_shader_parameter(&"burning", fire)
 		_paint.set_shader_parameter(&"seed", float(id % 61))
-		_paint.set_shader_parameter(&"body_color", def.main)
-		_paint.set_shader_parameter(&"light_color", def.accent)
-		_paint.set_shader_parameter(&"deep_color", def.shadow)
+		_paint.set_shader_parameter(&"body_color", def.main if fire else WaterFx.MAIN)
+		_paint.set_shader_parameter(&"light_color", def.accent if fire else WaterFx.FOAM)
+		_paint.set_shader_parameter(&"deep_color", def.shadow if fire else WaterFx.DARK)
 		_plane = MeshInstance3D.new()
 		_plane.mesh = PlaneMesh.new()
 		_plane.material_override = _paint

@@ -173,7 +173,7 @@ static func _light(c: Dictionary[StringName, RigClip], r: RigPose) -> void:
 	var held3: RigPose = p(both, {"hip": v(0.01, 0.53, 0.32), "hand_l": v(0.05, -0.05, 0.44), "hand_r": v(-0.04, -0.02, 0.47), "expression": &"fierce"})
 	c[&"earth_masons_three:3"] = RigClip.move(&"earth_masons_three:3").key(0, hop).key(0.5, sit, FLOW).key(1, both, HIT) \
 		.key(1.7, held3, FLOW).home(r, 0.62) \
-		.event(0.5, &"cobble_pop", {"side": -1.0}).event(0.5, &"cobble_pop", {"side": 1.0}) \
+		.event(0.5, &"cobble_pop", {"side": -1.0, "size": FxCobbleTrail.PAIR}).event(0.5, &"cobble_pop", {"side": 1.0, "size": FxCobbleTrail.PAIR}) \
 		.event(0.5, &"dust", {"bone": &"foot_l", "size": 0.45}).event(0.5, &"dust", {"bone": &"foot_r", "size": 0.65})
 
 
