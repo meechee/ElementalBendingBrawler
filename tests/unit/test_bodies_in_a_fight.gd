@@ -360,6 +360,36 @@ func test_the_move_viewer_looks_through_stone() -> void:
 	stage.free()
 
 
+## The slab of a heavy comes up in front of whoever it throws. It is what the
+## move is about, so from outside it the viewer never looks through it.
+func test_the_move_viewer_keeps_the_stone_a_move_raises() -> void:
+	var stage := MoveStage.new()
+	add_child(stage)
+	stage.build(&"earth", false)
+	stage.playing = false
+	var cam := OrbitCamera.new()
+	stage.add_child(cam)
+	stage.set_camera(cam)
+	stage.select(stage.take_named(&"heavy"))
+	var slab: Cover = null
+	for i: int in 60:
+		stage.advance(1)
+		for c: Cover in stage.world.covers():
+			if c.kind == Cover.Kind.RAISED and c.state == Cover.State.WHOLE:
+				slab = c
+	check(slab != null, "a slab stands")
+	cam.want_focus = MoveViewer.focus_of(stage)
+	var hid: int = 0
+	for turn: int in range(-180, 180, 4):
+		cam.turn = turn
+		cam.distance = 6.0
+		cam.snap()
+		hid += int(cam._sight.before_the_pair().has(slab.get_instance_id()))
+		near(cam._sight._glass.get(slab.get_instance_id(), 0.0), 0.0, 0.001, "turned %d: it is solid" % turn)
+	check(hid > 0, "though it stands before somebody from %d sides" % hid)
+	stage.free()
+
+
 ## A blow turns back the shoulder it lands on, so the blows of a string look
 ## different on the one who takes them, and not three times the same.
 func test_a_blow_turns_the_shoulder_it_lands_on() -> void:

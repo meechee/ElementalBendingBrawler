@@ -88,6 +88,13 @@ func _clear_the_view(most: float) -> void:
 		var before: Dictionary[int, float] = _sight.before_the_pair()
 		for id: int in before:
 			stones[id] = maxf(before[id], stones.get(id, 0.0))
+	var eye := Vector2(global_position.x, global_position.z)
+	for id: int in stones.keys():
+		var stone := instance_from_id(id) as Cover
+		# What a move has raised is the thing to look at: it only goes when the
+		# camera is in it.
+		if stone != null and stone.kind == Cover.Kind.RAISED and stone.obstacle.off(eye) > FollowCamera.CLOSE_UP.y:
+			stones.erase(id)
 	_sight.turn_glassy(stones, most)
 
 

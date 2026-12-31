@@ -109,7 +109,8 @@ func _lay_out(dried: float) -> void:
 		var wide: float = (fine + broad * pow(rnd(seed_value, i + 300), 2.0)) * (1.0 - 0.75 * old)
 		line.transform = Transform3D(Basis.looking_at(way) * Basis.from_scale(Vector3(1.0, wide, way.length())), end)
 	for i: int in _puffs.size():
-		var s: float = (i + 0.55 + 0.35 * rnd(seed_value, i + 400)) * puffs
+		# The first is out of the reach of whoever threw it.
+		var s: float = (i + 1.40 + 0.35 * rnd(seed_value, i + 400)) * puffs
 		var puff: MeshInstance3D = _puffs[i]
 		var old: float = clampf((come - s) / long + dried, 0.0, 1.0)
 		puff.visible = s < nose and old < 1.0

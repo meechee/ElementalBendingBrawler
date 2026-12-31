@@ -1,13 +1,17 @@
 class_name FxPalmBurst
 extends DrawnFx
-## Where a palm meets stone: a broken ring of dust driven out flat round the
-## hand, chips knocked off the face of the rock, and a few thin lines running
-## on ahead with it. Open in the middle, so the hand that did it is never
-## covered.
+## Where a palm meets stone: dust squeezed out from under the hand in a few
+## curved strokes that open like a flower towards the stone, chips knocked off
+## the face of the rock, and a few thin lines running on ahead with it. Open in
+## the middle, so the hand that did it is never covered. A flat ring would do
+## from behind, but from the side it is a row of thorns standing in the air.
 
 const FALL: float = 15.0
 const TICK: float = 5.0 / 60.0
 const CHIPS: int = 7
+const PETALS: int = 7
+## How far the strokes reach on towards the stone, metres.
+const DEEP: float = 0.42
 
 var element: ElementDef
 var seed_value: int = 0
@@ -27,14 +31,18 @@ static func make(def: ElementDef, seed_number: int) -> FxPalmBurst:
 func _build() -> void:
 	drawings = 7
 	var arcs: Array[Dictionary] = []
-	for i: int in 5:
-		var from: float = TAU * (i + 0.5 * rnd(seed_value, i)) / 5.0
-		var sweep: float = 0.65 + 0.55 * rnd(seed_value, i + 10)
-		var out: float = 0.40 + 0.16 * rnd(seed_value, i + 20)
+	for i: int in PETALS:
+		var from: float = TAU * (i + 0.5 * rnd(seed_value, i)) / PETALS
+		var sweep: float = 0.35 + 0.45 * rnd(seed_value, i + 10)
+		var out: float = 0.40 + 0.22 * rnd(seed_value, i + 20)
+		var near: float = 0.12 + 0.16 * rnd(seed_value, i + 120)
+		var back: float = 0.24 * rnd(seed_value, i + 130)
+		var deep: float = DEEP * (0.6 + 0.8 * rnd(seed_value, i + 140))
 		var points := PackedVector3Array()
 		for k: int in 9:
 			var u: float = k / 8.0
-			points.append(Vector3(cos(from + sweep * u), sin(from + sweep * u), 0.0) * (out + 0.10 * u))
+			var a: float = from + sweep * u
+			points.append(Vector3(cos(a), sin(a), 0.0) * lerpf(near, out, sqrt(u)) + Vector3(0, 0, back - deep * pow(u, 1.5)))
 		arcs.append({"points": points, "width": 0.05 + 0.05 * rnd(seed_value, i + 30), "shape": Paint.LEAF})
 	_ring = Paint.node(Paint.many(arcs), Paint.stroke(EarthFx.DUST_TONES, seed_value, Paint.CLEAN))
 	# Ahead of the hand, against the stone's face.
