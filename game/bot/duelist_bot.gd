@@ -249,9 +249,11 @@ func _turn_to(f: Fighter, at: Vector2) -> void:
 ## Look at every attack on its way that it has had time to notice, and answer
 ## each one once.
 func _watch_for_attacks(f: Fighter, target: Fighter, w: SimWorld, g: Glimpse, lag: int, at: Vector2) -> void:
-	# In the middle of a move there is nothing to be done. An attack that is
-	# still on its way when the move ends is answered then.
-	var free: bool = f.status == Fighter.Status.FREE
+	# In the middle of a move there is nothing to be done, until a dodge can
+	# get out of it. An attack still on its way when the move ends is answered
+	# then.
+	var free: bool = f.status == Fighter.Status.FREE or f.status == Fighter.Status.MOVE \
+		and f.current_slot != Sim.SLOT_MOBILITY and f.current.t >= f.current.opens_at(Sim.SLOT_MOBILITY)
 	for id: int in _answered.keys():
 		if w.tick - _answered[id] > 180:
 			_answered.erase(id)
@@ -310,6 +312,8 @@ func _watch_for_attacks(f: Fighter, target: Fighter, w: SimWorld, g: Glimpse, la
 				elif f.breath > 20.0:
 					# Otherwise get away from the middle of it.
 					_plan.move = (f.pos2() - at).normalized()
+					if _goes_up(f) and lands_in < 16 and rng.randf() < 0.7:
+						_plan.move = Vector2.ZERO
 					_tap = InputRecord.MOBILITY
 					_next_think = w.tick + 20
 
@@ -327,6 +331,8 @@ func _answer(f: Fighter, w: SimWorld, eta: int, breaks: bool, aside: Vector2, da
 			var early: int = rng.randi_range(slips.x + 1, maxi(slips.y - 2, slips.x + 1))
 			_dodge_at = w.tick + maxi(0, eta - early)
 			_dodge_way = aside if rng.randf() < 0.5 or breaks else -aside
+			if _goes_up(f) and rng.randf() < 0.3:
+				_dodge_way = Vector2.ZERO
 			_next_think = _dodge_at + 1
 		elif aside != Vector2.ZERO:
 			_plan.move = aside
@@ -439,6 +445,16 @@ func _jumps_in(f: Fighter, w: SimWorld, d: float) -> bool:
 	return data.damage > 0.0 and d < data.reach and _affords(f, w, Sim.SLOT_MOBILITY)
 
 
+## Whether its dodge with the stick at rest goes up out of reach.
+static func _goes_up(f: Fighter) -> bool:
+	return f.moves[Sim.SLOT_MOBILITY].data.params.has("updraft")
+
+
+## Whether its shot can be sent round by one side or the other.
+static func _bends(f: Fighter) -> bool:
+	return f.moves[Sim.SLOT_RANGED].data.params.has("bend_degrees")
+
+
 ## Whether its special is two buttons' work: raise a rock, then send it.
 static func _throws_stone(f: Fighter) -> bool:
 	return f.moves.has(Sim.SLOT_RANGED) and f.moves[Sim.SLOT_RANGED].data.params.has("launch_startup")
@@ -446,12 +462,27 @@ static func _throws_stone(f: Fighter) -> bool:
 
 ## Ticks until a shot reaches the fighter, or -1 when it will miss.
 static func _arrival(p: Projectile, f: Fighter) -> int:
+	if p.curve != 0.0:
+		return _arrival_bending(p, f)
 	var off: Vector2 = f.pos2() - Vector2(p.pos.x, p.pos.z)
 	var along: float = off.dot(p.dir)
 	if along < 0.0 or absf(off.cross(p.dir)) > p.radius + Fighter.RADIUS + 0.35:
 		return -1
 	var ticks: int = roundi((along - p.radius - Fighter.RADIUS) / (p.speed * Sim.DT))
 	return ticks if ticks <= p.ticks_left + 2 else -1
+
+
+## The same for one that is still bending: followed the way it will go.
+static func _arrival_bending(p: Projectile, f: Fighter) -> int:
+	var at := Vector2(p.pos.x, p.pos.z)
+	var way: Vector2 = p.dir
+	for tick: int in mini(p.ticks_left, 60):
+		if p.bends_for == 0 or tick < p.bends_for:
+			way = way.rotated(p.curve)
+		at += way * p.speed * Sim.DT
+		if at.distance_to(f.pos2()) < p.radius + Fighter.RADIUS + 0.35:
+			return tick
+	return -1
 
 
 # --- offence ----------------------------------------------------------------
@@ -540,7 +571,7 @@ func _score_special(score: Dictionary[Act, float], f: Fighter, w: SimWorld, at: 
 			if d > 3.2:
 				score[Act.RAISE] = 0.24 + stone * 0.24 + (0.08 if d > 5.0 else 0.0) - (0.2 if f.breath < 55.0 else 0.0) \
 					- (0.16 if w.tick - _rock_warned <= _reaction + 4 else 0.0)
-		elif clear and not untouchable:
+		elif (clear or (_bends(f) and d < 14.0)) and not untouchable:
 			score[Act.SEND] = 0.44 + stone * 0.15 + 0.2 * clampf((12.0 - d) / 9.0, 0.0, 1.0) - (0.2 if guarding else 0.0)
 
 
@@ -556,10 +587,18 @@ func _do(act: Act, f: Fighter, w: SimWorld, at: Vector2, d: float, clear: bool) 
 			_tap = InputRecord.LIGHT
 			_next_think = w.tick + f.moves[Sim.SLOT_LIGHT].settles_at() + Links.LEAST
 			_plan.move = (at - f.pos2()).normalized() if d > _arms_length(f) else (at - f.pos2()).normalized() * 0.4
+			if f.moves[Sim.SLOT_LIGHT].data.params.has("step_degrees") and d < SQUARES_WITHIN:
+				# Its lights go round them, the way it is already circling.
+				_plan.move = (_plan.move * 0.6 + (at - f.pos2()).normalized().orthogonal() * _strafe * 0.7).limit_length(0.9)
 		Act.HEAVY:
 			_tap = InputRecord.HEAVY
 		Act.RAISE, Act.SEND:
 			_tap = InputRecord.RANGED
+			if _bends(f):
+				# Leant out to one side until it has left the hand, and straight
+				# now and then so that nobody learns which.
+				_plan.move = (at - f.pos2()).normalized().orthogonal() * (_strafe if rng.randf() < 0.7 else 0.0)
+				_next_think = w.tick + f.moves[Sim.SLOT_RANGED].data.startup + 2
 		Act.SIGNATURE:
 			_tap = InputRecord.SIGNATURE
 		Act.DASH:

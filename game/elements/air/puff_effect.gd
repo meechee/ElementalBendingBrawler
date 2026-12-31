@@ -1,41 +1,51 @@
-extends SwingEffect
-## Threading Palms: a puff of air off an open palm. Three arches of wind,
-## each wider than the last, standing up in front of the hand and leaning
-## away. Sunny yellow and cream, each with the lavender edge that keeps air
-## readable against the pale floor.
+extends Node3D
+## Threading Palms: a thin crescent of wind off the palm, tipped a little to
+## one side and then the other, with a second, smaller one riding inside it
+## and a line running back from each horn.
 
-const ARCHES: int = 3
-## Lavender showing on each side of an arch, in metres.
-const EDGE: float = 0.05
-## How far the arches lean back from flat: nearly upright.
-const TILT: float = 1.15
+const WIDE: float = 1.15
+## Open to its full width by drawing.
+const OPEN: Array[float] = [0.45, 0.85, 1.0, 1.08]
 
-var _arches: Array[Node3D] = []
+static var _tips: int = 0
+
+var _outer: MeshInstance3D
+var _inner: MeshInstance3D
+var _born: int = 0
+var _shown: float = -1.0
 
 
-func _build() -> void:
-	drawings = 3
-	for i: int in ARCHES:
-		var radius: float = 0.34 + i * 0.2
-		var thick: float = 0.2 - i * 0.03
-		var arch := Node3D.new()
-		arch.rotation.x = TILT
-		add_child(arch)
-		var edge: MeshInstance3D = flat_part(Shapes.crescent(radius, thick + EDGE * 2.0, 206.0 - i * 14.0),
-			element.shadow)
-		var fill: MeshInstance3D = flat_part(Shapes.crescent(radius, thick, 200.0 - i * 14.0),
-			element.accent if i == 1 else element.main, Vector3(0, 0.015, 0))
-		for part: MeshInstance3D in [edge, fill]:
-			remove_child(part)
-			arch.add_child(part)
-		_arches.append(arch)
+func setup(_def: ElementDef, _data: MoveData) -> void:
+	_tips += 1
+	var tip: float = 0.55 if _tips % 2 == 0 else -0.55
+	_outer = WindFx.body(_tips * 5, 9.0, 0.34, 4.0)
+	_inner = WindFx.body(_tips * 5 + 2, 9.0, 0.22, 3.0)
+	for mi: MeshInstance3D in [_outer, _inner]:
+		(mi.material_override as ShaderMaterial).set_shader_parameter(&"white", 0.62)
+		mi.rotation.z = tip
+		add_child(mi)
+	WindFx.crescent(_outer, WIDE, 0.42, 0.34)
+	WindFx.crescent(_inner, WIDE * 0.55, 0.22, 0.20)
+	_inner.position.z = 0.34
+
+
+func _ready() -> void:
+	_born = Stepped.tick()
+	_show(0.0)
+	var root: Node3D = MoveFx.root_near(self)
+	if root != null:
+		var horn: Vector3 = Vector3(WIDE * 0.44, 0, 0.36).rotated(Vector3.BACK, _outer.rotation.z)
+		root.add_child(FxWindTrail.behind(self, PackedVector3Array([horn, Vector3(-horn.x, -horn.y, horn.z)]), 0.07, 9, _born))
+
+
+func _process(_delta: float) -> void:
+	var age: float = Stepped.age(_born)
+	if age != _shown:
+		_show(age)
 
 
 func _show(age: float) -> void:
-	for i: int in ARCHES:
-		var arch: Node3D = _arches[i]
-		# They leave the hand one after another and open as they go.
-		arch.visible = i <= age + 1 and i >= age - 1
-		arch.scale = Vector3.ONE * (1.0 + age * 0.22)
-		arch.position = Vector3(0.12, Fighter.CHEST - 0.25, -0.5 - i * 0.48 - age * 0.28)
-		arch.rotation.z = (0.2 if i % 2 == 0 else -0.2) * (age + 1)
+	_shown = age
+	var open: float = Stepped.along(OPEN, age)
+	_outer.scale = Vector3(open, open, 1.0)
+	_inner.scale = _outer.scale

@@ -1,22 +1,71 @@
-extends StrikeMove
-## Threading Palms, simple version: a puff of air off the palm. Each one that
-## lands carries the Galewright a step around the target, so three in a row
-## end up behind them.
+extends ProjectileMove
+## Threading Palms: a crescent of wind off each open palm, and the feet never
+## stay where it was thrown from. Squared up to somebody near, each one goes
+## round them; otherwise it is a step to the side. The stick chooses which
+## way, and going in or out as well makes the circle tighter or wider.
 ##
-## params: step_degrees (float, 30)
+## params:
+##   step_degrees (float): how far round, and step_most (float), the longest
+##     that may be along the ground, metres
+##   step_ticks (int), aside (float): metres of the step to the side
+##   round_within (float): how near somebody has to be to be gone round
 
-func on_hit(target: Fighter, _result: HitInfo.Result) -> void:
-	var w: SimWorld = fighter.world
-	var from_target: Vector2 = fighter.pos2() - target.pos2()
-	if from_target.length() < 0.05:
+## They come no closer than this by leaning in.
+const NEAREST: float = 1.2
+## Only somebody this near the aim is gone round, in degrees.
+const WITHIN: float = 25.0
+
+var _way: float = 1.0
+var _aside: bool = false
+## The pace they came in with, for a step to the side to run on from.
+var _pace: Vector2 = Vector2.ZERO
+
+
+func begin(inp: InputRecord) -> void:
+	super(inp)
+	var lean: float = fighter.facing.orthogonal().dot(inp.move)
+	var ticks: int = int(data.params["step_ticks"])
+	var about: Fighter = fighter.in_front(float(data.params["round_within"]), WITHIN) if inp.squared else null
+	_aside = about == null
+	_pace = fighter.glide
+	if absf(lean) > 0.3:
+		_way = signf(lean)
+	elif _aside:
+		# Nobody to go round: the feet weave from one side to the other, but
+		# never in behind the stone somebody is leaning out from.
+		_way = -_way
+		if not _open_side(_way) and _open_side(-_way):
+			_way = -_way
+	if _aside:
 		return
-	# Step the way the stick leans; with no lean, always the same way round.
-	var side: float = fighter.facing.orthogonal().dot(fighter.input.move)
-	var turn: float = deg_to_rad(float(data.params.get("step_degrees", 30.0))) * (-1.0 if side > 0.3 else 1.0)
-	var want: Vector2 = target.pos2() + from_target.rotated(turn)
-	# Slide there through the world, so cover and the arena wall still stop it.
-	var arrived: Vector2 = w.collision.move_circle(fighter.pos2(), want - fighter.pos2(), Fighter.RADIUS, fighter.pos.y)
-	fighter.set_pos2(arrived)
-	var to_target: Vector2 = target.pos2() - arrived
-	if to_target.length() > 0.05:
-		fighter.facing = to_target.normalized()
+	var far: float = fighter.pos2().distance_to(about.pos2())
+	var turn: float = minf(deg_to_rad(float(data.params["step_degrees"])), float(data.params["step_most"]) / maxf(far, NEAREST))
+	var closer: float = inp.move.dot(fighter.facing) * fighter.walk_speed() * ticks * Sim.DT
+	fighter.go_round(about, turn * _way, ticks, maxf(far - closer, minf(far, NEAREST)))
+
+
+## Whether a step that way is on open floor and can still be thrown from.
+func _open_side(way: float) -> bool:
+	var c: CollisionWorld = fighter.world.collision
+	var from: Vector2 = fighter.pos2()
+	var to: Vector2 = from + fighter.facing.orthogonal() * way * float(data.params["aside"])
+	return c.sweep_circle(from, to, Fighter.RADIUS * 0.9, Fighter.CHEST).is_empty() \
+		and Projectile.flies_clear(c, to, to + fighter.facing * data.reach * 0.5, data.radius)
+
+
+func drives() -> bool:
+	return _aside and t <= int(data.params["step_ticks"])
+
+
+func control_velocity(inp: InputRecord) -> Vector2:
+	if not drives():
+		return super(inp)
+	# Out and settled again, so that it runs into the walk either side.
+	var share: float = float(t) / float(data.params["step_ticks"])
+	return _pace.lerp(super(inp), share) + fighter.facing.orthogonal() * _way * float(data.params["aside"]) \
+		/ (float(data.params["step_ticks"]) * Sim.DT) * (1.0 - cos(TAU * share))
+
+
+func reset() -> void:
+	super()
+	_way = 1.0

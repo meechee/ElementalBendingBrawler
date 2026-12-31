@@ -45,7 +45,11 @@ func test_volley_counts_and_damage() -> void:
 func test_cover_blocks_shots() -> void:
 	for id: StringName in ElementRegistry.ids():
 		var r: Array = _range(id)
-		(r[0] as SimWorld).collision.add_circle(Vector2(0, -4.5), 0.75, 4.0)
+		if id == &"air":
+			# Its shot finds a way round a pillar, but not round this.
+			(r[0] as SimWorld).collision.add_box(Vector2(0, -4.5), Vector2(5.0, 0.75), 0.0, 4.0)
+		else:
+			(r[0] as SimWorld).collision.add_circle(Vector2(0, -4.5), 0.75, 4.0)
 		script_of(r[1]).tap(InputRecord.RANGED)
 		step(r[0], 30)
 		script_of(r[1]).tap(InputRecord.RANGED)
@@ -110,15 +114,16 @@ func test_bent_reed_curves_with_the_stick() -> void:
 		script_of(a).held.aim = Vector2(0, -1)
 		script_of(a).held.move = Vector2(stick, 0)
 		script_of(a).tap(InputRecord.RANGED)
-		var last_x: float = 0.0
+		var widest: float = 0.0
 		var from: float = 0.0
 		for i: int in 60:
 			step(w)
 			if a.current != null and a.current.phase() == 0:
 				from = a.pos.x
 			for p: Projectile in _projectiles(w):
-				last_x = p.pos.x - from
-		ends.append(last_x)
+				if absf(p.pos.x - from) > absf(widest):
+					widest = p.pos.x - from
+		ends.append(widest)
 		w.free()
 	check(ends[0] < -1.0, "stick left bends left, got %f" % ends[0])
 	near(ends[1], 0.0, 0.01, "no stick flies straight")
@@ -131,7 +136,7 @@ func test_bent_reed_can_reach_around_cover() -> void:
 	var b: Fighter = add_fighter(w, &"water", Vector2(0, -6))
 	w.collision.add_circle(Vector2.ZERO, 0.4, 4.0)
 	check(not w.collision.segment_clear(a.pos2(), b.pos2(), Fighter.CHEST), "no straight line")
-	script_of(a).held.aim = Vector2(0.48, -1).normalized()
+	script_of(a).held.aim = Vector2(0, -1)
 	script_of(a).tap(InputRecord.RANGED)
 	# Lean on the stick only at the moment of release, so the shooter stays put.
 	step(w, 14)

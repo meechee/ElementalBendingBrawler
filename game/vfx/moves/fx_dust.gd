@@ -7,7 +7,7 @@ extends DrawnFx
 
 const OUT: Array[float] = [0.34, 0.72, 0.94, 1.08, 1.18, 1.26, 1.32]
 const GROW: Array[float] = [0.55, 1.0, 1.16, 1.24, 1.28, 1.30, 1.30]
-const WEAR: Array[float] = [0.0, 0.04, 0.18, 0.38, 0.58, 0.76, 0.92]
+const WEAR: Array[float] = [0.0, 0.10, 0.30, 0.52, 0.70, 0.85, 0.96]
 
 static var _kept: Dictionary[int, ArrayMesh] = {}
 

@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://game/shared/move_data.gd" id="1"]
+[ext_resource type="Script" path="res://game/elements/air/weathervane.gd" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"air_weathervane"
+display_name = "Weathervane"
+slot = &"guard"
+behaviour = ExtResource("2")
+startup = 5
+active = 1
+recovery = 0
+hitstun = 18
+hit_pause = 3
+reach = 5.0
+pose = &"guard"
+params = {
+"aside_degrees": 50.0,
+"behind": 1.5,
+"round_ticks": 10
+}
