@@ -60,6 +60,8 @@ const SAG: float = 0.04
 ## How hard a knee or an elbow is drawn to where it should be, against 1 for
 ## where it is.
 const JOINT_PULL: float = 0.7
+## Metres the toes of a leg that has run out can be dragged before they go.
+const DRAG: float = 0.06
 ## The most the hips go down for a foot that is still on its way (metres).
 const REACH_DOWN: float = 0.07
 
@@ -553,7 +555,9 @@ func _place_feet(out: PackedVector3Array, walks: bool, on_floor: bool) -> void:
 		var out_from: Vector2 = Vector2(spot.x, spot.z) - top
 		var most: float = RigPose.reach_out(out[RigPose.HIP].y - SAG, f.heel)
 		f.strained = out_from.length() > most
-		if out_from.length() > most + 0.06:
+		# At a walk the toes give a little. A body that is driven on fast
+		# would only drag them, so they leave the floor at once.
+		if out_from.length() > most + maxf(0.0, DRAG - Vector2(vel.x, vel.z).length() * Sim.DT * 0.35):
 			f.pick_up()
 			f.span = 6.0
 		elif f.strained:
