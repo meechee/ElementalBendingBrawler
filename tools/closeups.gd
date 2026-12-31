@@ -8,15 +8,16 @@ extends SceneTree
 
 const VIEWS: Dictionary[String, Array] = {
 	# name: [eye, look-at, vertical field of view]
-	"wall_end": [Vector3(9.9, 1.3, -7.2), Vector3(6.98, 0.6, -8.09), 50.0],
-	"wall_face": [Vector3(-7.4, 1.3, -12.4), Vector3(-5.25, 0.6, -9.09), 55.0],
-	"wall_foot": [Vector3(7.6, 0.9, 13.2), Vector3(5.25, 0.25, 9.09), 45.0],
+	"wall_end": [Vector3(4.6, 1.3, 13.0), Vector3(2.0, 0.6, 10.5), 50.0],
+	"wall_face": [Vector3(-1.5, 1.3, 14.2), Vector3(0.0, 0.6, 10.9), 55.0],
+	"wall_foot": [Vector3(2.6, 0.9, 7.6), Vector3(0.6, 0.25, 10.1), 45.0],
 	"cistern_graze": [Vector3(7.7, 2.0, 9.2), Vector3(14.2, 2.4, 11.1), 60.0],
 	"cistern_far": [Vector3(0.0, 2.2, 6.0), Vector3(-13.8, 2.6, -11.6), 55.0],
-	"pillar_foot": [Vector3(2.4, 1.1, 10.2), Vector3(0.0, 0.5, 7.0), 45.0],
-	"pillar_whole": [Vector3(4.5, 1.7, 12.5), Vector3(0.0, 1.8, 7.0), 55.0],
-	"brazier_boulder": [Vector3(5.6, 1.7, 7.2), Vector3(1.4, 0.8, 2.4), 50.0],
+	"pillar_foot": [Vector3(6.4, 1.1, 9.2), Vector3(3.75, 0.5, 6.5), 45.0],
+	"pillar_whole": [Vector3(8.6, 1.7, 11.5), Vector3(3.75, 1.8, 6.5), 55.0],
+	"boulder_whole": [Vector3(10.6, 1.5, 3.2), Vector3(7.5, 0.8, 0.0), 50.0],
 	"plinth_foot": [Vector3(2.8, 0.9, -2.6), Vector3(0.0, 0.4, 0.0), 45.0],
+	"brazier_glow": [Vector3(5.5, 3.2, 5.5), Vector3(0.0, 0.3, 0.0), 50.0],
 	"fighter_feet": [Vector3(2.2, 0.9, 15.6), Vector3(0.0, 0.5, 13.5), 45.0],
 }
 
@@ -40,7 +41,7 @@ func _initialize() -> void:
 		cfg.combatants[i].look = LookRecord.randomised(500 + i * 13)
 	var scene := MatchScene.new()
 	root.add_child(scene)
-	var problems: PackedStringArray = scene.start(cfg, tier, false)
+	var problems: PackedStringArray = scene.start(cfg, tier, false, false)
 	if not problems.is_empty():
 		print("CLOSEUPS FAILED: ", problems)
 		quit(1)

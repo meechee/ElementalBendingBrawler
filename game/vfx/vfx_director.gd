@@ -16,13 +16,46 @@ func attach(sim_world: SimWorld, view: Camera3D) -> void:
 	world.cue.connect(_on_cue)
 
 
+## Put one of every effect in the scene, out of sight under the floor, and
+## return the node holding them. Drawing them for a few frames makes the
+## renderer prepare their shaders before the fight, so the first real hit or
+## thrown rock does not stall a frame. The caller frees the node.
+func prewarm() -> Node3D:
+	var stage := Node3D.new()
+	stage.name = "Prewarm"
+	stage.position = Vector3(0, -4.0, 0)
+	add_child(stage)
+	var slot: int = 0
+	for id: StringName in ElementRegistry.ids():
+		var def: ElementDef = ElementRegistry.get_element(id)
+		for move: MoveData in def.moves.values():
+			if move.effect == null:
+				continue
+			var effect: Node3D = move.effect.new()
+			if effect.has_method(&"setup"):
+				effect.call(&"setup", def, move)
+			effect.position = Vector3(slot % 6 - 2.5, 0, slot / 6 - 2.0) * 1.5
+			stage.add_child(effect)
+			slot += 1
+		stage.add_child(ImpactBurst.make(Vector3(slot % 6, 0, 3), 0.5, def.accent, def.main))
+	# Opaque and see-through flat colours are two different shaders.
+	stage.add_child(DustRing.make(Vector3(0, 0, 4), 1.0, Color(0.9, 0.86, 0.76)))
+	stage.add_child(DustRing.make(Vector3(2, 0, 4), 1.0, Color(0.9, 0.86, 0.76, 0.6)))
+	var plain := PlainSwing.new()
+	plain.setup(null, load("res://game/core/combat/moves/defaults/light.tres") as MoveData)
+	stage.add_child(plain)
+	return stage
+
+
 func _on_event(e: CombatEvent) -> void:
 	var def: ElementDef = ElementRegistry.get_element(e.element_id)
 	var first: Color = def.accent if def != null else Color(1.0, 0.95, 0.8)
 	var second: Color = def.main if def != null else Color(0.9, 0.8, 0.6)
 	match e.type:
 		CombatEvent.Type.HIT:
-			add_child(ImpactBurst.make(e.position, 0.7 + e.amount * 0.045, first, second))
+			# Sized by the hit, but never so big that it hides the fight from
+			# the third-person camera.
+			add_child(ImpactBurst.make(e.position, clampf(0.55 + e.amount * 0.03, 0.6, 1.3), first, second))
 			_shake(0.05 + e.amount * 0.012)
 		CombatEvent.Type.GUARD:
 			add_child(ImpactBurst.make(e.position, 0.6, Color(0.9, 0.95, 1.0), Color(0.7, 0.8, 0.95), 4))
@@ -30,7 +63,7 @@ func _on_event(e: CombatEvent) -> void:
 			add_child(ImpactBurst.make(e.position, 1.5, first, Color.WHITE, 9))
 			_shake(0.3)
 		CombatEvent.Type.KNOCKOUT:
-			add_child(ImpactBurst.make(e.position + Vector3(0, 1.2, 0), 2.2, first, second, 11))
+			add_child(ImpactBurst.make(e.position + Vector3(0, 1.2, 0), 1.7, first, second, 11))
 			add_child(DustRing.make(e.position, 2.4, Color(0.95, 0.9, 0.8)))
 			_shake(0.5)
 

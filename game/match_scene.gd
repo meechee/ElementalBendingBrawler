@@ -15,10 +15,24 @@ var camera: Camera3D
 var hud: Hud
 var vfx: VfxDirector
 var _locals: Array[LocalInputSource] = []
+## Loading curtain: frames still to draw behind it, then it fades.
+var _curtain: CanvasLayer
+var _curtain_frames: int = 0
+var _prewarm_stage: Node3D
 
 
-## Returns the problems that stopped the match, or an empty list.
-func start(match_config: MatchConfig, tier: GraphicsTier = null, with_hud: bool = true) -> PackedStringArray:
+const FOLLOW_SHADOW_REACH: float = 48.0
+## Frames drawn behind the loading curtain before the match is shown.
+const CURTAIN_FRAMES: int = 8
+const CURTAIN_FADE: float = 0.2
+
+
+## Returns the problems that stopped the match, or an empty list. With
+## `curtain`, the first frames are drawn behind a plain screen while every
+## effect and the announcer's lettering are shown once out of sight, so the
+## renderer's first-use work is over before anyone sees the fight.
+func start(match_config: MatchConfig, tier: GraphicsTier = null, with_hud: bool = true,
+		curtain: bool = true) -> PackedStringArray:
 	config = match_config
 	var problems: PackedStringArray = config.validate()
 	if not problems.is_empty():
@@ -78,6 +92,10 @@ func start(match_config: MatchConfig, tier: GraphicsTier = null, with_hud: bool 
 		for l: LocalInputSource in _locals:
 			l.aim_mode = LocalInputSource.AimMode.POINTER
 	camera.current = true
+	# The third-person camera never sees lit ground further off than the far
+	# side of the cistern, so its shadows can be spent on a shorter range.
+	GraphicsSettings.apply_to_sun(arena.get_node_or_null(^"Sun") as DirectionalLight3D,
+		FOLLOW_SHADOW_REACH if camera is FollowCamera else 0.0)
 	for l: LocalInputSource in _locals:
 		l.camera = camera
 
@@ -88,8 +106,53 @@ func start(match_config: MatchConfig, tier: GraphicsTier = null, with_hud: bool 
 		hud = Hud.new()
 		add_child(hud)
 		hud.attach(brawl, "Esc: back to the menu")
+		if human_seats.size() == 1:
+			# One player at this machine: their own buttons stay on screen.
+			hud.show_controls(world.fighters[human_seats[0]],
+				_locals[0].device == LocalInputSource.Device.GAMEPAD)
 	brawl.match_ended.connect(func(_team: int) -> void: finished.emit())
+	if curtain and DisplayServer.get_name() != "headless":
+		raise_curtain()
 	return problems
+
+
+## True while the loading curtain is still up or fading.
+func is_loading() -> bool:
+	return _curtain != null
+
+
+func raise_curtain() -> void:
+	if _curtain != null:
+		return
+	_curtain = CanvasLayer.new()
+	_curtain.layer = 90
+	var shade := ColorRect.new()
+	shade.name = "Shade"
+	shade.color = Color(0.93, 0.87, 0.74)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_curtain.add_child(shade)
+	add_child(_curtain)
+	_curtain_frames = CURTAIN_FRAMES
+	_prewarm_stage = vfx.prewarm()
+	if hud != null:
+		hud.prewarm_lettering(CURTAIN_FRAMES - 2)
+
+
+func _process(delta: float) -> void:
+	if _curtain == null:
+		return
+	if _curtain_frames > 0:
+		_curtain_frames -= 1
+		return
+	if _prewarm_stage != null:
+		_prewarm_stage.queue_free()
+		_prewarm_stage = null
+	var shade: ColorRect = _curtain.get_node(^"Shade")
+	shade.color.a -= delta / CURTAIN_FADE
+	if shade.color.a <= 0.0:
+		_curtain.queue_free()
+		_curtain = null
 
 
 func _exit_tree() -> void:

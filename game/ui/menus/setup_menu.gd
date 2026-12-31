@@ -18,6 +18,7 @@ const CONTROLLERS: Array[Array] = [
 var _seats: Array[Dictionary] = []
 var _problems: Label
 var _tier: OptionButton
+var _display: OptionButton
 
 
 func _ready() -> void:
@@ -34,7 +35,7 @@ func _ready() -> void:
 	centre.add_child(col)
 
 	col.add_child(_text(GameInfo.TITLE.to_upper(), 84))
-	col.add_child(_text("Foundation build: one arena, placeholder fighters, one proof move per trade.", 20))
+	col.add_child(_text("Foundation build: one arena, placeholder fighters, four elemental attacks per trade.", 20))
 	col.add_child(HSeparator.new())
 
 	var elements: Array[StringName] = ElementRegistry.ids()
@@ -78,6 +79,18 @@ func _ready() -> void:
 		if saved != null and t.id == saved.id:
 			_tier.select(_tier.item_count - 1)
 	options.add_child(_tier)
+	options.add_child(_text("Display", 24))
+	_display = OptionButton.new()
+	_display.name = "Display"
+	_display.custom_minimum_size = Vector2(280, 44)
+	_display.add_theme_font_size_override(&"font_size", 20)
+	var shown: StringName = DisplaySettings.load_choice()
+	for m: Array in DisplaySettings.MODES:
+		_display.add_item(m[1])
+		if m[0] == shown:
+			_display.select(_display.item_count - 1)
+	_display.item_selected.connect(_on_display)
+	options.add_child(_display)
 
 	var start := Button.new()
 	start.name = "Start"
@@ -90,9 +103,10 @@ func _ready() -> void:
 	_problems.add_theme_color_override(&"font_color", Color(0.7, 0.2, 0.2))
 	col.add_child(_problems)
 	col.add_child(_text(
-		"Keyboard: WASD move, mouse look, left click light, right click heavy, E ranged, Shift guard, Space dash.\n"
-		+ "Gamepad: left stick move, right stick look, X light, Y heavy, RT ranged, LT guard, A dash.\n"
-		+ "Stonewright ranged: press once to raise a rock, again to send it. Esc returns here.", 18))
+		"Keyboard: WASD move, mouse look, left click light, right click heavy, E special, Q signature, Shift guard, Space dash.\n"
+		+ "Gamepad: left stick move, right stick look, X light, Y heavy, RT special, B signature, LT guard, A dash.\n"
+		+ "Every attack is your trade's element. Your own buttons and move names stay on screen in a match (F1 hides them).\n"
+		+ "Esc returns here. F11 switches between fullscreen and a window.", 18))
 	_refresh()
 	start.grab_focus()
 
@@ -155,6 +169,12 @@ func problems() -> PackedStringArray:
 func _refresh() -> void:
 	if _problems != null:
 		_problems.text = "\n".join(problems())
+
+
+func _on_display(index: int) -> void:
+	var id: StringName = DisplaySettings.MODES[index][0]
+	DisplaySettings.save_choice(id)
+	DisplaySettings.apply(id, get_window())
 
 
 func _on_start() -> void:
