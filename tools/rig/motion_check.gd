@@ -54,7 +54,7 @@ func _measure(stage: MoveStage, rig: FighterRig, t: MoveTake) -> int:
 		was[part] = rig.point(part)
 		speed[part] = Vector3.ZERO
 		kicks[part] = Vector2.ZERO
-	var foot_was: Array[Vector3] = [rig.motion.feet.left.at, rig.motion.feet.right.at]
+	var foot_was: Array[Vector3] = [rig.motion.feet.left.ball(), rig.motion.feet.right.ball()]
 	var down_was: Array[bool] = [true, true]
 	var still: int = 0
 	var longest: int = 0
@@ -65,15 +65,16 @@ func _measure(stage: MoveStage, rig: FighterRig, t: MoveTake) -> int:
 			finite = finite and v.is_finite()
 		for i: int in 2:
 			var f: RigFeet.Foot = rig.motion.feet.feet[i]
+			var ball: Vector3 = f.ball()
 			# A foot that has just come up for a hop is off the floor already.
-			if f.planted and down_was[i] and f.at.y < CLEAR and not rig.motion.sliding and not rig.motion.catching_up():
-				var d: float = Vector2(f.at.x - foot_was[i].x, f.at.z - foot_was[i].z).length()
+			if f.planted and down_was[i] and f.at.y < CLEAR and not rig.motion.skating:
+				var d: float = Vector2(ball.x - foot_was[i].x, ball.z - foot_was[i].z).length()
 				slides += 1 if d > CREEP else 0
 				if d > slid:
 					slid = d
 					slid_on = k + 1
 			down_was[i] = f.planted
-			foot_was[i] = f.at
+			foot_was[i] = ball
 		var fastest: float = 0.0
 		for part: StringName in PARTS:
 			var now: Vector3 = rig.point(part)

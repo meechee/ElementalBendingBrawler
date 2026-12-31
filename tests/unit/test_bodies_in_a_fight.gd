@@ -80,6 +80,31 @@ func test_a_strike_that_starts_early_does_not_jump() -> void:
 			check(first <= maxf(before, after) + 0.05, "%s: %.2f m in tick %d, after %.2f and before %.2f" % [trade, first, i, before, after])
 
 
+## A blow pressed in time follows a tick after the one before it. In between
+## the body does not set off for the stance.
+func test_nothing_comes_between_two_blows() -> void:
+	for trade: StringName in TRADES:
+		var p: Array = _duel(trade, 6.0)
+		var rig: FighterRig = p[3][0]
+		var free_for: int = 0
+		var gaps: int = 0
+		var moves: int = 0
+		for i: int in 140:
+			script_of(p[1]).held.move = Vector2(0, -1)
+			if i % 7 == 0:
+				script_of(p[1]).tap(InputRecord.LIGHT)
+			step(p[0])
+			rig.advance()
+			if rig._state == &"free":
+				free_for += 1
+			else:
+				gaps += 1 if free_for == 1 and moves > 0 else 0
+				moves += 1 if rig._state == &"move" and rig._since == 1 else 0
+				free_for = 0
+		check(moves >= 3, "%s: a string of blows (%d)" % [trade, moves])
+		eq(gaps, 0, "%s: never back to the stance for a single tick" % trade)
+
+
 func test_a_blow_throws_the_body_the_way_it_pushes() -> void:
 	var p: Array = _duel(&"fire")
 	var struck: Fighter = p[2]

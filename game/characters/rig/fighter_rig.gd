@@ -21,6 +21,10 @@ const LANDINGS: Array[StringName] = [&"land", &"crash", &"down"]
 ## Whoever will come down slower than this, metres a second, was only bumped
 ## off the floor: they take the blow as if they had stood.
 const HOP: float = 4.8
+## The least of its written length a reaction is played in.
+const SOONEST: float = 0.62
+## Metres a second past which nobody's legs keep up.
+const FASTEST_LEGS: float = 12.0
 ## Slower than this, metres a second, a move is played with the feet it was
 ## written with. Faster, and if the move lets the feet go, it is played over
 ## the stride.
@@ -58,6 +62,8 @@ var _state: StringName = &""
 ## Ticks since the state began, on the drawing clock: it does not stop with
 ## the match.
 var _since: int = 0
+## The one tick after a move in which the next may still follow it.
+var _lingers: bool = false
 ## The same, but it waits while a blow holds the fighter still.
 var _run_time: float = 0.0
 var _move: MoveBehaviour
@@ -181,6 +187,7 @@ func _begin_move(begun: float = 0.0) -> void:
 	# its way before it is up, and not up before it goes.
 	var from_floor: bool = _state in [&"flung", &"crash"] or _state == &"land" and _since < 8
 	_state = &"move"
+	_lingers = false
 	_since = 0
 	_run_time = begun
 	if clip != null:
@@ -288,6 +295,7 @@ func _enter(state: StringName) -> void:
 		_falls = maxf(_falls_at(), 1.0)
 		_on_back = fighter.status == Fighter.Status.KO or fighter.fallen and _falls >= Fighter.HARD_LANDING
 	_state = state
+	_lingers = false
 	_since = 0
 	_run_time = 0.0
 	_fired.clear()
@@ -298,11 +306,23 @@ func _enter(state: StringName) -> void:
 		var scale: float = 1.0
 		if state in REACTIONS:
 			# The reaction takes as long as the stun does.
-			scale = maxf(float(_stun_total), 8.0) / maxf(c.length, 1.0)
+			# Cut short, it is left before it is over, not hurried.
+			scale = maxf(float(_stun_total) / maxf(c.length, 1.0), SOONEST)
 		# Coming down from a throw, the body is still falling as the feet stop.
 		var carry: Vector3 = motion.vel * Sim.DT * 0.9 if state in LANDINGS else Vector3.ZERO
-		motion.play(c, Vector3i(10, 3, 12), scale, state == _scene, carry)
+		motion.play(c, Vector3i(10, 3, 12), scale, state == _scene, carry, 0.0, false, _limp_in(state))
 	_swap_state_fx()
+
+
+## What of the body has no say in it: the arms of whoever is hit, and coming
+## down from a fall the chest and the head too, while the legs meet the floor.
+static func _limp_in(state: StringName) -> Array[int]:
+	var limp: Array[int] = []
+	if state in REACTIONS or state in [&"flung", &"land"]:
+		limp.assign(RigMotion.ARMS)
+	if state == &"land":
+		limp.append_array([RigPose.HIP_ROT, RigPose.TRUNK, RigPose.LOOK])
+	return limp
 
 
 ## Which clip a state is drawn with. Whoever is not going to land on their
@@ -361,6 +381,12 @@ func _watch_state() -> void:
 				_begin_move(float(_move.t) - 1.0)
 		_:
 			if _state == &"move":
+				# A move pressed in time begins the tick after this one ends.
+				# Until that is known the body stays in it, or it would start
+				# on its way back to the stance for a single tick.
+				if _move != null and not _lingers and not fighter.guarding:
+					_lingers = true
+					return
 				_move = null
 			if _state == &"flung" and in_air:
 				return
@@ -444,14 +470,17 @@ func _tell_motion() -> void:
 	motion.vel = fighter.vel
 	# Getting up they can walk off as soon as they are let go.
 	var walking_on: bool = _state in [&"free", &"guard", &"land"] or _state == &"crash" and fighter.status == Fighter.Status.FREE
+	var skated: bool = motion.skating
 	motion.sliding = false
+	motion.skating = false
 	motion.gazing = 0.0
 	motion.hopping = _state in REACTIONS
 	if walking_on:
 		motion.legs_free = _state != &"land" or _since > 4
-		# Pushed along by a blow, not walking.
-		if fighter.knock.length() > 1.2:
+		# Pushed along by a blow or carried by the wind, not walking.
+		if fighter.knock.length() > 1.2 or Vector2(fighter.vel.x, fighter.vel.z).length() > FASTEST_LEGS:
 			motion.sliding = true
+			motion.skating = true
 		if fighter.control_enabled and _scene == &"":
 			motion.gazing = 1.0
 	elif _state == &"move" and _move != null:
@@ -460,9 +489,14 @@ func _tell_motion() -> void:
 			and (clip == null or not clip.own_legs)
 		motion.legs_free = lets_go and (speed > STRIDE_SPEED or motion.feet.walking and speed > 0.6)
 		motion.sliding = not lets_go and speed > 1.0
+		# A dodge rides over the floor. A blow steps.
+		motion.skating = skated if _lingers else fighter.current_slot == Sim.SLOT_MOBILITY
 	else:
 		motion.legs_free = false
 		motion.sliding = true
+		# Knocked back a little they catch themselves with a step; further than
+		# that both heels plough along. A dash rides over the floor.
+		motion.skating = _state not in REACTIONS or Vector2(fighter.vel.x, fighter.vel.z).length() > 1.2
 	var aim: Vector2 = fighter.input.aim
 	if _glance > 0 and is_instance_valid(_glance_at):
 		_glance -= 1

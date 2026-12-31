@@ -95,8 +95,8 @@ func solve(p: RigPose) -> void:
 	at[HEAD] = Transform3D(head_b, at[NECK] * (rest[HEAD] - rest[NECK]))
 	_arm(CLAV_L, -1.0, whole, p.hand_l, p.elbow_l, p.aim_l, p.face_l)
 	_arm(CLAV_R, 1.0, whole, p.hand_r, p.elbow_r, p.aim_r, p.face_r)
-	_leg(THIGH_L, whole, p.foot_l, p.step_l, p.knee_l)
-	_leg(THIGH_R, whole, p.foot_r, p.step_r, p.knee_r)
+	_leg(THIGH_L, whole, p.foot_l, p.step_l, p.knee_l, p.hip_rot)
+	_leg(THIGH_R, whole, p.foot_r, p.step_r, p.knee_r, p.hip_rot)
 
 
 func _arm(clav: int, sx: float, whole: Basis, reach: Vector3, elbow: Vector3, aim: Vector3, palm: Vector3) -> void:
@@ -140,7 +140,7 @@ func _arm(clav: int, sx: float, whole: Basis, reach: Vector3, elbow: Vector3, ai
 	at[hand] = Transform3D(Basis(hy.cross(hz), hy, hz), target)
 
 
-func _leg(thigh: int, whole: Basis, spot: Vector3, step: Vector3, knee: Vector3) -> void:
+func _leg(thigh: int, whole: Basis, spot: Vector3, step: Vector3, knee: Vector3, hip_rot: Vector3) -> void:
 	var shin: int = thigh + 1
 	var foot: int = thigh + 2
 	var toe: int = thigh + 3
@@ -154,9 +154,7 @@ func _leg(thigh: int, whole: Basis, spot: Vector3, step: Vector3, knee: Vector3)
 	var floor_at: Vector3 = whole * flip(spot) * _leg_scale
 	var pivot: Vector3 = floor_at + whole * yaw * ball
 	var ankle: Vector3 = pivot + foot_b * (ankle_up - ball)
-	var asked: float = minf(knee.length(), 1.0)
-	var ahead: Vector3 = whole * Basis(Vector3.UP, deg_to_rad(clampf(step.y, -80, 80))) * Vector3.FORWARD + hips.basis * Vector3.FORWARD * 0.35
-	var side: Vector3 = ahead.normalized() * (1.0 - asked) + whole * flip(knee)
+	var side: Vector3 = whole * flip(knee_way(step.y, hip_rot, knee))
 	var most: float = (_thigh + _shin) * 0.999
 	if top.distance_to(ankle) > most:
 		ankle = top + (ankle - top).normalized() * most
@@ -168,6 +166,22 @@ func _leg(thigh: int, whole: Basis, spot: Vector3, step: Vector3, knee: Vector3)
 	var flat: float = clampf((0.05 - spot.y) / 0.04, 0.0, 1.0) if step.x > 0.0 else 0.0
 	var toe_b: Basis = whole * yaw * Basis(Vector3.RIGHT, deg_to_rad(-step.x * lerpf(1.0, 0.25, flat)))
 	at[toe] = Transform3D(toe_b if step.x > 0.0 else foot_b, Transform3D(foot_b, ankle) * (rest[toe] - rest[foot]))
+
+
+## Which way a knee points in a pose: over the toes and a little to the
+## front, as far as the pose does not say otherwise.
+static func knee_way(toes: float, hip_rot: Vector3, knee: Vector3) -> Vector3:
+	var asked: float = minf(knee.length(), 1.0)
+	var ahead: Vector3 = Basis(Vector3.UP, deg_to_rad(_knee_yaw(toes))) * Vector3.FORWARD + turned(hip_rot) * Vector3.FORWARD * 0.35
+	return flip(ahead.normalized()) * (1.0 - asked) + knee
+
+
+## The knee goes over the toes as far as a knee can. Further round than that
+## it comes back to the front, so that a foot passing through dead behind does
+## not throw it from one side to the other.
+static func _knee_yaw(toes: float) -> float:
+	var off: float = wrapf(toes, -180.0, 180.0)
+	return signf(off) * (absf(off) if absf(off) < 80.0 else (180.0 - absf(off)) * 0.8)
 
 
 ## Where the middle joint of a two-part limb goes.
