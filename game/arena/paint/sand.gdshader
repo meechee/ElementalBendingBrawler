@@ -14,10 +14,12 @@ uniform sampler2D cracks : repeat_enable, filter_linear_mipmap_anisotropic;
 // Half the width of floor.webp, in metres (FLOOR_HALF in paint_textures.py).
 uniform float reach = 15.9;
 
-uniform vec3 dark : source_color = vec3(0.775, 0.575, 0.365);
-uniform vec3 mid : source_color = vec3(0.845, 0.655, 0.430);
-uniform vec3 pale : source_color = vec3(0.890, 0.730, 0.515);
-uniform vec3 scuff : source_color = vec3(0.920, 0.790, 0.595);
+uniform vec3 dark : source_color = vec3(0.725, 0.520, 0.305);
+uniform vec3 mid : source_color = vec3(0.810, 0.612, 0.375);
+uniform vec3 pale : source_color = vec3(0.850, 0.670, 0.440);
+uniform vec3 scuff : source_color = vec3(0.900, 0.750, 0.535);
+// Damp, trodden sand in big soft patches, deepest out by the kerb.
+uniform vec3 ochre : source_color = vec3(0.635, 0.415, 0.215);
 uniform vec3 skid : source_color = vec3(0.560, 0.365, 0.200);
 uniform vec3 skid_deep : source_color = vec3(0.360, 0.222, 0.130);
 uniform vec3 pebble : source_color = vec3(0.215, 0.168, 0.135);
@@ -29,6 +31,9 @@ uniform vec3 white_crack : source_color = vec3(0.560, 0.460, 0.340);
 uniform vec3 black : source_color = vec3(0.200, 0.178, 0.152);
 uniform vec3 black_high : source_color = vec3(0.262, 0.238, 0.205);
 uniform vec3 black_crack : source_color = vec3(0.095, 0.085, 0.085);
+// A few cracks in the black half still have fire in them. Only a few: hot
+// floor is something the fight makes, and must not be mistaken for this.
+uniform vec3 ember : source_color = vec3(0.900, 0.300, 0.070);
 uniform float disc = 5.9;
 // Which way the light half faces, in turns.
 uniform float disc_turn = 0.0;
@@ -37,6 +42,7 @@ uniform vec2 sunward = vec2(-0.94, 0.34);
 
 varying vec3 world_pos;
 varying float glow;
+varying float stir;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -56,13 +62,18 @@ void fragment() {
 	sand = mix(sand, scuff, smoothstep(0.45, 0.85, broad.g) * 0.16);
 	sand = mix(sand, dark, smoothstep(0.55, 0.9, fine.b) * 0.30);
 
-	// Bleached in the middle, where the sun and most of the feet are.
-	sand *= mix(1.03, 0.92, smoothstep(6.0, 15.5, r + (wide.r - 0.5) * 4.0));
+	// Patches with soft edges, few where most of the fighting is, and the
+	// whole floor sinking into them towards the kerb.
+	vec3 drift = texture(brush, mat2(vec2(0.45, 0.89), vec2(-0.89, 0.45)) * p * 0.021 + 0.63).rgb;
+	float out_ = smoothstep(6.5, 15.5, r + (wide.r - 0.5) * 3.0);
+	float patch_ = smoothstep(0.50, 0.78, drift.r * 0.6 + broad.r * 0.25 + fine.r * 0.15 + out_ * 0.20);
+	sand = mix(sand, ochre, patch_ * mix(0.30, 0.52, out_));
+	sand *= mix(1.04, 0.93, out_);
 
 	vec2 at = p / (reach * 2.0) + 0.5;
 	vec3 m = texture(marks, at).rgb;
 	float shake = (fine.r - 0.5) * 0.05;
-	sand = mix(sand, scuff, cut(m.b + shake, 0.5) * 0.32);
+	sand = mix(sand, scuff, cut(m.b + shake, 0.5) * 0.17);
 	float worn = m.r + shake;
 	// A thin lit lip on the side away from the sun, where sand was pushed up.
 	float lip = texture(marks, at + sunward * 0.055 / (reach * 2.0)).r + shake;
@@ -93,8 +104,11 @@ void fragment() {
 	// Flakes lost to a hundred years of feet, most of them near the edge.
 	float edge = r - disc + flake * disc * 1.6;
 	float lost = step(0.965 - smoothstep(-2.4, 0.1, edge) * 0.16, c.b + (wide.r - 0.5) * 0.18) * smoothstep(0.02, 0.2, c.g);
-	dark_half = mix(dark_half, mix(sand, white_low, 0.25), lost * 0.85);
-	light_half = mix(light_half, sand, lost * 0.75);
+	dark_half = mix(dark_half, black_crack, lost * 0.6);
+	light_half = mix(light_half, white_crack, lost * 0.45);
+	float alight = smoothstep(0.76, 0.84, wide.g * 0.45 + wide.r * 0.35 + c.b * 0.25 + (value_noise(p * 0.7 + 3.0) - 0.5) * 0.35);
+	alight *= max(gap, hair_ * 0.4) * (0.75 + 0.25 * sin(DRAWING * 0.35 + p.x * 2.0));
+	dark_half = mix(dark_half, ember, alight * 0.75);
 	float ew = max(fwidth(r), 0.004);
 	float on = 1.0 - smoothstep(-ew, ew, edge);
 	vec3 col = mix(sand, mix(light_half, dark_half, is_black), on);
@@ -113,13 +127,14 @@ void fragment() {
 
 	ALBEDO = col;
 	// Firelight tells on the sand by the rim, and hardly on the pale plaster.
-	glow = mix(0.014, 0.080, smoothstep(5.0, 9.0, r));
+	glow = mix(0.010, 0.145, smoothstep(6.0, 13.0, r));
+	stir = (broad.r - 0.5) * 0.10 + (fine.r - 0.5) * 0.05;
 }
 
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		DIFFUSE_LIGHT += mix(SHADE, vec3(1.0), sun_edge(ATTENUATION, dot(NORMAL, LIGHT), 0.1));
 	} else {
-		DIFFUSE_LIGHT += LIGHT_COLOR * flame_pool(ATTENUATION) * glow;
+		DIFFUSE_LIGHT += LIGHT_COLOR * flame_pool(max(ATTENUATION + stir * smoothstep(0.02, 0.12, ATTENUATION), 0.0)) * glow;
 	}
 }

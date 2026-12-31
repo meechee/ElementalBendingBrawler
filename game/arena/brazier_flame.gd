@@ -5,8 +5,9 @@ extends Node3D
 ## leaps when the fight gives the crowd a reason to (see ArenaLife).
 
 ## How far the pool of light reaches, in metres.
-const LIGHT_RANGE: float = 7.5
-## How strongly the air round it glows.
+const LIGHT_RANGE: float = 9.5
+## How wide the glowing air round it is, in metres, and how strong.
+const HALO: float = 7.1
 const GLOW: float = 0.34
 
 var _light: OmniLight3D
@@ -32,7 +33,7 @@ func _ready() -> void:
 	var halo := MeshInstance3D.new()
 	halo.name = "Glow"
 	var round_ := QuadMesh.new()
-	round_.size = Vector2.ONE * LIGHT_RANGE * 0.95
+	round_.size = Vector2.ONE * HALO
 	halo.mesh = round_
 	halo.position.y = 0.55
 	var air: ShaderMaterial = ArenaPaint.make(ArenaPaint.GLOW, {"opens": 1.0, "seed": global_position.x + global_position.z * 0.7, "strength": GLOW})

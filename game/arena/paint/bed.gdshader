@@ -27,12 +27,14 @@ void fragment() {
 	ALBEDO = mix(ALBEDO, mix(ground, ground * 0.78, smoothstep(0.42, 0.55, b.r)), under);
 	float heat = 0.0;
 	for (int i = 0; i < 8; i++) {
-		heat = max(heat, 1.0 - distance(world_pos.xz, embers[i].xy) / max(embers[i].z, 0.01));
+		heat = max(heat, 1.0 - distance(world_pos.xz, embers[i].xy) / max(embers[i].z * 1.9, 0.01));
 	}
 	heat *= 1.0 - under;
+	// Elsewhere a joint here and there is still warm.
+	heat = max(heat, smoothstep(0.62, 0.80, value_noise(world_pos.xz * 0.9)) * 0.34 * (1.0 - under));
 	// It breathes, a drawing at a time.
 	heat += (value_noise(world_pos.xz * 3.0 + DRAWING * 0.06) - 0.5) * 0.35 * (1.0 - under);
-	EMISSION = mix(warm, hot, smoothstep(0.30, 0.62, heat)) * smoothstep(0.05, 0.22, heat) * 1.15;
+	EMISSION = mix(warm, hot, smoothstep(0.30, 0.62, heat)) * smoothstep(0.05, 0.22, heat) * 1.7;
 }
 
 void light() {
