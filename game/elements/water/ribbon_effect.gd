@@ -5,11 +5,11 @@ extends SwingEffect
 
 const POINTS: int = 18
 ## How far out the tip is, by drawing, as a share of the reach.
-const OUT: Array[float] = [0.80, 1.0, 1.02, 0.98, 0.92]
+const OUT: Array[float] = [0.35, 1.0, 1.02, 0.98, 0.92]
 const HAULED: Array[float] = [0.86, 1.0, 0.84, 0.62, 0.50]
 ## Where along it the ribbon has already let go of the hand.
 const LET_GO: Array[float] = [0.0, 0.0, 0.16, 0.50, 0.86]
-const WEAR: Array[float] = [0.0, 0.0, 0.05, 0.34, 0.80]
+const WEAR: Array[float] = [0.0, 0.0, 0.08, 0.45, 0.85, 1.0]
 ## How far to the side somebody may stand and still be who it goes for, how
 ## far past them it swings, and the shortest it is let out.
 const WITHIN: float = 60.0

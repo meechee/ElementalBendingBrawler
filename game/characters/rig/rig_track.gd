@@ -31,10 +31,17 @@ const LEADS: Array[Array] = [
 ## Share of the time a body would need flat out that it takes to a first pose
 ## it is thrown into.
 const HURRIED: float = 0.55
+## Where no blow is waiting for it: the ticks it takes on top of that for each
+## degree the body still has to come round, and the most ticks more.
+const ROUND: float = 0.025
+const LATER: float = 4.0
 ## Ticks after a blow at which the body has run furthest past it.
 const RUN_ON: float = 2.0
 ## How hard a blow is still speeding up as it lands. 1 is an even speed.
 const DRIVE: float = 2.2
+## And the most a hand or a foot comes in with, metres a tick. With further to
+## go than that allows, it is fast all the way and not in the last tick only.
+const FULL_TILT: float = 0.34
 ## A foot that has further than this to go between two planted keys steps
 ## there. Nearer than that it is only dragged.
 const STEP_OVER: float = 0.07
@@ -47,6 +54,9 @@ const FASTEST: Dictionary[int, float] = {
 	RigPose.HAND_L: 0.15, RigPose.HAND_R: 0.15, RigPose.FOOT_L: 0.13, RigPose.FOOT_R: 0.13,
 }
 
+const BODY: Array[int] = [RigPose.HIP, RigPose.HIP_ROT, RigPose.TRUNK, RigPose.LOOK]
+const LIMBS: Array[int] = [RigPose.HAND_L, RigPose.HAND_R, RigPose.FOOT_L, RigPose.FOOT_R]
+
 var clip: RigClip
 ## Ticks from the start to the last key.
 var length: float = 0.0
@@ -56,6 +66,13 @@ var _when := PackedFloat32Array()
 var _rows: Array[PackedVector3Array] = []
 var _in: Array[PackedVector3Array] = []
 var _out: Array[PackedVector3Array] = []
+## Where each hand swings past on its way to a key, left and right, and how
+## it sets off on that swing and comes in, for all of the way in one.
+var _past: Array[PackedVector3Array] = []
+## Degrees the chest takes each arm round with it on the way to a key.
+var _spin := PackedVector2Array()
+var _sets_off: Array[PackedVector3Array] = []
+var _comes_in: Array[PackedVector3Array] = []
 ## The authored pose of each key, for the hands' drawings and the face.
 var _words: Array[RigPose] = []
 var _hits := PackedInt32Array()
@@ -66,8 +83,11 @@ var _stitched: bool = false
 ## `scale` stretches a clip written in ticks. `from` is the row the body is on
 ## and `speed` how that row is changing each tick; leave them out to start on
 ## the first key.
-static func lay(source: RigClip, timing: Vector3i = Vector3i(10, 3, 12), scale: float = 1.0,
-		from := PackedVector3Array(), speed := PackedVector3Array(), wearing: RigPose = null) -> RigTrack:
+## `struck` is for a body that is hit: it is at its fastest as the blow lands
+## and slows down into the first key, by so many times the even speed.
+## `turning` is how many degrees the whole body still has to come round.
+static func lay(source: RigClip, timing: Vector3i = Vector3i(10, 3, 12), scale: float = 1.0, from := PackedVector3Array(),
+		speed := PackedVector3Array(), wearing: RigPose = null, struck: float = 0.0, turning: float = 0.0) -> RigTrack:
 	var t := RigTrack.new()
 	t.clip = source
 	t.loop = source.length if source.loop else 0.0
@@ -87,8 +107,8 @@ static func lay(source: RigClip, timing: Vector3i = Vector3i(10, 3, 12), scale: 
 		t._words.append(RigPose.new())
 		t._hard.append(0)
 	if not from.is_empty():
-		t._stitch(source, from, wearing)
-	t._shape(source, speed)
+		t._stitch(source, from, wearing, turning)
+	t._shape(source, speed, struck)
 	t.length = t._when[-1]
 	return t
 
@@ -98,7 +118,7 @@ static func lay(source: RigClip, timing: Vector3i = Vector3i(10, 3, 12), scale: 
 ## the body is nearly in already gets none. Where there is not the time to go
 ## through every gathering pose, the corners are cut, which is what makes the
 ## second and third blow of a string grow out of the one before.
-func _stitch(source: RigClip, from: PackedVector3Array, wearing: RigPose) -> void:
+func _stitch(source: RigClip, from: PackedVector3Array, wearing: RigPose, turning: float) -> void:
 	_stitched = true
 	var blow: int = _hard.find(1)
 	if blow < 0:
@@ -120,6 +140,13 @@ func _stitch(source: RigClip, from: PackedVector3Array, wearing: RigPose) -> voi
 		need.append(_ticks_between(_rows[k - 1], _rows[k]) + 0.5)
 		whole += need[-1]
 	var room: float = _when[blow]
+	if not source.beats:
+		# Nothing but the picture waits for a guard or a landing, so from far
+		# off, or while the body is still coming round, it may take longer.
+		var late: float = clampf(whole * HURRIED + turning * ROUND - room, 0.0, LATER)
+		for k: int in range(blow, _when.size()):
+			_when[k] += late
+		room += late
 	var gone: float = 0.0
 	for k: int in range(1, blow):
 		gone += need[k - 1]
@@ -135,6 +162,11 @@ func _stitch(source: RigClip, from: PackedVector3Array, wearing: RigPose) -> voi
 			mid.resize(RigPose.ROW)
 			for i: int in RigPose.ROW:
 				mid[i] = _rows[k][i].lerp(_rows[k - 1][i].lerp(_rows[k + 1][i], u), cut)
+			for h: int in 2:
+				var i: int = RigPose.HAND_L + h
+				var easy: Vector3 = RigPose.easy(_rows[k], h)
+				var short: Vector3 = RigPose.swing(_rows[k - 1][i], _rows[k + 1][i], RigPose.half_way(_rows[k - 1][i], _rows[k + 1][i], easy), u)
+				mid[i] = RigPose.swing(_rows[k][i], short, RigPose.half_way(_rows[k][i], short, easy), cut)
 			# A foot that is meant to be down stays down.
 			for f: int in [RigPose.FOOT_L, RigPose.FOOT_R]:
 				if _rows[k][f].y < 0.015:
@@ -152,9 +184,70 @@ static func _ticks_between(a: PackedVector3Array, b: PackedVector3Array) -> floa
 	return most
 
 
-func _shape(source: RigClip, speed: PackedVector3Array) -> void:
+## A hand that would have to go too far between two keys sets off a little
+## before the first of them is done, or is not quite there yet at the second,
+## if there is more time on that side. It cuts a gather short then, but no
+## picture shows it gone from one place and there in another. Blows are not
+## touched.
+func _share_out() -> void:
+	for h: int in 2:
+		var i: int = RigPose.HAND_L + h
+		for k: int in range(_when.size() - 2, 0, -1):
+			var h0: float = _when[k] - _when[k - 1]
+			var h1: float = _when[k + 1] - _when[k]
+			if _hard[k] == 1 or h0 < 0.5 or h1 < 0.5:
+				continue
+			var way: Array[float] = [_spin_of(k, k - 1, h), _spin_of(k + 1, k, h)]
+			var past: Array[Vector3] = [_mid_of(k, k - 1, h, way[0]), _mid_of(k + 1, k, h, way[1])]
+			var before: float = _far(_rows[k - 1][i], _rows[k][i], past[0], way[0])
+			var after: float = _far(_rows[k][i], _rows[k + 1][i], past[1], way[1])
+			var pace: float = maxf(FULL_TILT * 0.8, (before + after) / (h0 + h1))
+			var early: float = clampf(1.0 - pace * h1 / maxf(after, 0.001), 0.0, 0.8)
+			var late: float = clampf(1.0 - pace * h0 / maxf(before, 0.001), 0.0, 0.8)
+			if early > 0.02:
+				_rows[k][i] = RigPose.swing_round(_rows[k][i], _rows[k + 1][i], past[1], way[1], early)
+				_rows[k][RigPose.REACH][h] = lerpf(_rows[k][RigPose.REACH][h], _rows[k + 1][RigPose.REACH][h], early)
+			elif late > 0.02:
+				_rows[k][i] = RigPose.swing_round(_rows[k - 1][i], _rows[k][i], past[0], way[0], 1.0 - late)
+				_rows[k][RigPose.REACH][h] = lerpf(_rows[k][RigPose.REACH][h], _rows[k - 1][RigPose.REACH][h], late)
+
+
+## Metres a hand goes on a swing.
+static func _far(a: Vector3, b: Vector3, mid: Vector3, spin: float) -> float:
+	var whole: float = 0.0
+	var was: Vector3 = a
+	for step: int in 6:
+		var now: Vector3 = RigPose.swing_round(a, b, mid, spin, (step + 1) / 6.0)
+		whole += was.distance_to(now)
+		was = now
+	return whole
+
+
+## Degrees the chest takes a hand round with it from one key to another. In a
+## spin the arm goes round with the chest: seen from the front the short way
+## to where it is going would often be against the spin.
+func _spin_of(k: int, before: int, h: int) -> float:
+	var turns: float = _chest(k) - _chest(before)
+	if _rows[before][RigPose.HAND_L + h].distance_to(_rows[k][RigPose.HAND_L + h]) < 0.02:
+		return 0.0
+	return turns * smoothstep(80.0, 130.0, absf(turns))
+
+
+func _chest(k: int) -> float:
+	return _rows[k][RigPose.HIP_ROT].y + _rows[k][RigPose.TRUNK].y
+
+
+## Where a hand comes past on the way, seen from the chest it sets off from.
+func _mid_of(k: int, before: int, h: int, spin: float) -> Vector3:
+	var easy: Vector3 = RigPose.easy(_rows[before], h) + RigPose.about(RigPose.easy(_rows[k], h), -spin)
+	return RigPose.half_way(_rows[before][RigPose.HAND_L + h], RigPose.about(_rows[k][RigPose.HAND_L + h], -spin), easy)
+
+
+func _shape(source: RigClip, speed: PackedVector3Array, struck: float) -> void:
 	var n: int = _rows.size()
 	var skip: int = 1 if _stitched else 0
+	if loop <= 0.0:
+		_share_out()
 	for k: int in n:
 		var arrive := PackedVector3Array()
 		var leave := PackedVector3Array()
@@ -162,6 +255,7 @@ func _shape(source: RigClip, speed: PackedVector3Array) -> void:
 		leave.resize(RigPose.ROW)
 		_in.append(arrive)
 		_out.append(leave)
+		_plan_swings(k, posmod(k - 1, n) if loop > 0.0 else maxi(k - 1, 0))
 	for k: int in n:
 		var before: int = k - 1
 		var after: int = k + 1
@@ -185,18 +279,26 @@ func _shape(source: RigClip, speed: PackedVector3Array) -> void:
 			var here: Vector3 = _rows[k][i]
 			var d0: Vector3 = (here - _rows[before][i]) / h0 if h0 > 0.0001 else Vector3.ZERO
 			var d1: Vector3 = (_rows[after][i] - here) / h1 if h1 > 0.0001 else Vector3.ZERO
+			if i == RigPose.HAND_L or i == RigPose.HAND_R:
+				d0 = _comes_in[k][i - RigPose.HAND_L] / h0 if h0 > 0.0001 else Vector3.ZERO
+				d1 = _sets_off[after][i - RigPose.HAND_L] / h1 if h1 > 0.0001 else Vector3.ZERO
+			var drive: float = DRIVE
+			if i in LIMBS:
+				drive = clampf(FULL_TILT / maxf(d0.length(), 0.001), 1.0, DRIVE)
 			if h0 <= 0.0001:
 				# The first key: carry on at the speed the body already has.
 				_out[k][i] = speed[i] if not speed.is_empty() else Vector3.ZERO
+				if i in BODY:
+					_out[k][i] += d1 * struck
 			elif h1 <= 0.0001:
 				# The last key. Unless it is written to come to rest there, the
 				# body is still moving as the clip lets go of it.
 				if ease == RigClip.Ease.HIT:
-					_in[k][i] = d0 * DRIVE
+					_in[k][i] = d0 * drive
 				elif ease == RigClip.Ease.FLOW:
 					_in[k][i] = d0 * 0.7
 			elif ease == RigClip.Ease.HIT:
-				_in[k][i] = d0 * DRIVE
+				_in[k][i] = d0 * drive
 			elif ease == RigClip.Ease.SLOW or ease == RigClip.Ease.SNAP:
 				pass
 			else:
@@ -207,6 +309,27 @@ func _shape(source: RigClip, speed: PackedVector3Array) -> void:
 				_out[k][i] = d1 * 2.8
 		for f: int in [RigPose.FOOT_L, RigPose.FOOT_R]:
 			_ground(k, f, before if h0 > 0.0001 else -1, h0)
+
+
+## The swing of each hand from the key before to this one.
+func _plan_swings(k: int, before: int) -> void:
+	var past := PackedVector3Array()
+	var off := PackedVector3Array()
+	var on := PackedVector3Array()
+	var spins := Vector2.ZERO
+	for h: int in 2:
+		var a: Vector3 = _rows[before][RigPose.HAND_L + h]
+		var b: Vector3 = _rows[k][RigPose.HAND_L + h]
+		var spin: float = _spin_of(k, before, h)
+		var mid: Vector3 = _mid_of(k, before, h, spin)
+		spins[h] = spin
+		past.append(mid)
+		off.append((RigPose.swing_round(a, b, mid, spin, 0.01) - a) * 100.0)
+		on.append((b - RigPose.swing_round(a, b, mid, spin, 0.99)) * 100.0)
+	_past.append(past)
+	_sets_off.append(off)
+	_comes_in.append(on)
+	_spin.append(spins)
 
 
 ## Feet come down hard and straight, and leave the floor from rest.
@@ -279,6 +402,19 @@ func row(at: float) -> PackedVector3Array:
 			var vb: PackedVector3Array = _in[b]
 			for i: int in part[2]:
 				out[i] = ra[i] * c0 + va[i] * c1 + rb[i] * c2 + vb[i] * c3
+			if part[2].has(RigPose.HAND_L):
+				for i: int in 2:
+					var hand: int = RigPose.HAND_L + i
+					var off: Vector3 = _sets_off[b][i]
+					var on: Vector3 = _comes_in[b][i]
+					if off.length_squared() < 0.0025 or on.length_squared() < 0.0025:
+						continue
+					# Speed along the swing takes the hand along it. The rest of
+					# it, across, bends the way.
+					var along_a: float = va[hand].dot(off) / off.length_squared()
+					var along_b: float = vb[hand].dot(on) / on.length_squared()
+					out[hand] = RigPose.swing_round(ra[hand], rb[hand], _past[b][i], _spin[b][i], c2 + along_a * c1 + along_b * c3) \
+						+ (va[hand] - off * along_a) * c1 + (vb[hand] - on * along_b) * c3
 			if float(part[1]) == 0.0 and part[2].has(RigPose.FOOT_L):
 				_step(out, RigPose.FOOT_L, ra, rb, u)
 				_step(out, RigPose.FOOT_R, ra, rb, u)

@@ -231,16 +231,22 @@ func _felt(e: CombatEvent, at: Vector3, def: ElementDef) -> void:
 	# it the closer it would come.
 	var size: float = lerpf(0.55, 1.35, strength) * _room_for(at, at + way * 2.4)
 	if def != null and def.id == &"water" and size > 0.3:
-		add_at(FxSplash.make(size * 0.85, world.tick * 13 + e.target, way, false), at - Vector3(0, 0.15, 0))
+		_mark(FxSplash.make(size * 0.85, world.tick * 13 + e.target, way, false), at - Vector3(0, 0.15, 0))
 	elif def != null and def.id == &"fire" and size > 0.3:
-		add_at(FxFlame.burst(way, 3 + int(strength * 3.0), size * 0.95, 34.0, world.tick * 13 + e.target), at)
+		_mark(FxFlame.burst(way, 3 + int(strength * 3.0), size * 0.95, 34.0, world.tick * 13 + e.target), at)
 	elif def != null and def.id == &"air" and size > 0.3:
-		add_at(FxWindBurst.make(way, 2 + int(strength * 3.0), size * 0.95, world.tick * 13 + e.target), at)
+		_mark(FxWindBurst.make(way, 2 + int(strength * 3.0), size * 0.95, world.tick * 13 + e.target), at)
 	elif size > 0.3:
-		add_at(FxStreaks.make(way, size, paints_of(def), world.tick * 13 + e.target), at)
+		_mark(FxStreaks.make(way, size, paints_of(def), world.tick * 13 + e.target), at)
 	if e.amount >= HEAVY_FROM:
-		add_at(FloorFx.blown(world, hurt.pos, way, lerpf(0.6, 1.1, strength), world.tick * 7 + e.target), Vector3(hurt.pos.x, 0.0, hurt.pos.z))
+		_mark(FloorFx.blown(world, hurt.pos, way, lerpf(0.6, 1.1, strength), world.tick * 7 + e.target), Vector3(hurt.pos.x, 0.0, hurt.pos.z))
 	_knock_camera(e, lerpf(0.05, 0.30, strength))
+
+
+## What a blow leaves, from the moment it is seen to land.
+func _mark(fx: DrawnFx, at: Vector3) -> void:
+	fx.waits = true
+	add_at(fx, at)
 
 
 ## 0 to 1: how much may be drawn between two points without it getting in the
@@ -435,7 +441,7 @@ func _on_cue(cue_name: StringName, at: Vector3, element_id: StringName, _data: D
 			elif element_id == &"air":
 				_let_off(world.fighter_in_slot(int(_data.get("slot", -1))))
 		&"impact_cover" when element_id == &"water":
-			add_at(FxSplash.make(0.9, world.tick, Vector3.UP, false), at)
+			_mark(FxSplash.make(0.9, world.tick, Vector3.UP, false), at)
 		&"impact_cover":
 			_star(at, 0.55, Color(0.95, 0.92, 0.85),
 				def.main if def != null else Color.GRAY, 5)

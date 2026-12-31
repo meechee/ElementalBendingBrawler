@@ -16,6 +16,8 @@ var tick: int = 0
 var collision := CollisionWorld.new()
 var fighters: Array[Fighter] = []
 var entities: Array[SimEntity] = []
+## Out of the rules, and shown for one tick more (see SimEntity.seen_out).
+var _leaving: Array[SimEntity] = []
 ## Water, fire and steam on the floor.
 var ground := Ground.new()
 var friendly_fire: bool = false
@@ -72,12 +74,16 @@ func step() -> void:
 	for e: SimEntity in entities.duplicate():
 		if e.alive:
 			e.sim_step()
+	_see_out()
 	var kept: Array[SimEntity] = []
 	for e: SimEntity in entities:
 		if e.alive:
 			kept.append(e)
+			continue
+		e.on_removed()
+		if e.seen_out > 0:
+			_leaving.append(e)
 		else:
-			e.on_removed()
 			e.queue_free()
 	entities = kept
 	ground.step()
@@ -160,9 +166,21 @@ func covers() -> Array[Cover]:
 	return out
 
 
+func _see_out(all: bool = false) -> void:
+	for i: int in range(_leaving.size() - 1, -1, -1):
+		var e: SimEntity = _leaving[i]
+		e.seen_out -= 1
+		if all or e.seen_out <= 0:
+			e.queue_free()
+			_leaving.remove_at(i)
+		else:
+			e.see_out()
+
+
 ## Remove everything a round leaves behind and restore permanent cover.
 func reset_round() -> void:
 	decided = false
+	_see_out(true)
 	ground.clear()
 	var kept: Array[SimEntity] = []
 	for e: SimEntity in entities:

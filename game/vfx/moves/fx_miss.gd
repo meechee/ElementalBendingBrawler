@@ -29,5 +29,5 @@ func _build() -> void:
 
 
 func _draw_age(age: float) -> void:
-	_stroke.scale = Vector3.ONE * Stepped.along([0.85, 1.05, 1.18, 1.26], age)
-	(_stroke.material_override as ShaderMaterial).set_shader_parameter(&"wear", Stepped.along([0.0, 0.18, 0.55, 0.92], age))
+	_stroke.scale = Vector3.ONE * Stepped.along([0.85, 1.05, 1.18, 1.26], age) * maxf(Stepped.opens(_born, 3.0), 0.05)
+	(_stroke.material_override as ShaderMaterial).set_shader_parameter(&"wear", Stepped.along([0.0, 0.18, 0.50, 0.80, 1.0], age))

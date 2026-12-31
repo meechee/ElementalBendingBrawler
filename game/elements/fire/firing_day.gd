@@ -11,7 +11,7 @@ extends MoveBehaviour
 
 var _hit: Array[int] = []
 var _burnt: Array[Cover] = []
-var _speed: float = 0.0
+var _leaps: float = 0.0
 var _from: Vector2 = Vector2.ZERO
 
 
@@ -19,7 +19,7 @@ func begin(inp: InputRecord) -> void:
 	super(inp)
 	_hit.clear()
 	_burnt.clear()
-	_speed = 0.0
+	_leaps = 0.0
 	fighter.world.fire_cue(&"breath_in", fighter.pos, fighter.element.id, {"slot": fighter.slot, "data": data})
 
 
@@ -37,7 +37,8 @@ func flies() -> bool:
 
 func control_velocity(inp: InputRecord) -> Vector2:
 	if drives():
-		return fighter.facing * _speed
+		var from: int = int(data.params["leaps_from"])
+		return fighter.facing * (_leaps / Sim.DT) * Stride.share(t - from, data.startup - from, 0.25)
 	return super(inp) if t < data.startup else Vector2.ZERO
 
 
@@ -53,7 +54,7 @@ func on_tick() -> void:
 		var target: Fighter = fighter.in_front(far + 2.0, 40.0)
 		if target != null:
 			far = clampf(target.pos2().distance_to(fighter.pos2()) - 1.6, 0.0, far)
-		_speed = far / ((data.startup - t) * Sim.DT)
+		_leaps = far
 	if t == data.startup:
 		_from = fighter.pos2()
 		w.fire_cue(&"cone", fighter.pos, fighter.element.id, {"slot": fighter.slot, "data": data, "facing": fighter.facing})

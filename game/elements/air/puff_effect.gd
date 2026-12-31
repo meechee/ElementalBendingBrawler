@@ -48,3 +48,9 @@ func _show(age: float) -> void:
 	var open: float = Stepped.along(OPEN, age)
 	_outer.scale = Vector3(open, open, 1.0)
 	_inner.scale = _outer.scale
+
+
+## At the end of its reach it comes apart (see Projectile.see_out()).
+func thin_out(gone: float) -> void:
+	for mi: MeshInstance3D in [_outer, _inner]:
+		WindFx.wear(mi, gone)

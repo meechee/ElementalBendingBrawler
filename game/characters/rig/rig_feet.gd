@@ -39,16 +39,36 @@ class Foot extends RefCounted:
 	## A clip has it in the air or slides it along, and it goes where it is
 	## told. `off` is what is left of the way there from where it was before.
 	var led: bool = false
-	## It was off the floor a moment ago, and so goes along with the body.
-	var rides: bool = false
 	var off := Vector3.ZERO
+	var off_speed := Vector3.ZERO
 	var off_yaw: float = 0.0
+	## It has only just been taken along, where the clip had it then, and
+	## where it was a tick ago.
+	var taken: bool = false
+	var spot := Vector3.ZERO
+	var was := Vector3.ZERO
+	## It was in the air or slid along as the last clip let go of it.
+	var rode: bool = false
+	## See note().
+	var speed := Vector3.ZERO
 	## The leg cannot reach the spot it holds any more.
 	var strained: bool = false
 	## How much of a step is behind it, 0 to 1.
 	var there: float = 1.0
 	## Ticks it has been kept up because the floor below it was out of reach.
 	var late: int = 0
+
+	## Before a tick moves it: how far it would go if it went on as it was. One
+	## that stands on the floor goes on standing there. One that has left it
+	## goes along with the body, which has come `body` metres now and had come
+	## `body_was` the tick before.
+	func note(body: Vector3, body_was: Vector3) -> void:
+		speed = at - was
+		if led or rode:
+			speed = body + (speed - body_was) * 0.9
+		rode = false
+		was = at
+
 
 	func pick_up() -> void:
 		planted = false
@@ -70,6 +90,26 @@ class Foot extends RefCounted:
 	## not hold them down, one that stands or is about to does.
 	func bears() -> float:
 		return 1.0 if planted or led else smoothstep(0.55, 1.0, there)
+
+
+	## Another tick on the way from where it was to where a clip has it: it
+	## starts out as fast as it was going, and is never seen to jump.
+	func join(to: Vector3) -> void:
+		if taken:
+			taken = false
+			off_speed = speed - (to - spot)
+		if not led:
+			led = true
+			taken = true
+			spot = to
+			off = (at + speed - to).limit_length(OFF_MOST)
+			return
+		var y: float = 1.3862944 / OFF_HALF
+		var j: Vector3 = off_speed + off * y
+		var e: float = exp(-y)
+		var next: Vector3 = (off + j) * e
+		off_speed = (off_speed - j * y) * e
+		off = next
 
 
 	## Where it is to come down. The body can change its mind on the way, and
@@ -124,6 +164,9 @@ const TIPTOE: float = 46.0
 ## throws the body forward at twice the speed of a run, and a step that
 ## cannot keep up comes down a metre and a half behind it.
 const SWERVE: float = 0.26
+## The same as it comes down, for steps taken on the spot: by then the foot is
+## all but there, and would jump with it.
+const LATE_SWERVE: float = 0.05
 const OUTRUN: float = 7.5
 ## The most ticks a foot is kept up for want of a floor within reach.
 const LATE: int = 6
@@ -138,11 +181,11 @@ const HOLD_DRIVEN: float = 0.30
 const HOLD_TWIST: float = 24.0
 const WALK_TWIST: float = 52.0
 const PIVOT: float = 26.0
-## Share of the way to a clip's foot that is left after a tick, and the most
-## metres of it a foot makes good in one. Further off than the last of them it
-## is put there.
-const OFF_LEFT: float = 0.72
-const OFF_STEP: float = 0.16
+## Ticks for half of the way to a clip's foot, and the most metres off it that
+## a foot can be. From further away it is put there.
+const OFF_HALF: float = 2.2
+## Share of what it is turned away from there that is left after a tick.
+const TURN_LEFT: float = 0.72
 const OFF_MOST: float = 1.4
 
 var stride: RigStride
@@ -153,12 +196,21 @@ var feet: Array[Foot] = []
 ## front, 0.5 as the left one does.
 var phase: float = 0.0
 var walking: bool = false
+## How far the body has come in this tick and in the one before.
+var _body := Vector3.ZERO
+var _body_was := Vector3.ZERO
 
 
 func _init(how: RigStride) -> void:
 	stride = how
 	left.side = -1.0
 	feet = [left, right]
+
+
+## The body above them goes on by so much in the tick that comes next.
+func carry(by: Vector3) -> void:
+	_body_was = _body
+	_body = by
 
 
 ## Another tick of travelling at `vel`, with the hips facing `heading`.
@@ -189,6 +241,7 @@ func walk(body: Vector3, vel: Vector3, heading: float, back: float, fresh: bool,
 	var ahead: Vector3 = (flat * Sim.DT * duty / rate * stride.reach).limit_length(RigPose.reach_out(hips, 0.0) * 0.92 * size)
 	var apart: float = wrapf(left.turn - right.turn - 0.5, -0.5, 0.5) * EVEN
 	for f: Foot in feet:
+		f.note(_body, _body_was)
 		f.landed = false
 		var toes: float = heading - f.side * stride.toes_out
 		var tempo: float = rate if f.planted else maxf(rate, f.tempo * 0.85) * f.quick
@@ -257,6 +310,7 @@ func stand(marks: Array[Vector3], yaws: PackedFloat32Array) -> void:
 	let_go()
 	var up: Foot = null
 	for f: Foot in feet:
+		f.note(_body, _body_was)
 		f.landed = false
 		if not f.planted:
 			up = f
@@ -281,7 +335,7 @@ func stand(marks: Array[Vector3], yaws: PackedFloat32Array) -> void:
 			continue
 		f.gone += 1.0
 		var s: float = clampf(f.gone / f.span, 0.0, 1.0)
-		f.aim_at(marks[i], 0.6)
+		f.aim_at(marks[i], 0.6, lerpf(SWERVE, LATE_SWERVE, s))
 		_carry(f, s, yaws[i], clampf(0.03 + _flat(f.from, f.goal) * 0.16, 0.04, 0.15), 16.0, s)
 		if s >= 1.0:
 			f.put_down()
@@ -309,7 +363,9 @@ func put(spots: Array[Vector3], yaws: PackedFloat32Array, heels: PackedFloat32Ar
 		f.planted = f.at.y < 0.025
 		f.landed = false
 		f.led = false
-		f.rides = false
+		f.rode = false
+		f.was = f.at
+		f.speed = Vector3.ZERO
 		f.strained = false
 		f.pick_up_from_here()
 
@@ -317,8 +373,9 @@ func put(spots: Array[Vector3], yaws: PackedFloat32Array, heels: PackedFloat32Ar
 ## Another clip, or none: what comes next starts from where they are.
 func let_go() -> void:
 	for f: Foot in feet:
-		f.rides = f.led or not f.planted
+		f.rode = f.rode or f.led
 		f.led = false
+		f.taken = false
 
 
 ## Another tick of a clip that has the feet at `spots`. A foot it has in the
@@ -333,17 +390,14 @@ func follow(spots: Array[Vector3], yaws: PackedFloat32Array, heels: PackedFloat3
 	var need := PackedFloat32Array([0.0, 0.0])
 	for i: int in 2:
 		var f: Foot = feet[i]
+		f.note(_body, _body_was)
 		f.landed = false
 		var down: bool = spots[i].y < 0.025
-		if not f.led and (skates or not down):
-			f.led = true
-			f.off = (f.at + (flat * Sim.DT if f.rides or not f.planted else Vector3.ZERO) - spots[i]).limit_length(OFF_MOST)
-			f.off_yaw = wrapf(f.yaw - yaws[i], -180.0, 180.0)
-		f.rides = false
-		if f.led:
-			var far_off: float = f.off.length()
-			f.off = f.off.limit_length(maxf(far_off * OFF_LEFT, far_off - OFF_STEP))
-			f.off_yaw *= OFF_LEFT
+		if f.led or skates or not down:
+			if not f.led:
+				f.off_yaw = wrapf(f.yaw - yaws[i], -180.0, 180.0)
+			f.join(spots[i])
+			f.off_yaw *= TURN_LEFT
 			f.at = spots[i] + f.off
 			f.at.y = maxf(0.0, f.at.y)
 			f.yaw = yaws[i] + f.off_yaw
@@ -370,7 +424,7 @@ func follow(spots: Array[Vector3], yaws: PackedFloat32Array, heels: PackedFloat3
 		var s: float = clampf(f.gone / f.span, 0.0, 1.0)
 		# Down where the clip will have it by then.
 		var spot: Vector3 = Vector3(spots[i].x, 0.0, spots[i].z) + flat * Sim.DT * maxf(f.span - f.gone, 0.0)
-		f.aim_at(spot, maxf(0.5, s), SWERVE + maxf(0.0, flat.length() - OUTRUN) * Sim.DT)
+		f.aim_at(spot, maxf(0.5, s), lerpf(SWERVE, LATE_SWERVE, s) + maxf(0.0, flat.length() - OUTRUN) * Sim.DT)
 		_carry(f, s, yaws[i], clampf(0.03 + _flat(f.from, f.goal) * 0.15, 0.04, 0.13), 18.0, s)
 		if s >= 1.0:
 			f.put_down()

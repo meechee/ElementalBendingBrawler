@@ -148,7 +148,9 @@ void fragment() {
 	// tone inside the lit one, with a drawn border. Burning in from the outline
 	// instead left a blot of bare skin in the middle of an arm, like a wound.
 	float glare = smoothstep(band_edge + GLARE - soft, band_edge + GLARE + soft, facing) * flash;
-	paint = mix(paint * (1.0 + 0.35 * flash), flash_color, glare * 0.80);
+	// It is the paint's own colour, only much brighter: under plain light dark
+	// hair and dark cloth turned grey.
+	paint = mix(paint * (1.0 + 0.35 * flash), paint * 2.4 + flash_color * 0.14, glare * 0.85);
 	ALBEDO = vec3(0.0);
 	EMISSION = paint;
 }

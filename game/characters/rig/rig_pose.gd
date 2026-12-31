@@ -147,6 +147,80 @@ static func _on_arc(hand: Vector3, reach: float) -> Vector3:
 	return hand * lerpf(1.0, reach / far, smoothstep(0.08, 0.24, far))
 
 
+## The way an arm hangs in the air by itself, seen from the chest: a little
+## to its own side, a little down and forwards. A hand that has to go right
+## round comes past here, never through the shoulder or behind the back.
+const EASY := Vector3(0.45, -0.30, 0.84)
+
+
+## That direction for one arm, left 0 or right 1, for a row's chest.
+static func easy(row_: PackedVector3Array, i: int) -> Vector3:
+	return about(Vector3(-EASY.x if i == 0 else EASY.x, EASY.y, EASY.z), row_[HIP_ROT].y + row_[TRUNK].y)
+
+
+## The direction half way between two hands, both seen from the shoulder.
+static func half_way(a: Vector3, b: Vector3, by: Vector3) -> Vector3:
+	var da: Vector3 = a.normalized()
+	var db: Vector3 = b.normalized()
+	# From one side to the other there are many ways round. The further apart
+	# the two are, the more the arm chooses the easy one.
+	var apart: float = smoothstep(0.35, 0.98, -da.dot(db))
+	var mid: Vector3 = da + db + by.normalized() * apart
+	return mid.normalized() if mid.length_squared() > 0.0001 else by.normalized()
+
+
+## A hand part of the way from `a` to `b`, by way of `mid` (half_way). It
+## swings round the shoulder. Straight across, it would come close to the
+## shoulder, and an arm that is out at its length turns round there in a
+## single tick.
+static func swing(a: Vector3, b: Vector3, mid: Vector3, t: float) -> Vector3:
+	var la: float = a.length()
+	var lb: float = b.length()
+	if la < 0.02 or lb < 0.02:
+		return a.lerp(b, t)
+	var way: Vector3 = _slide(_slide(a / la, mid, t), _slide(mid, b / lb, t), t)
+	return way * lerpf(la, lb, t)
+
+
+## From one direction to another at an even pace.
+static func _slide(a: Vector3, b: Vector3, t: float) -> Vector3:
+	var angle: float = acos(clampf(a.dot(b), -1.0, 1.0))
+	if angle < 0.001 or angle > 3.14:
+		return a.lerp(b, t).normalized()
+	return (a * sin((1.0 - t) * angle) + b * sin(t * angle)) / sin(angle)
+
+
+## The same for a body that spins under the arm: from `a` to `b` while the
+## chest goes round by `spin` degrees, and `mid` is seen from the first chest.
+static func swing_round(a: Vector3, b: Vector3, mid: Vector3, spin: float, t: float) -> Vector3:
+	if absf(spin) < 0.01:
+		return swing(a, b, mid, t)
+	return about(swing(a, about(b, -spin), mid, t), spin * t)
+
+
+## Turned to the left by so many degrees.
+static func about(v: Vector3, degrees: float) -> Vector3:
+	var turned: float = deg_to_rad(degrees)
+	return Vector3(v.x * cos(turned) - v.z * sin(turned), v.y, v.x * sin(turned) + v.z * cos(turned))
+
+
+## The turn that takes one hand to where another one is, by way of `mid`: its
+## axis, as long as the angle in radians.
+static func swung(a: Vector3, b: Vector3, mid: Vector3) -> Vector3:
+	if a.length() < 0.02 or b.length() < 0.02:
+		return Vector3.ZERO
+	var q: Quaternion = Quaternion(mid, b.normalized()) * Quaternion(a.normalized(), mid)
+	var axis := Vector3(q.x, q.y, q.z)
+	var most: float = axis.length()
+	return axis / most * 2.0 * atan2(most, q.w) if most > 0.00001 else Vector3.ZERO
+
+
+## A hand after such a turn.
+static func turned_by(hand: Vector3, turn_: Vector3) -> Vector3:
+	var angle: float = turn_.length()
+	return hand.rotated(turn_ / angle, angle) if angle > 0.00001 else hand
+
+
 ## Part of the way from one pose to another. The hands' drawings and the face
 ## are those of the nearer one.
 static func mix(a: RigPose, b: RigPose, t: float) -> RigPose:
@@ -157,6 +231,8 @@ static func mix(a: RigPose, b: RigPose, t: float) -> RigPose:
 	out.resize(ROW)
 	for i: int in ROW:
 		out[i] = ra[i].lerp(rb[i], t)
+	for i: int in 2:
+		out[HAND_L + i] = swing(ra[HAND_L + i], rb[HAND_L + i], half_way(ra[HAND_L + i], rb[HAND_L + i], easy(out, i)), t)
 	p.read(out)
 	return p
 
