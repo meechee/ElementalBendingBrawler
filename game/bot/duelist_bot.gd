@@ -230,8 +230,20 @@ func _note_blows(f: Fighter, target: Fighter, w: SimWorld) -> void:
 		_last_blow = w.tick
 		if f.health < _last_health:
 			_string_left = 0
+			_guard_the_rest(f, target, w)
 	_last_health = f.health
 	_their_health = target.health
+
+
+## Caught by the first of several shots: hold the guard up for the others.
+func _guard_the_rest(f: Fighter, target: Fighter, w: SimWorld) -> void:
+	if target.current == null or target.current_slot != Sim.SLOT_RANGED or int(target.current.data.params.get("count", 1)) < 2:
+		return
+	if w.tick <= _guard_until or f.breath < 12.0 or rng.randf() > DEFENDS[level]:
+		return
+	_guard_from = w.tick + _reaction / 2
+	_guard_until = w.tick + target.current.settles_at() - target.current.t + 10
+	_next_think = maxi(_next_think, _guard_until)
 
 
 func _turn_to(f: Fighter, at: Vector2) -> void:
@@ -445,6 +457,11 @@ func _jumps_in(f: Fighter, w: SimWorld, d: float) -> bool:
 	return data.damage > 0.0 and d < data.reach and _affords(f, w, Sim.SLOT_MOBILITY)
 
 
+## Whether it fights by going forward: a close attack that carries it there.
+static func _presses(f: Fighter) -> bool:
+	return f.moves[Sim.SLOT_LIGHT].data.params.has("carries")
+
+
 ## Whether its dodge with the stick at rest goes up out of reach.
 static func _goes_up(f: Fighter) -> bool:
 	return f.moves[Sim.SLOT_MOBILITY].data.params.has("updraft")
@@ -572,7 +589,7 @@ func _score_special(score: Dictionary[Act, float], f: Fighter, w: SimWorld, at: 
 				score[Act.RAISE] = 0.24 + stone * 0.24 + (0.08 if d > 5.0 else 0.0) - (0.2 if f.breath < 55.0 else 0.0) \
 					- (0.16 if w.tick - _rock_warned <= _reaction + 4 else 0.0)
 		elif (clear or (_bends(f) and d < 14.0)) and not untouchable:
-			score[Act.SEND] = 0.44 + stone * 0.15 + 0.2 * clampf((12.0 - d) / 9.0, 0.0, 1.0) - (0.2 if guarding else 0.0)
+			score[Act.SEND] = (0.36 if _presses(f) else 0.44) + stone * 0.15 + 0.2 * clampf((12.0 - d) / 9.0, 0.0, 1.0) - (0.2 if guarding else 0.0)
 
 
 func _do(act: Act, f: Fighter, w: SimWorld, at: Vector2, d: float, clear: bool) -> void:
@@ -623,6 +640,10 @@ func _pick_mood(f: Fighter, w: SimWorld) -> void:
 	var press: float = 1.5 + (0.6 if f.health > _their_health + 15.0 else 0.0) + (3.0 if w.tick - _last_blow > PATIENCE else 0.0)
 	var spar: float = 1.1
 	var stone: float = 0.7 + (1.2 if f.breath < 35.0 else 0.0)
+	if _presses(f):
+		# Nothing to be won at a distance.
+		press *= 1.6
+		stone *= 0.4
 	var roll: float = rng.randf() * (press + spar + stone)
 	_mood = Mood.PRESS if roll < press else (Mood.SPAR if roll < press + spar else Mood.STONEWORK)
 
@@ -638,7 +659,7 @@ func _walk(f: Fighter, w: SimWorld, at: Vector2, d: float, clear: bool) -> Vecto
 	var hide: Vector2 = _behind_stone(f, w, at, d)
 	if hide != Vector2.INF:
 		return _round_things(f, w, hide)
-	var ideal: float = 4.6
+	var ideal: float = 3.6 if _presses(f) else 4.6
 	match _mood:
 		Mood.PRESS:
 			ideal = _arms_length(f) - 0.5

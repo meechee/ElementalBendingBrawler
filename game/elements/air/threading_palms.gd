@@ -14,9 +14,15 @@ extends ProjectileMove
 const NEAREST: float = 1.2
 ## Only somebody this near the aim is gone round, in degrees.
 const WITHIN: float = 25.0
+## The same for who a palm is meant for, past this many metres.
+const WITHIN_FAR: float = 10.0
+const NEAR: float = 3.5
+## It is sent at them if that is no further than this off the aim, in degrees.
+const TURNS_MOST: float = 45.0
 
 var _way: float = 1.0
 var _aside: bool = false
+var _meant: Fighter
 ## The pace they came in with, for a step to the side to run on from.
 var _pace: Vector2 = Vector2.ZERO
 
@@ -28,6 +34,9 @@ func begin(inp: InputRecord) -> void:
 	var about: Fighter = fighter.in_front(float(data.params["round_within"]), WITHIN) if inp.squared else null
 	_aside = about == null
 	_pace = fighter.glide
+	_meant = fighter.in_front(NEAR, WITHIN)
+	if _meant == null:
+		_meant = fighter.in_front(data.reach, WITHIN_FAR)
 	if absf(lean) > 0.3:
 		_way = signf(lean)
 	elif _aside:
@@ -53,6 +62,14 @@ func _open_side(way: float) -> bool:
 		and Projectile.flies_clear(c, to, to + fighter.facing * data.reach * 0.5, data.radius)
 
 
+## The step does not carry a palm wide of whoever it was meant for.
+func way() -> Vector2:
+	if _meant == null or _meant.status == Fighter.Status.KO or fighter.world.ground.hides(_meant, fighter):
+		return super()
+	var at_them: Vector2 = (_meant.pos2() - fighter.pos2()).normalized()
+	return at_them if absf(fighter.facing.angle_to(at_them)) < deg_to_rad(TURNS_MOST) else super()
+
+
 func drives() -> bool:
 	return _aside and t <= int(data.params["step_ticks"])
 
@@ -69,3 +86,4 @@ func control_velocity(inp: InputRecord) -> Vector2:
 func reset() -> void:
 	super()
 	_way = 1.0
+	_meant = null

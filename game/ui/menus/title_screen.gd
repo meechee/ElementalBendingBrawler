@@ -10,7 +10,7 @@ signal quit_requested
 
 const LEVELS: Array[Array] = [
 	["Easy", "Slow to react. A good first fight."],
-	["Normal", "Guards, uses stone, punishes misses."],
+	["Normal", "Guards, keeps its distance, punishes misses."],
 	["Hard", "Meets your blows with perfect guards."],
 ]
 ## What the opponent is called at each level: ranks of a stonemasons' guild.
@@ -20,6 +20,9 @@ const SHEET: float = 900.0
 ## False for tests and for tools that only want the menu.
 var with_stage: bool = true
 var stage: TitleStage
+## Who fights in the duel.
+var mine: ChoiceRow
+var theirs: ChoiceRow
 var _pages: Dictionary[StringName, Control] = {}
 var _back_to: StringName = &"main"
 var _at: StringName = &""
@@ -51,15 +54,26 @@ func _ready() -> void:
 	_layout.add_child(chips)
 
 	var main: VBoxContainer = _page(&"main")
-	_add(main, StripButton.make("Fight", func() -> void: show_page(&"level"), 74, "Earth against earth, first to three rounds"))
+	_add(main, StripButton.make("Fight", func() -> void: show_page(&"level"), 74, "One against one, first to three rounds"))
 	_add(main, StripButton.make("Custom match", func() -> void: custom_requested.emit(), 44, "Up to six fighters, any trade"))
 	_add(main, StripButton.make("Move viewer", func() -> void: viewer_requested.emit(), 44))
 	_add(main, StripButton.make("Settings", func() -> void: show_page(&"settings"), 44))
 	_add(main, StripButton.make("Quit", func() -> void: quit_requested.emit(), 44))
 	var level: VBoxContainer = _page(&"level")
-	level.add_child(UiKit.label("Who do you fight?", 40, UiKit.DIM))
+	var trades: PackedStringArray = []
+	for id: StringName in ElementRegistry.ids():
+		trades.append(ElementRegistry.get_element(id).element_name)
+	mine = ChoiceRow.make("You", trades, int(PlayerSettings.value(&"duel_mine")), func(at: int) -> void:
+		PlayerSettings.put(&"duel_mine", at)
+		_show_fighters())
+	trades.append("Anyone")
+	theirs = ChoiceRow.make("Rival", trades, int(PlayerSettings.value(&"duel_theirs")), func(at: int) -> void:
+		PlayerSettings.put(&"duel_theirs", at)
+		_show_fighters())
+	_add(level, mine)
+	_add(level, theirs)
 	for i: int in LEVELS.size():
-		_add(level, StripButton.make(LEVELS[i][0], func() -> void: duel_requested.emit(i), 62, LEVELS[i][1]))
+		_add(level, StripButton.make(LEVELS[i][0], func() -> void: duel_requested.emit(i), 52, LEVELS[i][1]))
 	_add(level, StripButton.make("Back", func() -> void: show_page(&"main"), 44))
 	var settings := SettingsPanel.new()
 	settings.name = "SettingsPage"
@@ -68,7 +82,31 @@ func _ready() -> void:
 	settings.closed.connect(func() -> void: show_page(&"main"))
 	_layout.add_child(settings)
 	_pages[&"settings"] = settings
+	_show_fighters()
 	show_page(&"main")
+
+
+## The row wears its trade's colour, and the two in the arena are who will
+## fight.
+func _show_fighters() -> void:
+	var ids: Array[StringName] = ElementRegistry.ids()
+	mine.accent = _strip_of(ids[mine.index])
+	theirs.accent = _strip_of(ids[theirs.index]) if theirs.index < ids.size() else UiKit.INK
+	for b: Node in _layout.find_children("*", "Button", true, false):
+		if b is StripButton:
+			(b as StripButton).accent = mine.accent
+	mine.queue_redraw()
+	theirs.queue_redraw()
+	if stage != null:
+		stage.cast(ids[mine.index], ids[theirs.index] if theirs.index < ids.size() else ids[randi() % ids.size()])
+
+
+## A trade's colour, dark enough for pale lettering to be read on it.
+static func _strip_of(trade: StringName) -> Color:
+	var c: Color = ElementRegistry.get_element(trade).shadow
+	while c.get_luminance() > 0.42:
+		c = c.darkened(0.06)
+	return c
 
 
 func show_page(id: StringName) -> void:

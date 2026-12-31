@@ -56,13 +56,13 @@ the same match; the replay and network tests are built on that.
    between them, and a different cost for each.
 3. For a drawn effect, write a `Node3D` script with `setup(element, move_data)` and point `effect` at it.
 4. Set `pose` to a pose family the rig knows. A test fails if the rig does not know it.
-5. Keep `startup` on a multiple of 5 ticks so the hit lands on a new drawing. A test checks that too.
+5. Give an attack at least 5 ticks of `startup`, so that there is something to see before it lands. A test
+   checks that too. It need not be a multiple of 5 any more: bodies are drawn on every frame.
 
 Nothing else needs editing. `ElementRegistry` finds the file.
 
 How a move joins on to others is in its data too: `string` holds the later blows of a chain as changes to
-the first, `closes` is how far a strike steps in, `slips` the ticks a dodge cannot be hit in, `stands`
-the blow it shrugs off. `MoveBehaviour` answers when another move may begin: `settles_at()` for the
+the first, `slips` the ticks a dodge cannot be hit in, `stands` the blow it shrugs off. `MoveBehaviour` answers when another move may begin: `settles_at()` for the
 same button, `opens_at(slot)` and `leads_to(slot)` for others, `drives()` while the move itself carries
 the body. `Fighter` keeps the early press and asks. `tests/unit/test_flow.gd` shows each rule at work.
 

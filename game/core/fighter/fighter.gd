@@ -351,6 +351,10 @@ func sim_step() -> void:
 				pass
 			elif stun_ticks <= 0 and (not fallen or is_grounded()):
 				_recover()
+				if input.is_down(InputRecord.GUARD):
+					# Held through the daze it comes up at once, against the rest
+					# of a volley. That is no feat of timing.
+					guard_rest = 0
 		Status.MOVE:
 			if current.tracks_aim():
 				_square_up()

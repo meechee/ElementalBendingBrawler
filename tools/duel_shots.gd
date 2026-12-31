@@ -3,7 +3,7 @@ extends SceneTree
 ## see it, and saves pictures: one at each kind of moment (default), or
 ## every frame of a stretch for a clip.
 ##
-##   godot --path . --fixed-fps 60 -s tools/duel_shots.gd -- <out_dir> [seed=1] [rounds=1] [levels=2,2]
+##   godot --path . --fixed-fps 60 -s tools/duel_shots.gd -- <out_dir> [trades=earth,earth] [seed=1] [rounds=1] [levels=2,2]
 ##         [clip=<from>-<to>] [step=2] [part=1/1] [tier=<id>] [only=<moment>,<moment>] [list] [--window=<W>x<H>]
 ##
 ## To get the sound of the same duel, frame for frame:
@@ -35,11 +35,14 @@ func _initialize() -> void:
 	var from: int = -1
 	var to: int = -1
 	var every: int = 2
+	var trades: PackedStringArray = ["earth", "earth"]
 	var part := Vector2i(1, 1)
 	var only: String = ""
 	for a: String in args:
 		var v: String = a.get_slice("=", 1)
 		match a.get_slice("=", 0):
+			"trades":
+				trades = v.split(",")
 			"seed":
 				seed_value = int(v)
 			"rounds":
@@ -61,7 +64,7 @@ func _initialize() -> void:
 				_list = true
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	seed(seed_value)
-	var cfg: MatchConfig = MatchConfig.duel(&"earth", &"earth")
+	var cfg: MatchConfig = MatchConfig.duel(StringName(trades[0]), StringName(trades[1]))
 	cfg.first_warmup_ticks = DuelDirector.INTRO_TICKS
 	cfg.rounds_to_win = rounds
 	cfg.seed_value = seed_value

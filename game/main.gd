@@ -3,6 +3,7 @@ extends Node
 ##
 ## Command line (after `--`):
 ##   --duel[=easy|normal|hard]  skip the title and start a duel
+##   --trades=<yours>,<theirs>  with --duel: who fights (earth, water, air, fire)
 ##   --demo           skip the menu and run a six-bot brawl
 ##   --viewer[=trade] skip the menu and open the move viewer (earth, water,
 ##                    air or fire; earth when no trade is named)
@@ -31,6 +32,8 @@ var _result: DuelResult
 var _over: bool = false
 ## The bot level of the duel being played, or -1 for a custom match.
 var _duel_level: int = -1
+## Who the other fighter in it is.
+var _rival: StringName = &""
 var _selfcheck: bool = false
 var _leaving: bool = false
 
@@ -175,10 +178,9 @@ func show_custom() -> void:
 	_menu.back_requested.connect(show_title)
 
 
-## You against the bot at `level` (DuelistBot.Level), Stonewright against
-## Stonewright.
-static func duel_config(level: int) -> MatchConfig:
-	var cfg: MatchConfig = MatchConfig.duel(&"earth", &"earth")
+## You against the bot at `level` (DuelistBot.Level).
+static func duel_config(level: int, mine: StringName = &"earth", theirs: StringName = &"earth") -> MatchConfig:
+	var cfg: MatchConfig = MatchConfig.duel(mine, theirs)
 	cfg.first_warmup_ticks = DuelDirector.INTRO_TICKS
 	cfg.seed_value = int(Time.get_ticks_usec() % 100000) + 1
 	cfg.combatants[0].controller = &"keyboard"
@@ -190,8 +192,21 @@ static func duel_config(level: int) -> MatchConfig:
 	return cfg
 
 
-func start_duel(level: int) -> void:
-	var cfg: MatchConfig = duel_config(level)
+## `again` keeps the rival of the last duel, if chance picked them.
+func start_duel(level: int, again: bool = false) -> void:
+	var ids: Array[StringName] = ElementRegistry.ids()
+	var mine: StringName = ids[int(PlayerSettings.value(&"duel_mine"))]
+	var theirs: int = int(PlayerSettings.value(&"duel_theirs"))
+	if theirs < ids.size():
+		_rival = ids[theirs]
+	elif not again or _rival == &"":
+		_rival = ids[randi() % ids.size()]
+	for arg: String in OS.get_cmdline_user_args():
+		var asked: PackedStringArray = arg.trim_prefix("--trades=").split(",")
+		if arg.begins_with("--trades=") and asked.size() == 2 and ids.has(StringName(asked[0])) and ids.has(StringName(asked[1])):
+			mine = StringName(asked[0])
+			_rival = StringName(asked[1])
+	var cfg: MatchConfig = duel_config(level, mine, _rival)
 	if _last_input_was_pad():
 		cfg.combatants[0].controller = &"gamepad"
 		cfg.combatants[0].device = _pad
@@ -237,7 +252,7 @@ func _on_finished() -> void:
 		return
 	_result = DuelResult.new()
 	add_child(_result)
-	_result.rematch.connect(func() -> void: start_duel(_duel_level))
+	_result.rematch.connect(func() -> void: start_duel(_duel_level, true))
 	_result.other_level.connect(func() -> void: show_title(&"level"))
 	_result.left.connect(show_title)
 	var hud: DuelHud = _scene.hud
@@ -251,7 +266,7 @@ func _open_pause() -> void:
 	_pause.left.connect(show_title)
 	_pause.restarted.connect(func() -> void:
 		if _duel_level >= 0:
-			start_duel(_duel_level)
+			start_duel(_duel_level, true)
 		else:
 			show_custom())
 	add_child(_pause)
