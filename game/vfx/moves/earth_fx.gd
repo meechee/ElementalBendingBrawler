@@ -16,19 +16,13 @@ const WHITE_TONES: Array[Color] = [Color("cfbb96"), Color("e4d5b8"), Color("9379
 const BLACK_TONES: Array[Color] = [Color("3c352d"), Color("5a5147"), Color("241f1b"), Color("16120f")]
 ## Radius of the disc, metres: `disc` in game/arena/paint/sand.gdshader.
 const DISC: float = 5.9
-## A paler stratum through the rock.
-const BAND := Color("8c7a62")
-const BAND_SHADOW := Color("55473a")
 const LINE := Color("2a1f1b")
 ## Dust off a sand floor: the paint, its light and its dark.
-const DUST := Color("d9c39a")
-const DUST_TONES: Array[Color] = [DUST, Color("f0e2c2"), Color("b79a6c")]
+const DUST := Color("dec594")
+const DUST_TONES: Array[Color] = [DUST, Color("f2e2bc"), Color("bd9860")]
 const CRACK := Color("3b2c27")
 ## Drawings that broken stone lies about before the floor takes it back.
 const LINGER: int = 38
-## How many ways the paler stratum can run through a stone.
-const BANDINGS: int = 7
-
 
 ## Stone paints and outline pens already mixed. Every stone with the same
 ## look shares one, so a pillar of eight stones mixes nothing.
@@ -36,30 +30,15 @@ static var _paints: Dictionary[String, ShaderMaterial] = {}
 static var _pens: Dictionary[int, ShaderMaterial] = {}
 
 
-## Banded stone. `size` is the stone's rough radius in the metres its mesh
-## was cut in, so that a cobble and a pillar both carry a band of a sensible
-## width. `bands` 0 gives plain stone. Shared: do not change what you get.
-static func material(seed_value: int, size: float, _def: ElementDef = null, bands: float = 1.0,
-		upright: bool = false, tint: float = 0.0) -> ShaderMaterial:
-	var variant: int = posmod(seed_value, BANDINGS)
+## The rock. `size` is the stone's rough radius in the metres its mesh was
+## cut in, so that a cobble and a pillar carry brushwork that suits them.
+## Shared: do not change what you get.
+static func material(size: float, tint: float = 0.0) -> ShaderMaterial:
 	size = snappedf(size, 0.1)
-	var key: String = "%d %.1f %.1f %s %.2f" % [variant if bands > 0.0 else 0, size, bands, upright, tint]
-	if _paints.has(key):
-		return _paints[key]
-	var m: ShaderMaterial = _stone_paint(STONE_TONES, size, tint)
-	_paints[key] = m
-	m.set_shader_parameter(&"band_color", BAND)
-	m.set_shader_parameter(&"band_light", BAND.lerp(EarthStone.DUST, 0.5))
-	m.set_shader_parameter(&"band_shade", BAND_SHADOW)
-	var axis := Vector3(DrawnFx.rnd(variant, 11) - 0.5, 1.0 if upright else DrawnFx.rnd(variant, 12) + 0.25,
-		DrawnFx.rnd(variant, 13) - 0.5)
-	if upright:
-		axis = Vector3(axis.x * 0.5, 1.0, axis.z * 0.5)
-	m.set_shader_parameter(&"band_axis", axis.normalized())
-	m.set_shader_parameter(&"band_half", size * 0.19 * bands)
-	m.set_shader_parameter(&"band_gap", size * 0.78)
-	m.set_shader_parameter(&"band_at", (DrawnFx.rnd(variant, 14) - 0.75) * size * 0.5)
-	return m
+	var key: String = "%.1f %.2f" % [size, tint]
+	if not _paints.has(key):
+		_paints[key] = _stone_paint(STONE_TONES, size, tint)
+	return _paints[key]
 
 
 ## What the floor of the arena is made of at a place in the world. The disc
@@ -136,27 +115,23 @@ static func piece(made: Array, paint: ShaderMaterial, size: float) -> Node3D:
 
 
 ## A rounded stone with its faces cut flat.
-static func stone(radius: float, seed_value: int, squash: Vector3 = Vector3.ONE, def: ElementDef = null,
-		bands: float = 1.0, _roughness: float = 0.3) -> Node3D:
+static func stone(radius: float, seed_value: int, squash: Vector3 = Vector3.ONE) -> Node3D:
 	if radius < 0.11:
-		return shard(radius * 1.5, seed_value, def, bands > 0.0)
-	return piece(Facets.boulder(radius, seed_value, squash, 13 if radius < 0.32 else 30), material(seed_value, 1.0, def, bands), radius)
+		return shard(radius * 1.5, seed_value)
+	return piece(Facets.boulder(radius, seed_value, squash, 13 if radius < 0.32 else 30), material(1.0), radius)
 
 
 ## A quarried block, for slabs, pillars and walls: knocked a little out of
-## true, corners split off, one paler stratum running through it.
-static func block(size: Vector3, seed_value: int, def: ElementDef = null, tint: float = 0.0,
-		bands: float = 1.0) -> Node3D:
+## true, corners split off.
+static func block(size: Vector3, seed_value: int, tint: float = 0.0) -> Node3D:
 	var rough: float = maxf(size.y, minf(size.x, size.z)) * 0.6
 	var made: Array = Facets.block(size, seed_value)
-	return piece(made, material(seed_value, rough / (made[2] as Vector3).y, def, bands, true, tint), rough)
+	return piece(made, material(rough / (made[2] as Vector3).y, tint), rough)
 
 
-## A splinter. With `banded` it has a streak of the trade's stone in it. With
-## `of_floor` it is a bit of the floor instead, in those tones.
-static func shard(size: float, seed_value: int, def: ElementDef = null, banded: bool = false, of_floor: Array[Color] = []) -> Node3D:
-	var paint: ShaderMaterial = paving(1.0, of_floor) if not of_floor.is_empty() else material(seed_value, 1.0, def, 1.3 if banded else 0.0)
-	return piece(Facets.shard(size, seed_value), paint, size)
+## A splinter of the rock or, with `of_floor`, of the floor in those tones.
+static func shard(size: float, seed_value: int, of_floor: Array[Color] = []) -> Node3D:
+	return piece(Facets.shard(size, seed_value), material(1.0) if of_floor.is_empty() else paving(1.0, of_floor), size)
 
 
 ## A slab of the floor, broken off.
@@ -165,11 +140,11 @@ static func flag(wide: float, thick: float, seed_value: int, of_floor: Array[Col
 
 
 ## A few loose chips, for the foot of anything that has just come up.
-static func chips(count: int, spread: float, size: float, seed_value: int, def: ElementDef = null, of_floor: Array[Color] = PAVING_TONES) -> Node3D:
+static func chips(count: int, spread: float, size: float, seed_value: int, of_floor: Array[Color] = PAVING_TONES) -> Node3D:
 	var node := Node3D.new()
 	for i: int in count:
 		var a: float = TAU * (i + DrawnFx.rnd(seed_value, i + 30)) / count
-		var chip: Node3D = shard(size * (0.9 + 1.0 * DrawnFx.rnd(seed_value, i + 31)), seed_value + i * 7, def, i % 3 == 0, of_floor if i % 3 == 1 else ([] as Array[Color]))
+		var chip: Node3D = shard(size * (0.9 + 1.0 * DrawnFx.rnd(seed_value, i + 31)), seed_value + i * 7, of_floor if i % 3 == 1 else ([] as Array[Color]))
 		chip.position = Vector3(cos(a), 0, sin(a)) * spread * (0.75 + 0.5 * DrawnFx.rnd(seed_value, i + 32)) + Vector3(0, size * 0.35, 0)
 		chip.rotation = Vector3(DrawnFx.rnd(seed_value, i + 33), DrawnFx.rnd(seed_value, i + 34), 0) * TAU
 		node.add_child(chip)

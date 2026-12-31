@@ -34,8 +34,8 @@ func _build() -> void:
 	var count: int = 7 + int(size * 16.0)
 	for i: int in count:
 		var each: float = size * (0.12 + 0.30 * pow(rnd(seed_value, i), 1.6))
-		var piece: Node3D = EarthFx.stone(each, seed_value + i * 3, Vector3(1, 0.8, 1.1), element, 1.0 if i % 2 == 0 else 0.0) if each > 0.11 \
-			else EarthFx.shard(each * 1.5, seed_value + i * 3, element, i % 2 == 0)
+		var piece: Node3D = EarthFx.stone(each, seed_value + i * 3, Vector3(1, 0.8, 1.1)) if each > 0.11 \
+			else EarthFx.shard(each * 1.5, seed_value + i * 3)
 		add_child(piece)
 		_pieces.append(piece)
 		var a: float = TAU * rnd(seed_value, i + 30)

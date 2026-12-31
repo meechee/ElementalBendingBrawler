@@ -50,14 +50,14 @@ func _stack(height: float) -> void:
 	for i: int in courses:
 		var wide: float = _width * (1.0 - 0.07 * i)
 		var block: Node3D = EarthFx.block(Vector3(wide, each - 0.015, wide * (0.86 if i % 2 == 0 else 1.0)),
-			_seed + i, _element, 0.05 * (i % 2), 1.0 if i % 2 == 0 else 0.0)
+			_seed + i, 0.05 * (i % 2))
 		block.position = Vector3((DrawnFx.rnd(_seed, i) - 0.5) * 0.07, each * (i + 0.5), (DrawnFx.rnd(_seed, i + 7) - 0.5) * 0.07)
 		block.rotation.y = (DrawnFx.rnd(_seed, i + 3) - 0.5) * 0.3 + (0.22 if i % 2 == 1 else 0.0)
 		_body.add_child(block)
-	var top: Node3D = EarthFx.stone(_width * 0.5, _seed + 99, Vector3(1.0, 0.75, 0.95), _element, 1.0, 0.26)
+	var top: Node3D = EarthFx.stone(_width * 0.5, _seed + 99, Vector3(1.0, 0.75, 0.95))
 	top.position = Vector3(0, height - cap * 0.62, 0)
 	_body.add_child(top)
-	_chips = EarthFx.chips(4, _width * 0.85, 0.07, _seed, _element, EarthFx.floor_under(self))
+	_chips = EarthFx.chips(4, _width * 0.85, 0.07, _seed, EarthFx.floor_under(self))
 	add_child(_chips)
 
 

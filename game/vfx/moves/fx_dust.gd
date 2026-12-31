@@ -1,13 +1,13 @@
 class_name FxDust
 extends DrawnFx
-## Dust swept off the floor: painted billows that roll outwards and thin, and
-## a few long dry strokes along the ground where the air pushed it. More of
+## Dust swept off the floor: round drawn puffs that roll outwards and settle,
+## and a few long pointed wisps along the ground where the air pushed it. More of
 ## it for a bigger stamp, thrown further, and never taller than a waist: dust
 ## that hides the fighter who raised it hides the drawing.
 
-const OUT: Array[float] = [0.34, 0.72, 0.94, 1.08, 1.18, 1.26, 1.32]
-const GROW: Array[float] = [0.55, 1.0, 1.16, 1.24, 1.28, 1.30, 1.30]
-const WEAR: Array[float] = [0.0, 0.10, 0.30, 0.52, 0.70, 0.85, 0.96]
+const OUT: Array[float] = [0.34, 0.74, 0.96, 1.09, 1.18, 1.25, 1.30, 1.34, 1.37]
+const GROW: Array[float] = [0.55, 1.0, 1.14, 1.20, 1.24, 1.26, 1.27, 1.28, 1.28]
+const WEAR: Array[float] = [0.0, 0.04, 0.14, 0.28, 0.43, 0.58, 0.72, 0.86, 0.98]
 
 static var _kept: Dictionary[int, ArrayMesh] = {}
 
@@ -39,19 +39,19 @@ static func blown(towards: Vector3, puff_size: float, seed_number: int, paints: 
 
 
 func _build() -> void:
-	drawings = OUT.size()
+	drawings = OUT.size() if not airborne else 4
 	var count: int = clampi(roundi(2.5 + 2.4 * size), 3, 7)
 	for i: int in count:
 		var a: float = TAU * (i + 0.7 * rnd(seed_value, i)) / count
 		if way != Vector3.ZERO:
 			a = atan2(way.z, way.x) + (a / TAU - 0.5) * 1.7
 		_dirs.append(Vector3(cos(a), 0.0, sin(a)))
-		var billow: MeshInstance3D = Paint.billow(1.0, 1.0, Paint.cloud(tones, seed_value + i * 13))
+		var billow: MeshInstance3D = Paint.billow(1.0, 1.0, Paint.cloud(tones, seed_value + i * 13, {&"loose": 1.0 if airborne else 0.0}))
 		add_child(billow)
 		_billows.append(billow)
 	if airborne or way != Vector3.ZERO:
 		return
-	_sweeps = Paint.node(_swept(posmod(seed_value, Paint.VARIANTS), 3 + int(size * 2.0)), Paint.stroke(tones, seed_value, {&"lie_flat": 1.0, &"dry_from": 0.15, &"ragged": 0.7, &"bristles": 6.0}))
+	_sweeps = Paint.node(_swept(posmod(seed_value, Paint.VARIANTS), 3 + int(size * 2.0)), Paint.stroke(tones, seed_value, {&"lie_flat": 1.0, &"dry_from": 0.95, &"ragged": 0.08, &"bristles": 1.6, &"drag": 1.1, &"head": 0.0}))
 	_sweeps.position.y = 0.03
 	add_child(_sweeps)
 
@@ -72,6 +72,9 @@ static func _swept(variant: int, count: int) -> ArrayMesh:
 
 
 func _draw_age(age: float) -> void:
+	if airborne:
+		# It is over sooner: there is nothing for it to settle on.
+		age *= float(OUT.size() - 1) / 5.0
 	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
 	var across: Vector3 = global_transform.basis.inverse() * cam.global_transform.basis.x if cam != null else Vector3.RIGHT
 	var big: float = 0.78 * pow(size, 0.60)
@@ -80,7 +83,10 @@ func _draw_age(age: float) -> void:
 		var each: float = big * (0.75 + 0.6 * rnd(seed_value + i, 22)) * Stepped.along(GROW, age)
 		var mi: MeshInstance3D = _billows[i]
 		mi.position = _dirs[i] * Stepped.along(OUT, age) * size * 0.85 * far + Vector3(0, 0.02 + 0.012 * age, 0)
-		mi.scale = Vector3(each * 1.35, each * 0.92, each)
+		mi.scale = Vector3(each * 1.65, each * 0.92, each)
+		if airborne:
+			mi.scale.x = each * 1.20
+			mi.position += (Vector3.UP * (rnd(seed_value + i, 24) - 0.5) * Stepped.along(OUT, age) - Vector3(0, 0.36, 0)) * each
 		var m: ShaderMaterial = mi.material_override
 		m.set_shader_parameter(&"wear", clampf(Stepped.along(WEAR, age) + 0.12 * (rnd(seed_value + i, 23) - 0.5), 0.0, 1.0))
 		m.set_shader_parameter(&"lean", -_dirs[i].dot(across) * 0.8)

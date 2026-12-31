@@ -19,7 +19,7 @@ static func make(def: ElementDef, seed_number: int) -> FxCobblePop:
 
 func _build() -> void:
 	drawings = 6
-	_stone = EarthFx.stone(FxCobbleTrail.COBBLE, seed_value, Vector3(1, 0.85, 1.1), element)
+	_stone = EarthFx.stone(FxCobbleTrail.COBBLE, seed_value, Vector3(1, 0.85, 1.1))
 	add_child(_stone)
 	_streak = Paint.node(Paint.through(PackedVector3Array([Vector3(0, 1.02, 0), Vector3(0.04, 0.55, 0), Vector3(0, 0.02, 0)]), 0.17, Vector3(0.7, 1.0, 1.0)),
 		Paint.stroke(EarthFx.DUST_TONES, seed_value, {&"dry_from": 0.25, &"bristles": 5.0, &"drag": 3.0}))

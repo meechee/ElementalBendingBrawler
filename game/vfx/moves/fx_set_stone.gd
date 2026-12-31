@@ -41,7 +41,7 @@ func carry(porter: FighterRig, ticks: int, lands: Vector3) -> void:
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_born = Stepped.tick()
-	_stone = EarthFx.block(block, seed_value, element, 0.0, 1.0)
+	_stone = EarthFx.block(block, seed_value)
 	add_child(_stone)
 	if _porter == null:
 		_break_floor(0.75)

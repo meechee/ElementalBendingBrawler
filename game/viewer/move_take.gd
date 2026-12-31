@@ -110,6 +110,15 @@ static func all_for(def: ElementDef, partner: ElementDef) -> Array[MoveTake]:
 		dash.walk(first - 2, first + 4, Vector2(1, 0)).tap(first, InputRecord.MOBILITY)
 		dash.solo = true
 		out.append(dash)
+		# A dodge that is another one with the stick at rest keeps that one
+		# among its numbers.
+		for other: Variant in mobility.params.values():
+			if other is MoveData:
+				var still: MoveTake = make(&"mobility_still", "Dash on the spot: " + (other as MoveData).display_name, "Space, standing still", 7.0)
+				still.move = other
+				still.tap(first, InputRecord.MOBILITY)
+				still.solo = true
+				out.append(still)
 
 	# The partner throws one light, so the guard has something to stop.
 	var guard: MoveTake = make(&"guard", "Guard: " + _guard_name(def), "Shift", 2.3)

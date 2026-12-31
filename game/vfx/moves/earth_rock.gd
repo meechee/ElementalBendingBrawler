@@ -20,7 +20,7 @@ func setup(def: ElementDef, data: MoveData) -> void:
 	_element = def
 	_radius = data.radius * 1.06
 	_seed = randi() % 9973
-	_body = EarthFx.stone(_radius, _seed, Vector3(1, 1.06, 1), def, 1.0)
+	_body = EarthFx.stone(_radius, _seed, Vector3(1, 1.06, 1))
 	add_child(_body)
 
 
@@ -28,7 +28,7 @@ func setup(def: ElementDef, data: MoveData) -> void:
 func rise() -> void:
 	_rising = true
 	_born = Stepped.tick()
-	_chips = EarthFx.chips(9, _radius * 1.25, 0.085, _seed, _element, EarthFx.floor_under(self))
+	_chips = EarthFx.chips(9, _radius * 1.25, 0.085, _seed, EarthFx.floor_under(self))
 	add_child(_chips)
 	var broken: FxCrack = FxCrack.make(1.15, _seed, _element)
 	add_child(broken)

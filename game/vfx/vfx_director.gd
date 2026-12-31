@@ -95,10 +95,10 @@ func _prewarm_earth(stage: Node3D) -> void:
 			stage.add_child(FxDust.make(size, v))
 		for size: float in [0.3, 0.55]:
 			stage.add_child(FxShatter.make(earth, v, size, Vector3.FORWARD))
-	for v: int in EarthFx.BANDINGS:
+	for v: int in Facets.VARIANTS:
 		for tint: float in [0.0, 0.05]:
 			for proportions: Vector2 in Facets.BLOCKS:
-				stage.add_child(EarthFx.block(Vector3(1.0, proportions.x, proportions.y), v, earth, tint))
+				stage.add_child(EarthFx.block(Vector3(1.0, proportions.x, proportions.y), v, tint))
 	var wall := FxTerrace.new()
 	wall.element = earth
 	stage.add_child(wall)

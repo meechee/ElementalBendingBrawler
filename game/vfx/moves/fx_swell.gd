@@ -45,7 +45,7 @@ class Row extends DrawnFx:
 	func _build() -> void:
 		drawings = 4
 		for i: int in 3:
-			var slab: Node3D = EarthFx.block(Vector3(0.42, 0.12, 0.5), seed_value + i, element, 0.06 * i)
+			var slab: Node3D = EarthFx.block(Vector3(0.42, 0.12, 0.5), seed_value + i, 0.06 * i)
 			slab.position = Vector3((i - 1) * 0.46, 0, 0)
 			add_child(slab)
 			_slabs.append(slab)

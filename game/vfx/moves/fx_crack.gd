@@ -63,7 +63,7 @@ func _build() -> void:
 		Paint.stroke(EarthFx.DUST_TONES, seed_value, {&"dry_from": 0.55, &"ragged": 0.35, &"bristles": 4.0, &"drag": 3.0}))
 	add_child(_splash)
 	for i: int in 5 + int(size * 6.0):
-		var bit: Node3D = EarthFx.shard(size * (0.035 + 0.065 * pow(rnd(seed_value, i + 65), 2.0)), seed_value + i * 5, element, i % 4 == 0, ground if i % 4 != 0 else ([] as Array[Color]))
+		var bit: Node3D = EarthFx.shard(size * (0.035 + 0.065 * pow(rnd(seed_value, i + 65), 2.0)), seed_value + i * 5, ground if i % 4 != 0 else ([] as Array[Color]))
 		var a: float = TAU * rnd(seed_value, i + 75)
 		var out: float = (0.7 + 1.5 * rnd(seed_value, i + 85)) * sqrt(size)
 		_throws.append(Vector3(cos(a) * out, (2.2 + 2.6 * rnd(seed_value, i + 95)) * sqrt(size), sin(a) * out))

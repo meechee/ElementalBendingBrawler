@@ -44,7 +44,7 @@ func _add_flight(side: float, size: float) -> void:
 	add_child(flight)
 	_flights.append(flight)
 	_sides.append(side)
-	var stone: Node3D = EarthFx.stone(size, randi(), Vector3(1, 0.82, 1.12), _def, 1.0, 0.34)
+	var stone: Node3D = EarthFx.stone(size, randi(), Vector3(1, 0.82, 1.12))
 	flight.add_child(stone)
 	_stones.append(stone)
 	for i: int in 3:

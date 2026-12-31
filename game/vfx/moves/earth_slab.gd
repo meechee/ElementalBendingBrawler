@@ -21,14 +21,14 @@ func setup(def: ElementDef, data: MoveData) -> void:
 	# Two squared blocks shoulder to shoulder and the long lintel over both.
 	var low: float = _height * 0.47
 	for side: float in [-1.0, 1.0]:
-		var foot: Node3D = EarthFx.block(Vector3(wide * 0.49, low + 0.30, deep * 0.96), seed_value + int(side) + 5, def, 0.06, 1.0)
+		var foot: Node3D = EarthFx.block(Vector3(wide * 0.49, low + 0.30, deep * 0.96), seed_value + int(side) + 5, 0.06)
 		foot.position = Vector3(side * wide * 0.25, (low - 0.30) * 0.5, 0.0)
 		_body.add_child(foot)
-	var lintel: Node3D = EarthFx.block(Vector3(wide * 1.04, _height - low, deep * 1.06), seed_value, def, 0.0, 1.0)
+	var lintel: Node3D = EarthFx.block(Vector3(wide * 1.04, _height - low, deep * 1.06), seed_value)
 	lintel.position = Vector3(0.0, low + (_height - low) * 0.5, 0.0)
 	lintel.rotation.y = 0.04
 	_body.add_child(lintel)
-	_chips = EarthFx.chips(8, wide * 0.60, 0.075, seed_value, def, EarthFx.floor_under(self))
+	_chips = EarthFx.chips(8, wide * 0.60, 0.075, seed_value, EarthFx.floor_under(self))
 	add_child(_chips)
 
 
