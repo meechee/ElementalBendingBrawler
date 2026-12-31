@@ -84,18 +84,18 @@ static func _stone(values: Dictionary) -> ShaderMaterial:
 ## The broken flagstones between the sand and the wall.
 static func flagstones() -> ShaderMaterial:
 	return _stone({"dabs": 0.36, "broad": 0.34, "streaks": 0.30, "cracks": 0.55, "worn_rim": 0.34,
-		"growth": 0.35, "bounce": 0.0, "rust": 0.9, "burnt": 1.0, "embers": _embers(), "haze_most": 0.05})
+		"growth": 0.35, "bounce": 0.0, "rust": 0.9, "burnt": 1.0, "firelit": 0.15, "embers": _embers(), "haze_most": 0.05})
 
 
 ## The low wall, its piers and the alcoves.
 static func masonry() -> ShaderMaterial:
-	return _stone({"rust": 0.6, "bounce": 0.35, "growth": 0.6, "haze_most": 0.04})
+	return _stone({"rust": 0.6, "bounce": 0.35, "growth": 0.6, "firelit": 0.09, "haze_most": 0.04})
 
 
 ## Benches, stairs and the rear wall: the same stone, in shade all day.
 static func seating() -> ShaderMaterial:
 	return _stone({"dark": Color("3d4032"), "mid": Color("4f5340"), "pale": Color("62664f"), "lip_light": Color("7f8265"), "edges": 0.45,
-		"growth": 0.6, "rust": 0.25, "bounce": 0.0, "dabs": 0.34, "gloom": 0.86, "haze_most": 0.05})
+		"growth": 0.6, "rust": 0.25, "bounce": 0.0, "dabs": 0.34, "gloom": 0.92, "dusk": 1.0, "firelit": 0.05, "haze_most": 0.05})
 
 
 ## Stone that stands on the fighting floor: paler and sharper than the wall
@@ -150,7 +150,7 @@ static func door() -> ShaderMaterial:
 static func town_red() -> ShaderMaterial:
 	return make(STONE, {"dark": Color("26231f"), "mid": Color("5f281e"), "pale": Color("853b2b"), "lip_light": Color("a96544"), "lip_dark": Color("20120f"),
 		"brush_scale": 0.12, "dabs": 0.12, "broad": 0.0, "streaks": 0.1, "cracks": 0.0, "growth": 0.0, "bounce": 0.0, "worn_rim": 0.0,
-		"tucked": 0.9, "haze_from": 24.0, "haze_to": 80.0, "haze_most": 0.14})
+		"tucked": 0.9, "gloom": 0.6, "haze_from": 24.0, "haze_to": 80.0, "haze_most": 0.14})
 
 
 static func town_trim() -> ShaderMaterial:

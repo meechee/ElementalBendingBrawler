@@ -57,7 +57,9 @@ void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float d = length(p);
 	if (mode == SMOKE) {
-		float edge = value_noise(vec2(atan(p.y, p.x) * 2.2 + who.x * 30.0, age * 6.0 + who.x * 10.0)) * 0.34;
+		// Read round a circle, not along the angle, which has a seam where it ends.
+		vec2 round_it = p / max(d, 0.001) * 1.6;
+		float edge = value_noise(round_it + vec2(who.x * 30.0, age * 6.0 + who.x * 10.0)) * 0.34;
 		float a = 1.0 - smoothstep(0.66 - edge, 0.72 - edge, d);
 		float lit = smoothstep(-0.05, 0.05, p.x * -0.6 - p.y * 0.7 + (texture(brush, UV * 0.6 + who.x).r - 0.5) * 0.7);
 		ALBEDO = mix(tone_b, tone_a, lit);

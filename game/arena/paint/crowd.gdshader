@@ -65,7 +65,10 @@ void fragment() {
 	float rest = clamp(1.0 - t.r - t.g - t.b, 0.0, 1.0);
 	vec3 col = skin * t.r + robe * t.g + trim * t.b + ink * rest * 0.5;
 	// Legs sink into the shade of the row in front.
-	col *= mix(0.55, 1.0, smoothstep(0.02, 0.42, foot)) * lit;
+	col *= mix(0.45, 1.0, smoothstep(0.02, 0.50, foot)) * lit;
+	// In shade the colours close up, and all of them lean to the warm of the
+	// stone round them.
+	col = mix(vec3(dot(col, vec3(0.30, 0.59, 0.11))) * vec3(1.08, 1.0, 0.84), col, 0.72) * vec3(1.16, 1.04, 0.74);
 	float far = clamp((length(VERTEX) - 14.0) / 56.0, 0.0, 1.0);
 	ALBEDO = mix(col, HAZE_COLOR * HAZE_COLOR, far * haze_most);
 	ALPHA = t.a;
