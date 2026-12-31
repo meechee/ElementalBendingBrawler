@@ -29,6 +29,9 @@ uniform float lanes = 1.5;
 uniform float wander = 0.34;
 // How far the crests are cut in from the side, as a share of half its width.
 uniform float crests = 0.42;
+// 1 draws the foam as curls, 0 as one ragged white tip: curls on a small body
+// seen end on wrap round it into a wheel.
+uniform float curling = 1.0;
 
 varying vec3 world_up;
 varying vec3 runs;
@@ -79,6 +82,9 @@ void vertex() {
 		float half_turn = cos(UV.y * TAU) * 0.8;
 		float out_by = noise(vec2(along * 1.5, seed + half_turn)) + 0.5 * noise(vec2(along * 3.4, seed + 7.0 + half_turn)) - 0.75;
 		VERTEX += NORMAL * thick * wander * 1.6 * out_by;
+		// Never finer than the screen can draw, or a thin end turns to dots.
+		float pixel = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
+		VERTEX += NORMAL * max(pixel * 1.3 - thick * (1.0 + wander * 1.6 * out_by), 0.0);
 	}
 	world_up = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
 }
@@ -105,22 +111,26 @@ void fragment() {
 	float bend = noise(vec2(along * 0.55, seed)) - 0.5;
 	float lane = side * lanes * (sheet ? 1.7 : 1.0) + bend * 1.5 + seed;
 	float hair = noise(vec2(along * 0.30, side * 9.0 + seed * 5.0)) * 0.6 + noise(vec2(along * 0.9 + 5.0, side * 17.0 + seed)) * 0.4;
+	// Hairs too fine to draw are left out, and the stroke stays whole there.
+	hair = mix(hair, 0.66, smoothstep(0.25, 0.7, fwidth(side * 9.0)));
 	// Dry towards the tail: the brush lets the ground through in hairs.
 	float dry = sheet ? 0.0 : smoothstep(0.58, 1.02, share) * 0.62;
 	// Breaking up, it goes to threads first, then the threads to drops.
-	float drops = noise(vec2(UV.x * 1.5 - now * 1.5, lane * 0.8 + seed * 3.0));
+	float drops = noise(vec2(UV.x * 0.9 - now * 1.2, lane * 0.7 + seed * 3.0));
 	// Right before the eye it comes apart too, or it is a blue wall.
 	float worn = max(wear, 1.0 - smoothstep(0.7, 1.7, length(VERTEX)));
 	// How far in from its side, 0 at the side and 1 in the middle.
 	float deep = sheet ? 1.0 - abs(UV.y * 2.0 - 1.0) : 1.0 - sqrt(max(1.0 - face * face, 0.0));
 	// Crests: here and there the upper side breaks into hooks that lean back
 	// along the flow, each cut out of the body and white at its lip.
-	float turn = (along * 1.9 + deep * 1.1) + noise(vec2(along * 0.8, seed + 11.0)) * 0.9 + seed;
+	float turn = (along * 1.25 + deep * 0.9) + noise(vec2(along * 0.8, seed + 11.0)) * 0.9 + seed;
 	float hook = fract(turn);
 	hook = pow(hook, 1.7) * (1.0 - smoothstep(0.86, 1.0, hook));
-	float breaks = smoothstep(0.42, 0.66, noise(vec2(along * 0.33, seed + 5.0 + step(0.0, side) * 9.0)) + up * 0.16);
+	float breaks = smoothstep(0.50, 0.70, noise(vec2(along * 0.26, seed + 5.0 + step(0.0, side) * 9.0)) + up * 0.16);
 	float bite = sheet ? 0.0 : crests * breaks * hook * (0.6 + 0.6 * hash(vec2(floor(turn), seed)));
 	float gone = max(worn * 1.12 - (hair * 0.62 + drops * 0.38), max(dry - hair, bite - deep));
+	// It opens in hairs before a fighter it must not hide.
+	gone = max(gone, before_them(VERTEX, VIEW_MATRIX) * 1.3 - hair);
 	if (gone > 0.0) {
 		discard;
 	}
@@ -147,13 +157,15 @@ void fragment() {
 	if (full > 0.02 || worn > 0.05) {
 		vec2 at = vec2(along * 0.55 + UV.x * 3.0, sheet ? side * 2.6 : side * 1.35 + 9.0) + seed;
 		vec2 curl = curls(at * vec2(1.35, 1.0));
-		float crowd = full * 1.5 - curl.x * 0.60 - 0.26;
+		// The middle of a curl counts for no more than its rim, or one alone
+		// ahead of the rest is a ringed dot, and a wave with a dot has an eye.
+		float crowd = full * 1.5 - mix(0.25 + 0.55 * hair, max(curl.x, 0.36), curling) * 0.60 - 0.26;
 		float fine = max(fwidth(crowd), 0.002);
 		float white = smoothstep(-fine, fine, crowd);
 		col = mix(col, foam_color, white);
 		// A comma of pale blue inside each and ink round the whole.
 		float inside = smoothstep(0.30, 0.34, curl.x) * smoothstep(0.02, 0.05, curl.y) * step(0.0, sin(curl.x * 9.0 + at.y * 4.0));
-		col = mix(col, light_color, white * inside * 0.85);
+		col = mix(col, light_color, white * inside * 0.85 * curling);
 		float ring = 1.0 - smoothstep(0.045, 0.045 + fine, abs(crowd - 0.02));
 		col = mix(col, ink_color, ring * step(0.05, full));
 	}

@@ -62,7 +62,11 @@ func zoom(factor: float) -> void:
 	distance = clampf(distance * factor, NEAREST, FURTHEST)
 
 
+## Slowed down, a shake is a few jumps of the whole picture and nothing else,
+## so there is none.
 func add_shake(amount: float) -> void:
+	if _stage != null and is_instance_valid(_stage) and _stage.speed < 1.0:
+		return
 	_shake = minf(_shake + amount, 0.5)
 
 
@@ -98,8 +102,12 @@ func _clear_the_view(most: float) -> void:
 	_sight.turn_glassy(stones, most)
 
 
-## Put the camera where it belongs right now, with no easing.
+## Put the camera where it belongs right now, with no easing, and still: a
+## shake left over from ticks nobody saw (a take is played through once,
+## unseen, to measure it) would jolt the picture as the take begins.
 func snap() -> void:
+	_shake = 0.0
+	_shake_offset = Vector3.ZERO
 	focus = want_focus
 	_place()
 	_clear_the_view(1.0)

@@ -14,7 +14,7 @@ const SHAPE: Array[Vector2] = [
 ]
 const FOAM: Array[float] = [0.60, 0.24, 0.02, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 const TALL: float = 1.25
-const TRAILS: int = 4
+const TRAILS: int = 2
 ## One claw, tip first: over the crest and hooked in under itself, with its
 ## root far down the back. How far forward and how high, in crest heights.
 const CLAW: Array[Vector2] = [
@@ -23,7 +23,7 @@ const CLAW: Array[Vector2] = [
 ]
 ## Where along the crest each claw breaks, -1 to 1, and how big it is.
 const CLAWS: Array[Vector2] = [
-	Vector2(0.04, 1.0), Vector2(-0.30, 0.86), Vector2(0.40, 0.92), Vector2(-0.60, 0.80), Vector2(0.70, 0.74), Vector2(-0.84, 0.62),
+	Vector2(0.06, 1.0), Vector2(-0.40, 0.90), Vector2(0.50, 0.84), Vector2(-0.80, 0.66),
 ]
 const LONG: int = 14
 ## When it hits or has run its way it falls over forwards and tears: how high
@@ -38,6 +38,8 @@ var _born: int = 0
 var _broke: int = -1
 var _def: ElementDef
 var _data: MoveData
+## Who sent it: thrown from close to, it must not hide them.
+var _from: Fighter
 var _body: MeshInstance3D
 var _inside: MeshInstance3D
 var _trails: Array[MeshInstance3D] = []
@@ -58,6 +60,8 @@ func setup(def: ElementDef, data: MoveData) -> void:
 		_trails.append(mi)
 	for i: int in CLAWS.size():
 		var claw: MeshInstance3D = WaterFx.body(41 + i * 5, 7.5)
+		# They are the crests, so none are cut out of them.
+		(claw.material_override as ShaderMaterial).set_shader_parameter(&"crests", 0.0)
 		add_child(claw)
 		_claws.append(claw)
 	# Made once at full size: it grows and leans by its scale from then on.
@@ -70,36 +74,44 @@ func setup(def: ElementDef, data: MoveData) -> void:
 func _ready() -> void:
 	if _broke < 0:
 		_born = Stepped.tick()
+		if get_parent() is Projectile:
+			var shot := get_parent() as Projectile
+			if shot.world != null:
+				_from = shot.world.fighter_in_slot(shot.owner_slot)
 	_draw()
 
 
 ## The shot is over and takes this node with it, so what is left of the wave
-## goes on by itself. Nothing is left when the whole match is put away.
+## goes on by itself. Nothing is left when the move viewer has gone back to before it,
+## or when the whole match is put away.
 func _exit_tree() -> void:
-	var shot: Node3D = get_parent() as Node3D
-	if _broke >= 0 or _data == null or shot == null or not shot.is_queued_for_deletion():
+	var shot := get_parent() as Projectile
+	if _broke >= 0 or _data == null or shot == null or Stepped.tick() < _born or not shot.is_queued_for_deletion():
 		return
 	var world: Node = shot.get_parent()
 	if world == null or world.is_queued_for_deletion():
 		return
-	_go_on.call_deferred(world.get_instance_id(), get_script(), _def, _data, _born, shot.transform * transform)
+	_go_on.call_deferred(world.get_instance_id(), get_script(), _def, _data, _born, _from, shot.transform * transform)
 
 
 ## Made only once it is sure there is still a place to put it.
-static func _go_on(world_id: int, script: GDScript, def: ElementDef, data: MoveData, born: int, at: Transform3D) -> void:
+static func _go_on(world_id: int, script: GDScript, def: ElementDef, data: MoveData, born: int, from: Variant, at: Transform3D) -> void:
 	var world: Node = instance_from_id(world_id) as Node
 	if world == null or not world.is_inside_tree() or world.is_queued_for_deletion():
 		return
 	var rest: Node3D = script.new()
 	rest.call(&"setup", def, data)
 	rest.set(&"_born", born)
+	if is_instance_valid(from):
+		rest.set(&"_from", from)
 	rest.set(&"_broke", Stepped.tick())
 	rest.transform = at
 	world.add_child(rest)
 
 
 func _process(_delta: float) -> void:
-	if _broke >= 0 and Stepped.age(_broke) >= SINKS.size() - 1:
+	# Before it broke too: the move viewer turns its clock back.
+	if _broke >= 0 and (Stepped.tick() < _broke or Stepped.age(_broke) >= SINKS.size() - 1):
 		queue_free()
 		return
 	_draw()
@@ -128,6 +140,9 @@ func _draw() -> void:
 	for part: Node3D in [_body, _inside]:
 		part.position.y = -Fighter.CHEST
 		part.scale = Vector3(1.0, high, high * lerpf(0.55, 1.0, back))
+	if is_instance_valid(_from):
+		for part: MeshInstance3D in [_body, _inside] + _trails + _claws:
+			Bodies.keep_clear(part, _from, 1.05, 0.42)
 	for i: int in CLAWS.size():
 		_claw(i, high * TALL, back, age)
 	for i: int in TRAILS:
@@ -158,7 +173,7 @@ func _claw(i: int, high: float, back: float, age: float) -> void:
 		var x: float = u * _half + 0.16 * signf(u + 0.001) * free * CLAWS[i].y
 		line.append(Vector3(x + 0.05 * sin(age * 1.1 + k * 0.7 + i), at.y * tall - Fighter.CHEST,
 			-at.x * tall * 0.80 * (back if at.x < 0.0 else 1.0) + 0.75 * u * u))
-	Bodies.along(_claws[i], line, WaterFx.ribbon_radii(CLAW.size(), 0.40 * CLAWS[i].y, 0.66), WaterFx.tip_foam(CLAW.size(), 0.40, 0.75))
+	Bodies.along(_claws[i], line, WaterFx.ribbon_radii(CLAW.size(), 0.56 * CLAWS[i].y, 0.62), WaterFx.tip_foam(CLAW.size(), 0.40, 0.75))
 
 
 func _rows(shape: Array[Vector2]) -> Array[PackedVector3Array]:

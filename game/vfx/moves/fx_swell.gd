@@ -53,6 +53,6 @@ class Row extends DrawnFx:
 
 	func _draw_age(age: float) -> void:
 		for i: int in _slabs.size():
-			var lift: float = Stepped.along([0.20, 0.13, 0.05, -0.03], age) * (1.0 if i == 1 else 0.7)
+			var lift: float = Stepped.along([0.0, 0.20, 0.09, -0.03, -0.13], age) * (1.0 if i == 1 else 0.7)
 			_slabs[i].position.y = lift
-			_slabs[i].rotation = Vector3(Stepped.along([-0.5, -0.3, -0.1, 0.0], age), 0, (i - 1) * Stepped.along([-0.35, -0.2, -0.08, 0.0], age))
+			_slabs[i].rotation = Vector3(Stepped.along([-0.2, -0.5, -0.2, 0.0, 0.0], age), 0, (i - 1) * Stepped.along([-0.1, -0.35, -0.14, 0.0, 0.0], age))

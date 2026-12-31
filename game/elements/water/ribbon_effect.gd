@@ -64,7 +64,7 @@ func _show(age: float) -> void:
 	if _reach <= 0.0:
 		_measure()
 	var line: PackedVector3Array = _line(age)
-	var thick: float = (0.50 if _lash < 2 else 0.54) * (1.0 - 0.10 * age)
+	var thick: float = (0.72 if _lash < 2 else 0.76) * (1.0 - 0.10 * age)
 	Bodies.along(_ribbon, line, WaterFx.ribbon_radii(POINTS, thick, 0.30), WaterFx.tip_foam(POINTS), 0.65)
 	WaterFx.wear(_ribbon, Stepped.along(WEAR, age))
 	# A thinner one wound round it, a little ahead.
@@ -73,7 +73,7 @@ func _show(age: float) -> void:
 		var u: float = float(i) / (POINTS - 1)
 		var turn: float = u * TAU * 1.6 - age * 2.2
 		wound.append(line[i] + Vector3(cos(turn) * 0.6, sin(turn), 0) * thick * (0.55 + 0.35 * sin(PI * u)) * minf(1.0, u * 4.0 + 0.2))
-	Bodies.along(_strand, wound, WaterFx.ribbon_radii(POINTS, 0.12, 0.4), WaterFx.tip_foam(POINTS, 0.5, 0.75))
+	Bodies.along(_strand, wound, WaterFx.ribbon_radii(POINTS, 0.18, 0.4), WaterFx.tip_foam(POINTS, 0.18, 0.7))
 	WaterFx.wear(_strand, Stepped.along(WEAR, age + 0.5))
 	for i: int in PEELS.size():
 		_peel(i, line, age)
@@ -94,9 +94,9 @@ func _peel(i: int, line: PackedVector3Array, age: float) -> void:
 	for k: int in PEEL_POINTS:
 		var s: float = 1.0 - float(k) / (PEEL_POINTS - 1)
 		# Straight on at first, then round and back on itself at the tip.
-		var turn: float = s * s * 2.6
-		out.append(root + (way * sin(turn) / 2.6 * 1.5 + off * (1.0 - cos(turn)) / 2.6) * long + way * long * 0.35 * s * (1.0 - s))
-	Bodies.along(_peels[i], out, WaterFx.ribbon_radii(PEEL_POINTS, 0.20 - 0.04 * i, 0.6), WaterFx.tip_foam(PEEL_POINTS, 0.5, 0.8))
+		var turn: float = s * s * 1.7
+		out.append(root + (way * sin(turn) / 1.7 + off * (1.0 - cos(turn)) / 1.7 * 0.8) * long + way * long * 0.35 * s * (1.0 - s))
+	Bodies.along(_peels[i], out, WaterFx.ribbon_radii(PEEL_POINTS, 0.32 - 0.06 * i, 0.72), WaterFx.tip_foam(PEEL_POINTS, 0.1, 0.0))
 	WaterFx.wear(_peels[i], Stepped.along(WEAR, age + 0.35))
 
 

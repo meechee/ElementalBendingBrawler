@@ -5,7 +5,8 @@ extends RefCounted
 
 const TICK_RATE: int = 60
 const DT: float = 1.0 / 60.0
-## Fighters hold each drawing for this many ticks (12 drawings a second).
+## A drawing of an effect, in ticks: effects are timed in twelve a second and
+## shown at every moment between them (see Stepped).
 const POSE_TICKS: int = 5
 
 const SLOT_LIGHT: StringName = &"light"

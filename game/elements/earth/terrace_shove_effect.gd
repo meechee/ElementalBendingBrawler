@@ -26,7 +26,7 @@ func setup(def: ElementDef, data: MoveData) -> void:
 
 
 func _process(_delta: float) -> void:
-	# Grinding along the floor, it rocks.
-	var beat: float = 0.5 + 0.5 * sin(Stepped.picture() * 1.9)
-	_courses.rotation.x = -0.10 - 0.06 * beat
-	_courses.position.y = -Fighter.CHEST + 0.05 * beat
+	# It grinds along: up and over, and down again.
+	var up: float = 0.5 - 0.5 * cos(Stepped.age(0) * PI)
+	_courses.rotation.x = -0.10 - 0.06 * up
+	_courses.position.y = -Fighter.CHEST + 0.05 * up

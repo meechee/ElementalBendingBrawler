@@ -30,6 +30,14 @@ float opening(vec3 at, vec3 eye) {
 	return max(ring, room) - far;
 }
 
+// What stands on a spot of its own, a column or a bowl with its fire, is a metre
+// through and opens as one, so it goes a metre sooner. A bowl that kept up with
+// the stones round it came up whole beside the camera, without its fire, and
+// was gone again as a fighter with their back to the rim looked about.
+float opening_round(vec3 origin, vec3 eye) {
+	return opening(origin, eye) + 1.0;
+}
+
 // The seats are only as deep as the ring sees of them. Seen from behind the
 // wall they sink into the dark, the more the nearer the opening is. 1 is dark.
 #define UNDER_SEATS vec3(0.0520, 0.0420, 0.0290)
@@ -62,8 +70,7 @@ float opening_of(vec3 at, vec3 origin, vec3 eye) {
 		return -1000.0;
 	}
 	if (length(origin.xz) > 1.0) {
-		// A column is a metre through, so it goes a metre sooner.
-		return opening(origin, eye) + step(length(origin.xz), BOWL_AT - 0.1);
+		return opening_round(origin, eye);
 	}
 	float opened = opening(at, eye);
 	float out_ = length(at.xz);

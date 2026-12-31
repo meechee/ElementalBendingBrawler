@@ -12,6 +12,10 @@ var _when := PackedFloat64Array()
 ## The rules have it here on this tick. Nothing is drawn there until the frame
 ## gets to it.
 func put(at: Vector3) -> void:
+	if Stepped.tick_override >= 0:
+		# Driven by hand, things are already set where they are shown.
+		mark(at)
+		return
 	var now: float = Stepped.tick()
 	if _when.is_empty() or now > _when[-1]:
 		_at.append(at)
