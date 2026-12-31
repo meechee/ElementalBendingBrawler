@@ -236,8 +236,8 @@ static func crowd(parent: Node3D, radius: float, height: float) -> void:
 	head.height = 0.31
 	head.radial_segments = 8
 	head.rings = 5
-	st.append_from(chest, 0, Transform3D(Basis.IDENTITY.scaled(Vector3(1, 1, 0.7)), Vector3(0, 0.10, 0)))
-	st.append_from(head, 0, Transform3D(Basis.IDENTITY, Vector3(0, 0.78, 0)))
+	st.append_from(chest, 0, Transform3D(Basis.IDENTITY.scaled(Vector3(1.12, 1, 0.7)), Vector3(0, 0.06, 0)))
+	st.append_from(head, 0, Transform3D(Basis.IDENTITY, Vector3(0, 0.70, 0)))
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true

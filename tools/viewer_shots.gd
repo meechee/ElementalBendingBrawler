@@ -78,7 +78,8 @@ func _initialize() -> void:
 				cam.advance(every / 60.0)
 			await process_frame
 			RenderingServer.render_loop_enabled = true
-			for i: int in 3:
+			# The first picture waits for shaders and shadows to be ready.
+			for i: int in (3 if saved == 0 else 1):
 				await process_frame
 			await RenderingServer.frame_post_draw
 			var image: Image = root.get_texture().get_image()

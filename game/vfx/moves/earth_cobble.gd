@@ -10,7 +10,7 @@ extends Node3D
 ## short flight hidden behind the thrower's own back.
 
 ## Radius of the drawn cobble, in metres.
-const SIZE: float = 0.24
+const SIZE: float = 0.19
 
 var _def: ElementDef
 var _reach: float = 2.5
@@ -51,8 +51,8 @@ func _add_flight(side: float, size: float) -> void:
 		var off := Vector3([-0.55, 0.10, 0.55][i], [0.34, -0.5, 0.10][i], 0.0) * size
 		var long: float = size * (6.4 - i * 1.2)
 		var stroke: ArrayMesh = Paint.through(PackedVector3Array([off + Vector3(0, 0, -size * 0.2), off * 1.1 + Vector3(0, 0, long * 0.4), off * 0.6 + Vector3(0, 0, long)]),
-			size * [1.0, 0.9, 0.7][i], Vector3(0.0, 1.0, 0.3))
-		var paints: Array[Color] = [EarthFx.moss(_def), EarthFx.DUST_TONES, EarthFx.malachite(_def)][i]
+			size * [0.85, 0.8, 0.55][i], Vector3(0.0, 1.0, 0.3))
+		var paints: Array[Color] = [EarthFx.DUST_TONES, EarthFx.DUST_TONES, EarthFx.malachite(_def)][i]
 		var line: MeshInstance3D = Paint.node(stroke, Paint.stroke(paints, i * 5, {&"dry_from": 0.15, &"ragged": 0.55, &"bristles": 5.0, &"drag": 3.5}))
 		flight.add_child(line)
 		_lines.append(line)

@@ -66,6 +66,10 @@ func rnd(i: int) -> float:
 
 
 func _process(_delta: float) -> void:
+	# A shot that is over is freed at the end of the frame. Until then it must
+	# leave nothing more behind.
+	if get_parent() != null and get_parent().is_queued_for_deletion():
+		return
 	var d: int = Stepped.drawing()
 	if _rising:
 		_step(d - _born)
