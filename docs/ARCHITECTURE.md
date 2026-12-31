@@ -171,7 +171,7 @@ what each attack does to the floor, by `<element>/<slot>`. A new attack needs a 
   the rest are the bed under the flagstones, roofs, cloth, crowd, sky, flame, grass and small drifting
   things. Cover has the widest ink line, scenery a finer one. `shade.gdshaderinc` holds the one shade tint.
 - `painted.gdshader`: painted surfaces outside the arena's own, with the same shade tint.
-- `Stepped.drawing()` is the 12-a-second clock for poses and drawn effects.
+- `Stepped.drawing()` is the 12-a-second clock drawn effects are timed in. Fighters move smoothly.
 - `GraphicsSettings.apply()` sets MSAA, render scale, post-process AA, shadow size and shadow filter
   from the tier; `apply_to_sun()` sets the cascades, their blending and how far shadows reach for the
   camera in use.

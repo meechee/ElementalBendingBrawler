@@ -360,6 +360,39 @@ func test_the_move_viewer_looks_through_stone() -> void:
 	stage.free()
 
 
+## A take is played through once, unseen, to measure it. The blows of that run
+## must not jolt the picture as the take begins. And slowed down, a shake is
+## only a few jumps of the whole picture.
+func test_the_move_viewer_shakes_only_for_a_blow_that_is_seen() -> void:
+	var stage := MoveStage.new()
+	add_child(stage)
+	stage.build(&"earth", false)
+	stage.playing = false
+	var cam := OrbitCamera.new()
+	stage.add_child(cam)
+	stage.set_camera(cam)
+	stage.select(stage.take_named(&"heavy"))
+	cam.want_focus = MoveViewer.focus_of(stage)
+	var jolt: Callable = func() -> float:
+		var rest: Vector3 = cam.global_position
+		var most: float = 0.0
+		for i: int in 12:
+			stage.advance(1)
+			cam.advance(Sim.DT)
+			most = maxf(most, cam.global_position.distance_to(rest))
+		return most
+	cam.add_shake(0.4)
+	cam.snap()
+	near(jolt.call(), 0.0, 0.0001, "a shake from before the take began is gone")
+	cam.add_shake(0.4)
+	check(jolt.call() > 0.02, "a blow during the take shakes the picture")
+	stage.speed = 0.25
+	cam.snap()
+	cam.add_shake(0.4)
+	near(jolt.call(), 0.0, 0.0001, "slowed down, the picture stays still")
+	stage.free()
+
+
 ## The slab of a heavy comes up in front of whoever it throws. It is what the
 ## move is about, so from outside it the viewer never looks through it.
 func test_the_move_viewer_keeps_the_stone_a_move_raises() -> void:

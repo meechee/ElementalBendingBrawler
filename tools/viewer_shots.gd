@@ -15,6 +15,10 @@ extends SceneTree
 ## take=all renders every take, each into its own folder. Files are
 ## <take>_<tick>.png, so ffmpeg can turn a folder into a clip.
 ##
+## slow=3 films at a third of the speed and still sixty pictures a second:
+## three pictures from each tick to the next, with the bodies part of the way,
+## as the viewer shows slow motion. The files are then numbered from 0.
+##
 ## For the sound of a take, tick for tick, sound=<speed> plays it once at that
 ## speed (1 is full speed) and saves no pictures. Run it like this:
 ##   godot --path . --windowed --resolution 64x64 --fixed-fps 60 --write-movie <dir>/m.avi \
@@ -30,7 +34,7 @@ func _initialize() -> void:
 	var out_dir: String = args[0] if args.size() > 0 else "build/shots/viewer"
 	var opt: Dictionary[String, String] = {"trade": "earth", "take": "heavy", "every": "5", "view": "side",
 		"from": "0", "to": "-1", "tier": "medium", "turn": "", "tilt": "", "distance": "", "solo": "",
-		"seat": "0", "partner": "-1", "drawings": str(FighterRig.drawings)}
+		"seat": "0", "partner": "-1", "drawings": str(FighterRig.drawings), "slow": "1"}
 	for a: String in args:
 		var eq: int = a.find("=")
 		if eq > 0:
@@ -64,6 +68,14 @@ func _initialize() -> void:
 	cam.set_process(false)
 	var base_distance: float = cam.distance
 	var every: int = maxi(int(opt["every"]), 1)
+	var slow: int = maxi(int(opt["slow"]), 1)
+	if slow > 1:
+		every = 1
+		# Fires, banners and the crowd are slow with the fighter. The stage
+		# itself would show the bodies on the tick in every picture.
+		Engine.time_scale = 1.0 / slow
+		stage.speed = 1.0 / slow
+		stage.set_process(false)
 	stage.set_camera(cam)
 	var saved: int = 0
 	var wanted: int = 0
@@ -83,33 +95,42 @@ func _initialize() -> void:
 			continue
 		print("take %s length=%d" % [t.id, t.length])
 		while at <= last:
-			wanted += 1
+			var first: bool = at == int(opt["from"])
 			# Nothing is drawn while the take plays up to the picture. This
 			# relies on --fixed-fps and would have to go if the game ever
 			# used GPU particles.
 			RenderingServer.render_loop_enabled = false
 			stage.seek(at)
-			cam.want_focus = stage.fighter.pos if as_player else MoveViewer.focus_of(stage)
-			var wanted_distance: float = MoveViewer.distance_for(stage, cam, base_distance)
-			if at == int(opt["from"]):
-				cam.snap()
-				cam.distance = MoveViewer.distance_for(stage, cam, base_distance)
-				cam.snap()
-			else:
-				cam.distance = lerpf(cam.distance, wanted_distance, clampf(every / 60.0 * 5.0, 0.0, 1.0))
-				cam.advance(every / 60.0)
-			# One engine frame for each tick, so that the crowd, the banners and
-			# the fires move at their own speed too.
-			for i: int in every - 1:
-				await process_frame
-			RenderingServer.render_loop_enabled = true
-			# The first picture waits for shaders and shadows to be ready.
-			for i: int in (4 if saved == 0 else 0):
-				await process_frame
-			await RenderingServer.frame_post_draw
-			var image: Image = root.get_texture().get_image()
-			if image.save_png("%s/%s_%04d.png" % [dir, t.id, at]) == OK:
-				saved += 1
+			for bit: int in range(slow - 1 if first else 0, slow):
+				wanted += 1
+				if slow > 1:
+					Stepped.part_override = (bit + 1.0) / slow
+				cam.want_focus = stage.fighter.pos if as_player else MoveViewer.focus_of(stage)
+				var wanted_distance: float = MoveViewer.distance_for(stage, cam, base_distance)
+				if first:
+					cam.snap()
+					cam.distance = MoveViewer.distance_for(stage, cam, base_distance)
+					cam.snap()
+				else:
+					var passed: float = every / 60.0 / slow
+					cam.distance = lerpf(cam.distance, wanted_distance, clampf(passed * 5.0, 0.0, 1.0))
+					cam.advance(passed)
+				# One engine frame for each tick, so that the crowd, the banners and
+				# the fires move at their own speed too.
+				for i: int in every - 1:
+					await process_frame
+				RenderingServer.render_loop_enabled = true
+				# The first picture waits for shaders and shadows to be ready, and
+				# for the shakes of effects that were already under way.
+				if first:
+					for i: int in 4:
+						await process_frame
+					cam.snap()
+				await RenderingServer.frame_post_draw
+				var image: Image = root.get_texture().get_image()
+				var number: int = at if slow == 1 else (at - int(opt["from"]) - 1) * slow + bit + 1
+				if image.save_png("%s/%s_%04d.png" % [dir, t.id, number]) == OK:
+					saved += 1
 			at += every
 	if opt.has("sound"):
 		print("SOUND ends %d" % Engine.get_process_frames())
