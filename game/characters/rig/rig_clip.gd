@@ -53,6 +53,18 @@ func key(at: float, pose: RigPose, ease: Ease = Ease.FLOW) -> RigClip:
 	return self
 
 
+## The way back: by the end of the settle the body is `share` of the way to
+## its stance and still moving, and the stance takes over from there. The feet
+## stay where they are; RigFeet brings them home, one at a time.
+func home(ready: RigPose, share: float = 0.6, at: float = 3.0) -> RigClip:
+	var last: RigPose = keys[-1]["pose"]
+	var back: RigPose = RigPose.mix(last, ready, share)
+	for f: StringName in [&"foot_l", &"foot_r", &"step_l", &"step_r"]:
+		back.set(f, last.get(f))
+	back.expression = ready.expression
+	return key(at, back, Ease.FLOW)
+
+
 func event(at: float, kind: StringName, extra: Dictionary = {}) -> RigClip:
 	var e: Dictionary = extra.duplicate()
 	e["at"] = at

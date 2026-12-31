@@ -67,6 +67,14 @@ var expression: StringName = &"calm"
 
 var _row := PackedVector3Array()
 
+## Length of thigh and shin together, the height of the ankle, how far each
+## hip joint is from the middle, and from the ankle to the ball of the foot:
+## the body every pose is written on.
+const LEG: float = 0.806
+const ANKLE: float = 0.085
+const HIP_SIDE: float = 0.104
+const BALL: float = 0.125
+
 
 ## A pose that starts as a copy of `base` with some fields changed.
 static func make(changes: Dictionary, base: RigPose = null) -> RigPose:
@@ -137,6 +145,43 @@ static func _on_arc(hand: Vector3, reach: float) -> Vector3:
 	if far < 0.0001:
 		return hand
 	return hand * lerpf(1.0, reach / far, smoothstep(0.08, 0.24, far))
+
+
+## Part of the way from one pose to another. The hands' drawings and the face
+## are those of the nearer one.
+static func mix(a: RigPose, b: RigPose, t: float) -> RigPose:
+	var p: RigPose = (b if t > 0.5 else a).copy()
+	var ra: PackedVector3Array = a.row()
+	var rb: PackedVector3Array = b.row()
+	var out := PackedVector3Array()
+	out.resize(ROW)
+	for i: int in ROW:
+		out[i] = ra[i].lerp(rb[i], t)
+	p.read(out)
+	return p
+
+
+## Metres the hips have to sink for both legs to reach the feet that are on
+## the floor. A foot in the air counts for less the higher it is.
+static func sinks(row_: PackedVector3Array) -> float:
+	var hip_: Vector3 = row_[HIP]
+	var turned: float = deg_to_rad(row_[HIP_ROT].y)
+	var need: float = 0.0
+	for i: int in 2:
+		var foot: Vector3 = row_[FOOT_L + i]
+		var down: float = 1.0 - smoothstep(0.03, 0.16, foot.y)
+		if down <= 0.0:
+			continue
+		var side: float = -HIP_SIDE if i == 0 else HIP_SIDE
+		# In authoring space forward is z, and turning left takes the right hip forward.
+		var joint := Vector2(hip_.x + side * cos(turned), hip_.z + side * sin(turned))
+		var heel: float = deg_to_rad(clampf(row_[STEP_L + i].x, 0.0, 70.0))
+		# A raised heel brings the ankle up and forward over the ball.
+		var ankle := Vector2(foot.x, foot.z + BALL * (1.0 - cos(heel)) + ANKLE * sin(heel) * 0.5)
+		var far: float = minf(joint.distance_to(ankle), LEG * 0.94)
+		var most: float = foot.y + ANKLE + BALL * sin(heel) + sqrt(LEG * LEG - far * far)
+		need = maxf(need, (hip_.y - most) * down)
+	return need
 
 
 ## The same pose seen in a mirror.

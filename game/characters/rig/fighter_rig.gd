@@ -99,6 +99,20 @@ func _on_event(e: CombatEvent) -> void:
 	if (e.type == CombatEvent.Type.HIT or e.type == CombatEvent.Type.GUARD_BREAK) and e.target == fighter.slot:
 		_stun_total = fighter.stun_ticks
 		_enter(&"hit_heavy" if e.amount >= 10.0 or e.type == CombatEvent.Type.GUARD_BREAK else &"hit")
+	if e.target == fighter.slot and e.type in [CombatEvent.Type.HIT, CombatEvent.Type.GUARD, CombatEvent.Type.GUARD_BREAK, CombatEvent.Type.PERFECT_GUARD]:
+		var power: float = maxf(e.amount, 5.0)
+		motion.jolt(_push_of(e), power if e.type == CombatEvent.Type.HIT else power * 0.45)
+
+
+## The way a blow pushes: how the fighter is being shoved, or else straight
+## away from whoever threw it.
+func _push_of(e: CombatEvent) -> Vector3:
+	if fighter.knock.length() > 0.5:
+		return Vector3(fighter.knock.x, 0.0, fighter.knock.y)
+	var from: Fighter = fighter.world.fighter_in_slot(e.source) if fighter.world != null and e.source >= 0 else null
+	if from != null:
+		return fighter.pos - from.pos
+	return -Vector3(fighter.facing.x, 0.0, fighter.facing.y)
 
 
 # ---- what the fighter is doing ------------------------------------------------
@@ -232,7 +246,9 @@ func _enter(state: StringName) -> void:
 		if state == &"hit" or state == &"hit_heavy":
 			# The reaction takes as long as the stun does.
 			scale = maxf(float(_stun_total), 8.0) / maxf(c.length, 1.0)
-		motion.play(c, Vector3i(10, 3, 12), scale, state == _scene)
+		# Coming down from a throw, the body is still falling as the feet stop.
+		var carry: Vector3 = motion.vel * Sim.DT * 0.9 if state == &"land" else Vector3.ZERO
+		motion.play(c, Vector3i(10, 3, 12), scale, state == _scene, carry)
 	_swap_state_fx()
 
 

@@ -71,7 +71,11 @@ static func lay(source: RigClip, timing: Vector3i = Vector3i(10, 3, 12), scale: 
 	for k: Dictionary in source.keys:
 		var pose: RigPose = k["pose"]
 		t._when.append(RigClip.tick_of(k["at"], timing) if source.beats else float(k["at"]) * scale)
-		t._rows.append(pose.row())
+		# Written a little too high for its feet, a pose is let down here, on
+		# its key, and not by surprise as the foot lands.
+		var whole: PackedVector3Array = pose.row().duplicate()
+		whole[RigPose.HIP].y -= RigPose.sinks(whole)
+		t._rows.append(whole)
 		t._words.append(pose)
 		t._hard.append(1 if k["ease"] == RigClip.Ease.HIT else 0)
 	if t._rows.is_empty():
@@ -179,7 +183,12 @@ func _shape(source: RigClip, speed: PackedVector3Array) -> void:
 				# The first key: carry on at the speed the body already has.
 				_out[k][i] = speed[i] if not speed.is_empty() else Vector3.ZERO
 			elif h1 <= 0.0001:
-				_in[k][i] = Vector3.ZERO if ease != RigClip.Ease.HIT else d0 * DRIVE
+				# The last key. Unless it is written to come to rest there, the
+				# body is still moving as the clip lets go of it.
+				if ease == RigClip.Ease.HIT:
+					_in[k][i] = d0 * DRIVE
+				elif ease == RigClip.Ease.FLOW:
+					_in[k][i] = d0 * 0.7
 			elif ease == RigClip.Ease.HIT:
 				_in[k][i] = d0 * DRIVE
 			elif ease == RigClip.Ease.SLOW or ease == RigClip.Ease.SNAP:

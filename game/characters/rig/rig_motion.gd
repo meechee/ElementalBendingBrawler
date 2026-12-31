@@ -39,9 +39,12 @@ const LEAN_GO: float = 0.42
 const LEAN_STOP: float = 0.36
 const LEAN_TURN: float = 0.80
 const LEAN_MOST: float = 17.0
-## Length of thigh and shin together, and the height of the ankle.
-const LEG: float = 0.806
-const ANKLE: float = 0.085
+## What a blow does to the body it lands on, for each point of damage: how
+## fast it bends away from it (degrees a tick) and how far the hips are
+## knocked (metres a tick), and the most of it.
+const JOLT_BEND: float = 0.62
+const JOLT_HIP: float = 0.0032
+const JOLT_MOST: float = 16.0
 
 # What FighterRig sets before each tick.
 var at := Vector3.ZERO
@@ -98,6 +101,17 @@ var _lean := Vector2.ZERO
 var _lean_speed := Vector2.ZERO
 var _look: float = 0.0
 var _look_speed: float = 0.0
+var _sink: float = 0.0
+var _sink_speed: float = 0.0
+var _at_was := Vector3.ZERO
+var _behind := Vector3.ZERO
+var _behind_speed := Vector3.ZERO
+## What is left of the last blow: x forwards and z to the right are degrees of
+## bend, y is degrees of twist to the left.
+var _jolt := Vector3.ZERO
+var _jolt_speed := Vector3.ZERO
+var _shoved := Vector3.ZERO
+var _shoved_speed := Vector3.ZERO
 
 
 func _init(trade: StringName) -> void:
@@ -133,6 +147,15 @@ func place(where: Vector3, heading: float) -> void:
 	_lean_speed = Vector2.ZERO
 	_look = 0.0
 	_look_speed = 0.0
+	_sink = 0.0
+	_sink_speed = 0.0
+	_at_was = where
+	_behind = Vector3.ZERO
+	_behind_speed = Vector3.ZERO
+	_jolt = Vector3.ZERO
+	_jolt_speed = Vector3.ZERO
+	_shoved = Vector3.ZERO
+	_shoved_speed = Vector3.ZERO
 	_clock = 0.0
 	root = _stand_at()
 	root_was = root
@@ -153,7 +176,9 @@ static func _blank() -> PackedVector3Array:
 
 ## Start a clip from wherever the body is. `at_once` drops the body straight
 ## into the first key instead: the opening of a scene.
-func play(clip: RigClip, timing: Vector3i = Vector3i(10, 3, 12), scale: float = 1.0, at_once: bool = false) -> void:
+## `carry` is speed the hips bring with them though the fighter has stopped,
+## world metres a tick: a landing.
+func play(clip: RigClip, timing: Vector3i = Vector3i(10, 3, 12), scale: float = 1.0, at_once: bool = false, carry := Vector3.ZERO) -> void:
 	clip_at = 0.0
 	if at_once:
 		_track = RigTrack.lay(clip, timing, scale)
@@ -166,6 +191,7 @@ func play(clip: RigClip, timing: Vector3i = Vector3i(10, 3, 12), scale: float = 
 		for i: int in [RigPose.FOOT_L, RigPose.FOOT_R, RigPose.STEP_L, RigPose.STEP_R]:
 			from[i] = row[i]
 			speed[i] = Vector3.ZERO
+		speed[RigPose.HIP] += _flip(root.basis.inverse() * carry)
 		_track = RigTrack.lay(clip, timing, scale, from, speed, RigPose.make({}, worn))
 	_slip = _blank()
 	_slip_speed = _blank()
@@ -184,6 +210,22 @@ func release() -> void:
 		_slip_speed[i] = _core[i] - _core_was[i]
 	_slipping = true
 	_clip_feet = false
+
+
+## A blow lands: `way` is the world direction it pushes in and `power` its
+## damage. The body gives away from it on top of whatever it is doing, and
+## springs back.
+func jolt(way: Vector3, power: float) -> void:
+	var turned: float = deg_to_rad(_yaw)
+	var ahead := Vector3(-sin(turned), 0.0, -cos(turned))
+	var right := Vector3(cos(turned), 0.0, -sin(turned))
+	var flat := Vector3(way.x, 0.0, way.z).normalized()
+	var hard: float = minf(power, JOLT_MOST)
+	var along: float = flat.dot(ahead)
+	var across: float = flat.dot(right)
+	# From the side it also turns the shoulders.
+	_jolt_speed += Vector3(along, -across * 0.8 - 0.35 * along, across) * hard * JOLT_BEND
+	_shoved_speed += Vector3(across, -0.35, along) * hard * JOLT_HIP
 
 
 func playing() -> RigClip:
@@ -205,6 +247,7 @@ func tick() -> void:
 	_core_was = _core
 	_clock += 1.0
 	_turn()
+	_catch_up()
 	root = _stand_at()
 	var flat := Vector3(vel.x, 0.0, vel.z)
 	var speed: float = flat.length()
@@ -236,6 +279,7 @@ func tick() -> void:
 	worn.grip_r = face.grip_r
 	_breathe(out)
 	_lean_over(out, flat, on_floor)
+	_give(out)
 	_look_round(out)
 	_fit_hips(out)
 	row = out
@@ -264,7 +308,25 @@ func between(part: float) -> PackedVector3Array:
 # ---- where the body is --------------------------------------------------------
 
 func _stand_at() -> Transform3D:
-	return Transform3D(Basis(Vector3.UP, deg_to_rad(_yaw)).scaled(Vector3.ONE * size), at)
+	return Transform3D(Basis(Vector3.UP, deg_to_rad(_yaw)).scaled(Vector3.ONE * size), at + _behind)
+
+
+## Pushed out of a wall or off a rising stone, a fighter is somewhere else
+## from one tick to the next. The body is seen getting there.
+func _catch_up() -> void:
+	var moved: Vector3 = at - _at_was
+	var skipped: Vector3 = moved - vel * Sim.DT
+	# A dash or a stop changes speed on one tick. That is not a skip.
+	if (moved - _vel_was * Sim.DT).length() < skipped.length():
+		skipped = moved - _vel_was * Sim.DT
+	_at_was = at
+	if not cut and skipped.length() > 0.09 and skipped.length() < 3.0:
+		_behind -= skipped
+	var y: float = 1.3862944 / 2.4
+	var e: float = exp(-y)
+	var j: Vector3 = _behind_speed + _behind * y
+	_behind = (_behind + j) * e
+	_behind_speed = (_behind_speed - j * y) * e
 
 
 ## The rules turn a fighter to the aim in one tick. The body is seen swinging
@@ -391,24 +453,15 @@ static func _flip(v: Vector3) -> Vector3:
 	return Vector3(v.x, v.y, -v.z)
 
 
-## Sink far enough for both legs to reach the floor they stand on.
+## Sink far enough for both legs to reach the floor they stand on: at once
+## when they need it, and back up slowly.
 func _fit_hips(out: PackedVector3Array) -> void:
-	var hip: Vector3 = out[RigPose.HIP]
-	var turned: float = deg_to_rad(out[RigPose.HIP_ROT].y)
-	var most: float = hip.y
-	for i: int in 2:
-		var foot: Vector3 = out[RigPose.FOOT_L + i]
-		if foot.y > 0.06:
-			continue
-		var side: float = -0.104 if i == 0 else 0.104
-		# In authoring space forward is z, and turning left takes the right hip forward.
-		var joint := Vector2(hip.x + side * cos(turned), hip.z + side * sin(turned))
-		var heel: float = deg_to_rad(clampf(out[RigPose.STEP_L + i].x, 0.0, 70.0))
-		# A raised heel brings the ankle up and forward over the ball.
-		var ankle := Vector2(foot.x, foot.z + 0.125 * (1.0 - cos(heel)) + ANKLE * sin(heel) * 0.5)
-		var far: float = minf(joint.distance_to(ankle), LEG * 0.94)
-		most = minf(most, foot.y + ANKLE + 0.125 * sin(heel) + sqrt(LEG * LEG - far * far))
-	out[RigPose.HIP].y = hip.y if most >= hip.y else lerpf(hip.y, most, 0.92)
+	var need: float = RigPose.sinks(out)
+	_sink = _ease_to(_sink, _sink_speed, need, 0.8 if need > _sink else 3.0)
+	_sink_speed = _sprung
+	if _sink < need * 0.9:
+		_sink = need * 0.9
+	out[RigPose.HIP].y -= maxf(_sink, 0.0)
 
 
 # ---- what is laid over all of it ------------------------------------------------------
@@ -470,6 +523,21 @@ func _lean_over(out: PackedVector3Array, flat: Vector3, on_floor: bool) -> void:
 	out[RigPose.TRUNK] += Vector3(_lean.x * 0.40, 0.0, _lean.y * 0.40)
 	out[RigPose.LOOK] += Vector3(_lean.x * 0.10, 0.0, _lean.y * 0.25)
 	out[RigPose.HIP] += Vector3(sin(deg_to_rad(_lean.y)) * 0.42, -absf(_lean.x) * 0.0022 - absf(_lean.y) * 0.0012, sin(deg_to_rad(_lean.x)) * 0.42)
+
+
+## What the last blow did, on its way out of the body: the chest goes with it
+## and the head is left behind for a moment, then whips after.
+func _give(out: PackedVector3Array) -> void:
+	_jolt_speed = (_jolt_speed - _jolt * 0.105) * 0.74
+	_jolt += _jolt_speed
+	_shoved_speed = (_shoved_speed - _shoved * 0.09) * 0.76
+	_shoved += _shoved_speed
+	if _jolt.length_squared() < 0.0004 and _shoved.length_squared() < 0.0000004:
+		return
+	out[RigPose.TRUNK] += _jolt
+	out[RigPose.HIP_ROT] += _jolt * 0.35
+	out[RigPose.LOOK] += _jolt * 0.55 - _jolt_speed * 1.6
+	out[RigPose.HIP] += _shoved
 
 
 ## The eyes get there first: the head turns to what the player looks at while

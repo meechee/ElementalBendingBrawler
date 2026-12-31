@@ -67,7 +67,7 @@ static func reactions(ready: RigPose) -> Dictionary[StringName, RigClip]:
 		"hand_l": v(-0.10, -0.28, 0.18), "hand_r": v(0.14, -0.32, 0.12), "foot_r": v(0.24, 0, -0.36), "step_r": v(0, -50, 0),
 
 	})
-	out[&"hit"] = RigClip.timed(&"hit", 30.0).key(0, flinch).key(10, reel, SLOW).key(30, ready, SLOW)
+	out[&"hit"] = RigClip.timed(&"hit", 30.0).key(0, flinch).key(10, reel, FLOW).key(30, ready, FLOW)
 
 	var fold: RigPose = p(ready, {
 		"hip": v(0, 0.70, -0.20), "hip_rot": v(22, -8, 0), "trunk": v(38, -10, 0), "look": v(30, -6, 0),
@@ -80,7 +80,7 @@ static func reactions(ready: RigPose) -> Dictionary[StringName, RigClip]:
 		"hand_l": v(-0.30, 0.02, 0.10), "hand_r": v(0.34, -0.12, -0.04), "foot_r": v(0.28, 0, -0.46), "step_r": v(0, -55, 0),
 		"foot_l": v(-0.20, 0.08, -0.04), "step_l": v(20, 10, 0),
 	})
-	out[&"hit_heavy"] = RigClip.timed(&"hit_heavy", 44.0).key(0, fold).key(10, stagger, SNAP).key(26, reel, SLOW).key(44, ready, SLOW)
+	out[&"hit_heavy"] = RigClip.timed(&"hit_heavy", 44.0).key(0, fold).key(10, stagger, SNAP).key(26, reel, FLOW).key(44, ready, FLOW)
 
 	# Thrown off the ground: folded over the blow, then arched over the top
 	# with the limbs trailing, then the legs swing under and reach for the
@@ -113,7 +113,7 @@ static func reactions(ready: RigPose) -> Dictionary[StringName, RigClip]:
 		"hand_l": v(-0.04, -0.49, 0.14), "aim_l": v(-0.3, -1, 0.3), "elbow_l": v(-1, 0, -0.2),
 		"hand_r": v(0.34, -0.10, -0.24), "elbow_r": v(1, 0.2, -0.6), "grip_l": &"palm", "expression": &"grit",
 	})
-	out[&"land"] = RigClip.timed(&"land", 20.0).key(0, crouch, HIT).key(7, p(crouch, {"hip": v(0, 0.40, 0.0), "trunk": v(37, 10, 0)})).key(20, ready, SLOW).within(2.0) \
+	out[&"land"] = RigClip.timed(&"land", 20.0).key(0, crouch, HIT).key(7, p(crouch, {"hip": v(0, 0.40, 0.0), "trunk": v(37, 10, 0)})).key(20, ready, FLOW).within(5.0) \
 		.event(1, &"dust", {"bone": &"foot_l", "size": 0.9}).event(1, &"dust", {"bone": &"foot_r", "size": 0.7})
 
 	# Knocked out: thrown back, lands flat, one bounce, still.

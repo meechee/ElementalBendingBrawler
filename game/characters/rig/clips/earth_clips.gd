@@ -48,7 +48,7 @@ static func build() -> Dictionary[StringName, RigClip]:
 		"hand_r": v(0.24, 0.02, -0.38), "aim_r": v(0.5, 0.1, -1), "face_r": v(0, -1, 0), "elbow_r": v(0.6, -0.8, -0.4),
 		"grip_l": &"palm", "grip_r": &"palm",
 	})
-	c[&"dash"] = RigClip.timed(&"dash", 22.0).key(0, crouch).key(5, slide, FLOW).key(16, p(slide, {"hip": v(0, 0.44, 0.02), "hand_r": v(0.26, 0.08, -0.36)}), FLOW).key(22, r, SLOW) \
+	c[&"dash"] = RigClip.timed(&"dash", 22.0).key(0, crouch).key(5, slide, FLOW).key(16, p(slide, {"hip": v(0, 0.44, 0.02), "hand_r": v(0.26, 0.08, -0.36)}), FLOW).key(22, r, FLOW) \
 		.event(2, &"swell")
 
 	_light(c, r)
@@ -114,7 +114,7 @@ static func _light(c: Dictionary[StringName, RigClip], r: RigPose) -> void:
 	})
 	var held: RigPose = p(drive_lead, {"hip": v(-0.02, 0.55, 0.22), "expression": &"fierce"})
 	c[&"earth_masons_three"] = RigClip.move(&"earth_masons_three").key(0, tap_up).key(0.5, tap_down, FLOW).key(1, drive_lead, HIT) \
-		.key(1.6, held, FLOW).key(2.5, p(held, {"hip": v(-0.02, 0.57, 0.16), "hand_l": v(0.02, -0.06, 0.46)}), SLOW) \
+		.key(1.7, held, FLOW).home(r, 0.62) \
 		.event(0.5, &"cobble_pop", {"side": -1.0}).event(0.5, &"dust", {"bone": &"foot_l", "size": 0.8}).event(1, &"cobble_trail", {"side": -1.0})
 
 	var tap2_up: RigPose = p(r, {"hip": v(-0.06, 0.68, 0.06), "hip_rot": v(2, -20, 0), "trunk": v(4, -8, 0),
@@ -132,7 +132,7 @@ static func _light(c: Dictionary[StringName, RigClip], r: RigPose) -> void:
 	})
 	var held2: RigPose = p(drive_rear, {"hip": v(0, 0.58, 0.30), "expression": &"fierce"})
 	c[&"earth_masons_three:2"] = RigClip.move(&"earth_masons_three:2").key(0, tap2_up).key(0.5, tap2_down, FLOW).key(1, drive_rear, HIT) \
-		.key(1.6, held2, FLOW).key(2.5, p(held2, {"hip": v(0, 0.59, 0.22), "hand_r": v(-0.08, -0.06, 0.46)}), SLOW) \
+		.key(1.7, held2, FLOW).home(r, 0.62) \
 		.event(0.5, &"cobble_pop", {"side": 1.0}).event(0.5, &"dust", {"bone": &"foot_r", "size": 0.8}).event(1, &"cobble_trail", {"side": 1.0})
 
 	# Square on: a hop off both feet, down on both heels, both arms.
@@ -152,7 +152,7 @@ static func _light(c: Dictionary[StringName, RigClip], r: RigPose) -> void:
 	})
 	var held3: RigPose = p(both, {"expression": &"fierce"})
 	c[&"earth_masons_three:3"] = RigClip.move(&"earth_masons_three:3").key(0, hop).key(0.5, sit, FLOW).key(1, both, HIT) \
-		.key(1.6, held3, FLOW).key(2.5, p(held3, {"hip": v(0, 0.52, 0.10), "hand_l": v(0.04, -0.08, 0.44), "hand_r": v(-0.04, -0.08, 0.44)}), SLOW) \
+		.key(1.7, held3, FLOW).home(r, 0.62) \
 		.event(0.5, &"cobble_pop", {"side": -1.0}).event(0.5, &"cobble_pop", {"side": 1.0}) \
 		.event(0.5, &"dust", {"bone": &"foot_l", "size": 0.7}).event(0.5, &"dust", {"bone": &"foot_r", "size": 0.7}) \
 		.event(1, &"cobble_trail", {"side": -1.0}).event(1, &"cobble_trail", {"side": 1.0})
@@ -205,7 +205,7 @@ static func _heavy(c: Dictionary[StringName, RigClip], r: RigPose) -> void:
 	c[&"earth_heave_the_lintel"] = RigClip.move(&"earth_heave_the_lintel").key(0, open).key(0.2, fall, FLOW).key(0.4, scoop, FLOW).key(0.6, strain, FLOW) \
 		.key(0.8, p(strain, {"hip": v(-0.01, 0.56, -0.12), "trunk": v(32, 0, 0), "look": v(-4, 0, 0)}), FLOW) \
 		.key(1, heave, HIT).key(1.8, p(heave, {"hip": v(0, 0.78, 0.02)}), FLOW) \
-		.key(2.2, held, FLOW).key(2.45, held, FLOW).key(3, p(held, {"hand_l": v(-0.06, -0.02, 0.34), "hand_r": v(0.06, -0.02, 0.34), "expression": &"fierce"}), SLOW) \
+		.key(2.3, held, FLOW).home(r, 0.72) \
 		.event(0.4, &"crack", {"ahead": 0.5, "size": 0.7}).event(0.6, &"dust", {"ahead": 0.5, "size": 0.8})
 
 
@@ -239,7 +239,7 @@ static func _special(c: Dictionary[StringName, RigClip], r: RigPose) -> void:
 		"hand_r": v(0.12, -0.28, -0.10), "elbow_r": v(0.8, 0.2, -1), "aim_r": v(0, 0.1, 1), "face_r": v(0, 1, 0)})
 	c[&"earth_stomp_and_send"] = RigClip.move(&"earth_stomp_and_send") \
 		.key(0, gather).key(0.33, knee, FLOW).key(0.66, p(knee, {"hip": v(-0.10, 0.86, -0.10), "trunk": v(-22, 4, 4), "foot_r": v(0.18, 0.80, 0.28)}), FLOW) \
-		.key(1, stamp, HIT).key(2, stamp, FLOW).key(2.2, sunk, FLOW).key(2.8, follow, FLOW) \
+		.key(1, stamp, HIT).key(2, sunk, FLOW).key(2.7, follow, FLOW).home(r, 0.35) \
 		.event(1, &"crack", {"bone": &"foot_r", "size": 1.2})
 
 	var coil: RigPose = p(r, {
@@ -264,10 +264,10 @@ static func _special(c: Dictionary[StringName, RigClip], r: RigPose) -> void:
 	})
 	var held: RigPose = p(drive, {"hip": v(0, 0.53, 0.35), "hand_r": v(-0.04, 0.02, 0.53)})
 	c[&"earth_stomp_and_send:send"] = RigClip.move(&"earth_stomp_and_send:send").key(0, coil).key(0.5, press, FLOW).key(1, drive, HIT) \
-		.key(1.5, held, FLOW).key(2.8, p(held, {"hip": v(0, 0.54, 0.28), "hand_r": v(-0.05, 0.02, 0.48), "expression": &"fierce"}), SLOW).event(1, &"palm_burst", {"bone": &"hand_r"})
+		.key(1.7, held, FLOW).home(r, 0.66).event(1, &"palm_burst", {"bone": &"hand_r"})
 
 
-## Signature, Quarry Day. Three stamps, each deeper and wider, then both
+## Signature, Quarry Day. Two stamps, the second deeper and wider, then both
 ## fists into the floor.
 static func _signature(c: Dictionary[StringName, RigClip], r: RigPose) -> void:
 	var up: RigPose = p(r, {
@@ -282,10 +282,8 @@ static func _signature(c: Dictionary[StringName, RigClip], r: RigPose) -> void:
 		"hand_l": v(-0.22, -0.32, 0.06), "hand_r": v(0.22, -0.32, 0.06), "aim_l": v(-0.2, -1, 0.1), "aim_r": v(0.2, -1, 0.1),
 		"face_l": v(0, 0, -1), "face_r": v(0, 0, -1), "elbow_l": v(-1, 0.4, -0.3), "elbow_r": v(1, 0.4, -0.3), "grip_l": &"fist", "grip_r": &"fist", "expression": &"shout",
 	})
-	var up_2: RigPose = p(up.mirrored(), {"foot_l": v(-0.36, 0.62, 0.12), "hip": v(0.10, 0.82, -0.04), "hand_l": v(-0.34, 0.10, 0.10), "hand_r": v(0.34, 0.10, 0.10)})
-	var down_2: RigPose = p(down.mirrored(), {"hip": v(-0.02, 0.48, 0.0), "foot_l": v(-0.52, 0, 0.10), "foot_r": v(0.46, 0, 0.02), "trunk": v(18, 0, 0)})
-	var up_3: RigPose = p(up, {"foot_r": v(0.36, 0.76, 0.14), "hip": v(-0.10, 0.84, -0.08), "trunk": v(-18, 0, 6), "hand_l": v(-0.30, 0.28, 0.04), "hand_r": v(0.30, 0.28, 0.04)})
-	var down_3: RigPose = p(down, {"hip": v(0.02, 0.40, 0.0), "foot_r": v(0.58, 0, 0.10), "foot_l": v(-0.54, 0, 0.02), "trunk": v(24, 0, 0)})
+	var up_2: RigPose = p(up.mirrored(), {"foot_l": v(-0.36, 0.56, 0.12), "hip": v(0.10, 0.80, -0.06), "trunk": v(-14, 0, -5), "hand_l": v(-0.32, 0.02, 0.12), "hand_r": v(0.32, 0.02, 0.12)})
+	var down_2: RigPose = p(down.mirrored(), {"hip": v(-0.02, 0.44, 0.0), "foot_l": v(-0.54, 0, 0.10), "foot_r": v(0.50, 0, 0.02), "trunk": v(20, 0, 0)})
 	var raise: RigPose = p(down, {
 		"hip": v(0, 0.76, -0.06), "hip_rot": v(-14, 0, 0), "trunk": v(-26, 0, 0), "look": v(-14, 0, 0), "foot_l": v(-0.52, 0, 0.02), "foot_r": v(0.54, 0, 0.06), "step_l": v(18, 26, 0), "step_r": v(18, -26, 0),
 		"hand_l": v(-0.08, 0.48, -0.04), "hand_r": v(0.08, 0.48, -0.04), "aim_l": v(0.1, 1, -0.4), "aim_r": v(-0.1, 1, -0.4),
@@ -299,10 +297,9 @@ static func _signature(c: Dictionary[StringName, RigClip], r: RigPose) -> void:
 		"face_l": v(0, 0, -1), "face_r": v(0, 0, -1), "elbow_l": v(-1, 0.3, -0.1), "elbow_r": v(1, 0.3, -0.1),
 		"expression": &"shout",
 	})
-	c[&"earth_quarry_day"] = RigClip.move(&"earth_quarry_day").key(0, up).key(0.25, down, HIT).key(0.375, up_2, FLOW).key(0.5, down_2, HIT) \
-		.key(0.625, up_3, FLOW).key(0.75, down_3, HIT).key(0.875, raise, FLOW).key(1, slam, HIT) \
-		.key(1.12, slam, FLOW).key(1.24, slam, FLOW) \
-		.key(2, p(slam, {"look": v(-14, 0, 0), "hip": v(0, 0.39, 0.02), "expression": &"grit"}), SLOW) \
-		.key(2.6, p(down, {"hip": v(0, 0.54, 0), "hand_l": v(-0.10, -0.26, 0.16), "hand_r": v(0.10, -0.26, 0.16), "expression": &"fierce"}), SLOW) \
-		.event(0.25, &"crack", {"bone": &"foot_r", "size": 0.9}).event(0.5, &"crack", {"bone": &"foot_l", "size": 1.2}) \
-		.event(0.75, &"crack", {"bone": &"foot_r", "size": 1.6}).event(1, &"crack", {"ahead": 0.35, "size": 2.4})
+	c[&"earth_quarry_day"] = RigClip.move(&"earth_quarry_day").key(0, up).key(0.32, down, HIT).key(0.48, up_2, FLOW).key(0.64, down_2, HIT) \
+		.key(0.84, raise, FLOW).key(1, slam, HIT).key(1.3, slam, FLOW) \
+		.key(2, p(slam, {"look": v(-14, 0, 0), "hip": v(0, 0.40, 0.02), "trunk": v(33, 0, 0), "expression": &"grit"}), FLOW) \
+		.key(2.5, p(down, {"hip": v(0, 0.53, 0), "hand_l": v(-0.10, -0.26, 0.16), "hand_r": v(0.10, -0.26, 0.16), "expression": &"fierce"}), FLOW).home(r, 0.6) \
+		.event(0.32, &"crack", {"bone": &"foot_r", "size": 1.0}).event(0.64, &"crack", {"bone": &"foot_l", "size": 1.5}) \
+		.event(1, &"crack", {"ahead": 0.35, "size": 2.4})
