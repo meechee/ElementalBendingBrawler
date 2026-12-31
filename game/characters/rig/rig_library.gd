@@ -5,6 +5,9 @@ extends RefCounted
 ## string, ":<pose>" when the move itself changes pose (Stomp and Send's
 ## second press is ":send").
 
+## Clips every trade needs before the rig can stand in a match.
+const STATES: Array[StringName] = [&"idle", &"run", &"guard", &"hit", &"hit_heavy", &"flung", &"knockdown"]
+
 static var _clips: Dictionary[StringName, Dictionary] = {}
 
 

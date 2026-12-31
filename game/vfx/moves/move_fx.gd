@@ -40,6 +40,24 @@ static func spawn(rig: FighterRig, e: Dictionary) -> void:
 			_shake(rig, 0.12)
 
 
+## A cue from the simulation that belongs to this rig's fighter.
+static func on_cue(rig: FighterRig, cue_name: StringName, at: Vector3, info: Dictionary) -> void:
+	var root: Node3D = rig.fx_root
+	if root == null or not is_instance_valid(root):
+		return
+	match cue_name:
+		&"quarry_ring":
+			var ring := FxQuarryRing.new()
+			ring.element = rig.fighter.element
+			ring.data = info["data"]
+			ring.radius = float(info["radius"])
+			ring.height = float(info["height"])
+			ring.spots = info["spots"]
+			ring.seed_value = _seed(rig) + int(info["ring"])
+			_add(root, ring, Vector3(at.x, 0.0, at.z))
+			_shake(rig, 0.2 + 0.08 * int(info["ring"]))
+
+
 ## An effect that lasts as long as a state does (a guard). Returns null when
 ## the trade has none. The rig calls leave() on it when the state ends.
 static func state_fx(rig: FighterRig, state: StringName) -> Node3D:

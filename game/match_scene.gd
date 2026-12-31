@@ -70,7 +70,7 @@ func start(match_config: MatchConfig, tier: GraphicsTier = null, with_hud: bool 
 	if not problems.is_empty():
 		return problems
 	for f: Fighter in world.fighters:
-		Mannequin.new().bind(f)
+		RigFactory.for_fighter(f).bind(f)
 
 	# One local player gets the third-person camera. Otherwise everyone
 	# shares one view of the whole floor.

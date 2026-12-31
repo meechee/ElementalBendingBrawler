@@ -23,7 +23,8 @@ var _shown: String = ""
 var _move: MoveBehaviour
 var _move_pose: StringName
 var _string: int = 0
-var _last_light_end: int = -1000
+var _light_tick: int = -1000
+var _light_length: int = 0
 var _fired: Dictionary[int, bool] = {}
 var _stun_total: int = 0
 var _heavy_hit: bool = false
@@ -43,7 +44,13 @@ func bind(target: Fighter) -> void:
 	fx_root = target.world if target.world != null else target.get_parent() as Node3D
 	if target.world != null:
 		target.world.combat_event.connect(_on_event)
+		target.world.cue.connect(_on_cue)
 	_enter(&"idle")
+
+
+func _on_cue(cue_name: StringName, at: Vector3, _element_id: StringName, info: Dictionary) -> void:
+	if fighter != null and int(info.get("slot", -1)) == fighter.slot:
+		MoveFx.on_cue(self, cue_name, at, info)
 
 
 func _on_event(e: CombatEvent) -> void:
@@ -64,7 +71,11 @@ func _begin_move() -> void:
 	_move_pose = _move.pose()
 	var now: int = fighter.world.tick
 	if fighter.current_slot == Sim.SLOT_LIGHT:
-		_string = (_string + 1) % 3 if now - _last_light_end <= STRING_WINDOW else 0
+		# The same light pressed again soon after the last one ended is the
+		# next strike of the string.
+		_string = (_string + 1) % 3 if now - _light_tick <= _light_length + STRING_WINDOW else 0
+		_light_tick = now
+		_light_length = _move.total_ticks()
 	_fired.clear()
 	timing = _timing_of(_move)
 	clip = _clip_for_move()
@@ -137,9 +148,7 @@ func _watch_state() -> void:
 			elif _move != null and _move.pose() != _move_pose:
 				_begin_move()
 		_:
-			if _state == &"move" and fighter.current_slot == &"" and _move != null:
-				if _move.data.slot == Sim.SLOT_LIGHT:
-					_last_light_end = now
+			if _state == &"move":
 				_move = null
 			var want: StringName = &"idle"
 			if fighter.guarding:
@@ -165,8 +174,8 @@ func _process(_delta: float) -> void:
 		clip_tick = float((_move.t / Sim.POSE_TICKS) * Sim.POSE_TICKS)
 		key = "%s/%d/%d" % [clip.name, _state_tick, int(clip_tick)]
 		if key != _shown:
-			pose = clip.sample(RigClip.beat_at(clip_tick, timing))
-		_fire_events(clip, RigClip.beat_at(float(_move.t), timing))
+			pose = clip.sample(RigClip.beat_at(clip_tick, timing) if clip.beats else clip_tick)
+		_fire_events(clip, RigClip.beat_at(float(_move.t), timing) if clip.beats else float(_move.t))
 	else:
 		var name_now: StringName = _state
 		var airborne: bool = fighter.pos.y > 0.12 and (_state == &"hit" or _state == &"hit_heavy")
