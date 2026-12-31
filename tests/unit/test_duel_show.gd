@@ -44,6 +44,36 @@ func test_a_knockout_slows_time_and_gives_it_back() -> void:
 	eq(Engine.physics_ticks_per_second, usual, "leaving in the middle of it leaves nothing slow")
 
 
+func test_the_last_blow_is_seen_land_and_then_it_is_a_cut() -> void:
+	var scene: MatchScene = _duel_scene()
+	scene.director.skip_intro()
+	for i: int in 70:
+		await get_tree().physics_frame
+	var cam: FollowCamera = scene.camera
+	var before: Vector3 = -cam.global_basis.z
+	var hit := HitInfo.new()
+	hit.source = 0
+	hit.damage = 1000.0
+	hit.direction = Vector2(1, 0)
+	scene.world.fighters[1].receive_hit(hit)
+	var turns := PackedFloat32Array()
+	for i: int in 40:
+		await get_tree().process_frame
+		var now: Vector3 = -cam.global_basis.z
+		turns.append(rad_to_deg(before.angle_to(now)))
+		before = now
+	var jumps: int = 0
+	for t: float in turns:
+		if t > 20.0:
+			jumps += 1
+		else:
+			check(t < 6.0, "never a whip round: %.1f degrees in a frame" % t)
+	eq(jumps, 1, "one cut")
+	check(turns[0] < 6.0, "the blow lands in the player's own view")
+	eq(cam.stage, 1.0, "then it is the shot from the side")
+	scene.free()
+
+
 func test_a_knockout_keeps_the_one_thrown_high_in_the_picture() -> void:
 	var scene: MatchScene = _duel_scene()
 	scene.director.skip_intro()
@@ -136,3 +166,30 @@ func test_the_lens_widens_only_against_stone() -> void:
 	near(FollowCamera.lens(3.5), FollowCamera.FOV, 0.001, "room to stand back")
 	near(FollowCamera.lens(0.3), FollowCamera.WIDE_FOV, 0.001, "none")
 	check(FollowCamera.lens(1.5) > FollowCamera.lens(2.0), "and evenly in between")
+
+
+func test_the_buttons_say_what_can_be_done_now() -> void:
+	var scene: MatchScene = _duel_scene()
+	var who: Fighter = scene.world.fighters[0]
+	var list := MoveList.new()
+	add_child(list)
+	list.fill(who, Hud.control_entries(who, false), false)
+	eq(list.rows.size(), 6, "six buttons")
+	who.breath = Fighter.MAX_BREATH
+	who.focus = 0.0
+	check(list.can(Sim.SLOT_RANGED), "breath for the special")
+	check(not list.can(Sim.SLOT_SIGNATURE), "no focus for the signature")
+	who.focus = Fighter.MAX_FOCUS
+	check(list.can(Sim.SLOT_SIGNATURE), "and now there is")
+	who.breath = 0.0
+	check(not list.can(Sim.SLOT_RANGED), "no breath left")
+	check(list.can(Sim.SLOT_LIGHT), "a light is free")
+	list.free()
+	scene.free()
+
+
+func test_a_refused_press_never_looks_like_a_hit() -> void:
+	for id: StringName in ElementRegistry.ids():
+		var left: Node3D = VfxDirector.fizzle(id, 3)
+		check(left is FxDust or left is FxSplash, "%s: what fizzles out is not a star" % id)
+		left.free()

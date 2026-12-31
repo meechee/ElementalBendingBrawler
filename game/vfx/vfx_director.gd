@@ -70,6 +70,7 @@ func prewarm() -> Node3D:
 	stock.name = "Stock"
 	stage.add_child(stock)
 	_prewarm_earth(stock)
+	_prewarm_states(stock)
 	var stone := MeshInstance3D.new()
 	stone.mesh = Shapes.rock(0.5, 3)
 	stone.position = Vector3(4, 0, 4)
@@ -102,6 +103,43 @@ func _prewarm_earth(stage: Node3D) -> void:
 	var wall := FxTerrace.new()
 	wall.element = earth
 	stage.add_child(wall)
+
+
+## One of each kind of stone again, glassy, as when it stands in the camera's
+## way, and with water, soot or cracks over it. To the renderer those are other
+## drawings than the plain stone, and it has to get each of them ready.
+func _prewarm_states(stage: Node3D) -> void:
+	var over := ShaderMaterial.new()
+	over.shader = GroundView.STONE_STATE
+	var from: Array[Node] = stage.find_children("*", "MeshInstance3D", true, false)
+	for child: Node in world.get_children():
+		if child is Cover:
+			from.append_array(child.find_children("*", "MeshInstance3D", true, false))
+	var had: Dictionary[String, bool] = {}
+	for node: Node in from:
+		var one := node as MeshInstance3D
+		var paint: Material = one.material_override if one.material_override != null else \
+			(one.get_active_material(0) if one.mesh != null and one.mesh.get_surface_count() > 0 else null)
+		if paint == null:
+			continue
+		var format: int = RenderingServer.mesh_get_surface(one.mesh.get_rid(), 0).get("format", 0)
+		var kind: String = "%d %d" % [(paint as ShaderMaterial).shader.get_instance_id() if paint is ShaderMaterial else 0, format]
+		# Glassy, painted over, and both.
+		for state: int in 3:
+			# Paint goes over any mesh alike, whatever it is painted with itself.
+			var key: String = kind if state == 0 else "over %d %d" % [state, format]
+			if had.has(key):
+				continue
+			had[key] = true
+			var again := MeshInstance3D.new()
+			again.mesh = one.mesh
+			again.material_override = paint
+			again.scale = Vector3.ONE * 0.2
+			if state != 1:
+				again.transparency = 0.5
+			if state != 0:
+				again.material_overlay = over
+			stage.add_child(again)
 
 
 func _on_event(e: CombatEvent) -> void:
@@ -368,9 +406,12 @@ func _on_cue(cue_name: StringName, at: Vector3, element_id: StringName, _data: D
 			# It landed on somebody planted like stone: chips, and no give.
 			add_at(FxShatter.make(def, world.tick, 0.16, Vector3.UP), at)
 		&"no_focus", &"no_breath":
-			# The button was pressed and the move could not start: a small grey
-			# puff, so the press never looks ignored.
-			_star(at + Vector3(0, 0.9, 0), 0.4, Color(0.75, 0.75, 0.78), Color(0.6, 0.6, 0.64), 5)
+			# The button was pressed and the move could not start: the element
+			# fizzles out in front of them, so the press never looks ignored. No
+			# star, which is what a hit looks like.
+			var asked: Fighter = world.fighter_in_slot(int(_data.get("slot", -1)))
+			var out: Vector3 = Vector3(asked.facing.x, 0.0, asked.facing.y) * 0.5 if asked != null else Vector3.ZERO
+			add_at(fizzle(element_id, world.tick), at + out)
 		&"stomp":
 			add_child(FloorFx.ring(world, at, 1.6))
 			_shake(0.12)
@@ -423,6 +464,21 @@ func _on_cue(cue_name: StringName, at: Vector3, element_id: StringName, _data: D
 			_shake(0.3)
 		&"burned":
 			_star(at + Vector3(0, 0.25, 0), 0.32, def.accent, def.main, 5)
+
+
+## What is left of a move there was nothing for: drops, a wisp of smoke, a
+## breath of wind, a little dust.
+static func fizzle(element_id: StringName, seed_number: int) -> Node3D:
+	if element_id == &"water":
+		return FxSplash.make(0.34, seed_number, Vector3.UP, false)
+	var tones: Array[Color] = EarthFx.DUST_TONES
+	if element_id == &"fire":
+		tones = [Color("6f645f"), Color("978a83"), Color("4a403d")]
+	elif element_id == &"air":
+		tones = WindFx.WISPS
+	var puff: FxDust = FxDust.make(0.30, seed_number, tones)
+	puff.airborne = true
+	return puff
 
 
 ## The air a palm pushes out ahead of what it throws.

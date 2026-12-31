@@ -70,6 +70,8 @@ func test_stone_in_the_way_goes_glassy_and_comes_back() -> void:
 	var cam: FollowCamera = _camera(w, f)
 	near(cam.global_position.z, FollowCamera.BASE_DISTANCE, 0.3, "the camera stays where it was")
 	check(cam.global_position.y < 2.4, "and does not climb over")
+	# Not after a jump of the view, but as if it had come up there since.
+	cam._jumped = false
 	for i: int in 2:
 		cam._see_through(1.0 / 60.0)
 	check((behind.get_child(-1) as MeshInstance3D).transparency < 0.3, "it has only begun to fade")
@@ -83,6 +85,11 @@ func test_stone_in_the_way_goes_glassy_and_comes_back() -> void:
 	for i: int in 30:
 		cam._see_through(1.0 / 60.0)
 	near((behind.get_child(-1) as MeshInstance3D).transparency, 0.0, 0.001, "out of the way it is stone again")
+	cam.follow(f, w)
+	cam.yaw = 0.0
+	cam._place(1.0)
+	cam._see_through(1.0 / 60.0)
+	check((behind.get_child(-1) as MeshInstance3D).transparency >= FollowCamera.GLASS, "after a jump of the view it is glassy at once")
 
 
 func test_stone_right_at_the_eye_goes_whatever_it_stands_before() -> void:

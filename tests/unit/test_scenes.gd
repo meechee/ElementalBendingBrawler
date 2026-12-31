@@ -304,6 +304,19 @@ func test_loading_curtain_shows_every_effect_once_then_lifts() -> void:
 		eq(stage.get_child_count(), drawn + 4 + 2 + 1 + 1 + 3 + 1 + 1, "all of them are on the stage")
 		check(stage.get_node(^"Stock").get_child_count() > 40, "with every variant of what a fight draws most")
 		check(stage.global_position.y < -2.0, "out of sight under the floor")
+		# Stone in the camera's way turns glassy, and that is a drawing of its own to the renderer.
+		var glassy: Dictionary[Material, bool] = {}
+		for node: Node in stage.get_node(^"Stock").find_children("*", "MeshInstance3D", true, false):
+			if (node as MeshInstance3D).transparency > 0.0:
+				glassy[(node as MeshInstance3D).material_override] = true
+		var shaders: Dictionary[Shader, bool] = {}
+		for m: Material in glassy:
+			shaders[(m as ShaderMaterial).shader] = true
+		for cover: Node in scene.world.get_children():
+			if cover is Cover:
+				for node: Node in cover.find_children("*", "MeshInstance3D", true, false):
+					var paint: ShaderMaterial = (node as MeshInstance3D).get_active_material(0) as ShaderMaterial
+					check(paint == null or shaders.has(paint.shader), "%s has been seen glassy before the fight" % node.name)
 	for i: int in MatchScene.CURTAIN_FRAMES + 40:
 		await get_tree().process_frame
 	check(not scene.is_loading(), "the curtain lifts")

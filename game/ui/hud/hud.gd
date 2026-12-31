@@ -29,7 +29,7 @@ var _announce: Label
 var _hint: Label
 var _announce_until: int = 0
 var _root: Control
-var _controls: PanelContainer
+var _controls: Control
 var _controls_for: Fighter
 var _lettering_frames: int = 0
 var _control_rows: Array[Dictionary] = []
@@ -153,31 +153,39 @@ func show_controls(fighter: Fighter, gamepad: bool) -> void:
 	grid.add_theme_constant_override(&"h_separation", 14)
 	grid.add_theme_constant_override(&"v_separation", 2)
 	col.add_child(grid)
-	for entry: Array in CONTROL_ROWS:
-		var slot: StringName = entry[0]
-		var move: MoveData = fighter.moves[slot].data if fighter.moves.has(slot) else null
+	for entry: Array in control_entries(fighter, gamepad):
 		var key := Label.new()
-		key.text = entry[2] if gamepad else entry[1]
+		key.text = entry[1]
 		key.add_theme_font_size_override(&"font_size", 18)
 		key.add_theme_color_override(&"font_color", INK)
 		grid.add_child(key)
 		var what := Label.new()
-		what.text = move.display_name if move != null else String(entry[3])
+		what.text = entry[2]
 		what.add_theme_font_size_override(&"font_size", 18)
 		what.add_theme_color_override(&"font_color", main.darkened(0.45))
 		grid.add_child(what)
 		var cost := Label.new()
-		cost.text = _cost_text(slot, move)
+		cost.text = entry[3]
 		cost.add_theme_font_size_override(&"font_size", 15)
 		cost.add_theme_color_override(&"font_color", Color(INK, 0.7))
 		grid.add_child(cost)
-		_control_rows.append({"slot": slot, "labels": [key, what, cost]})
+		_control_rows.append({"slot": entry[0], "labels": [key, what, cost]})
 	var foot := Label.new()
 	foot.text = ("Press right stick to lock on" if gamepad else "WASD move  ·  Tab lock on") \
 		+ "  ·  F1 hides this"
 	foot.add_theme_font_size_override(&"font_size", 15)
 	foot.add_theme_color_override(&"font_color", Color(INK, 0.7))
 	col.add_child(foot)
+
+
+## Slot, button, move name and cost for each of a player's buttons.
+static func control_entries(fighter: Fighter, gamepad: bool) -> Array[Array]:
+	var out: Array[Array] = []
+	for entry: Array in CONTROL_ROWS:
+		var slot: StringName = entry[0]
+		var move: MoveData = fighter.moves[slot].data if fighter.moves.has(slot) else null
+		out.append([slot, entry[2] if gamepad else entry[1], move.display_name if move != null else String(entry[3]), _cost_text(slot, move)])
+	return out
 
 
 ## The lines of the controls panel, as [button, move name, cost] strings.
