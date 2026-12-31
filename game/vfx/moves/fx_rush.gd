@@ -1,78 +1,73 @@
 class_name FxRush
-extends Node3D
-## Air torn open behind a dash: strokes laid along the way the body really
-## went, one at the head, one at the chest and one at the knee, as long as
-## the last few steps. They dry out where they lie once the dash is over.
+extends FxWake
+## The wake of a Stonewright's dash: thin lines of dust between the shin and
+## the shoulder, where the body really went. They slide low, so none of it
+## hangs above the head they had there. The puffs come off the paving they lift.
 
-const HEIGHTS: Array[float] = [1.50, 1.02, 0.46]
-const ASIDE: Array[float] = [0.10, -0.24, 0.20]
-const WIDE: Array[float] = [0.07, 0.13, 0.10]
-## Ticks of travel a stroke is long, and drawings it takes to dry.
-const LONG: int = 9
-const DRY: float = 3.0
+## The lines lie in a band this high above the feet, metres, and this far to
+## either side.
+const LOW: float = 0.30
+const HIGH: float = 1.05
+const WIDE: float = 0.26
+## The burst is over once they are slower than this, metres a tick (6 m/s).
+const SLOW: float = 0.10
 
 var fighter: Fighter
-var tones: Array[Color] = []
-var _path := PackedVector3Array()
-var _strokes: Array[MeshInstance3D] = []
+var _path := PackedVector3Array([Vector3.ZERO])
+## How far they had come at each point of it.
+var _gone := PackedFloat32Array([0.0])
 var _last_tick: int = -1
-var _picture: int = -1
-var _over: int = -1
 
 
-static func behind(who: Fighter, paints: Array[Color]) -> FxRush:
+static func behind_of(who: Fighter, towards: Vector2, how_far: float) -> FxRush:
 	var r := FxRush.new()
 	r.fighter = who
-	r.tones = paints
+	r.seed_value = who.world.tick * 7 + who.slot
+	r.reach = how_far + 1.0
+	r.behind = 0.30
+	r.fine = 0.020
+	r.broad = 0.045
+	r.position = Vector3(who.pos.x, who.pos.y, who.pos.z)
+	r.rotation.y = atan2(-towards.x, -towards.y)
 	return r
 
 
-func _ready() -> void:
-	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	for i: int in HEIGHTS.size():
-		var mi: MeshInstance3D = Paint.node(null, Paint.stroke(tones, i * 17 + 3,
-			{&"dry_from": 0.10, &"ragged": 0.6, &"bristles": 4.0, &"drag": 5.0}))
-		add_child(mi)
-		_strokes.append(mi)
-	_follow()
-
-
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _over < 0:
 		_follow()
-	if _over < 0:
-		return
-	var age: float = Stepped.age(_over)
-	if age >= DRY or age < 0.0:
-		queue_free()
-		return
-	for mi: MeshInstance3D in _strokes:
-		(mi.material_override as ShaderMaterial).set_shader_parameter(&"wear", 0.15 + 0.85 * age / DRY)
+	super(delta)
 
 
 func _follow() -> void:
-	if fighter == null or not is_instance_valid(fighter):
-		queue_free()
+	if not is_instance_valid(fighter):
+		stop(come)
 		return
 	var now: int = Stepped.tick()
 	if now == _last_tick:
 		return
 	_last_tick = now
 	if fighter.current_slot != Sim.SLOT_MOBILITY or fighter.is_knocked_out():
-		_over = now
+		stop(come)
 		return
-	_path.append(fighter.pos)
-	if _path.size() > LONG:
-		_path.remove_at(0)
-	if Stepped.picture() == _picture or _path.size() < 3 or _path[0].distance_to(_path[-1]) < 0.4:
+	var here: Vector3 = transform.affine_inverse() * fighter.pos
+	var stepped: float = here.distance_to(_path[-1])
+	if stepped < 0.01:
 		return
-	_picture = Stepped.picture()
-	var along: Vector3 = (_path[-1] - _path[0]).normalized()
-	var side: Vector3 = along.cross(Vector3.UP).normalized() if absf(along.y) < 0.95 else Vector3.RIGHT
-	for i: int in _strokes.size():
-		var points := PackedVector3Array()
-		# Head first, and starting a little behind the back.
-		for k: int in range(_path.size() - 1, -1, -1):
-			points.append(_path[k] - along * 0.35 + side * ASIDE[i] + Vector3(0, HEIGHTS[i], 0))
-		_strokes[i].mesh = Paint.through(points, WIDE[i], Vector3(0.0, 1.0, 0.2))
-		(_strokes[i].material_override as ShaderMaterial).set_shader_parameter(&"seed", float((_picture * 5 + i * 3) % 41))
+	if stepped < SLOW and come > 1.0:
+		stop(come)
+		return
+	come += stepped
+	_path.append(here)
+	_gone.append(come)
+
+
+func _way(s: float) -> Vector3:
+	var k: int = clampi(_gone.bsearch(s), 1, maxi(_gone.size() - 1, 1))
+	if _path.size() < 2:
+		return _path[0]
+	return _path[k - 1].lerp(_path[k], clampf(inverse_lerp(_gone[k - 1], _gone[k], s), 0.0, 1.0))
+
+
+func _beside(i: int, old: float) -> Vector3:
+	var out: float = WIDE * (2.0 * rnd(seed_value, i + 200) - 1.0)
+	return Vector3(out * (1.0 + 0.4 * old), lerpf(LOW, HIGH, fposmod(i * 0.618 + rnd(seed_value, 7), 1.0)), 0.0)
