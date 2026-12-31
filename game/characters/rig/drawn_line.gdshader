@@ -23,6 +23,8 @@ uniform float max_px = 9.0;
 uniform float push = 0.0;
 uniform vec3 key_dir = vec3(0.45, 0.8, 0.4);
 uniform float floor_height = 0.0;
+// 1 is a brush pen, 0 a line of one width all round.
+uniform float swell = 1.0;
 
 float hash(vec3 p) {
 	p = fract(p * vec3(0.1031, 0.1030, 0.0973));
@@ -49,8 +51,8 @@ void vertex() {
 	float len = length(out_dir);
 	// Pixels one metre covers at this depth.
 	float scale = PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y * 0.5 / max(clip.w, 0.05);
-	float weight = COLOR.r * mix(1.30, 0.62, smoothstep(-0.35, 0.85, dot(n, key)));
-	weight *= 0.78 + 0.44 * waver(CUSTOM0.xyz * 13.0);
+	float weight = mix(1.30, 0.62, smoothstep(-0.35, 0.85, dot(n, key))) * (0.78 + 0.44 * waver(CUSTOM0.xyz * 13.0));
+	weight = COLOR.r * mix(1.0, weight, swell);
 	float unit = VIEWPORT_SIZE.y / 1080.0;
 	float px = clamp(width_m * scale * weight, min_px * unit * min(weight, 1.0), max_px * unit);
 	vec3 moved = at.xyz;

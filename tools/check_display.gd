@@ -39,6 +39,9 @@ func _initialize() -> void:
 			quit(0)
 			return
 	var opened: int = DisplayServer.window_get_mode()
+	# Only the window is under test. Drawing the title's arena would have a
+	# software renderer preparing shaders for half a minute at each launch.
+	root.disable_3d = true
 	var main: Node = (load("res://game/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 	for i: int in 12:
@@ -51,4 +54,5 @@ func _initialize() -> void:
 	print("DISPLAY_RESULT decision=%s opened=%s settled=%s size=%dx%d screen=%dx%d" % [
 		DisplaySettings.startup_decision.replace(" ", "+"), NAMES.get(opened, str(opened)),
 		NAMES.get(settled, str(settled)), size.x, size.y, screen.x, screen.y])
-	quit(0)
+	@warning_ignore("unsafe_method_access")
+	main.leave()

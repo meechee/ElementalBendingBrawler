@@ -12,6 +12,7 @@ const KEY_LIGHT := Vector3(0.45, 0.8, 0.4)
 const PAINT: Shader = preload("res://game/characters/rig/drawn_body.gdshader")
 const LINE: Shader = preload("res://game/characters/rig/drawn_line.gdshader")
 const MARK: Shader = preload("res://game/characters/rig/drawn_mark.gdshader")
+const FIGURE: Shader = preload("res://game/characters/rig/painted_body.gdshader")
 ## Marks drawn on the body, with how many millimetres each kind is brought
 ## forward so that they stack in the right order. A name ending in ~ is the
 ## shadow tone of a material (the dark side of a fold) and one ending in ^
@@ -27,6 +28,10 @@ const PATCHES: Array[StringName] = [&"hem", &"patch"]
 ## 1080-line picture, and how far back in depth.
 const CONTOUR: Array[float] = [0.0090, 2.3, 11.0, 0.16]
 const INSIDE: Array[float] = [0.0030, 1.1, 4.5, 0.0]
+## The same two for a generated body: thin, and as wide in one place as in
+## another.
+const FIGURE_CONTOUR: Array[float] = [0.0040, 1.7, 7.0, 0.10]
+const FIGURE_INSIDE: Array[float] = [0.0022, 1.2, 4.0, 0.0]
 ## How much of each part catches the light tone and the rim.
 const SHEEN: Dictionary[StringName, float] = {
 	&"skin": 0.90, &"hair": 0.93, &"metal": 0.72, &"glaze": 0.80, &"glass": 0.70, &"apron": 0.955, &"cape": 0.95, &"leather": 0.94,
@@ -47,6 +52,9 @@ var _rest: PackedVector3Array
 var _rigid: Dictionary[StringName, Node3D] = {}
 var _swaps: Dictionary[StringName, MeshInstance3D] = {}
 var _by_colour: Dictionary[StringName, Array] = {}
+## The one material of a generated body, and the part each number stands for.
+var _figure: ShaderMaterial
+var _flesh: RigFlesh
 ## The body's 21 joints in this model's own list of bones.
 var _joint := PackedInt32Array()
 
@@ -88,6 +96,10 @@ func build(trade: StringName, look: LookRecord, overrides: Dictionary = {}) -> v
 		_joint.append(_i(joint))
 		joints.append(_rest[_i(joint)])
 	solver = RigSolver.new(joints)
+	if not model.regions.is_empty():
+		_flesh = RigFlesh.new(model)
+		for region: String in model.regions:
+			colours[StringName(region)] = RigPalette.colour(StringName(region), trade, look, overrides)
 
 	for piece: Dictionary in model.pieces:
 		var mi := MeshInstance3D.new()
@@ -106,6 +118,9 @@ func build(trade: StringName, look: LookRecord, overrides: Dictionary = {}) -> v
 			_swaps[group] = mi
 			if String(group).begins_with("face"):
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if piece.get("painted", false):
+			mi.set_surface_override_material(0, _paint_figure())
+			continue
 		for s: int in mi.mesh.get_surface_count():
 			var mat_name: StringName = StringName(piece["mats"][s])
 			var c: Color = RigPalette.colour(mat_name, trade, look, overrides)
@@ -154,9 +169,43 @@ func _paint(mat_name: StringName, c: Color, line: float) -> ShaderMaterial:
 	return m
 
 
-func _line(kind: Array[float], weight: float) -> ShaderMaterial:
+## A generated body: one material that knows every part and its colour.
+func _paint_figure() -> ShaderMaterial:
+	if _figure != null:
+		return _figure
+	_figure = ShaderMaterial.new()
+	_figure.shader = FIGURE
+	_figure.set_shader_parameter(&"key_dir", KEY_LIGHT.normalized())
+	_figure.set_shader_parameter(&"pairs", model.pairs)
+	_figure.set_shader_parameter(&"field", model.field)
+	materials.append(_figure)
+	var inside: ShaderMaterial = _line(FIGURE_INSIDE, 1.0, true)
+	inside.next_pass = _line(FIGURE_CONTOUR, 1.0, true)
+	_figure.next_pass = inside
+	for l: ShaderMaterial in [inside, inside.next_pass]:
+		l.set_shader_parameter(&"line_color", RigPalette.INK)
+	_tint_figure()
+	return _figure
+
+
+func _tint_figure() -> void:
+	var fill := PackedColorArray()
+	var shade := PackedColorArray()
+	var ink := PackedColorArray()
+	for region: String in model.regions:
+		var c: Color = colours[StringName(region)]
+		fill.append(c)
+		shade.append(RigPalette.shadow(StringName(region), c))
+		ink.append(RigPalette.ink(c, 0.35))
+	_figure.set_shader_parameter(&"fill", fill)
+	_figure.set_shader_parameter(&"shade", shade)
+	_figure.set_shader_parameter(&"ink", ink)
+
+
+func _line(kind: Array[float], weight: float, even: bool = false) -> ShaderMaterial:
 	var l := ShaderMaterial.new()
 	l.shader = LINE
+	l.set_shader_parameter(&"swell", 0.0 if even else 1.0)
 	l.set_shader_parameter(&"width_m", kind[0] * weight)
 	l.set_shader_parameter(&"min_px", kind[1])
 	l.set_shader_parameter(&"max_px", kind[2])
@@ -185,6 +234,9 @@ func _tint(m: ShaderMaterial, mat_name: StringName, c: Color) -> void:
 ## colours that are mixed from skin and hair (brows, the cropped sides).
 func set_colour(material: StringName, colour: Color) -> void:
 	colours[material] = colour
+	if _figure != null and model.regions.has(String(material)):
+		_tint_figure()
+		return
 	for m: ShaderMaterial in _by_colour.get(material, []):
 		_tint(m, material, colour)
 	if is_mark(material):
@@ -228,6 +280,8 @@ func step(p: RigPose, root: Transform3D = Transform3D.IDENTITY, settle: bool = f
 	if model == null:
 		return
 	_solve(p)
+	if _flesh != null:
+		_flesh.step(p.grip_l, p.grip_r, settle)
 	_swing(root, settle)
 
 
@@ -237,6 +291,8 @@ func draw(p: RigPose, part: float = 1.0) -> void:
 	if model == null:
 		return
 	_solve(p)
+	if _flesh != null:
+		_flesh.place(bones, _rest, part)
 	_hang(part)
 	for i: int in bones.size():
 		skeleton.set_bone_pose_position(i, bones[i].origin)
@@ -258,7 +314,7 @@ func show_pose(p: RigPose, settle: bool = false) -> void:
 
 ## Model-space point on the body, for effects: hand_l, foot_r, chest ...
 func point(bone_name: StringName) -> Vector3:
-	var t: Transform3D = bones[_i(bone_name)]
+	var t: Transform3D = solver.at[RigSolver.NAMES.find(bone_name)] if RigSolver.NAMES.has(bone_name) else bones[_i(bone_name)]
 	if bone_name == &"hand_l" or bone_name == &"hand_r":
 		return t * Vector3(0, -0.09, -0.02)
 	if bone_name == &"foot_l" or bone_name == &"foot_r":
@@ -277,6 +333,9 @@ func _solve(p: RigPose) -> void:
 	solver.solve(p)
 	for i: int in RigSolver.JOINTS:
 		bones[_joint[i]] = solver.at[i]
+	# Where the model's own hands and feet rest otherwise than the solver's.
+	for i: int in model.turns:
+		bones[i].basis = bones[i].basis * model.turns[i].inverse()
 
 
 # ---- cloth and hair ---------------------------------------------------------
