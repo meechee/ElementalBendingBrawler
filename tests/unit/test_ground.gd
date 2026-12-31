@@ -337,6 +337,19 @@ func test_strong_wind_feeds_a_fire_once_and_takes_it_over() -> void:
 
 # --- Stone ---------------------------------------------------------------------------
 
+func test_everything_the_stonewright_raises_stops_a_shot() -> void:
+	for button: int in [InputRecord.HEAVY, InputRecord.RANGED]:
+		var w: SimWorld = make_world()
+		var f: Fighter = add_fighter(w, &"earth", Vector2.ZERO)
+		var foe: Fighter = add_fighter(w, &"fire", Vector2(0, -8), -1, Vector2(0, 1))
+		_use(w, f, button, 70)
+		eq(w.covers().size(), 1, "stone stands")
+		script_of(foe).held.aim = Vector2(0, 1)
+		_use(w, foe, InputRecord.RANGED, 60)
+		eq(f.health, Fighter.MAX_HEALTH, "sparks do not pass, button %d" % button)
+		check(w.covers()[0].durability < _rules().stone_durability, "the stone took them")
+
+
 func test_blows_wear_raised_stone_down() -> void:
 	var w: SimWorld = make_world()
 	var f: Fighter = add_fighter(w, &"fire", Vector2.ZERO)

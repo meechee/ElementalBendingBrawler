@@ -8,6 +8,9 @@ extends Resource
 @export_group("Raised stone")
 @export var stone_ticks: int = 720
 @export var stone_durability: float = 30.0
+## Raised stone is never lower than this, so that it stops shots. They fly
+## at chest height, 1.1 m.
+@export var stone_least_height: float = 1.3
 @export var stones_per_fighter: int = 3
 @export var stones_in_arena: int = 8
 ## Water turns a raised stone to mud once: this share of its durability and

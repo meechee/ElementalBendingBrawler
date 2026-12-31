@@ -35,7 +35,8 @@ func on_tick() -> void:
 	if w.collision.obstacle_at(at, data.radius, 0.0) != null:
 		slab = null
 		return
-	slab = Cover.spawn_raised(w, at, data.radius, float(data.params["slab_height"]),
+	slab = Cover.spawn_raised(w, at, data.radius,
+		maxf(float(data.params["slab_height"]), w.ground.rules.stone_least_height),
 		w.ground.rules.stone_durability, w.ground.rules.stone_ticks, fighter.slot)
 	slab.rotation.y = atan2(-fighter.facing.x, -fighter.facing.y)
 	var visual: Node3D = data.effect.new()
