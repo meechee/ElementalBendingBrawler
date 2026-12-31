@@ -90,6 +90,11 @@ var _legs: Array[PackedFloat32Array] = []
 var _leg_joints: Array[Vector2i] = []
 var _trunk: Array[PackedFloat32Array] = []
 var _trunk_joints: Array[Vector2i] = []
+## The same limbs this tick: where each begins, and from there to its end.
+var _leg_from := PackedVector3Array()
+var _leg_way := PackedVector3Array()
+var _trunk_from := PackedVector3Array()
+var _trunk_way := PackedVector3Array()
 var _head: int = 0
 var _skull := Vector3(0, 0.12, 0)
 var _skull_radius: float = 0.105
@@ -138,6 +143,10 @@ func _init(model: RigModel) -> void:
 	for limb: Array in TRUNK:
 		_trunk_joints.append(Vector2i(model.bone(limb[0]), model.bone(limb[1])))
 		_trunk.append(_thickness(limb))
+	_leg_from.resize(LEGS.size())
+	_leg_way.resize(LEGS.size())
+	_trunk_from.resize(TRUNK.size())
+	_trunk_way.resize(TRUNK.size())
 	if model.sizes.has(&"skull"):
 		var skull: PackedFloat32Array = model.sizes[&"skull"]
 		_skull_radius = skull[0]
@@ -225,6 +234,8 @@ func swing(bones: Array[Transform3D], root: Transform3D, settle: bool) -> void:
 				_from[i] = trail * _from[i] + along
 	_was = _now.duplicate()
 	_falling = 0.0 if settle else maxf(-speed.y - 1.5, 0.0) * RISE_FALLING
+	_find(bones, _leg_joints, _leg_from, _leg_way)
+	_find(bones, _trunk_joints, _trunk_from, _trunk_way)
 	var pull: Vector3 = (FALL + push) * Sim.DT * Sim.DT
 	for pass_: int in (40 if settle else 1):
 		_fly(pull)
@@ -233,6 +244,12 @@ func swing(bones: Array[Transform3D], root: Transform3D, settle: bool) -> void:
 	if settle:
 		_was = _now.duplicate()
 		_from = _now.duplicate()
+
+
+static func _find(bones: Array[Transform3D], joints: Array[Vector2i], from: PackedVector3Array, way: PackedVector3Array) -> void:
+	for k: int in joints.size():
+		from[k] = bones[joints[k].x].origin
+		way[k] = bones[joints[k].y].origin - from[k]
 
 
 ## Air that wanders, in the world.
@@ -280,7 +297,7 @@ func _keep(bones: Array[Transform3D]) -> void:
 		var modelled := Vector3.ZERO
 		var above := Vector3.ZERO
 		for i: int in range(start + 1, start + _count[c] + 1):
-			var p: Vector3 = _off_the_trunk(_now[i], radius, bones) if hair else _off_the_legs(_now[i], radius, slide, bones)
+			var p: Vector3 = _off_the_trunk(_now[i], radius, bones) if hair else _off_the_legs(_now[i], radius, slide)
 			if p.y < 0.03:
 				p.y = 0.03
 			var way: Vector3 = (p - _now[i - 1]).normalized()
@@ -311,31 +328,31 @@ func _keep(bones: Array[Transform3D]) -> void:
 			_now[i] = _now[i - 1] + way * _long[i]
 
 
-func _off_the_legs(p: Vector3, radius: float, slide: Vector3, bones: Array[Transform3D]) -> Vector3:
-	for k: int in _leg_joints.size():
-		var a: Vector3 = bones[_leg_joints[k].x].origin
-		var ab: Vector3 = bones[_leg_joints[k].y].origin - a
-		var t: float = clampf((p - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
-		var off: Vector3 = p - (a + ab * t)
+func _off_the_legs(p: Vector3, radius: float, slide: Vector3) -> Vector3:
+	for k: int in _leg_from.size():
+		var ab: Vector3 = _leg_way[k]
+		var off: Vector3 = p - _leg_from[k]
+		var t: float = clampf(off.dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+		off -= ab * t
 		var need: float = lerpf(_legs[k][0], _legs[k][1], t) + radius
-		var far: float = off.length()
-		if far < need and far > 0.0001:
-			var way: Vector3 = (off / far + slide * 1.3).normalized()
+		var far: float = off.length_squared()
+		if far < need * need and far > 0.0000001:
+			var way: Vector3 = (off / sqrt(far) + slide * 1.3).normalized()
 			var along: float = off.dot(way)
-			p += way * (sqrt(maxf(along * along - far * far + need * need, 0.0)) - along)
+			p += way * (sqrt(maxf(along * along - far + need * need, 0.0)) - along)
 	return p
 
 
 func _off_the_trunk(p: Vector3, radius: float, bones: Array[Transform3D]) -> Vector3:
-	for k: int in _trunk_joints.size():
-		var a: Vector3 = bones[_trunk_joints[k].x].origin
-		var ab: Vector3 = bones[_trunk_joints[k].y].origin - a
-		var t: float = clampf((p - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
-		var off: Vector3 = p - (a + ab * t)
+	for k: int in _trunk_from.size():
+		var ab: Vector3 = _trunk_way[k]
+		var off: Vector3 = p - _trunk_from[k]
+		var t: float = clampf(off.dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+		off -= ab * t
 		var need: float = lerpf(_trunk[k][0], _trunk[k][1], t) + radius
-		var far: float = off.length()
-		if far < need and far > 0.0001:
-			p += off * (need / far - 1.0)
+		var far: float = off.length_squared()
+		if far < need * need and far > 0.0000001:
+			p += off * (need / sqrt(far) - 1.0)
 	var skull: Vector3 = bones[_head] * _skull
 	var from_skull: Vector3 = p - skull
 	var far_out: float = from_skull.length()

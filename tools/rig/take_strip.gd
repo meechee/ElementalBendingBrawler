@@ -32,7 +32,7 @@ func _initialize() -> void:
 	await ToolWindow.open(self, args)
 	args = Array(args).filter(func(a: String) -> bool: return not a.begins_with("--"))
 	var opt: Dictionary[String, String] = {"trade": "earth", "take": "heavy", "from": "0", "to": "-1", "every": "3", "cell": "300x330", "cols": "8", "yaw": "60", "tilt": "8",
-		"size": "2.3", "y": "0.95", "follow": "1", "effects": "0", "partner": "0", "black": "0", "seat": "0"}
+		"size": "2.3", "y": "0.95", "follow": "1", "effects": "0", "partner": "0", "black": "0", "seat": "0", "ahead": "0"}
 	for a: String in args:
 		if a.contains("="):
 			opt[a.get_slice("=", 0)] = a.get_slice("=", 1)
@@ -48,6 +48,10 @@ func _initialize() -> void:
 	stage.yard.visible = false
 	for sun: Node in stage.yard.find_children("*", "Light3D", true, false):
 		(sun as Light3D).visible = false
+	# The arena's own cover hangs in the world, not in the arena.
+	for piece: Node in stage.world.find_children("*", "", true, false):
+		if piece is Cover:
+			(piece as Cover).visible = false
 	var cell := Vector2i(int(opt["cell"].get_slice("x", 0)), int(opt["cell"].get_slice("x", 1)))
 	var view := SubViewport.new()
 	view.size = cell
@@ -114,7 +118,7 @@ func _initialize() -> void:
 		if start == Vector3.INF:
 			start = stage.fighter.pos
 		var from: Vector3 = ahead.rotated(Vector3.UP, deg_to_rad(-float(opt["yaw"]))).rotated(ahead.cross(Vector3.UP).rotated(Vector3.UP, deg_to_rad(-float(opt["yaw"]))), deg_to_rad(float(opt["tilt"])))
-		var middle: Vector3 = (stage.fighter.pos if opt["follow"] == "1" else start) * Vector3(1, 0, 1) + Vector3(0, float(opt["y"]), 0)
+		var middle: Vector3 = (stage.fighter.pos if opt["follow"] == "1" else start) * Vector3(1, 0, 1) + Vector3(0, float(opt["y"]), 0) + ahead * float(opt["ahead"])
 		cam.look_at_from_position(middle + from * 9.0, middle)
 		label.text = "%d %s" % [ticks[i], ["", "gather", "strike", "settle"][take.beats[ticks[i]] + 1]]
 		await process_frame
