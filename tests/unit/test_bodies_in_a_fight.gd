@@ -93,6 +93,39 @@ func test_a_blow_throws_the_body_the_way_it_pushes() -> void:
 
 ## A blow that goes past turns the head after whoever threw it, and only for
 ## a moment.
+## Thrown out of the fight by a blow that lifts: on their back through the
+## air, limbs trailing, and flat on the floor only once there is a floor.
+func test_the_last_blow_throws_them_and_the_floor_stops_them() -> void:
+	for trade: StringName in TRADES:
+		var p: Array = _duel(trade)
+		var loser: Fighter = p[1]
+		var rig: FighterRig = p[3][0]
+		var hips: int = rig.body.model.bone("hips")
+		var ankle: int = rig.body.model.bone("foot_l")
+		loser.health = 1.0
+		var heave: MoveData = ElementRegistry.get_element(&"earth").moves[Sim.SLOT_HEAVY]
+		loser.receive_hit(HitInfo.from_move(heave, p[2], Vector2(0, 1)))
+		eq(loser.status, Fighter.Status.KO, "%s: out" % trade)
+		var board: int = 0
+		var highest: float = 0.0
+		var landed: int = -1
+		var thudded: bool = false
+		for i: int in 110:
+			step(p[0])
+			rig.advance()
+			highest = maxf(highest, loser.pos.y)
+			var folded: float = rig.body.bones[ankle].origin.y - rig.body.bones[hips].origin.y
+			if loser.pos.y > 0.4 and absf(folded) < 0.10 and rig._since > 6:
+				board += 1
+			if landed < 0 and highest > 1.0 and loser.pos.y <= 0.0:
+				landed = i
+				thudded = rig._state == &"down"
+		check(highest > 1.5, "%s: thrown %.1f m up" % [trade, highest])
+		check(board < 10, "%s: lies like a board in the air for %d ticks" % [trade, board])
+		check(landed > 0 and thudded, "%s: down when the floor comes" % trade)
+		check(rig.body.bones[hips].origin.y < 0.2, "%s: and stays there, hips %.2f m up" % [trade, rig.body.bones[hips].origin.y])
+
+
 func test_a_near_miss_draws_a_glance() -> void:
 	var p: Array = _duel(&"earth")
 	var w: SimWorld = p[0]

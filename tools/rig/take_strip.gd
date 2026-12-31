@@ -11,6 +11,8 @@ extends SceneTree
 ## size=2.3 y=0.95           metres a picture covers, and the height of its middle
 ## follow=1                  the camera goes along with the fighter; 0 leaves it where the take began
 ## effects=1 partner=0       show what the move throws up, and who it hits
+## ahead=0                   metres in front of the fighter that the picture is centred on
+## health=2                  how much the fighter has left: a blow taken can be the last one
 ## black=1                   bare outlines
 
 const ToolWindow := preload("res://tools/tool_window.gd")
@@ -32,7 +34,7 @@ func _initialize() -> void:
 	await ToolWindow.open(self, args)
 	args = Array(args).filter(func(a: String) -> bool: return not a.begins_with("--"))
 	var opt: Dictionary[String, String] = {"trade": "earth", "take": "heavy", "from": "0", "to": "-1", "every": "3", "cell": "300x330", "cols": "8", "yaw": "60", "tilt": "8",
-		"size": "2.3", "y": "0.95", "follow": "1", "effects": "0", "partner": "0", "black": "0", "seat": "0", "ahead": "0"}
+		"size": "2.3", "y": "0.95", "follow": "1", "effects": "0", "partner": "0", "black": "0", "seat": "0", "ahead": "0", "health": "0"}
 	for a: String in args:
 		if a.contains("="):
 			opt[a.get_slice("=", 0)] = a.get_slice("=", 1)
@@ -92,6 +94,8 @@ func _initialize() -> void:
 		push_error("no take %s" % opt["take"])
 		quit(1)
 		return
+	if float(opt["health"]) > 0.0:
+		take.health = float(opt["health"])
 	stage.select(take)
 	if opt["black"] == "1":
 		var flat := StandardMaterial3D.new()

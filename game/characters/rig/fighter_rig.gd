@@ -274,15 +274,23 @@ func _enter(state: StringName) -> void:
 	if state == &"free":
 		motion.release()
 	else:
-		var c: RigClip = RigLibrary.clip(_trade, state)
+		var c: RigClip = RigLibrary.clip(_trade, _drawn_as(state))
 		var scale: float = 1.0
 		if state in [&"hit", &"hit_heavy", &"hit_back"]:
 			# The reaction takes as long as the stun does.
 			scale = maxf(float(_stun_total), 8.0) / maxf(c.length, 1.0)
 		# Coming down from a throw, the body is still falling as the feet stop.
-		var carry: Vector3 = motion.vel * Sim.DT * 0.9 if state == &"land" else Vector3.ZERO
+		var carry: Vector3 = motion.vel * Sim.DT * 0.9 if state in [&"land", &"down"] else Vector3.ZERO
 		motion.play(c, Vector3i(10, 3, 12), scale, state == _scene, carry)
 	_swap_state_fx()
+
+
+## Which clip a state is drawn with. Whoever is not going to land on their
+## feet falls on their back.
+func _drawn_as(state: StringName) -> StringName:
+	if state == &"flung" and fighter.status == Fighter.Status.KO:
+		return &"flung_down"
+	return state
 
 
 func _swap_state_fx() -> void:
@@ -295,7 +303,13 @@ func _watch_state() -> void:
 	var in_air: bool = fighter.pos.y > 0.12
 	match fighter.status:
 		Fighter.Status.KO:
-			if _state != &"knockdown":
+			# Thrown up by the last blow, they are down when they come down.
+			if in_air or fighter.vel.y > 1.0:
+				if _state != &"flung":
+					_enter(&"flung")
+			elif _state == &"flung":
+				_enter(&"down")
+			elif _state not in [&"knockdown", &"down"]:
 				_enter(&"knockdown")
 		Fighter.Status.HITSTUN:
 			if in_air:

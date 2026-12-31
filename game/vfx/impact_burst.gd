@@ -29,7 +29,7 @@ static func make(at: Vector3, size: float, first: Color, second: Color, points: 
 	b.position = at
 	b._size = size
 	var own: int = int(absf(at.x) * 53.0 + absf(at.z) * 37.0 + size * 11.0)
-	var deep: Color = Toon.shadow_of(second).darkened(0.22)
+	var deep: Color = second.darkened(0.42)
 	var under: Array[Color] = [deep, deep.lerp(second, 0.35), deep.darkened(0.25)]
 	var body: Array[Color] = [second, second.lerp(first, 0.6), deep]
 	var over: Array[Color] = [SPARK.lerp(first, 0.10), SPARK, first]
