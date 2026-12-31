@@ -141,6 +141,7 @@ func test_feet_throw_up_spray_on_wet_ground_and_dust_on_dry() -> void:
 			check((fx is FxSplash) == (x == 4.0), "%s at %d m" % [fx.get_script().get_global_name(), int(x)])
 			add_child(fx)
 		near(made[2].position.x, x, 0.001, "the ring lies where they landed")
+	near((made[1] as FxSplash).size, FloorFx.SPRAY * FloorFx.BESIDE, 0.001, "two on one beat in one place are not twice as much water")
 	var viewed: Node3D = FloorFx.puff(null, Vector3.ZERO, 1.0, 3)
 	check(viewed is FxDust, "in the move viewer there is no floor to be wet")
 	viewed.free()

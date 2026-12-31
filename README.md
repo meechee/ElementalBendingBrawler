@@ -4,15 +4,15 @@ An original four-element martial arts arena brawler, built with **Godot 4.8 stab
 Two to six fighters, one arena with cover, four trades: Stonewright (earth), Tidewright (water),
 Galewright (air) and Emberwright (fire). Its world, names and art are its own.
 
-![Third-person view](docs/screenshots/follow.png)
-![Shared view of the whole arena](docs/screenshots/overview.png)
+![A Tidewright calls up High Water against an Emberwright hidden in steam](docs/screenshots/water_against_fire.jpg)
+![A Stonewright's Quarry Day](docs/screenshots/earth_against_fire.jpg)
+![A Galewright turns a kick of flame aside with a perfect guard](docs/screenshots/air_against_fire.jpg)
 
-*Screenshots are from a software renderer in CI, not a real graphics card. The fighters'
-final bodies are still being made.*
+*Taken from duels between bots with a software renderer, not a real graphics card.*
 
 ## What this is today
 
-The **proof of concept**: one arena and one fight, Stonewright against Stonewright, you against a bot.
+The **proof of concept**: one arena and one fight, you against a bot, each with any of the four trades.
 Start the game and choose **Fight**. Under it is the foundation every later piece of work stands on:
 
 - **The duel.** First to three rounds of 90 seconds against one of three bots (Easy, Normal, Hard), with
@@ -33,17 +33,14 @@ Start the game and choose **Fight**. Under it is the foundation every later piec
 - An element interface. Every attack button is the trade's own element, and damage climbs light, heavy,
   special, signature:
 
-  | Trade | Light (free) | Heavy (15 breath) | Special (30 breath) |
-  |---|---|---|---|
-  | Stonewright | **Mason's Three:** a cobble sent 2.5 m, 4 | **Heave the Lintel:** a slab erupts 2 m ahead, launches, and stays 12 s as cover, 14 | **Stomp and Send:** press to raise a rock (real cover), press again to send it, 22 |
-  | Tidewright | **Running Line:** a 3.5 m ribbon whip, 3 | **Sluice Gate:** a wave that rolls 6 m and pushes, 12 | **Skipping Stones:** three discs, 6 each |
-  | Galewright | **Threading Palms:** a puff that steps you 30 degrees round the target, 3 | **Mill Turn:** a 3 m ring of wind all round, 10 | **Bent Reed:** a crescent that bends with the stick, 16 |
-  | Emberwright | **Bellows Combo:** a 2 m flame jet, 5 | **Kiln Door:** a wide flame crescent that hangs for three drawings, 16 | **Spark Volley:** four darts, 6 each |
+  | Trade | Light (free) | Heavy (15 breath) | Special (30 breath) | Signature (full focus) |
+  |---|---|---|---|---|
+  | Stonewright | **Mason's Three:** cobbles struck out of the floor, 4 | **Heave the Lintel:** a slab erupts 2 m ahead, launches, and stays 12 s as cover, 14 | **Stomp and Send:** press to raise a rock (real cover), press again to send it, 22 | **Quarry Day:** the floor breaks open and stone pillars march out, 35 |
+  | Tidewright | **Running Line:** three lashes of a water whip, 4 to 6, the last pulls | **Sluice Gate:** a wave that carries people off, 15 | **Skipping Stones:** three discs that skip over the floor, 7 each | **High Water:** a column of water that falls along a lane, 35 |
+  | Galewright | **Threading Palms:** palms of wind, each a step round the target, 3 to 4 | **Mill Turn:** a ring of wind all round, 10 | **Bent Reed:** a crescent that bends with the stick, 12 | **Tower Wind:** a whirlwind that lifts, carries loose stone and throws, 28 |
+  | Emberwright | **Bellows Combo:** two fists and a kick of flame, 5 | **Kiln Door:** a wide turning kick with a wall of flame, 16 | **Spark Volley:** darts of fire, 6 each | **Firing Day:** a breath in, two kicks and a cone of fire, 40 |
 
-  The signature button has one shared placeholder for now, **Focus Burst** (28, needs full focus).
-  These are simple first versions: effects are plain drawn shapes, built upright so they read from
-  behind the fighter, and each light press is one hit. Rock is warm grey with a green band; every air
-  shape has a lavender edge; fire burns coral with peach-white cores.
+  Every trade also has a guard and a dodge of its own, and its own way of going from one move into the next.
 - **The fight changes the arena.** What the elements do to the floor stays there and reacts:
 
   | Mark | Left by | What it does |
@@ -58,13 +55,13 @@ Start the game and choose **Fight**. Under it is the foundation every later piec
   glow for 6 s, and the next hit bursts it for 8 damage within 2 m. Every number is in
   `game/core/ground/rules.tres`.
 - Rounds and matches for 2 to 6 fighters (**Custom match**), with a simpler practice bot.
-- The first pass of the look: two-tone cel shading, inverted-hull outlines, poses held at 12 drawings a
-  second, a painted backdrop without lines, and four graphics levels, picked in the menu and remembered.
-- 421 automated tests, a 200-match bot soak, a render check, a launch of the real game in every
+- The look: drawn 3D fighters with ink lines and two-tone shade, bodies that move on every frame, painted
+  effects drawn 20 times a second, and four graphics levels, picked in the menu and remembered.
+- 440 automated tests, a 200-match bot soak, a render check, a launch of the real game in every
   display choice, and Windows and macOS builds on every pull request.
 
-What it is **not** yet: only the Stonewright has a drawn fighter, clips and a real signature; there is
-no character creator, no lobbies and no online play. See [docs/DECISIONS.md](docs/DECISIONS.md) for every
+What it is **not** yet: there is no character creator, no team mode, no lobbies and no online play, and the
+balance between the trades has only been measured with bots. See [docs/DECISIONS.md](docs/DECISIONS.md) for every
 gap and every call that was made.
 
 ## Run it
