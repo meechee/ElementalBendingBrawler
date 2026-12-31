@@ -157,3 +157,14 @@ func test_settings_panel_changes_them() -> void:
 	GraphicsSettings.save_path = "user://settings.cfg"
 	PlayerSettings.load_all()
 	PlayerSettings.apply()
+
+
+func test_a_torn_strip_can_be_drawn_at_every_size_it_opens_and_shuts_through() -> void:
+	var bad: PackedStringArray = []
+	for words: String in ["FIGHT", "KNOCKOUT", "ROUND 1", "LAST ROUND", "ONE ROUND", "TIME"]:
+		for wide: float in [40.0, 90.0, 300.0, 700.0]:
+			for tall: float in [1.0, 1.5, 2.5, 4.0, 6.0, 9.0, 20.0, 74.0]:
+				var around: PackedVector2Array = UiKit.torn_outline(Vector2(960, 80), wide, tall, hash(words))
+				if Geometry2D.triangulate_polygon(around).is_empty():
+					bad.append("%s %d x %.1f" % [words, wide, tall])
+	eq(Array(bad), [], "no strip whose sides cross")

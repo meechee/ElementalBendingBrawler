@@ -489,3 +489,26 @@ func test_a_pillar_that_is_only_drawn_does_not_hide_the_fighter() -> void:
 	check(cam._drawn_in_the_way().has(pillar.get_instance_id()), "it fades while it stands between")
 	pillar.global_position = Vector3(0.3, 0, -1.6)
 	check(cam._drawn_in_the_way().is_empty(), "and not on the far side")
+
+
+func test_the_lock_gathers_speed_after_somebody_who_dashes_past() -> void:
+	var w: SimWorld = make_world()
+	var f: Fighter = add_fighter(w, &"earth", Vector2.ZERO)
+	var them: Fighter = add_fighter(w, &"air", Vector2(0, -6))
+	var cam: FollowCamera = _camera(w, f)
+	cam.lock = true
+	for i: int in 120:
+		cam._follow_opponent(1.0 / 160.0)
+	them.set_pos2(Vector2(6, 0))
+	var before: float = cam.yaw
+	var speeds: Array[float] = []
+	for i: int in 160:
+		var was: float = cam.yaw
+		cam._follow_opponent(1.0 / 160.0)
+		speeds.append(absf(cam.yaw - was) * 160.0)
+	check(speeds[0] < speeds.max() * 0.3, "it does not start at full speed (%.1f of %.1f)" % [speeds[0], speeds.max()])
+	var jump: float = 0.0
+	for i: int in range(1, speeds.size()):
+		jump = maxf(jump, absf(speeds[i] - speeds[i - 1]))
+	check(jump < speeds.max() * 0.3, "and never jumps on the way (%.2f)" % jump)
+	near(absf(angle_difference(cam.yaw, before)), PI * 0.5, 0.05, "and is there within a second")

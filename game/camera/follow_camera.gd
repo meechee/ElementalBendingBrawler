@@ -120,6 +120,8 @@ var stage_pair: Array[Fighter] = []
 ## Where the camera takes the fighter to be: them, a moment ago.
 var _centre: Vector3 = Vector3.INF
 var _centre_speed: Vector3 = Vector3.ZERO
+## How fast the lock is turning the picture, radians a second.
+var _turning: float = 0.0
 var _want: float = BASE_DISTANCE
 var _distance: float = BASE_DISTANCE
 var _elevation: float = 0.25
@@ -141,6 +143,7 @@ func follow(fighter: Fighter, sim_world: SimWorld) -> void:
 	world = sim_world
 	yaw = atan2(-fighter.facing.x, -fighter.facing.y)
 	_room = 100.0
+	_turning = 0.0
 	feel.rest()
 	_place(1.0)
 
@@ -208,14 +211,22 @@ func locked_on() -> Fighter:
 ## steps swing the bearing a lot, so the turn is gentler there.
 func _follow_opponent(delta: float) -> void:
 	var enemy: Fighter = world.nearest_enemy(target, true) if world != null else null
-	if enemy == null:
-		return
-	var off: Vector2 = enemy.pos2() - target.pos2()
+	var off: Vector2 = enemy.pos2() - target.pos2() if enemy != null else Vector2.ZERO
 	if off.length() < 0.6:
+		# Nobody to turn to, or no telling which way: it runs out by itself.
+		yaw += _turning * delta
+		_turning *= exp(-LOCK_TURN * delta)
 		return
 	var turn: float = LOCK_TURN * clampf(off.length() / 4.0, 0.35, 1.0)
 	var aside: float = LOCK_ASIDE * (1.0 - smoothstep(ASIDE_AT.x, ASIDE_AT.y, off.length()))
-	yaw = lerp_angle(yaw, atan2(-off.x, -off.y) + aside, clampf(delta * turn, 0.0, 1.0))
+	# On a spring, like the eye: somebody dashing past swings the bearing
+	# round at once, and the picture has to gather speed after it.
+	var way: float = atan2(-off.x, -off.y) + aside
+	var behind: float = wrapf(yaw - way, -PI, PI)
+	var stiff: float = turn * 2.0
+	var push: float = (_turning + stiff * behind) * delta
+	_turning = (_turning - stiff * push) * exp(-stiff * delta)
+	yaw = way + (behind + push) * exp(-stiff * delta)
 	pitch = lerpf(pitch, LOCK_PITCH, clampf(delta * 3.0, 0.0, 1.0))
 
 
@@ -224,6 +235,8 @@ func _process(delta: float) -> void:
 		return
 	if lock:
 		_follow_opponent(delta)
+	else:
+		_turning = 0.0
 	if pad >= 0:
 		var x: float = Input.get_joy_axis(pad, JOY_AXIS_RIGHT_X)
 		var y: float = Input.get_joy_axis(pad, JOY_AXIS_RIGHT_Y)
