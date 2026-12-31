@@ -1,0 +1,125 @@
+extends TestCase
+## Where a blow is drawn, and how much dust may hang in one place: both decide
+## whether a fight at arm's length can be read from behind one of the two.
+
+
+## A camera four metres behind `from`, looking past them at `to`.
+func _behind(from: Fighter, to: Fighter) -> Camera3D:
+	var cam := Camera3D.new()
+	add_child(cam)
+	var way: Vector3 = (to.pos - from.pos).normalized()
+	cam.look_at_from_position(from.pos - way * 4.0 + Vector3(0, 1.6, 0), to.pos + Vector3(0, 1.2, 0))
+	return cam
+
+
+func _blow(type: CombatEvent.Type, by: Fighter, hurt: Fighter, out: float) -> CombatEvent:
+	var e := CombatEvent.new()
+	e.type = type
+	e.source = by.slot
+	e.target = hurt.slot
+	e.element_id = by.element.id
+	e.amount = 6.0
+	e.position = hurt.chest() + (by.pos - hurt.pos).normalized() * out
+	return e
+
+
+## The event of a thrown stone is up to a metre in front of whoever it hit. At
+## arm's length that is inside the thrower.
+func test_a_blow_is_drawn_on_the_body_it_landed_on() -> void:
+	var w: SimWorld = make_world()
+	var a: Fighter = add_fighter(w, &"earth", Vector2(0, 1.0))
+	var b: Fighter = add_fighter(w, &"fire", Vector2.ZERO, -1, Vector2(0, 1))
+	for out: float in [0.0, 0.65, 1.3]:
+		for type: CombatEvent.Type in [CombatEvent.Type.HIT, CombatEvent.Type.GUARD, CombatEvent.Type.PERFECT_GUARD]:
+			var at: Vector3 = VfxDirector.landed_at(_blow(type, a, b, out), b, a)
+			check(at.distance_to(b.chest()) < 0.45, "%.2f m out, it is drawn %.2f m from the chest" % [out, at.distance_to(b.chest())])
+			check(at.distance_to(a.chest()) > 0.5, "and not in the hands of the one who threw it")
+			check(at.z > b.pos.z, "on the side it came from")
+	# A blow to the shins stays at the shins.
+	var low: CombatEvent = _blow(CombatEvent.Type.HIT, a, b, 0.8)
+	low.position.y -= 0.6
+	near(VfxDirector.landed_at(low, b, a).y, b.chest().y - 0.6, 0.02, "a low blow is drawn low")
+	w.free()
+
+
+## Seen from behind the one who strikes, the burst is past them. Seen from
+## behind the one who is hit, it is in front of their back.
+func test_a_burst_is_on_the_one_who_was_hit() -> void:
+	for apart: float in [0.8, 1.2, 2.5]:
+		var w: SimWorld = make_world()
+		var a: Fighter = add_fighter(w, &"earth", Vector2(0, apart))
+		var b: Fighter = add_fighter(w, &"fire", Vector2.ZERO, -1, Vector2(0, 1))
+		for back: Fighter in [a, b]:
+			var cam: Camera3D = _behind(back, b if back == a else a)
+			var director := VfxDirector.new()
+			add_child(director)
+			director.attach(w, cam)
+			var at: Vector3 = VfxDirector.landed_at(_blow(CombatEvent.Type.HIT, a, b, 0.65), b, a)
+			var away: Vector3 = -cam.global_basis.z
+			var burst: float = (at - cam.global_position).dot(away) - director._nearer(at, b, a)
+			var body: float = (back.chest() - cam.global_position).dot(away)
+			if back == a:
+				check(burst > body + 0.10, "%.1f m apart, from behind the striker: %.2f m past them" % [apart, burst - body])
+			else:
+				check(burst < body - 0.30, "%.1f m apart, from behind the one hit: %.2f m in front of their back" % [apart, body - burst])
+			director.free()
+			cam.free()
+		w.free()
+
+
+## Three stamps in half a second in one place: the newest dust is there in full
+## and the older dust gives way to it.
+func test_dust_does_not_pile_up() -> void:
+	var alone: float = _hanging_after(1)
+	var many: float = _hanging_after(6)
+	check(alone > 0.5, "one stamp raises dust (%.1f)" % alone)
+	check(many < alone * 2.0, "six in a row hang no thicker than two (%.1f against %.1f)" % [many, alone])
+	Stepped.tick_override = -1
+
+
+## How much dust hangs a moment after the last of `stamps`, 16 ticks apart.
+func _hanging_after(stamps: int) -> float:
+	var all: Array[FxDust] = []
+	Stepped.tick_override = 1000
+	for i: int in stamps:
+		var dust: FxDust = FxDust.make(0.8, i)
+		add_child(dust)
+		all.append(dust)
+		for t: int in 16:
+			Stepped.tick_override += 1
+			for d: FxDust in all:
+				if not d.is_queued_for_deletion():
+					d._process(0.0)
+	var sum: float = 0.0
+	for d: FxDust in all:
+		if d.visible and not d.is_queued_for_deletion():
+			for billow: MeshInstance3D in d._billows:
+				var left: float = 1.0 - float((billow.material_override as ShaderMaterial).get_shader_parameter(&"wear"))
+				sum += billow.scale.x * billow.scale.y * left
+		d.free()
+	return sum
+
+
+## Two puffs of one beat are one cloud, and dust elsewhere is left alone.
+func test_dust_only_gives_way_to_dust_in_the_same_place() -> void:
+	Stepped.tick_override = 1000
+	var first: FxDust = FxDust.make(0.9, 1)
+	add_child(first)
+	var beside: FxDust = FxDust.make(0.8, 2)
+	add_child(beside)
+	check(beside.size < 0.6, "a second puff of the same beat only adds to the first (%.2f)" % beside.size)
+	Stepped.tick_override += 20
+	first._process(0.0)
+	beside._process(0.0)
+	var far: FxDust = FxDust.make(0.9, 3)
+	far.position = Vector3(5, 0, 0)
+	add_child(far)
+	eq(first._pace, 1.0, "dust five metres off changes nothing")
+	var near_by: FxDust = FxDust.make(0.9, 4)
+	add_child(near_by)
+	check(first._pace > 1.5, "new dust in the same place hurries the old")
+	near(near_by.size, 0.9, 0.001, "and is there in full itself")
+	for d: FxDust in [first, beside, far, near_by]:
+		d.free()
+	eq(FxDust._hanging.size(), 0, "and nothing is remembered once it is gone")
+	Stepped.tick_override = -1

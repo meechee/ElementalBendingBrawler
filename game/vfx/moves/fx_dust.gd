@@ -8,7 +8,17 @@ extends DrawnFx
 const OUT: Array[float] = [0.34, 0.74, 0.96, 1.09, 1.18, 1.25, 1.30, 1.34, 1.37]
 const GROW: Array[float] = [0.55, 1.0, 1.14, 1.20, 1.24, 1.26, 1.27, 1.28, 1.28]
 const WEAR: Array[float] = [0.0, 0.04, 0.14, 0.28, 0.43, 0.58, 0.72, 0.86, 0.98]
+## Dust still hanging where new dust comes up settles this much faster, and what
+## comes up on the same beat as bigger dust is smaller by this. Without it a
+## string of stamps builds a wall that hides both fighters' legs.
+const HURRY: float = 3.0
+const BESIDE: float = 0.6
+## What counts as the same place (metres, for dust of size 1) and the same beat
+## (drawings).
+const SAME_PLACE: float = 1.5
+const SAME_BEAT: float = 1.5
 
+static var _hanging: Array[FxDust] = []
 static var _kept: Dictionary[int, ArrayMesh] = {}
 
 var size: float = 1.0
@@ -18,6 +28,10 @@ var tones: Array[Color] = EarthFx.DUST_TONES
 var airborne: bool = false
 ## Blown this way, in a fan, instead of all round.
 var way := Vector3.ZERO
+## Its own clock, which runs faster once newer dust comes up through it.
+var _age: float = 0.0
+var _told: float = 0.0
+var _pace: float = 1.0
 var _billows: Array[MeshInstance3D] = []
 var _dirs: Array[Vector3] = []
 var _sweeps: MeshInstance3D
@@ -40,6 +54,8 @@ static func blown(towards: Vector3, puff_size: float, seed_number: int, paints: 
 
 func _build() -> void:
 	drawings = OUT.size() if not airborne else 4
+	if not airborne:
+		_make_room()
 	var count: int = clampi(roundi(2.5 + 2.4 * size), 3, 7)
 	for i: int in count:
 		var a: float = TAU * (i + 0.7 * rnd(seed_value, i)) / count
@@ -54,6 +70,27 @@ func _build() -> void:
 	_sweeps = Paint.node(_swept(posmod(seed_value, Paint.VARIANTS), 3 + int(size * 2.0)), Paint.stroke(tones, seed_value, {&"lie_flat": 1.0, &"dry_from": 0.95, &"ragged": 0.08, &"bristles": 1.6, &"drag": 1.1, &"head": 0.0}))
 	_sweeps.position.y = 0.03
 	add_child(_sweeps)
+
+
+func _exit_tree() -> void:
+	_hanging.erase(self)
+
+
+## Older dust here gives way, and next to bigger dust of the same beat this is
+## only an addition to it.
+func _make_room() -> void:
+	var beside: bool = false
+	for other: FxDust in _hanging:
+		var apart: Vector3 = (other.global_position - global_position) * Vector3(1.0, 0.0, 1.0)
+		if apart.length() > SAME_PLACE * maxf(size, other.size):
+			continue
+		if other._age > SAME_BEAT:
+			other._pace = HURRY
+		elif other.size >= size * 0.9:
+			beside = true
+	if beside:
+		size *= BESIDE
+	_hanging.append(self)
 
 
 ## The strokes along the ground, laid once for each variant and number.
@@ -72,6 +109,10 @@ static func _swept(variant: int, count: int) -> ArrayMesh:
 
 
 func _draw_age(age: float) -> void:
+	_age += (age - _told) * _pace
+	_told = age
+	age = _age
+	visible = age < drawings
 	if airborne:
 		# It is over sooner: there is nothing for it to settle on.
 		age *= float(OUT.size() - 1) / 5.0
