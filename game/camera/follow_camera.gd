@@ -293,6 +293,11 @@ func _see_through(delta: float) -> void:
 		in_way = before_the_pair()
 	if stage <= 0.0 or stage_pair.size() == 2:
 		in_way.merge(_drawn_in_the_way())
+	if stage > 0.0:
+		# A knockout is looked at for two seconds, and a pillar is several blocks:
+		# as glass they are a brown veil over the fighter it is all about.
+		for id: int in in_way:
+			in_way[id] = 1.0
 	turn_glassy(in_way, 1.0 if _jumped else delta * GLASS_SPEED)
 	_jumped = false
 

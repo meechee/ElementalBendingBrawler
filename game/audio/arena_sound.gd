@@ -45,6 +45,12 @@ const KINDS: Dictionary[StringName, StringName] = {
 	Sim.SLOT_LIGHT: &"light", Sim.SLOT_HEAVY: &"heavy", Sim.SLOT_RANGED: &"shot", Sim.SLOT_SIGNATURE: &"blast",
 	Sim.SLOT_MOBILITY: &"dash", Sim.SLOT_GUARD: &"guard",
 }
+## What a scene shows with the body, by the kind of the clip's event, and the
+## kinds that are the element itself.
+const SHOWN: Dictionary[StringName, StringName] = {
+	&"crack": &"stomp", &"stone_set": &"stone_hit", &"thud": &"fall", &"splash": &"water",
+}
+const ELEMENT_SHOWN: Array[StringName] = [&"element_on", &"element_round", &"spark_flash", &"flame_jet"]
 const SPEAKERS: int = 28
 ## The same sound again within this many ticks is one sound.
 const TOGETHER: int = 3
@@ -62,6 +68,10 @@ var world: SimWorld
 var brawl: BrawlMatch
 ## The player's fighter, or null when nobody at this machine is fighting.
 var mine: Fighter
+## Hears nothing for now: ticks are being played that nobody is watching.
+var deaf: bool = false
+## How fast the world is being run, 1 for full speed. Slow motion is heard too.
+var pace: float = 1.0
 ## What was last played, newest last, for tests and tools.
 var played: Array[StringName] = []
 var _speakers: Array[AudioStreamPlayer3D] = []
@@ -80,9 +90,24 @@ var _ticked: int = 0
 var _excited: float = 0.0
 
 
+## Listen to a whole match: the fight, the crowd round it and the calls.
 func attach(match_node: BrawlMatch, player: Fighter) -> void:
 	brawl = match_node
-	world = brawl.world
+	var bus: StringName = AudioServer.get_bus_name(PlayerSettings.bus_index(&"Effects"))
+	_crowd = _plain(bus, 2)
+	_bed = _plain(bus, 1)
+	_bed.stream = SoundBank.take(&"crowd_bed")
+	_bed.volume_db = LEVELS[&"crowd_bed"]
+	_bed.play()
+	listen(brawl.world, player)
+	brawl.phase_changed.connect(_on_phase)
+	brawl.round_started.connect(func(_n: int) -> void: _walked.clear())
+
+
+## Listen to a world with no match round it, as the move viewer has: blows,
+## stone, the elements and feet.
+func listen(to: SimWorld, player: Fighter) -> void:
+	world = to
 	mine = player
 	var bus: StringName = AudioServer.get_bus_name(PlayerSettings.bus_index(&"Effects"))
 	for i: int in SPEAKERS:
@@ -96,20 +121,14 @@ func attach(match_node: BrawlMatch, player: Fighter) -> void:
 		add_child(s)
 		_speakers.append(s)
 	_flat = _plain(bus, 4)
-	_crowd = _plain(bus, 2)
-	_bed = _plain(bus, 1)
-	_bed.stream = SoundBank.take(&"crowd_bed")
-	_bed.volume_db = LEVELS[&"crowd_bed"]
-	_bed.play()
 	world.cue.connect(_on_cue)
 	world.combat_event.connect(_on_event)
-	brawl.phase_changed.connect(_on_phase)
-	brawl.round_started.connect(func(_n: int) -> void: _walked.clear())
 	for f: Fighter in world.fighters:
 		for child: Node in f.get_children():
 			if child is FighterRig:
 				_own_feet[f.slot] = true
 				(child as FighterRig).stepped.connect(_footfall)
+				(child as FighterRig).showed.connect(_shown.bind(f))
 
 
 func _plain(bus: StringName, voices: int) -> AudioStreamPlayer:
@@ -122,7 +141,7 @@ func _plain(bus: StringName, voices: int) -> AudioStreamPlayer:
 
 ## Play `name` where it happened.
 func at(name: StringName, where: Vector3, louder: float = 0.0, pitch: float = 1.0) -> void:
-	if world.tick - _last_tick.get(name, -1000) < TOGETHER:
+	if deaf or world.tick - _last_tick.get(name, -1000) < TOGETHER:
 		return
 	var stream: AudioStream = SoundBank.take(name)
 	if stream == null:
@@ -138,6 +157,8 @@ func at(name: StringName, where: Vector3, louder: float = 0.0, pitch: float = 1.
 
 ## Play `name` for everybody, from nowhere.
 func over_all(name: StringName) -> void:
+	if deaf:
+		return
 	var stream: AudioStream = SoundBank.take(name)
 	if stream == null:
 		return
@@ -156,7 +177,7 @@ func _note(name: StringName) -> void:
 
 ## Slow motion is heard too: everything started in it drops in pitch.
 func _slowed() -> float:
-	return lerpf(0.72, 1.0, clampf(float(Engine.physics_ticks_per_second) / Sim.TICK_RATE, 0.0, 1.0))
+	return lerpf(0.72, 1.0, clampf(pace * Engine.physics_ticks_per_second / Sim.TICK_RATE, 0.0, 1.0))
 
 
 func _free_speaker() -> AudioStreamPlayer3D:
@@ -170,7 +191,7 @@ func _free_speaker() -> AudioStreamPlayer3D:
 
 
 func crowd(name: StringName, always: bool = false) -> void:
-	if world.tick < _crowd_after and not always:
+	if _crowd == null or deaf or (world.tick < _crowd_after and not always):
 		return
 	_crowd_after = world.tick + CROWD_REST
 	_excited = 1.0
@@ -311,6 +332,8 @@ func _physics_process(_delta: float) -> void:
 	if world == null:
 		return
 	_feet()
+	if brawl == null:
+		return
 	if brawl.phase == BrawlMatch.Phase.FIGHT:
 		if _mood == &"fight":
 			_set_mood(_fight_mood())
@@ -320,6 +343,15 @@ func _physics_process(_delta: float) -> void:
 			over_all(&"last_seconds")
 	_excited = maxf(0.0, _excited - 0.004)
 	_bed.volume_db = LEVELS[&"crowd_bed"] + 5.0 * _excited
+
+
+## Part of an entrance or a win: a heel, a block that is set down, the element
+## as it comes up. In a fight all of this has a cue.
+func _shown(kind: StringName, where: Vector3, size: float, who: Fighter) -> void:
+	if kind in ELEMENT_SHOWN and who.element != null and who.element.id != &"earth":
+		at(StringName("%s_dash" % who.element.id), where)
+	elif SHOWN.has(kind):
+		at(SHOWN[kind], where, 6.0 * log(maxf(size, 0.25)) / log(2.0))
 
 
 ## A foot of the drawn body has met the floor, softly at a walk.

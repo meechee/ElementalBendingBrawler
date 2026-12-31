@@ -163,3 +163,25 @@ func test_layers_fade_to_the_mood() -> void:
 	near(house._now[0], 0.0, 0.001, "silence")
 	house.free()
 	check(not UiKit.on_sound.is_valid(), "menus are quiet without it")
+
+
+func test_the_move_viewer_is_heard_and_so_are_entrances() -> void:
+	var own: Dictionary[StringName, StringName] = {&"earth": &"stomp", &"water": &"water_dash", &"fire": &"fire_dash", &"air": &"air_dash"}
+	for id: StringName in own:
+		var stage := MoveStage.new()
+		add_child(stage)
+		stage.playing = false
+		stage.build(id)
+		var heard: Array[StringName] = stage.sound.played
+		stage.select(stage.take_named(&"light"))
+		eq(heard.size(), 0, "%s: nothing is heard while a take is only being measured" % id)
+		stage.advance(80)
+		check(heard.has(&"hit_light"), "%s: a blow, out of %s" % [id, heard])
+		heard.clear()
+		stage.seek(12)
+		eq(heard.size(), 0, "%s: nor when it is wound back" % id)
+		stage.select(stage.take_named(&"intro"))
+		heard.clear()
+		stage.advance(120)
+		check(heard.has(own[id]), "%s comes on with a sound, out of %s" % [id, heard])
+		stage.free()
