@@ -232,17 +232,17 @@ static func _heavy(c: Dictionary[StringName, RigClip], r: RigPose) -> void:
 		"aim_l": v(-0.4, -0.6, 0.8), "aim_r": v(0.4, -0.6, 0.8), "face_l": v(0.3, 0.8, 0.5), "face_r": v(-0.3, 0.8, 0.5), "grip_l": &"palm", "grip_r": &"palm",
 	})
 	var wide: RigPose = p(part, {
-		"hip": v(0.04, 0.625, -0.02), "hip_rot": v(-6, -30, 0), "trunk": v(-10, 8, 0), "look": v(4, 0, 0),
+		"hip": v(0.04, 0.635, 0.02), "hip_rot": v(-6, -30, 0), "trunk": v(-10, 8, 0), "look": v(4, 0, 0),
 		"hand_l": v(-0.40, 0.16, 0.16), "hand_r": v(0.42, 0.14, 0.08), "elbow_l": v(-0.6, -1, -0.2), "elbow_r": v(0.6, -1, -0.2),
 		"aim_l": v(-0.8, 0.8, 0.2), "aim_r": v(0.8, 0.8, 0.2), "face_l": v(0.7, 0.1, 0.7), "face_r": v(-0.7, 0.1, 0.7), "expression": &"fierce",
 	})
 	var gather: RigPose = p(part, {
-		"hip": v(0.05, 0.545, -0.12), "hip_rot": v(-2, -26, 0), "trunk": v(8, 14, 0), "look": v(4, 0, 0),
+		"hip": v(0.05, 0.605, -0.03), "hip_rot": v(-2, -26, 0), "trunk": v(8, 14, 0), "look": v(4, 0, 0),
 		"step_l": v(-16, 4, 0),
 		"hand_l": v(0.03, -0.10, 0.18), "hand_r": v(-0.02, -0.12, 0.16), "elbow_l": v(-1, -0.6, -0.3), "elbow_r": v(1, -0.6, -0.3),
 		"aim_l": v(0.1, 1, 0.1), "aim_r": v(-0.1, 1, 0.1), "face_l": v(0.2, 0, 1), "face_r": v(-0.2, 0, 1), "expression": &"grit",
 	})
-	var sink: RigPose = p(gather, {"hip": v(0.05, 0.525, -0.15), "trunk": v(14, 14, 0), "hand_l": v(0.04, -0.20, 0.12), "hand_r": v(-0.03, -0.22, 0.10)})
+	var sink: RigPose = p(gather, {"hip": v(0.05, 0.590, -0.05), "trunk": v(14, 14, 0), "hand_l": v(0.04, -0.20, 0.12), "hand_r": v(-0.03, -0.22, 0.10)})
 	var release: RigPose = p(gather, {
 		"hip": v(-0.02, 0.565, 0.23), "hip_rot": v(14, -4, 0), "trunk": v(12, 4, 0), "look": v(-2, 0, 0),
 		"foot_l": v(-0.18, 0, 0.62), "step_l": v(0, 4, 0), "foot_r": v(0.21, 0, -0.46), "step_r": v(18, -30, 0), "knee_r": v(0.4, 0, 1),
@@ -346,12 +346,12 @@ static func _signature(c: Dictionary[StringName, RigClip], r: RigPose) -> void:
 	})
 	var breath: RigPose = p(crest, {"hip": v(0.02, 0.875, -0.16), "trunk": v(-20, -8, 0)})
 	var drop: RigPose = p(r, {
-		"hip": v(0.0, 0.48, 0.20), "hip_rot": v(22, -8, 0), "trunk": v(28, 0, 0), "look": v(2, 0, 0),
+		"hip": v(0.0, 0.50, 0.26), "hip_rot": v(22, -8, 0), "trunk": v(28, 0, 0), "look": v(2, 0, 0),
 		"foot_l": v(-0.18, 0, 0.60), "step_l": v(0, 6, 0), "foot_r": v(0.21, 0, -0.46), "step_r": v(32, -30, 0), "knee_r": v(0.6, -0.3, 1),
 		"hand_l": v(-0.02, -0.34, 0.36), "hand_r": v(0.02, -0.34, 0.36), "elbow_l": v(-1, -0.1, 0), "elbow_r": v(1, -0.1, 0),
 		"aim_l": v(0.1, 0.1, 1), "aim_r": v(-0.1, 0.1, 1), "face_l": v(0, -1, 0.2), "face_r": v(0, -1, 0.2), "grip_l": &"spread", "grip_r": &"spread", "expression": &"shout",
 	})
-	var press: RigPose = p(drop, {"hip": v(0.0, 0.52, 0.17), "trunk": v(24, 0, 0), "hand_l": v(-0.08, -0.32, 0.38), "hand_r": v(0.08, -0.32, 0.38), "expression": &"grit"})
+	var press: RigPose = p(drop, {"hip": v(0.0, 0.535, 0.23), "trunk": v(24, 0, 0), "hand_l": v(-0.08, -0.32, 0.38), "hand_r": v(0.08, -0.32, 0.38), "expression": &"grit"})
 	var ebb: RigPose = p(drop, {
 		"hip": v(0.01, 0.59, 0.07), "hip_rot": v(6, -20, 0), "trunk": v(10, 4, 0), "step_r": v(10, -44, 0),
 		"hand_l": v(-0.16, -0.18, 0.36), "hand_r": v(0.22, -0.26, 0.22), "grip_l": &"palm", "grip_r": &"palm", "expression": &"fierce",
