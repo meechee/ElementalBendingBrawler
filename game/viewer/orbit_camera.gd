@@ -31,6 +31,10 @@ var want_focus := Vector3.ZERO
 ## Square-on direction, pointing from the fight towards the camera.
 var home := Vector3(0, 0, 1)
 
+## Knows which stone hides whom: the player's own camera, carried along here
+## without ever being looked through itself.
+var _sight: FollowCamera
+var _stage: MoveStage
 var _shake: float = 0.0
 var _shake_drawing: int = -1
 var _shake_offset := Vector3.ZERO
@@ -62,10 +66,36 @@ func add_shake(amount: float) -> void:
 	_shake = minf(_shake + amount, 0.5)
 
 
+## Stone between this camera and whoever is on show on `stage` goes glassy, as
+## it does for a player, and is gone while the camera is inside it.
+func see_through_on(stage: MoveStage) -> void:
+	_stage = stage
+	if _sight == null:
+		_sight = FollowCamera.new()
+		_sight.process_mode = Node.PROCESS_MODE_DISABLED
+		add_child(_sight)
+		_sight.current = false
+	_sight.world = stage.world
+	_sight.target = stage.fighter
+	_sight.stage_pair = [stage.fighter, stage.partner]
+
+
+func _clear_the_view(most: float) -> void:
+	if _sight == null or not is_inside_tree() or not is_instance_valid(_stage):
+		return
+	var stones: Dictionary[int, float] = _sight.in_the_way()
+	if _stage.take == null or not _stage.take.solo:
+		var before: Dictionary[int, float] = _sight.before_the_pair()
+		for id: int in before:
+			stones[id] = maxf(before[id], stones.get(id, 0.0))
+	_sight.turn_glassy(stones, most)
+
+
 ## Put the camera where it belongs right now, with no easing.
 func snap() -> void:
 	focus = want_focus
 	_place()
+	_clear_the_view(1.0)
 
 
 func _process(delta: float) -> void:
@@ -84,6 +114,7 @@ func advance(delta: float) -> void:
 		if _shake < 0.004:
 			_shake = 0.0
 	_place()
+	_clear_the_view(delta * FollowCamera.GLASS_SPEED)
 
 
 func _place() -> void:

@@ -283,11 +283,16 @@ func _see_through(delta: float) -> void:
 		in_way = before_the_pair()
 	if stage <= 0.0 or stage_pair.size() == 2:
 		in_way.merge(_drawn_in_the_way())
+	turn_glassy(in_way, 1.0 if _jumped else delta * GLASS_SPEED)
+	_jumped = false
+
+
+## Every stone a step of at most `most` nearer to how glassy it should be:
+## its instance id -> 0 to 1. What is not named turns solid again.
+func turn_glassy(in_way: Dictionary[int, float], most: float) -> void:
 	for id: int in in_way:
 		if not _glass.has(id):
 			_glass[id] = 0.0
-	var most: float = 1.0 if _jumped else delta * GLASS_SPEED
-	_jumped = false
 	for id: int in _glass.keys():
 		var stone := instance_from_id(id) as Node3D
 		if stone == null:

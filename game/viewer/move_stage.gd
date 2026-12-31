@@ -128,6 +128,8 @@ static func _partner_tints(trade: StringName) -> Dictionary:
 func set_camera(camera: Camera3D) -> void:
 	if vfx != null:
 		vfx.camera = camera
+	if camera is OrbitCamera:
+		(camera as OrbitCamera).see_through_on(self)
 
 
 func take_named(id: StringName) -> MoveTake:

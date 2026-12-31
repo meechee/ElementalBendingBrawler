@@ -19,6 +19,11 @@ var _flights: Array[Node3D] = []
 var _sides: Array[float] = []
 var _stones: Array[Node3D] = []
 var _lines: Array[Node3D] = []
+var _trails: Array[FxCobbleTrail] = []
+## Which way it went when it was thrown. Caught on a guard it goes another,
+## and then along the true line: there is no fist it has to leave from.
+var _yaw: float = 0.0
+var _turned: bool = false
 
 
 func setup(def: ElementDef, data: MoveData) -> void:
@@ -74,17 +79,61 @@ func _string() -> int:
 
 func _place(u: float) -> void:
 	for i: int in _flights.size():
-		_flights[i].position = FxCobbleTrail.offset(u, _sides[i])
+		_flights[i].position = Vector3.ZERO if _turned else FxCobbleTrail.offset(u, _sides[i])
 
 
 func _process(_delta: float) -> void:
-	var here: Vector3 = (get_parent() as Node3D).global_position if get_parent() is Node3D else global_position
+	var shot: Node3D = get_parent() as Node3D
+	if shot == null or shot.is_queued_for_deletion():
+		return
 	if _from == Vector3.INF:
-		_from = here
-	_place(Vector2(here.x - _from.x, here.z - _from.z).length() / _reach)
+		_begin(shot)
+	elif absf(angle_difference(shot.global_rotation.y, _yaw)) > 0.3:
+		_stop()
+		_turned = true
+		_begin(shot)
+	var come: float = _come(shot)
+	_place(come / _reach)
+	for trail: FxCobbleTrail in _trails:
+		trail.come = come
 	var d: int = Stepped.picture()
 	for i: int in _stones.size():
 		_stones[i].rotation = Vector3(d * 0.66 + i, d * 0.3, 0)
 	for i: int in _lines.size():
-		_lines[i].scale.z = 1.0 if (d + i) % 2 == 0 else 0.72
+		# Never longer than the way it has come: the thrower stands behind it.
+		_lines[i].visible = come > 0.4
+		_lines[i].scale.z = minf(come / (SIZE * 6.0), 1.0) * (1.0 if (d + i) % 2 == 0 else 0.72)
 		_lines[i].rotation.z = ((d * 2 + i * 5) % 9) * 0.7
+
+
+func _exit_tree() -> void:
+	_stop()
+
+
+## It leaves its dust in the air, not on itself, so that the dust stays when
+## the stone has broken on somebody.
+func _begin(shot: Node3D) -> void:
+	_from = shot.global_position
+	_yaw = shot.global_rotation.y
+	var root: Node3D = MoveFx.root_near(self)
+	if root == null or _turned:
+		return
+	for i: int in _flights.size():
+		var trail: FxCobbleTrail = FxCobbleTrail.make(randi() % 9973, _sides[i], _reach)
+		trail.position = _from
+		trail.rotation.y = _yaw
+		root.add_child(trail)
+		_trails.append(trail)
+
+
+func _stop() -> void:
+	var shot: Node3D = get_parent() as Node3D
+	for trail: FxCobbleTrail in _trails:
+		if is_instance_valid(trail):
+			trail.stop(_come(shot) if shot != null and not _turned else trail.come)
+	_trails.clear()
+
+
+func _come(shot: Node3D) -> float:
+	var here: Vector3 = shot.global_position
+	return Vector2(here.x - _from.x, here.z - _from.z).length()
