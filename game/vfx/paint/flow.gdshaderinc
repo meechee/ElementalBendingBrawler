@@ -14,6 +14,8 @@ uniform float path_long = 1.0;
 // The side the body is flat towards, and how flat: 1 is round.
 uniform vec3 path_across = vec3(0.0, 1.0, 0.0);
 uniform float path_flat = 1.0;
+// All of it thinner by this much, as it runs out.
+uniform float path_share = 1.0;
 
 vec4 path_point(int i) {
 	int last = path_count - 1;
@@ -55,7 +57,7 @@ void path_bend(inout vec3 at, inout vec3 normal, inout vec2 uv, vec2 end, inout 
 	side = dot(side, side) > 0.0001 ? normalize(side) : vec3(1.0, 0.0, 0.0);
 	vec3 over = cross(side, run);
 	float a = uv.y * TAU;
-	float thick = max(here.w, 0.0);
+	float thick = max(here.w, 0.0) * path_share;
 	at = here.xyz + ((side * cos(a) + over * sin(a) * path_flat) * end.x + run * end.y) * thick;
 	normal = normalize((side * cos(a) * path_flat + over * sin(a)) * end.x + run * end.y);
 	int k = clamp(int(floor(u)), 0, path_count - 2);

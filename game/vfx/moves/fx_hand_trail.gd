@@ -36,6 +36,9 @@ static func behind(who: Fighter) -> FxHandTrail:
 	if who.element.id == &"air" and who.current_slot != Sim.SLOT_LIGHT:
 		# The wind is wound round the whole of them then.
 		return null
+	if who.element.id == &"water" and who.current_slot in [Sim.SLOT_HEAVY, Sim.SLOT_RANGED]:
+		# So is the water.
+		return null
 	var out := FxHandTrail.new()
 	out.fighter = who
 	out.rig = body

@@ -1,10 +1,10 @@
-class_name FxWindCoil
+class_name FxCoil
 extends Node3D
-## Wind wound round a Galewright: one broad band that starts as a ring on the
-## floor and climbs round the whole of them to the shoulder, with a thinner
-## one half a turn behind it. It winds up from the floor as they gather,
-## turns with them while they hold it, and opens out and lets go when the
-## blow does.
+## An element wound round a fighter: one broad band that starts as a ring on
+## the floor and climbs round the whole of them to the shoulder, with a
+## thinner one half a turn behind it. It winds up from the floor as they
+## gather, turns with them while they hold it, and opens out and lets go when
+## the blow does. A Galewright's is wind and a Tidewright's is water.
 
 const POINTS: int = 28
 ## Drawings it takes to wind up, and to let go.
@@ -27,6 +27,8 @@ var speed: float = 9.0
 ## Keep it wound until the move is over, for a dodge, and not only until the
 ## blow.
 var stays: bool = false
+## Made of water, which hides what is behind it, and not of wind.
+var wet: bool = false
 var _bands: Array[MeshInstance3D] = []
 var _born: int = 0
 var _over: int = -1
@@ -34,10 +36,11 @@ var _picture: int = -1
 var _at := Vector3.ZERO
 
 
-static func round_of(fighter: Fighter, across: float = 0.46, wound: float = 1.7, top: float = 1.42) -> FxWindCoil:
-	var out := FxWindCoil.new()
+static func round_of(fighter: Fighter, across: float = 0.46, wound: float = 1.7, top: float = 1.42) -> FxCoil:
+	var out := FxCoil.new()
 	out.who = fighter
 	out.move = fighter.current
+	out.wet = fighter.element != null and fighter.element.id == &"water"
 	out.broad = across
 	out.turns = wound
 	out.high = top
@@ -48,7 +51,7 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_born = Stepped.tick()
 	for i: int in 2:
-		var mi: MeshInstance3D = WindFx.body(_born + i * 31, 7.0, [0.45, 0.30][i])
+		var mi: MeshInstance3D = WaterFx.body(_born + i * 31, 5.0) if wet else WindFx.body(_born + i * 31, 7.0, [0.45, 0.30][i])
 		add_child(mi)
 		_bands.append(mi)
 	_draw()
@@ -92,5 +95,10 @@ func _draw() -> void:
 			var a: float = way * (u * turns * TAU + spin + PI * i)
 			var r: float = Stepped.along(OUT, u * (OUT.size() - 1)) * (1.0 if i == 0 else 1.14) * (1.0 + 0.9 * sqrt(gone))
 			points.append(Vector3(sin(a) * r, 0.10 + u * u * (3.0 - 2.0 * u) * high * (1.0 + 0.35 * gone), -cos(a) * r))
-		Bodies.along(_bands[i], points, WindFx.taper(POINTS, broad * (1.0 if i == 0 else 0.42) * (1.0 - 0.3 * gone), 0.62), WindFx.thinning(POINTS, 0.6, 0.7))
-		WindFx.wear(_bands[i], gone)
+		var across: float = broad * (1.0 if i == 0 else 0.42) * (1.0 - 0.3 * gone)
+		if wet:
+			Bodies.along(_bands[i], points, WaterFx.ribbon_radii(POINTS, across, 0.35), WaterFx.tip_foam(POINTS, 0.18, 0.8))
+			WaterFx.wear(_bands[i], gone)
+		else:
+			Bodies.along(_bands[i], points, WindFx.taper(POINTS, across, 0.62), WindFx.thinning(POINTS, 0.6, 0.7))
+			WindFx.wear(_bands[i], gone)

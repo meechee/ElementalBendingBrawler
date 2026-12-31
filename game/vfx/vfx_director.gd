@@ -113,6 +113,10 @@ func _on_event(e: CombatEvent) -> void:
 			var starter: Fighter = world.fighter_in_slot(e.source)
 			if starter != null and e.element_id == &"air":
 				_wind_round(starter)
+			elif starter != null and e.element_id == &"water" and starter.current_slot in [Sim.SLOT_HEAVY, Sim.SLOT_RANGED]:
+				var drawn_up: FxCoil = FxCoil.round_of(starter, 0.24, 1.25, 1.25)
+				drawn_up.speed = 7.0
+				add_child(drawn_up)
 			if starter != null and starter.current_slot != Sim.SLOT_MOBILITY:
 				var trail: FxHandTrail = FxHandTrail.behind(starter)
 				if trail != null:
@@ -244,9 +248,9 @@ func _on_cue(cue_name: StringName, at: Vector3, element_id: StringName, _data: D
 				add_child(FxHighWater.over(caller))
 		&"column_lands":
 			var lane := Vector3(_data["facing"].x, 0, _data["facing"].y)
-			for i: int in 4:
-				var share: float = [1.0, 0.72, 0.46, 0.22][i]
-				add_at(FxSplash.make(1.9 - 0.28 * i, world.tick + i * 7, lane * 0.6), Vector3(at.x, 0, at.z) + lane * float(_data["length"]) * share)
+			for i: int in 3:
+				var off: Vector3 = lane.cross(Vector3.UP) * float(_data["data"].params["width"]) * [0.0, 0.42, -0.42][i]
+				add_at(FxSplash.make([2.0, 1.5, 1.5][i], world.tick + i * 7, lane * 0.6), Vector3(at.x, 0, at.z) + lane * float(_data["length"]) * [1.0, 0.86, 0.82][i] + off)
 			_shake(0.45)
 			_light(at + lane * float(_data["length"]) * 0.7, WaterFx.MAIN, 0.8)
 		&"cone":
@@ -398,17 +402,17 @@ func _let_off(who: Fighter) -> void:
 ## The wind a Galewright gathers round themselves for a blow: a loop for a
 ## palm, wound right round them for anything bigger.
 func _wind_round(who: Fighter) -> void:
-	var coil: FxWindCoil
+	var coil: FxCoil
 	match who.current_slot:
 		Sim.SLOT_LIGHT:
-			coil = FxWindCoil.round_of(who, 0.30, 0.8, 1.2)
+			coil = FxCoil.round_of(who, 0.30, 0.8, 1.2)
 			coil.way = 1.0 if who.string_step % 2 == 0 else -1.0
 		Sim.SLOT_SIGNATURE:
-			coil = FxWindCoil.round_of(who, 0.60, 2.1, 1.75)
+			coil = FxCoil.round_of(who, 0.60, 2.1, 1.75)
 		Sim.SLOT_HEAVY, Sim.SLOT_RANGED:
-			coil = FxWindCoil.round_of(who, 0.46)
+			coil = FxCoil.round_of(who, 0.46)
 		Sim.SLOT_MOBILITY:
-			coil = FxWindCoil.round_of(who, 0.40, 1.3, 1.3)
+			coil = FxCoil.round_of(who, 0.40, 1.3, 1.3)
 			coil.stays = true
 			coil.speed = 15.0
 		_:
