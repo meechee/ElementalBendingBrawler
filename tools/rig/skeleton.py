@@ -1,5 +1,5 @@
-"""From the 52 joints a rigged model arrives with to the ones the game moves:
-the 21 of RigSolver, the fingers, and helpers that keep a bent limb round.
+"""The bones the game moves: the 21 joints of RigSolver, the fingers, and
+helpers that keep a bent limb round.
 
 A helper stands between a joint and the one before it. Where a surface would
 be shared half and half between two bones, and so be pinched flat as they
@@ -7,6 +7,7 @@ fold, it hangs from the helper instead, which RigBody turns half of the way.
 """
 import numpy as np
 
+from skin import FINGERS
 from surface import unit
 
 CORE = ["hips", "spine", "chest", "neck", "head",
@@ -16,50 +17,22 @@ PARENT = {"spine": "hips", "chest": "spine", "neck": "chest", "head": "neck"}
 for _s in "lr":
     PARENT.update({"clav_" + _s: "chest", "arm_" + _s: "clav_" + _s, "fore_" + _s: "arm_" + _s, "hand_" + _s: "fore_" + _s,
                    "thigh_" + _s: "hips", "shin_" + _s: "thigh_" + _s, "foot_" + _s: "shin_" + _s, "toe_" + _s: "foot_" + _s})
-FINGERS = ["thumb", "index", "middle", "ring", "pinky"]
-MIDDLE = {"Hips": "hips", "Spine": "spine", "Spine2": "chest", "Neck": "neck", "Head": "head"}
-LIMB = {"Shoulder": "clav", "Arm": "arm", "ForeArm": "fore", "Hand": "hand", "UpLeg": "thigh", "Leg": "shin", "Foot": "foot", "ToeBase": "toe"}
-
-
-def our_name(name):
-    if name in MIDDLE:
-        return MIDDLE[name]
-    for long, s in (("Left", "_l"), ("Right", "_r")):
-        if name.startswith(long):
-            rest = name[len(long):]
-            if rest in LIMB:
-                return LIMB[rest] + s
-            for f in FINGERS:
-                if rest.startswith("Hand" + f.capitalize()):
-                    return f + rest[-1] + s
-    return None
 
 
 class Skeleton:
-    def __init__(self, glb, at):
-        """`at` are the points in our space: forward is -z and left is -x."""
-        self.at = {}
+    def __init__(self, body):
+        """`body` is a skin.Body: joints that were found, and weights."""
+        self.at, self.w = {}, body.w
         self.names, self.parent = [], []
-        there = {our_name(n): i for i, n in enumerate(glb.names)}
         for n in CORE:
-            self._bone(n, PARENT.get(n, ""), glb.joints[there[n]] * [-1, 1, -1])
-        w = {n: glb.weights[:, i].copy() for n, i in there.items() if n}
-        # Three bones bend our trunk where the model has four.
-        for n, i in ((n, i) for i, n in enumerate(glb.names) if n == "Spine1"):
-            w["spine"] += glb.weights[:, i] * 0.5
-            w["chest"] += glb.weights[:, i] * 0.5
-        for i, n in enumerate(glb.names):
-            if our_name(n) is None and n != "Spine1":
-                print("  joint nobody uses:", n, glb.weights[:, i].sum().round(1))
-        self.w = w
+            self._bone(n, PARENT.get(n, ""), body.at[n])
         self.turn = {}
-        self.fingers, self.helpers = [], []
-        for s, side in (("l", -1.0), ("r", 1.0)):
-            self._hand(s, side, at, glb, there)
+        self.fingers, self.helpers, self.chains = [], [], []
+        for s in "lr":
+            self._hand(s, body.fingers[s])
             self._foot(s)
         for s in "lr":
-            self._limb_helpers(s, at)
-        self._floor_of(at)
+            self._limb_helpers(s, body.p)
 
     def _bone(self, name, parent, where):
         self.names.append(name)
@@ -67,29 +40,11 @@ class Skeleton:
         self.at[name] = np.asarray(where, float)
 
     # ---- hands -------------------------------------------------------------
-    def _hand(self, s, side, at, glb, there):
+    def _hand(self, s, spots):
         hand = self.at["hand_" + s]
-        base, line, tip = {}, {}, {}
-        for f in FINGERS:
-            cols = [there["%s%d_%s" % (f, k, s)] for k in (1, 2, 3)]
-            rig = glb.joints[cols] * [-1, 1, -1]
-            own = glb.weights[:, cols].sum(1)
-            # The joints come on a coarse grid. The finger itself says better
-            # where its middle runs.
-            p = at[own > 0.6]
-            mid = p.mean(0)
-            axis = np.linalg.svd(p - mid, full_matrices=False)[2][0]
-            axis = axis if axis @ (rig[2] - rig[0]) > 0 else -axis
-            far = (p - mid) @ axis
-            end = np.percentile(far, 99.5)
-            spots = []
-            for k in range(3):
-                h = (rig[k] - mid) @ axis
-                ring = p[np.abs(far - max(h, far.min() + 0.004)) < 0.006]
-                off = (ring.mean(0) - mid) if len(ring) > 8 else axis * h
-                off = off - axis * (off @ axis)
-                spots.append(mid + axis * h + off * (0.9 if h > far.min() else 0.6))
-            base[f], line[f], tip[f] = spots, unit(spots[2] - spots[0]), mid + axis * end
+        base = {f: spots[f][:3] for f in FINGERS}
+        tip = {f: spots[f][3] for f in FINGERS}
+        line = {f: unit(spots[f][2] - spots[f][0]) for f in FINGERS}
         knuckles = np.array([base[f][0] for f in FINGERS[1:]])
         fingers = unit(np.mean([line[f] for f in FINGERS[1:]], 0) + unit(knuckles.mean(0) - hand))
         across = knuckles[3] - knuckles[0]
@@ -112,20 +67,16 @@ class Skeleton:
             for k in range(3):
                 name = "%s%d_%s" % (f, k + 1, s)
                 self._bone(name, "hand_" + s if k == 0 else "%s%d_%s" % (f, k, s), base[f][k])
-                # The first joint of the thumb is measured from where it rests.
-                was = d[k - 1] if k > 0 else (fingers if f != "thumb" else d[0])
+                was = d[k - 1] if k > 0 else fingers
                 bent = np.degrees(np.arctan2(np.cross(was, d[k]) @ curl, was @ d[k]))
-                self.fingers.append({"bone": name, "hand": "hand_" + s, "finger": i, "joint": k, "curl": curl, "fan": fan,
-                                     "rest": float(bent), "fanned": float(fanned if f != "thumb" else 0.0)})
+                self.fingers.append({"bone": name, "hand": "hand_" + s, "finger": i, "joint": k, "curl": curl, "fan": fan, "along": d[k],
+                                     "rest": float(bent), "fanned": float(fanned)})
 
     def _foot(self, s):
         d = self.at["toe_" + s] - self.at["foot_" + s]
         yaw = np.arctan2(-d[0], -d[2])
         c, n = np.cos(yaw), np.sin(yaw)
         self.turn["foot_" + s] = self.turn["toe_" + s] = np.array([[c, 0, n], [0, 1, 0], [-n, 0, c]])
-
-    def _floor_of(self, at):
-        self.at["toe_l"][1] = self.at["toe_r"][1] = max(self.at["toe_l"][1], 0.022)
 
     # ---- helpers -----------------------------------------------------------
     def _helper(self, name, a, b, kind, share, where):
@@ -181,14 +132,20 @@ class Skeleton:
             w[n0][on] += own[on] * (1 - f)
             w[n1][on] += own[on] * f
 
+    # ---- cloth and hair ----------------------------------------------------
+    def strand(self, name, parent, points, radius, stiff, beside="", slide=(0, 0, 0)):
+        """A row of bones that swings: one at every point but the last, which
+        is where the strand ends. `beside` names the strand of the same cloth
+        next to it, so that the two keep their distance, and `slide` is the
+        way it slips off a leg that lifts it."""
+        for k, p in enumerate(points[:-1]):
+            self._bone("%s%d" % (name, k), parent if k == 0 else "%s%d" % (name, k - 1), p)
+        self.chains.append({"name": name, "count": len(points) - 1, "tip": [round(float(x), 5) for x in points[-1]],
+                            "radius": radius, "stiff": stiff, "beside": beside, "slide": [round(float(x), 4) for x in slide]})
+
     # ---- result ------------------------------------------------------------
-    def table(self, most=4):
-        """(bone numbers, weights) with at most `most` bones a point."""
+    def table(self):
+        """How much every point follows every bone, one column a bone."""
         full = np.stack([self.w.get(n, np.zeros(len(self.w["hips"]))) for n in self.names], 1)
         full = np.maximum(full, 0)
-        full /= np.maximum(full.sum(1, keepdims=True), 1e-9)
-        idx = np.argsort(-full, axis=1)[:, :most]
-        val = np.take_along_axis(full, idx, 1)
-        lost = 1 - val.sum(1)
-        val /= val.sum(1, keepdims=True)
-        return idx, val, full, lost
+        return full / np.maximum(full.sum(1, keepdims=True), 1e-9)

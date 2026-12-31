@@ -4,6 +4,9 @@ extends SceneTree
 ##
 ##   godot --headless --path . -s tools/rig/pack_models.gd -- [name ...]
 
+## Metres a layer is lifted at most: see lift in the shaders.
+const LIFT: float = 0.08
+
 
 func _initialize() -> void:
 	var done: int = 0
@@ -25,7 +28,8 @@ func _initialize() -> void:
 		_read_flesh(out, head)
 		for c: Dictionary in head["chains"]:
 			out.chains.append({"name": c["name"], "first": out.bone_names.find("%s0" % c["name"]), "count": int(c["count"]),
-				"tip": _vector(c["tip"]), "radius": c["radius"], "stiff": c["stiff"]})
+				"tip": _vector(c["tip"]), "radius": c["radius"], "stiff": c["stiff"], "beside": out.bone_names.find("%s0" % c.get("beside", "")),
+				"slide": _vector(c.get("slide", [0, 0, 0]))})
 		var pieces: Dictionary = {}
 		var triangles: int = 0
 		for p: Dictionary in head["parts"]:
@@ -34,13 +38,15 @@ func _initialize() -> void:
 			var surface: Dictionary = surfaces.get_or_add("%s|%.1f" % [p["mat"], p["line"]],
 				{"mat": p["mat"], "line": p["line"], "v": PackedVector3Array(), "n": PackedVector3Array(),
 				"s": PackedVector3Array(), "c": PackedVector3Array(), "uv": PackedVector2Array(), "painted": p.get("painted", false),
-				"t": PackedInt32Array(), "bi": PackedInt32Array(), "bw": PackedFloat32Array()})
+				"t": PackedInt32Array(), "bi": PackedInt32Array(), "bw": PackedFloat32Array(), "up": PackedFloat32Array()})
 			var base: int = surface["v"].size()
 			surface["v"].append_array(_vectors(blob, p["v"]))
 			surface["n"].append_array(_vectors(blob, p["n"]))
 			if p.has("s"):
 				surface["s"].append_array(_vectors(blob, p["s"]))
 				surface["c"].append_array(_vectors(blob, p["c"]))
+			if p.has("up"):
+				surface["up"].append_array(_slice(blob, p["up"]).to_float32_array())
 			if p.has("uv"):
 				var flat: PackedFloat32Array = _slice(blob, p["uv"]).to_float32_array()
 				for i: int in flat.size() / 2:
@@ -93,6 +99,8 @@ func _read_flesh(out: RigModel, head: Dictionary) -> void:
 	if not head.has("regions"):
 		return
 	out.regions = PackedStringArray(head["regions"])
+	for part: String in head["sizes"]:
+		out.sizes[StringName(part)] = PackedFloat32Array(head["sizes"][part])
 	for bone: String in head["turns"]:
 		var t: Array = head["turns"][bone]
 		# Written row by row; Godot's Basis takes the three axes.
@@ -101,9 +109,12 @@ func _read_flesh(out: RigModel, head: Dictionary) -> void:
 		out.helpers.append({"bone": out.bone(h["bone"]), "a": out.bone(h["a"]), "b": out.bone(h["b"]), "kind": StringName(h["kind"]), "share": float(h["share"])})
 	for f: Dictionary in head["fingers"]:
 		out.fingers.append({"bone": out.bone(f["bone"]), "hand": out.bone(f["hand"]), "finger": int(f["finger"]), "joint": int(f["joint"]),
-			"curl": _vector(f["curl"]), "fan": _vector(f["fan"]), "rest": float(f["rest"]), "fanned": float(f["fanned"])})
+			"curl": _vector(f["curl"]), "fan": _vector(f["fan"]), "along": _vector(f["along"]), "rest": float(f["rest"]), "fanned": float(f["fanned"])})
 	out.pairs = _sheet("res://build/rig/%s_pairs.png" % head["name"], Image.FORMAT_RG8, false)
 	out.field = _sheet("res://build/rig/%s_field.png" % head["name"], Image.FORMAT_RGB8, true)
+	if not (head["face"] as Array).is_empty():
+		out.faces = _sheet("res://build/rig/%s_faces.png" % head["name"], Image.FORMAT_RGBA8, true)
+		out.face_box = PackedFloat32Array(head["face"])
 
 
 func _sheet(path: String, format: Image.Format, mipmaps: bool) -> Texture2D:
@@ -135,13 +146,14 @@ func _vector(a: Array) -> Vector3:
 
 ## What drawn_body.gdshader and drawn_line.gdshader read beside the surface
 ## itself: the drawing normals travel as tangents, which the bones turn; the
-## line weight and the shadow bias as vertex colour; the resting place as
-## the first custom channel.
+## line weight, the shadow bias, the rim and how far a layer is lifted as
+## vertex colour; the resting place as the first custom channel.
 func _drawing_channels(arrays: Array, s: Dictionary) -> int:
 	var count: int = s["v"].size()
 	var tangents := PackedFloat32Array()
 	var colours := PackedColorArray()
 	var rest := PackedFloat32Array()
+	var up: bool = not s["up"].is_empty()
 	tangents.resize(count * 4)
 	colours.resize(count)
 	rest.resize(count * 3)
@@ -153,7 +165,7 @@ func _drawing_channels(arrays: Array, s: Dictionary) -> int:
 		tangents[i * 4 + 1] = d.y
 		tangents[i * 4 + 2] = d.z
 		tangents[i * 4 + 3] = 1.0
-		colours[i] = Color(c.x, c.y, c.z)
+		colours[i] = Color(c.x, c.y, c.z, 1.0 - (s["up"][i] / LIFT if up else 0.0))
 		rest[i * 3] = v.x
 		rest[i * 3 + 1] = v.y
 		rest[i * 3 + 2] = v.z

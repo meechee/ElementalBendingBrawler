@@ -137,15 +137,39 @@ def sort_regions(at, tri, rgb, n, regions, area_least=2.5e-4):
     return label
 
 
-def soften(label, count, tri, points, rounds):
+def soften(label, hold, tri, points, rounds):
     """How much each point belongs to every region once its borders have been
-    drawn with a steady hand: small wiggles are gone."""
-    m = spread(tri, points)
-    u = np.zeros((points, count))
+    drawn with a steady hand: small wiggles are gone. `hold` is one number a
+    region: more than 1 for a narrow one, which would otherwise shrink."""
+    m = spread(tri, points, 0.34)
+    u = np.zeros((points, len(hold)))
     u[np.arange(points), label] = 1.0
     for _ in range(rounds):
         u = m @ u
-    return u
+    return u * np.asarray(hold)
+
+
+def light(rgb):
+    return rgb @ [0.299, 0.587, 0.114]
+
+
+def smooth_step(t):
+    t = np.clip(t, 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def even_tone(value, label, tri, rounds):
+    """The tone of each part without what is drawn on it: smoothed, but never
+    across a border."""
+    e = np.concatenate([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]])
+    e = e[label[e[:, 0]] == label[e[:, 1]]]
+    n = len(value)
+    g = sp.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(n, n)).tocsr()
+    g = ((g + g.T) > 0).astype(np.float64) + sp.identity(n)
+    m = sp.diags(1.0 / np.asarray(g.sum(1)).reshape(-1)) @ g
+    for _ in range(rounds):
+        value = m @ value
+    return value
 
 
 def borders(at, tri, u, step=0.0006):

@@ -13,7 +13,8 @@ const OUTFITS: Dictionary[StringName, Array] = {
 @export var bone_names: PackedStringArray
 @export var bone_parents: PackedInt32Array
 @export var bone_rests: PackedVector3Array
-## Swinging strands: {name, first (bone index), count, tip, radius, stiff}.
+## Swinging strands: {name, first (bone index), count, tip, radius, stiff,
+## beside (the first bone of the strand of the same cloth next to it, or -1)}.
 @export var chains: Array[Dictionary] = []
 ## Drawable pieces: {mesh, node, group, mats: PackedStringArray, lines: PackedFloat32Array}.
 ## `node` is "" for skinned pieces, or head, hand_l, hand_r for rigid ones.
@@ -27,11 +28,22 @@ const OUTFITS: Dictionary[StringName, Array] = {
 ## Which two parts meet nearest to each spot, and how far away their border is.
 @export var pairs: Texture2D
 @export var field: Texture2D
+## The six drawn expressions, three across, laid on the head from the front:
+## how much of each spot is white, iris, mouth or tongue, and ink. And where
+## they lie on the resting head, in metres: left, top, side, the height that
+## parts the eyes from the mouth, the one under the brows, and how far back.
+@export var faces: Texture2D
+@export var face_box: PackedFloat32Array
+## How thick the body is under cloth and hair, in metres: both ends of the
+## thigh, shin, upper_arm and trunk; the skull's radius and its middle, from
+## the head's joint.
+@export var sizes: Dictionary[StringName, PackedFloat32Array] = {}
 ## Bones that do not rest the way RigSolver counts from: bone -> its rest.
 @export var turns: Dictionary[int, Basis] = {}
 ## Bones between two joints that keep a folded limb round: {bone, a, b, kind, share}.
 @export var helpers: Array[Dictionary] = []
-## Finger joints: {bone, hand, finger, joint, curl, fan, rest, fanned}. See RigFlesh.
+## Finger joints: {bone, hand, finger, joint, curl, fan, along, rest, fanned}.
+## See RigFlesh.
 @export var fingers: Array[Dictionary] = []
 
 ## For tools: show this model instead of the one an outfit names.

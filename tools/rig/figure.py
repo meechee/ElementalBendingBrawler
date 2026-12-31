@@ -1,6 +1,6 @@
-"""From a generated, rigged model to a fighter the game can draw.
+"""From a generated model to a fighter the game can draw.
 
-    python3 tools/rig/figure.py <name> <rigged.glb>
+    python3 tools/rig/figure.py <name> <model.glb>
     godot --headless --path . -s tools/rig/pack_models.gd -- <name>
 
 What comes in is a photo-like model: a dense mesh with a picture stretched
@@ -12,6 +12,7 @@ twenty, separate fingers, and limbs that stay round when they fold.
 What belongs to one fighter (which colour is which part, what hangs from the
 belt) is in figures.py.
 """
+import hashlib
 import json
 import os
 import struct
@@ -23,16 +24,33 @@ import numpy as np
 import pymeshlab
 import xatlas
 from PIL import Image
+from scipy.ndimage import gaussian_filter
 
+import face
 import figures
 from glb import Glb
 from skeleton import Skeleton
+from skin import FINGERS, TALL, Body
 from surface import *
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "build", "rig")
 SIZE = 2048
 ## Millimetres the distance map reaches from a border.
 REACH = 8.0
+
+
+def kept(what, of, make):
+    """What `make` gives, from the disk if it has been made of the same
+    things before: arrays, numbers and the bytes of files."""
+    h = hashlib.sha1()
+    for x in of:
+        h.update(np.ascontiguousarray(x).tobytes() if isinstance(x, np.ndarray) else x if isinstance(x, bytes) else repr(x).encode())
+    path = os.path.join(OUT, "kept", "%s_%s.npz" % (what, h.hexdigest()[:16]))
+    if not os.path.exists(path):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        np.savez(path, *make())
+    with np.load(path) as f:
+        return [f["arr_%d" % i] for i in range(len(f.files))]
 
 
 class Clock:
@@ -96,110 +114,228 @@ def occlusion(at, tri, n, rays=96, reach=0.35):
 class Figure:
     def __init__(self, name, path):
         self.name, self.plan = name, figures.PLANS[name]
-        clock = Clock()
+        self.clock = Clock()
+        self._read(path)
+        self._sort()
+        self._study()
+        self._thin()
+        self._dress()
+        self._lay_flat()
+        self._paint()
+        self.faces, self.face_box = None, []
+        if "face" in self.plan:
+            plan = self.plan["face"]
+            art = [open(plan[k], "rb").read() for k in ("sheet", "render")] + [open(face.__file__, "rb").read()]
+            self.faces, box = kept("face", art + [sorted(plan.items())], lambda: face.build(plan))
+            self.face_box = [round(float(x), 5) for x in box]
+            self.clock("face drawn")
+
+    def _read(self, path):
         g = Glb(path)
         at = g.at * [-1, 1, -1]
-        self.high, self.high_tri, first, back, whole = weld(at, g.tri)
-        corner_uv = g.uv[g.tri][whole]
-        n = normals(self.high, self.high_tri)
-        clock("read: %d triangles" % len(self.high_tri))
-        g.weights = g.weights[first]
-        self.bones = Skeleton(g, self.high)
-        clock("skeleton: %d bones" % len(self.bones.names))
+        at -= [0, at[:, 1].min(), 0]
+        self.high, self.high_tri, _, _, whole = weld(at * TALL / at[:, 1].max(), g.tri)
+        self.picture, self.corner_uv = g.pictures["colour"], g.uv[g.tri][whole]
+        self.n = normals(self.high, self.high_tri)
+        self.clock("read: %d triangles" % len(self.high_tri))
+        self.bones = Skeleton(Body(self.high, self.high_tri, self.n))
+        self.clock("skeleton: %d bones" % len(self.bones.names))
 
-        # Which part is which, on a mesh fine enough for a narrow hem.
-        fine, fine_tri, fine_uv = finer(self.high, self.high_tri, corner_uv)
-        fine_n = normals(fine, fine_tri)
-        rgb = on_points(look_up(g.pictures["colour"], fine_uv), fine_tri, len(fine))
+    def _sort(self):
+        """Which part is which, on a mesh fine enough for a narrow hem."""
+        self.fine, self.fine_tri, fine_uv = finer(self.high, self.high_tri, self.corner_uv)
+        fine_n = normals(self.fine, self.fine_tri)
+        self.rgb = on_points(look_up(self.picture, fine_uv), self.fine_tri, len(self.fine))
         regions = self.plan["regions"]
         self.regions = [r["name"] for r in regions]
-        label = sort_regions(fine, fine_tri, rgb, fine_n, regions)
-        u = soften(label, len(regions), fine_tri, len(fine), 10)
-        edge, pair = borders(fine, fine_tri, u)
-        clock("regions: " + ", ".join("%s %d" % (r, c) for r, c in zip(self.regions, np.bincount(label, minlength=len(regions)))))
+        label = sort_regions(self.fine, self.fine_tri, self.rgb, fine_n, regions)
+        self.u = soften(label, [r.get("hold", 1.0) for r in regions], self.fine_tri, len(self.fine), self.plan.get("steady", 36))
+        self.label = self.u.argmax(1)
+        self.edge, self.pair = borders(self.fine, self.fine_tri, self.u)
+        self.tone = even_tone(light(self.rgb), self.label, self.fine_tri, 60)
+        self.clock("regions: " + ", ".join("%s %d" % (r, c) for r, c in zip(self.regions, np.bincount(self.label, minlength=len(regions)))))
 
-        # Shapes to draw from: calm normals, creases, places light never gets to.
-        calm = n.copy()
+    def spots(self, *names):
+        """Every point of the named regions, to measure from."""
+        return self.fine[np.isin(self.label, [self.regions.index(n) for n in names])]
+
+    def near(self, name, where):
+        """The point of a region nearest to a place."""
+        p = self.spots(name)
+        return p[np.argmin(((p - where) ** 2).sum(1))].copy()
+
+    def limbs(self, *starts):
+        """How much every point belongs to the bones whose names start so."""
+        return sum(self.bones.w[b] for b in self.bones.w if b.startswith(starts))
+
+    def _study(self):
+        """Shapes to draw from: calm normals, creases, places light never
+        gets to."""
+        calm = self.n.copy()
         m = spread(self.high_tri, len(self.high))
-        soft = [calm]
+        self.soft = []
         for k in range(1, 49):
             calm = unit(m @ calm)
             if k in (6, 16, 48):
-                soft.append(calm)
-        crease = hollow(self.high, self.high_tri, n)
-        shut = occlusion(self.high, self.high_tri, n)
+                self.soft.append(calm)
+        # A face is shaded like the simple shape it is, or the nose and the
+        # sockets break its shadow up.
+        on = np.clip((self.bones.w["head"] - 0.5) * 4, 0, 1) * np.clip((self.bones.at["head"][2] - self.high[:, 2]) / 0.03, 0, 1)
+        head = self.high[self.bones.w["head"] > 0.9]
+        mid, half = (head.max(0) + head.min(0)) / 2, (head.max(0) - head.min(0)) / 2
+        ball = unit((self.high - mid) / half ** 2)
+        self.soft = [unit(s + (ball - s) * 0.62 * on[:, None]) for s in self.soft]
+        self.crease = hollow(self.high, self.high_tri, self.n)
+        shut = kept("shut", [self.high, self.high_tri], lambda: [occlusion(self.high, self.high_tri, self.n)])[0]
         for _ in range(8):
             shut = m @ shut
-        clock("creases and hollows")
+        self.shut = shut
+        self.clock("creases and hollows")
 
-        # The mesh the game draws.
-        head = self.bones.at["head"]
-        hands = sum(self.bones.w[b] for b in self.bones.w if b[:-3] in ("thumb", "index", "middle", "ring", "pinky") or b.startswith("hand_") or b[:-2].rstrip("123") in ("thumb", "index", "middle", "ring", "pinky"))
-        face = np.clip((self.bones.w["head"] - 0.5) * 2, 0, 1) * np.clip((-n[:, 2] - 0.1) * 3, 0, 1)
+    def _thin(self):
+        """The mesh the game draws."""
+        hands = self.limbs("hand_", *FINGERS)
+        face = np.clip((self.bones.w["head"] - 0.5) * 2, 0, 1) * np.clip((-self.n[:, 2] - 0.1) * 3, 0, 1)
         matter = 1.0 + 7.0 * np.clip(hands, 0, 1) + 5.0 * face
-        low, low_tri = thin(self.high, self.high_tri, matter, self.plan.get("triangles", 60000))
-        t, bary = where_on(self.high, self.high_tri, low)
-        clock("thinned to %d triangles" % len(low_tri))
+        self.low, self.low_tri = thin(self.high, self.high_tri, matter, self.plan.get("triangles", 60000))
+        if "cut" in self.plan:
+            # What a piece of our own takes the place of.
+            gone = self.plan["cut"](self, self.low)
+            self.low_tri = self.low_tri[~gone[self.low_tri].all(1)]
+        self.on = where_on(self.high, self.high_tri, self.low)
+        self.clock("thinned to %d triangles" % len(self.low_tri))
 
-        idx, val, full, lost = self.bones.table()
-        full = blend(full, self.high_tri, t, bary)
-        order = np.argsort(-full, axis=1)[:, :4]
-        weight = np.take_along_axis(full, order, 1)
-        weight /= weight.sum(1, keepdims=True)
-        hull = normals(low, low_tri)
-        calm_low = [unit(blend(s, self.high_tri, t, bary)) for s in soft]
-        shut_low = blend(shut[:, None], self.high_tri, t, bary)[:, 0]
-        low_u = None
+    def _dress(self):
+        """Add what hangs on the body, and give every point its bones."""
+        self.pieces = self.plan["drape"](self) if "drape" in self.plan else []
+        t, bary = self.on
+        full = [blend(self.bones.table(), self.high_tri, t, bary)]
+        v, tri = [self.low], [self.low_tri]
+        hull = [normals(self.low, self.low_tri)]
+        calm = [unit(blend(self.soft[self.plan.get("calm", 2)], self.high_tri, t, bary))]
+        shut = [blend(self.shut[:, None], self.high_tri, t, bary)[:, 0]]
+        lift = [np.zeros(len(self.low))]
+        owner = [np.full(len(self.low_tri), -1)]
+        self.starts = []
+        count = len(self.low)
+        for k, piece in enumerate(self.pieces):
+            self.starts.append(count)
+            v.append(piece.v)
+            tri.append(piece.t + count)
+            hull.append(piece.hull)
+            calm.append(piece.calm)
+            shut.append(np.zeros(len(piece.v)))
+            lift.append(piece.lift)
+            owner.append(np.full(len(piece.t), k))
+            w = np.zeros((len(piece.v), len(self.bones.names)))
+            for c, b in enumerate(piece.bones):
+                w[:, self.bones.names.index(b)] += piece.w[:, c]
+            # Where it is sewn on it moves with what it is sewn to.
+            t, bary = where_on(self.high, self.high_tri, piece.v)
+            skin = blend(self.bones.table(), self.high_tri, t, bary)
+            full.append(w + (skin - w) * piece.sewn[:, None])
+            count += len(piece.v)
+        self.v, self.tri, self.owner = np.concatenate(v), np.concatenate(tri), np.concatenate(owner)
+        self.hull, self.calm, self.shaded, self.lift = (np.concatenate(x) for x in (hull, calm, shut, lift))
+        full = np.concatenate(full)
+        self.bone_of = np.argsort(-full, axis=1)[:, :4]
+        weight = np.take_along_axis(full, self.bone_of, 1)
+        self.weight = weight / weight.sum(1, keepdims=True)
+        self.clock("dressed: %d pieces, %d more triangles, %d bones" % (len(self.pieces), len(self.tri) - len(self.low_tri), len(self.bones.names)))
 
-        # Lay it flat.
-        chart = xatlas.Atlas()
-        chart.add_mesh(low.astype(np.float32), low_tri.astype(np.uint32), hull.astype(np.float32))
-        co = xatlas.ChartOptions()
-        co.max_iterations = 2
-        po = xatlas.PackOptions()
-        po.resolution, po.padding, po.bilinear, po.bruteForce = SIZE, 6, True, False
-        chart.generate(co, po)
-        vmap, uv_tri, uv = chart[0]
-        uv_tri = uv_tri.astype(np.int64)
-        clock("laid flat: %d charts, %.0f%% of the sheet, %d points" % (chart.chart_count, chart.utilization * 100, len(vmap)))
-        self.low = {"v": low[vmap], "n": hull[vmap], "t": uv_tri, "uv": uv, "bi": order[vmap], "bw": weight[vmap],
-                    "calm": [c[vmap] for c in calm_low], "shut": shut_low[vmap]}
+    def _lay_flat(self):
+        def cut():
+            chart = xatlas.Atlas()
+            chart.add_mesh(self.v.astype(np.float32), self.tri.astype(np.uint32), self.hull.astype(np.float32))
+            co = xatlas.ChartOptions()
+            co.max_iterations = 2
+            po = xatlas.PackOptions()
+            po.resolution, po.padding, po.bilinear, po.bruteForce = SIZE, 6, True, False
+            chart.generate(co, po)
+            print("         %d charts, %.0f%% of the sheet" % (chart.chart_count, chart.utilization * 100))
+            return chart[0]
+        self.vmap, uv_tri, self.uv = kept("flat", [self.v.astype(np.float32), self.tri, self.hull.astype(np.float32), SIZE], cut)
+        self.uv_tri = uv_tri.astype(np.int64)
+        self.clock("laid flat: %d points" % len(self.vmap))
 
-        # Paint the sheet: which region each texel is in and which one it
-        # meets nearest to there, how far away that border is, and how deep a
-        # crease it lies in.
-        which, inside = lay_flat(uv[uv_tri], SIZE)
+    def _paint(self):
+        """The sheet: which region each texel is in and which one it meets
+        nearest to there, how far away that border is, and how deep a crease
+        it lies in."""
+        which, inside = lay_flat(self.uv[self.uv_tri], SIZE)
         on = which >= 0
-        spots = (self.low["v"][uv_tri[which[on]]] * inside[on][..., None]).sum(1)
-        ft, fb = where_on(self.high, self.high_tri, spots)
-        clock("looked up %d texels" % on.sum())
-        # The four small triangles of a big one share its corners.
-        fine_u = self._fine_blend(u, ft, fb, fine_tri)
-        region = fine_u.argmax(1)
-        first_of, second_of = region.copy(), region.copy()
-        far = np.full(len(region), REACH / 1000.0)
-        if len(edge):
-            tree = nearest(edge)
-            d, near = tree.query(spots, k=6, distance_upper_bound=REACH / 1000.0, workers=-1)
-            pairs = np.concatenate([pair, [[-1, -1]]])[near]
-            mine = (pairs == region[:, None, None]).any(2) & np.isfinite(d)
-            has = mine.any(1)
-            pick = mine.argmax(1)
-            r = np.nonzero(has)[0]
-            chosen = pairs[r, pick[has]]
-            second_of[r] = np.where(chosen[:, 0] == region[r], chosen[:, 1], chosen[:, 0])
-            far[r] = d[r, pick[has]]
-        clock("borders measured")
-        deep = blend(crease[:, None], self.high_tri, ft, fb)[:, 0]
+        t, bary = which[on], inside[on]
+        corner = self.vmap[self.uv_tri[t]]
+        owner = self.owner[t]
+        mine, other = np.zeros(len(t), int), np.zeros(len(t), int)
+        far, deep, mark = np.full(len(t), REACH / 1000.0), np.zeros(len(t)), np.zeros(len(t))
+        body = owner < 0
+        mine[body], other[body], far[body], deep[body], mark[body] = self._paint_body((self.v[corner[body]] * bary[body][..., None]).sum(1))
+        for k, piece in enumerate(self.pieces):
+            here = owner == k
+            c = corner[here] - self.starts[k]
+            mine[here], other[here], far[here] = piece.paint((piece.edge[c] * bary[here][..., None]).sum(1), self.regions)
+            deep[here] = (piece.fold[c] * bary[here]).sum(1) * 127.5
+        # A pen does not leave specks.
+        m = np.zeros((SIZE, SIZE))
+        m[on] = mark
+        mark = (gaussian_filter(m, 1.1) / np.maximum(gaussian_filter(on.astype(float), 1.1), 0.2))[on]
         two = np.zeros((SIZE, SIZE, 2), np.uint8)
-        two[on] = np.stack([first_of, second_of], 1)
+        two[on] = np.stack([mine, other], 1)
         field = np.zeros((SIZE, SIZE, 3), np.uint8)
         field[on, 0] = np.clip(np.round(far * 1000.0 / REACH * 255.0), 0, 255)
-        field[on, 1] = np.clip(np.round(127.5 + deep * self.plan.get("crease_scale", 1.0)), 0, 255)
-        colour = np.zeros((SIZE, SIZE, 3), np.uint8)
-        self.two, self.field, colour = bleed([two, field, colour], on, 10)
-        self.debug = {"rgb": rgb, "label": label, "fine": fine, "fine_tri": fine_tri}
-        clock("painted")
+        field[on, 1] = np.clip(np.round(127.5 + deep), 0, 255)
+        field[on, 2] = np.clip(np.round(127.5 + mark * 127.5), 0, 255)
+        self.two, self.field = bleed([two, field], on, 10)
+        self.clock("painted %d texels" % on.sum())
+
+    def _paint_body(self, spots):
+        ft, fb = where_on(self.high, self.high_tri, spots)
+        mine = self._fine_blend(self.u, ft, fb, self.fine_tri).argmax(1)
+        other = mine.copy()
+        far = np.full(len(mine), REACH / 1000.0)
+        d, near = nearest(self.edge).query(spots, k=6, distance_upper_bound=REACH / 1000.0, workers=-1)
+        pairs = np.concatenate([self.pair, [[-1, -1]]])[near]
+        fits = (pairs == mine[:, None, None]).any(2) & np.isfinite(d)
+        r = np.nonzero(fits.any(1))[0]
+        pick = fits.argmax(1)[r]
+        chosen = pairs[r, pick]
+        other[r] = np.where(chosen[:, 0] == mine[r], chosen[:, 1], chosen[:, 0])
+        far[r] = d[r, pick]
+        # What the picture has drawn on a part: folds, seams, strands. Dark
+        # marks count down from 0 and light ones up.
+        here = light(look_up(self.picture, (self.corner_uv[ft] * fb[..., None]).sum(1)))
+        even = self._fine_blend(self.tone[:, None], ft, fb, self.fine_tri)[:, 0]
+        strong = np.array([r.get("marks", 1.0) for r in self.plan["regions"]])[mine]
+        # A border is blurred in the picture. That is not a mark.
+        mark = np.log((here + 6.0) / (even + 6.0)) * strong * smooth_step((far * 1000.0 - 3.0) / 3.0)
+        deep = blend(self.crease[:, None], self.high_tri, ft, fb)[:, 0] * self.plan.get("crease_scale", 1.0)
+        if "face" in self.plan:
+            # The features are drawn by the face, in whatever mood it is.
+            drawn = face.covers(self.plan["face"], spots[:, 0], spots[:, 1]) * (spots[:, 2] < self.bones.at["head"][2] - 0.02) * (mine == self.regions.index("skin"))
+            mark, deep = mark * (1 - drawn), deep * (1 - drawn)
+        return mine, other, far, deep, mark
+
+    def sizes(self):
+        """How thick the body is where cloth and hair lie on it: metres at
+        both ends of a limb, and the ball the skull fits in."""
+        out = {}
+        for limb, a, b, bones in (("thigh", "thigh_l", "shin_l", ("ham_l", "thigh_l", "knee_l", "groin_l")), ("shin", "shin_l", "foot_l", ("shin_l", "knee_l")),
+                                  ("upper_arm", "arm_l", "fore_l", ("upper_l", "arm_l", "shoulder_l")), ("trunk", "spine", "neck", ("spine", "chest"))):
+            p0, p1 = self.bones.at[a], self.bones.at[b]
+            along = p1 - p0
+            own = self.high[self.limbs(*bones) > 0.5]
+            t = (own - p0) @ along / (along @ along)
+            off = np.linalg.norm(own - p0 - t[:, None] * along, axis=1)
+            out[limb] = [round(float(np.percentile(off[(t > t0) & (t < t0 + 0.3)], 75)), 4) for t0 in (0.12, 0.62)]
+        # A pelvis is wider than it is deep. Cloth hangs in front of it and behind.
+        hip = self.bones.at["thigh_l"]
+        own = self.high[(np.abs(self.high[:, 0]) < 0.08) & (np.abs(self.high[:, 1] - hip[1]) < 0.05)]
+        out["pelvis"] = [round(float(np.percentile(np.abs(own[:, 2] - hip[2]), 80)), 4)] * 2
+        head = self.high[(self.bones.w["head"] > 0.9) & (self.high[:, 1] > self.bones.at["head"][1] + 0.07) & (self.high[:, 1] < self.bones.at["head"][1] + 0.19)]
+        mid = (head.min(0) + head.max(0)) / 2
+        out["skull"] = [round(float(np.percentile(np.linalg.norm(head - mid, axis=1), 80)), 4)] + [round(float(x), 4) for x in mid - self.bones.at["head"]]
+        return out
 
     def _fine_blend(self, u, ft, fb, fine_tri):
         """Values kept on the finer mesh, read at places given on the coarse
@@ -231,30 +367,30 @@ class Figure:
             blob.extend(a.tobytes())
             return [at, int(a.size)]
         s = self.bones
-        head = {"name": self.name, "chains": [], "bones": [], "parts": [], "regions": self.regions,
+        head = {"name": self.name, "chains": s.chains, "bones": [], "parts": [], "regions": self.regions, "sizes": self.sizes(), "face": self.face_box,
                 "helpers": s.helpers, "fingers": [], "turns": {k: [round(float(x), 6) for x in v.reshape(-1)] for k, v in s.turn.items()}}
         for f in s.fingers:
             e = dict(f)
-            e["curl"], e["fan"] = ([round(float(x), 5) for x in f[k]] for k in ("curl", "fan"))
+            e.update({k: [round(float(x), 5) for x in f[k]] for k in ("curl", "fan", "along")})
             head["fingers"].append(e)
         for n, p in zip(s.names, s.parent):
             head["bones"].append({"name": n, "parent": p, "at": [round(float(x), 5) for x in s.at[n]]})
-        low = self.low
-        c = np.zeros((len(low["v"]), 3))
-        c[:, 0] = 1.0
-        c[:, 1] = 0.5 - 0.5 * np.clip((low["shut"] - 0.55) * 1.2, 0, 0.6)
-        c[:, 2] = 1.0
+        m = self.vmap
+        c = np.ones((len(m), 3))
+        c[:, 1] = 0.5 - 0.5 * np.clip((self.shaded[m] - 0.55) * 1.2, 0, 0.6)
         head["parts"].append({"mat": "body", "node": "", "group": "", "line": 3.0, "painted": True,
-                              "v": put(low["v"], "<f4"), "n": put(low["n"], "<f4"), "t": put(low["t"][:, ::-1], "<i4"),  # Godot's fronts go clockwise
-                             
-                              "s": put(low["calm"][2], "<f4"), "c": put(c, "<f4"), "uv": put(low["uv"], "<f4"),
-                              "bi": put(low["bi"], "<i4"), "bw": put(low["bw"], "<f4")})
+                              "v": put(self.v[m], "<f4"), "n": put(self.hull[m], "<f4"), "s": put(self.calm[m], "<f4"), "c": put(c, "<f4"), "up": put(self.lift[m], "<f4"),
+                              "uv": put(self.uv, "<f4"), "bi": put(self.bone_of[m], "<i4"), "bw": put(self.weight[m], "<f4"),
+                              # Godot's fronts go clockwise.
+                              "t": put(self.uv_tri[:, ::-1], "<i4")})
         js = json.dumps(head).encode()
         with open(os.path.join(OUT, self.name + ".bin"), "wb") as fh:
             fh.write(struct.pack("<I", len(js)) + js + bytes(blob))
         Image.fromarray(np.dstack([self.two, np.zeros((SIZE, SIZE), np.uint8)])).save(os.path.join(OUT, self.name + "_pairs.png"))
         Image.fromarray(self.field).save(os.path.join(OUT, self.name + "_field.png"))
-        return "%s: %d triangles, %d bones" % (self.name, len(low["t"]), len(s.names))
+        if self.faces is not None:
+            Image.fromarray(self.faces, "RGBA").save(os.path.join(OUT, self.name + "_faces.png"))
+        return "%s: %d triangles, %d bones" % (self.name, len(self.tri), len(s.names))
 
 
 if __name__ == "__main__":

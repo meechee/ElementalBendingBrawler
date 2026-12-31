@@ -14,7 +14,8 @@ render_mode unshaded, cull_front;
 // against the figure at any distance, inside limits given in pixels of a
 // 1080-line picture. It swells on the side away from the light and thins on
 // the lit side, and wavers a little, like a brush pen. COLOR.r is a weight
-// set by the model.
+// set by the model, and COLOR.a says how far a layer is lifted (see
+// painted_body.gdshader).
 
 uniform vec3 line_color : source_color = vec3(0.1);
 uniform float width_m = 0.0070;
@@ -61,14 +62,14 @@ void vertex() {
 		clip.xy += shift;
 		moved.xy += vec2(shift.x / PROJECTION_MATRIX[0][0], shift.y / PROJECTION_MATRIX[1][1]);
 	}
-	float away = push;
+	float away = push - (1.0 - COLOR.a) * 0.08;
 	// Under a sole the line would sink into the floor. Bring it up to the
 	// floor's own depth instead, as if it were drawn on the ground.
 	vec3 eye = INV_VIEW_MATRIX[3].xyz;
 	float world_y = (INV_VIEW_MATRIX * vec4(moved, 1.0)).y;
 	float ground = floor_height + 0.006;
 	vec3 deep = moved * (1.0 + away / max(length(moved), 0.05));
-	if (push < 0.001 && world_y < ground && eye.y > ground + 0.05) {
+	if (away < 0.001 && world_y < ground && eye.y > ground + 0.05) {
 		deep = moved * ((eye.y - ground) / max(eye.y - world_y, 0.0001));
 	}
 	vec4 depth = PROJECTION_MATRIX * vec4(deep, 1.0);

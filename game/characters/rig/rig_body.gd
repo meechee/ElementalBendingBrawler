@@ -37,6 +37,11 @@ const SHEEN: Dictionary[StringName, float] = {
 	&"skin": 0.90, &"hair": 0.93, &"metal": 0.72, &"glaze": 0.80, &"glass": 0.70, &"apron": 0.955, &"cape": 0.95, &"leather": 0.94,
 }
 
+## Where each expression is on a generated body's map of faces.
+const FACES: Dictionary[StringName, Vector2] = {
+	&"calm": Vector2(0, 0), &"fierce": Vector2(1, 0), &"shout": Vector2(2, 0), &"grit": Vector2(0, 1), &"pain": Vector2(1, 1), &"out": Vector2(2, 1),
+}
+
 var model: RigModel
 var skeleton: Skeleton3D
 var solver: RigSolver
@@ -46,6 +51,8 @@ var materials: Array[ShaderMaterial] = []
 ## The colour of every named material on this body. Change one with
 ## set_colour(); RigPalette.settings() lists the names.
 var colours: Dictionary[StringName, Color] = {}
+## Eyes shut for a moment. Only a calm face blinks.
+var blink: bool = false
 
 var _index: Dictionary[StringName, int] = {}
 var _rest: PackedVector3Array
@@ -55,6 +62,7 @@ var _by_colour: Dictionary[StringName, Array] = {}
 ## The one material of a generated body, and the part each number stands for.
 var _figure: ShaderMaterial
 var _flesh: RigFlesh
+var _cloth: RigCloth
 ## The body's 21 joints in this model's own list of bones.
 var _joint := PackedInt32Array()
 
@@ -96,9 +104,10 @@ func build(trade: StringName, look: LookRecord, overrides: Dictionary = {}) -> v
 		_joint.append(_i(joint))
 		joints.append(_rest[_i(joint)])
 	solver = RigSolver.new(joints)
+	_cloth = RigCloth.new(model)
 	if not model.regions.is_empty():
 		_flesh = RigFlesh.new(model)
-		for region: String in model.regions:
+		for region: String in Array(model.regions) + ["iris"]:
 			colours[StringName(region)] = RigPalette.colour(StringName(region), trade, look, overrides)
 
 	for piece: Dictionary in model.pieces:
@@ -178,6 +187,12 @@ func _paint_figure() -> ShaderMaterial:
 	_figure.set_shader_parameter(&"key_dir", KEY_LIGHT.normalized())
 	_figure.set_shader_parameter(&"pairs", model.pairs)
 	_figure.set_shader_parameter(&"field", model.field)
+	if model.faces != null:
+		_figure.set_shader_parameter(&"faces", model.faces)
+		_figure.set_shader_parameter(&"face_box", Vector4(model.face_box[0], model.face_box[1], model.face_box[2], model.face_box[3]))
+		_figure.set_shader_parameter(&"brow_line", model.face_box[4])
+		_figure.set_shader_parameter(&"face_back", model.face_box[5])
+		_figure.set_shader_parameter(&"face_part", model.regions.find("skin"))
 	materials.append(_figure)
 	var inside: ShaderMaterial = _line(FIGURE_INSIDE, 1.0, true)
 	inside.next_pass = _line(FIGURE_CONTOUR, 1.0, true)
@@ -189,17 +204,24 @@ func _paint_figure() -> ShaderMaterial:
 
 
 func _tint_figure() -> void:
+	_figure.set_shader_parameter(&"iris_color", colours.get(&"iris", Color("4a484e")))
 	var fill := PackedColorArray()
 	var shade := PackedColorArray()
 	var ink := PackedColorArray()
+	var shine := PackedColorArray()
+	var shines := PackedFloat32Array()
 	for region: String in model.regions:
 		var c: Color = colours[StringName(region)]
 		fill.append(c)
-		shade.append(RigPalette.shadow(StringName(region), c))
-		ink.append(RigPalette.ink(c, 0.35))
+		shade.append(RigPalette.shade(StringName(region), c))
+		ink.append(RigPalette.pen(c))
+		shine.append(RigPalette.light(&"hair", c))
+		shines.append(0.20 if region == "hair" else 9.0)
 	_figure.set_shader_parameter(&"fill", fill)
 	_figure.set_shader_parameter(&"shade", shade)
 	_figure.set_shader_parameter(&"ink", ink)
+	_figure.set_shader_parameter(&"shine", shine)
+	_figure.set_shader_parameter(&"shines", shines)
 
 
 func _line(kind: Array[float], weight: float, even: bool = false) -> ShaderMaterial:
@@ -234,7 +256,7 @@ func _tint(m: ShaderMaterial, mat_name: StringName, c: Color) -> void:
 ## colours that are mixed from skin and hair (brows, the cropped sides).
 func set_colour(material: StringName, colour: Color) -> void:
 	colours[material] = colour
-	if _figure != null and model.regions.has(String(material)):
+	if _figure != null and (material == &"iris" or model.regions.has(String(material))):
 		_tint_figure()
 		return
 	for m: ShaderMaterial in _by_colour.get(material, []):
@@ -282,7 +304,7 @@ func step(p: RigPose, root: Transform3D = Transform3D.IDENTITY, settle: bool = f
 	_solve(p)
 	if _flesh != null:
 		_flesh.step(p.grip_l, p.grip_r, settle)
-	_swing(root, settle)
+	_cloth.swing(bones, root, settle)
 
 
 ## Show a pose, with the cloth `part` of the way from the last tick to this
@@ -293,12 +315,18 @@ func draw(p: RigPose, part: float = 1.0) -> void:
 	_solve(p)
 	if _flesh != null:
 		_flesh.place(bones, _rest, part)
-	_hang(part)
+	_cloth.hang(bones, part)
 	for i: int in bones.size():
 		skeleton.set_bone_pose_position(i, bones[i].origin)
 		skeleton.set_bone_pose_rotation(i, bones[i].basis.get_rotation_quaternion())
 	for node_name: StringName in _rigid:
 		_rigid[node_name].transform = bones[_i(node_name)]
+	if _figure != null:
+		var mood: Vector2 = FACES.get(p.expression, Vector2.ZERO)
+		_figure.set_shader_parameter(&"brows", mood)
+		_figure.set_shader_parameter(&"eyes", FACES[&"out"] if blink and p.expression == &"calm" else mood)
+		_figure.set_shader_parameter(&"mouth", mood)
+		return
 	_show_drawing(&"face_", p.expression)
 	# A model with a jaw that opens has its beard or lower face twice.
 	_show_drawing(&"jaw_", &"open" if p.expression == &"shout" else &"closed")
@@ -336,205 +364,3 @@ func _solve(p: RigPose) -> void:
 	# Where the model's own hands and feet rest otherwise than the solver's.
 	for i: int in model.turns:
 		bones[i].basis = bones[i].basis * model.turns[i].inverse()
-
-
-# ---- cloth and hair ---------------------------------------------------------
-## Strands whose names differ only in their last part (apron_l, apron_c,
-## apron_r) are one piece of cloth, so neighbours keep their distance.
-const _SIDES: Array[String] = ["l", "c", "r"]
-## How far a cloth may gather between two strands, and how far it may give.
-const GATHER: float = 0.82
-const GIVE: float = 1.05
-## Speed kept from one tick to the next: lower hangs heavier.
-const DRAG: float = 0.92
-## How much of the body's own speeding up, stopping and turning the cloth
-## feels, how hard moving air pushes it back, and the most push there is.
-const WEIGHT: float = 0.42
-const AIR: float = 1.05
-const PUSH_MOST: float = 26.0
-const TRAIL: float = 0.55
-
-## Pairs of neighbouring strands: [chain, chain].
-var _seams: Array[Vector2i] = []
-
-
-func _find_seams() -> void:
-	var by_name: Dictionary[String, int] = {}
-	for c: int in model.chains.size():
-		by_name[String(model.bone_names[model.chains[c]["first"]]).rstrip("0123456789")] = c
-	for key: String in by_name:
-		var cut: int = key.rfind("_")
-		if cut < 0 or not _SIDES.has(key.substr(cut + 1)):
-			continue
-		for next: int in range(_SIDES.find(key.substr(cut + 1)) + 1, _SIDES.size()):
-			var other: String = key.substr(0, cut + 1) + _SIDES[next]
-			if by_name.has(other):
-				_seams.append(Vector2i(by_name[key], by_name[other]))
-				break
-
-
-## Where each strand is, this tick and the last, and the tick before that for
-## its speed. Model space.
-var _cloth: Array[PackedVector3Array] = []
-var _cloth_was: Array[PackedVector3Array] = []
-var _cloth_from: Array[PackedVector3Array] = []
-var _rests: Array[PackedVector3Array] = []
-var _lengths: Array[PackedFloat32Array] = []
-var _root := Transform3D.IDENTITY
-var _root_speed := Vector3.ZERO
-
-
-func _measure_cloth() -> void:
-	_find_seams()
-	for chain: Dictionary in model.chains:
-		var first: int = chain["first"]
-		var points := PackedVector3Array()
-		for k: int in int(chain["count"]):
-			points.append(_rest[first + k])
-		points.append(chain["tip"])
-		var length := PackedFloat32Array([0.0])
-		for k: int in range(1, points.size()):
-			length.append(points[k].distance_to(points[k - 1]))
-		_rests.append(points)
-		_lengths.append(length)
-		_cloth.append(points.duplicate())
-		_cloth_was.append(points.duplicate())
-		_cloth_from.append(points.duplicate())
-
-
-func _swing(root: Transform3D, settle: bool) -> void:
-	var total: int = model.chains.size()
-	if _cloth.size() != total:
-		_measure_cloth()
-		settle = true
-	# What the body's own travel does to the cloth, as a push in model space:
-	# it hangs back as the fighter sets off, swings on as they stop, and
-	# trails round behind a turn.
-	var into: Basis = root.basis.inverse()
-	var speed: Vector3 = (root.origin - _root.origin) / Sim.DT
-	if settle or speed.length() > 40.0:
-		speed = Vector3.ZERO
-		_root = root
-		_root_speed = Vector3.ZERO
-	var push: Vector3 = (into * (-(speed - _root_speed) / Sim.DT * WEIGHT - speed * AIR)).limit_length(PUSH_MOST)
-	var back: Quaternion = (into * _root.basis).orthonormalized().get_rotation_quaternion()
-	var trail := Transform3D(Basis(Quaternion.IDENTITY.slerp(back, TRAIL)), Vector3.ZERO)
-	_root = root
-	_root_speed = speed
-
-	# Where each strand would hang if it were stiff, and the way it would
-	# rather slide off a leg: the front of the apron forwards, the back of it
-	# backwards.
-	var hangs: Array[PackedVector3Array] = []
-	var slides: Array[Vector3] = []
-	for c: int in total:
-		var first: int = model.chains[c]["first"]
-		var parent: Transform3D = bones[model.bone_parents[first]]
-		var parent_rest: Vector3 = _rest[model.bone_parents[first]]
-		var hang := PackedVector3Array()
-		for point_: Vector3 in _rests[c]:
-			hang.append(parent * (point_ - parent_rest))
-		hangs.append(hang)
-		var hair: bool = model.bone_names[model.bone_parents[first]] == "head"
-		slides.append(Vector3.ZERO if hair else parent.basis.z.normalized() * signf(_rests[c][1].z))
-		if settle:
-			_cloth[c] = hang.duplicate()
-			_cloth_from[c] = hang.duplicate()
-		else:
-			_cloth_from[c] = trail * _cloth_from[c]
-			_cloth[c] = trail * _cloth[c]
-		_cloth_was[c] = _cloth[c].duplicate()
-	var pull: Vector3 = (Vector3(0, -9.0, 0) + push) * Sim.DT * Sim.DT
-	for tick: int in (30 if settle else 1):
-		for c: int in total:
-			var now: PackedVector3Array = _cloth[c]
-			var old: PackedVector3Array = _cloth_from[c]
-			var hang: PackedVector3Array = hangs[c]
-			var stiff: float = float(model.chains[c]["stiff"]) * 0.28
-			now[0] = hang[0]
-			for k: int in range(1, now.size()):
-				var moving: Vector3 = (now[k] - old[k]) * DRAG
-				old[k] = now[k]
-				now[k] = (now[k] + moving + pull).lerp(now[k - 1] + (hang[k] - hang[k - 1]), stiff)
-			_cloth[c] = now
-			_cloth_from[c] = old
-		for pass_: int in 2:
-			for seam: Vector2i in _seams:
-				var a: PackedVector3Array = _cloth[seam.x]
-				var b: PackedVector3Array = _cloth[seam.y]
-				for k: int in range(1, mini(a.size(), b.size())):
-					var wide: float = _rests[seam.x][k].distance_to(_rests[seam.y][k])
-					var gap: Vector3 = b[k] - a[k]
-					var far: float = gap.length()
-					var want: float = clampf(far, wide * GATHER, wide * GIVE)
-					if far > 0.0001 and want != far:
-						var fix: Vector3 = gap * ((far - want) / far * 0.5)
-						a[k] += fix
-						b[k] -= fix
-				_cloth[seam.x] = a
-				_cloth[seam.y] = b
-			for c: int in total:
-				var now: PackedVector3Array = _cloth[c]
-				var radius: float = float(model.chains[c]["radius"])
-				for k: int in range(1, now.size()):
-					var p: Vector3 = _push_out(now[k], radius, slides[c])
-					now[k] = now[k - 1] + (p - now[k - 1]).normalized() * _lengths[c][k]
-				_cloth[c] = now
-	if settle:
-		for c: int in total:
-			_cloth_was[c] = _cloth[c].duplicate()
-			_cloth_from[c] = _cloth[c].duplicate()
-
-
-## Turn where the strands are into bones, `part` of the way from the last
-## tick to this one.
-func _hang(part: float) -> void:
-	for c: int in _cloth.size():
-		var chain: Dictionary = model.chains[c]
-		var first: int = chain["first"]
-		var parent: Transform3D = bones[model.bone_parents[first]]
-		var basis: Basis = parent.basis
-		var here: Vector3 = parent * (_rests[c][0] - _rest[model.bone_parents[first]])
-		for k: int in int(chain["count"]):
-			var a: Vector3 = _cloth_was[c][k].lerp(_cloth[c][k], part)
-			var b: Vector3 = _cloth_was[c][k + 1].lerp(_cloth[c][k + 1], part)
-			var was: Vector3 = (basis * (_rests[c][k + 1] - _rests[c][k])).normalized()
-			var is_now: Vector3 = (b - a).normalized()
-			var q := Quaternion.IDENTITY
-			if was.dot(is_now) > -0.999:
-				q = Quaternion(was, is_now)
-			bones[first + k] = Transform3D(Basis(q) * basis, here)
-			here += is_now * _lengths[c][k + 1]
-
-
-## Keep cloth outside the legs and hips, and long hair outside the trunk,
-## the shoulders and the head it grows from.
-const _LEGS: Array[Array] = [[&"thigh_l", &"shin_l", 0.128], [&"thigh_r", &"shin_r", 0.128], [&"shin_l", &"foot_l", 0.105], [&"shin_r", &"foot_r", 0.105]]
-const _TRUNK: Array[Array] = [[&"spine", &"neck", 0.125], [&"arm_l", &"arm_r", 0.085], [&"neck", &"head", 0.075]]
-
-
-## `slide` is the way cloth leaves a leg it lies on, or zero for hair, which
-## takes the shortest way out.
-func _push_out(p: Vector3, radius: float, slide: Vector3) -> Vector3:
-	var hair: bool = slide == Vector3.ZERO
-	for limb: Array in (_TRUNK if hair else _LEGS):
-		var a: Vector3 = bones[_i(limb[0])].origin
-		var b: Vector3 = bones[_i(limb[1])].origin
-		var ab: Vector3 = b - a
-		var t: float = clampf((p - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
-		var off: Vector3 = p - (a + ab * t)
-		var need: float = float(limb[2]) + radius
-		var far: float = off.length()
-		if far < need and far > 0.0001:
-			var way: Vector3 = (off / far + slide * 1.3).normalized()
-			var along: float = off.dot(way)
-			p += way * (sqrt(maxf(along * along - far * far + need * need, 0.0)) - along)
-	if hair:
-		var head: Transform3D = bones[_i(&"head")]
-		var skull: Vector3 = head * Vector3(0, 0.12, 0.0)
-		var from_skull: Vector3 = p - skull
-		if from_skull.length() < 0.105 + radius and from_skull.length() > 0.0001:
-			p = skull + from_skull.normalized() * (0.105 + radius)
-	if p.y < 0.03:
-		p.y = 0.03
-	return p

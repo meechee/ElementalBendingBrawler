@@ -6,20 +6,29 @@ extends RefCounted
 ## part of the way from one to the other, so the skin over an elbow is never
 ## shared by two bones that point in different directions.
 
-## Degrees every finger is bent in each grip: [first joint, second, last,
-## away from the middle finger towards the thumb], for the thumb, the index,
-## the middle, the ring and the little finger. The thumb's first two numbers
-## count from the way it rests.
+## How far every finger is bent in each grip, in degrees: [first joint, second,
+## last, away from the middle finger towards the thumb], for the index, the
+## middle, the ring and the little finger.
 const GRIPS: Dictionary[StringName, Array] = {
-	&"loose": [[8, 14, 10, -4], [20, 26, 12, 3], [26, 32, 16, 0], [32, 36, 18, -3], [38, 38, 20, -7]],
-	&"palm": [[2, 4, 0, -16], [3, 4, 2, 2], [2, 4, 2, 0], [3, 4, 2, -2], [5, 6, 3, -5]],
-	&"spread": [[-14, 6, -6, 14], [2, 8, 4, 14], [0, 8, 4, 2], [3, 9, 5, -11], [6, 11, 6, -23]],
-	&"fist": [[30, 34, 48, -22], [82, 98, 58, 2], [86, 102, 62, 0], [88, 102, 62, -2], [90, 100, 60, -4]],
-	&"claw": [[4, 34, 30, 8], [6, 52, 40, 12], [4, 56, 44, 1], [8, 56, 44, -10], [12, 54, 42, -20]],
+	&"loose": [[20, 26, 12, 3], [26, 32, 16, 0], [32, 36, 18, -3], [38, 38, 20, -7]],
+	&"palm": [[3, 4, 2, 2], [2, 4, 2, 0], [3, 4, 2, -2], [5, 6, 3, -5]],
+	&"spread": [[2, 8, 4, 14], [0, 8, 4, 2], [3, 9, 5, -11], [6, 11, 6, -23]],
+	&"fist": [[82, 98, 58, 2], [86, 102, 62, 0], [88, 102, 62, -2], [90, 100, 60, -4]],
+	&"claw": [[6, 52, 40, 12], [4, 56, 44, 1], [8, 56, 44, -10], [12, 54, 42, -20]],
+}
+## Where the three bones of the thumb point. A thumb has no plane of its own
+## to bend in, so these are directions: x across the hand, away from the
+## thumb; y back towards the wrist; z out of the back of the hand.
+const THUMBS: Dictionary[StringName, Array] = {
+	&"loose": [Vector3(-0.55, -0.70, -0.45), Vector3(-0.20, -0.90, -0.40), Vector3(-0.05, -0.95, -0.32)],
+	&"palm": [Vector3(-0.62, -0.62, -0.48), Vector3(-0.22, -0.93, -0.28), Vector3(0.05, -0.97, -0.22)],
+	&"spread": [Vector3(-0.85, -0.42, -0.30), Vector3(-0.72, -0.68, -0.15), Vector3(-0.62, -0.78, -0.05)],
+	&"fist": [Vector3(-0.36, -0.72, -0.60), Vector3(0.30, -0.94, -0.14), Vector3(0.96, -0.26, 0.06)],
+	&"claw": [Vector3(-0.65, -0.45, -0.62), Vector3(-0.30, -0.70, -0.65), Vector3(0.15, -0.72, -0.68)],
 }
 ## Ticks for a hand to get half way to its next grip.
 const CLOSE: float = 1.5
-const _NUMBERS: int = 20
+const _NUMBERS: int = 16 + 9
 
 var _model: RigModel
 var _fingers: Array[Dictionary] = []
@@ -40,6 +49,8 @@ static func _flat(grip: StringName) -> PackedFloat32Array:
 	for finger: Array in GRIPS.get(grip, GRIPS[&"loose"]):
 		for number: Variant in finger:
 			out.append(float(number))
+	for way: Vector3 in THUMBS.get(grip, THUMBS[&"loose"]):
+		out.append_array([way.x, way.y, way.z])
 	return out
 
 
@@ -64,17 +75,30 @@ func place(bones: Array[Transform3D], rest: PackedVector3Array, part: float) -> 
 		var bone: int = f["bone"]
 		var joint: int = f["joint"]
 		var side: int = 0 if _model.bone_names[f["hand"]] == "hand_l" else 1
-		var at: int = int(f["finger"]) * 4
+		var parent: int = _model.bone_parents[bone]
+		var from: Transform3D = bones[parent]
+		if int(f["finger"]) == 0:
+			var way: Vector3 = _thumb(_was[side], joint).lerp(_thumb(_now[side], joint), part)
+			if side == 1:
+				way.x = -way.x
+			var hand: Basis = bones[f["hand"]].basis * (_model.turns[f["hand"]] as Basis)
+			var swing := Quaternion((from.basis * (f["along"] as Vector3)).normalized(), (hand * way).normalized())
+			bones[bone] = Transform3D(Basis(swing) * from.basis, from * (rest[bone] - rest[parent]))
+			continue
+		var at: int = (int(f["finger"]) - 1) * 4
 		var bent: float = lerpf(_was[side][at + joint], _now[side][at + joint], part) - float(f["rest"])
 		var turn := Quaternion(f["curl"], deg_to_rad(bent))
 		if joint == 0:
 			var fanned: float = lerpf(_was[side][at + 3], _now[side][at + 3], part) - float(f["fanned"])
 			turn = Quaternion(f["fan"], deg_to_rad(fanned)) * turn
-		var parent: int = _model.bone_parents[bone]
-		var from: Transform3D = bones[parent]
 		bones[bone] = Transform3D(from.basis * Basis(turn), from * (rest[bone] - rest[parent]))
 	for h: Dictionary in _model.helpers:
 		_help(h, bones, rest)
+
+
+static func _thumb(numbers: PackedFloat32Array, joint: int) -> Vector3:
+	var at: int = 16 + joint * 3
+	return Vector3(numbers[at], numbers[at + 1], numbers[at + 2])
 
 
 func _help(h: Dictionary, bones: Array[Transform3D], rest: PackedVector3Array) -> void:

@@ -11,6 +11,8 @@ extends SceneTree
 ## grip=fist        close both hands this way
 ## black=1          bare outlines
 ## paint=tunic:2f7a50,sash:b7955c       other colours for some of its parts
+## hide=tail,temple                     leave out what hangs on these strands
+## flat=1           no shadows
 
 const ToolWindow := preload("res://tools/tool_window.gd")
 
@@ -20,7 +22,7 @@ func _initialize() -> void:
 	await ToolWindow.open(self, args)
 	args = Array(args).filter(func(a: String) -> bool: return not a.begins_with("--"))
 	var opt: Dictionary[String, String] = {"trade": "earth", "model": "", "poses": "rest,idle:0", "yaw": "30", "size": "2.1", "x": "0", "y": "0.92",
-		"tilt": "5", "on": "", "gap": "1.5", "grip": "", "black": "0", "face": "", "paint": ""}
+		"tilt": "5", "on": "", "gap": "1.5", "grip": "", "black": "0", "face": "", "paint": "", "hide": "", "flat": "0"}
 	for a: String in args:
 		if a.contains("="):
 			opt[a.get_slice("=", 0)] = a.get_slice("=", 1)
@@ -56,6 +58,13 @@ func _initialize() -> void:
 			body.rotation_degrees.y = 180.0 + float(yaws[row])
 			body.set_key_light(RigBody.key_light_for(cam))
 			_show(body, trade, poses[i], opt)
+			for strand: String in opt["hide"].split(",", false):
+				for b: int in body.model.bone_names.size():
+					if body.model.bone_names[b].begins_with(strand):
+						body.skeleton.set_bone_pose_scale(b, Vector3.ONE * 0.0001)
+			if opt["flat"] == "1":
+				for m: ShaderMaterial in body.materials:
+					m.set_shader_parameter(&"band_edge", -9.0)
 			if opt["on"] != "":
 				centre = body.basis * body.bones[body.model.bone(opt["on"])].origin
 				centre += body.basis * (body.bones[body.model.bone(opt["on"])].basis * Vector3(0, -0.07, 0) if opt["on"].begins_with("hand") else Vector3.ZERO)

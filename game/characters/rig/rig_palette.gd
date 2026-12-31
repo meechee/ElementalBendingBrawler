@@ -98,6 +98,22 @@ static func shadow(mat: StringName, base: Color) -> Color:
 	return Toon.shadow_of(base)
 
 
+## The shadow tone on a generated body: the same colour with less light on it,
+## as in the pictures the fighters come from. Pale cloth loses less than dark.
+static func shade(mat: StringName, base: Color) -> Color:
+	if mat == &"skin":
+		return Color.from_hsv(fposmod(base.h - 0.010, 1.0), minf(1.0, base.s * 1.10 + 0.06), base.v * 0.78)
+	var pale: float = clampf(base.get_luminance() * 1.3, 0.0, 1.0)
+	var c := Color.from_hsv(base.h, minf(1.0, base.s * 1.05 + 0.02), base.v * lerpf(0.58, 0.80, pale))
+	return c.lerp(Color(c.v * 0.80, c.v * 0.88, c.v), 0.10 + 0.25 * pale * (1.0 - base.s))
+
+
+## The line drawn inside a part of a generated body: near black, with a touch
+## of the part's own colour.
+static func pen(base: Color) -> Color:
+	return Color.from_hsv(base.h, minf(1.0, base.s * 0.8 + 0.2), minf(base.v * 0.30, 0.16)).lerp(INK, 0.35)
+
+
 ## The third tone, where a form faces the light squarely.
 static func light(mat: StringName, base: Color) -> Color:
 	var up: float = {&"hair": 0.16, &"metal": 0.45, &"glaze": 0.35, &"glass": 0.5}.get(mat, 0.12)
