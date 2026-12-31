@@ -6,6 +6,10 @@ extends RefCounted
 ## those drawings and the next. Bodies are smoother still (see part()).
 
 const FX_TICKS: int = 3
+## The marks of a blow are over in a third of a second, and in slow motion they
+## keep at least this share of that pace. Otherwise they stand in front of the
+## beaten fighter all through the one moment everybody is looking at.
+const FLASH_PACE: float = 0.5
 
 ## Set to a tick count to drive the clock by hand (the move viewer does, so
 ## it can pause, slow down and step). -1 follows the engine.
@@ -38,6 +42,12 @@ static func age(born: int) -> float:
 ## Which picture of the twenty a second is up, for things that only flicker.
 static func picture() -> int:
 	return tick() / FX_TICKS
+
+
+## How many ticks a flash gains on the world in `delta` seconds: at a knockout
+## the world is slowed down a great deal, a flash only to FLASH_PACE.
+static func gained(delta: float) -> float:
+	return 0.0 if tick_override >= 0 else maxf(FLASH_PACE * Sim.TICK_RATE - Engine.physics_ticks_per_second, 0.0) * delta
 
 
 ## The value `at` drawings into a list with one entry a drawing.

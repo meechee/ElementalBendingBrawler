@@ -14,6 +14,14 @@ extends SceneTree
 ## drawings=12 holds each pose as a drawn film does; 0 moves smoothly.
 ## take=all renders every take, each into its own folder. Files are
 ## <take>_<tick>.png, so ffmpeg can turn a folder into a clip.
+##
+## For the sound of a take, tick for tick, sound=<speed> plays it once at that
+## speed (1 is full speed) and saves no pictures. Run it like this:
+##   godot --path . --windowed --resolution 64x64 --fixed-fps 60 --write-movie <dir>/m.avi \
+##       -s tools/viewer_shots.gd -- <dir> take=heavy sound=1
+##   ffmpeg -i <dir>/m.avi -vn <dir>/m.wav
+## The lines SOUND say at which frame the take begins and at which the file
+## ends, 800 samples to a frame. Count back from the end.
 
 
 func _initialize() -> void:
@@ -70,6 +78,9 @@ func _initialize() -> void:
 			t.solo = opt["solo"] == "1"
 		var last: int = t.length if int(opt["to"]) < 0 else mini(int(opt["to"]), t.length)
 		var at: int = int(opt["from"])
+		if opt.has("sound"):
+			await _listen(stage, cam, base_distance, at, last, float(opt["sound"]))
+			continue
 		print("take %s length=%d" % [t.id, t.length])
 		while at <= last:
 			wanted += 1
@@ -100,6 +111,36 @@ func _initialize() -> void:
 			if image.save_png("%s/%s_%04d.png" % [dir, t.id, at]) == OK:
 				saved += 1
 			at += every
+	if opt.has("sound"):
+		print("SOUND ends %d" % Engine.get_process_frames())
+		quit()
+		return
 	print("VIEWER_SHOTS_RESULT saved=%d expected=%d adapter=%s" % [saved, wanted, RenderingServer.get_video_adapter_name()])
 	quit(0 if saved == wanted and wanted > 0 else 1)
 
+
+## Play the ticks `from` to `last` for the ear, an engine frame to a sixtieth
+## of a second, with the camera where the pictures have it.
+func _listen(stage: MoveStage, cam: OrbitCamera, base: float, from: int, last: int, speed: float) -> void:
+	RenderingServer.render_loop_enabled = false
+	stage.seek(from)
+	cam.want_focus = MoveViewer.focus_of(stage)
+	cam.distance = MoveViewer.distance_for(stage, cam, base)
+	cam.snap()
+	for i: int in 30:
+		await process_frame
+	stage.sound.pace = speed
+	print("SOUND %s begins %d" % [stage.take.id, Engine.get_process_frames()])
+	var due: float = 0.0
+	while stage.tick < last:
+		due += speed
+		if due >= 1.0:
+			due -= 1.0
+			stage.advance(1)
+		cam.want_focus = MoveViewer.focus_of(stage)
+		cam.distance = lerpf(cam.distance, MoveViewer.distance_for(stage, cam, base), 5.0 / 60.0)
+		cam.advance(1.0 / 60.0)
+		await process_frame
+	# Let the last of it die away.
+	for i: int in 120:
+		await process_frame

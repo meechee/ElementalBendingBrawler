@@ -22,6 +22,7 @@ static func make(direction: Vector3, how_big: float, paints: Array[Color], seed_
 
 func _build() -> void:
 	drawings = 3
+	flash = true
 	var count: int = 4 + int(size * 4.0)
 	_strokes = Paint.node(Paint.splash(seed_value, count, 1.7, 0.055, Vector3.FORWARD, 17.0, 0.28, 0.0, Paint.LEAF),
 		Paint.stroke(tones, seed_value, Paint.CLEAN.merged({&"forward": 0.3})))

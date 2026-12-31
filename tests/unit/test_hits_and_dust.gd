@@ -67,6 +67,35 @@ func test_a_burst_is_on_the_one_who_was_hit() -> void:
 		w.free()
 
 
+## The knockout is shown at a fifth of the speed. The marks of the blow pass
+## faster than that, or they hide the beaten fighter all the way through.
+func test_a_hit_does_not_hang_in_front_of_a_knockout() -> void:
+	var full: int = Engine.physics_ticks_per_second
+	for slow: bool in [true, false]:
+		var burst: ImpactBurst = ImpactBurst.make(Vector3.UP, 1.0, Color.WHITE, Color.BROWN)
+		var streaks: FxStreaks = FxStreaks.make(Vector3.FORWARD, 1.0, EarthFx.DUST_TONES, 1)
+		var dust: FxShatter = FxShatter.make(ElementRegistry.get_element(&"earth"), 1, 0.4, Vector3.UP)
+		for mark: Node3D in [burst, streaks, dust]:
+			add_child(mark)
+			mark.set_process(false)
+		Engine.physics_ticks_per_second = roundi(Sim.TICK_RATE * DuelDirector.SLOW) if slow else full
+		# The world stands still in a test, so all the time that goes by is gained.
+		var frames: int = 0
+		while frames < 90 and not burst.is_queued_for_deletion():
+			frames += 1
+			for mark: Node3D in [burst, streaks, dust]:
+				mark._process(1.0 / 60.0)
+		Engine.physics_ticks_per_second = full
+		if slow:
+			check(frames < 75, "a burst is gone in slow motion (%d frames)" % frames)
+			check(streaks.is_queued_for_deletion(), "and so are the streaks behind the one who was hit")
+			check(not dust.is_queued_for_deletion(), "dust and stone keep to the slow world")
+		else:
+			eq(frames, 90, "at full speed they follow the world tick for tick")
+		for mark: Node3D in [burst, streaks, dust]:
+			mark.free()
+
+
 ## The dust behind a thrown cobble shows the way it has come. It never runs
 ## ahead of the stone, so it does not go through whoever the stone breaks on,
 ## and it is soon gone once the stone is.

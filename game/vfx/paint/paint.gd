@@ -127,9 +127,11 @@ static func splash(any_seed: int, count: int, length: float, width: float, axis:
 		var way: Vector3 = (a * cos(off) + (u * cos(turn) + v * sin(turn)) * sin(off)).normalized()
 		way = (way - a * way.dot(a) * flat).normalized()
 		var reach: float = length * (0.45 + 0.55 * DrawnFx.rnd(seed_value, i + 80))
-		var bend: Vector3 = way.cross(a) * reach * (DrawnFx.rnd(seed_value, i + 120) - 0.5) * 0.22
+		var bend: Vector3 = way.cross(a) * reach * (DrawnFx.rnd(seed_value, i + 120) - 0.5) * 0.12
 		strokes.append({
-			"points": PackedVector3Array([way * reach * near, way * reach * 0.45 + bend, way * reach]),
+			# The middle of the stroke, not of the splash: with the two close
+			# together it is broad at once and looks like a bone.
+			"points": PackedVector3Array([way * reach * near, way * reach * lerpf(near, 1.0, 0.30) + bend, way * reach]),
 			"width": width * (0.6 + 0.8 * DrawnFx.rnd(seed_value, i + 160)), "shape": shape,
 		})
 	_kept[key] = many(strokes)

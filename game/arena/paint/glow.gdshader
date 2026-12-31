@@ -11,8 +11,13 @@ uniform vec3 warm : source_color = vec3(1.000, 0.520, 0.160);
 uniform float strength = 0.30;
 uniform float seed = 0.0;
 uniform float flare = 0.0;
+// Close to the bowl there is little warm air between it and the eye. At full
+// strength the card would wash out a fighter who is behind it from there.
+const vec2 THINS = vec2(4.0, 11.0);
+const float THIN = 0.10;
 
 varying float height;
+varying float air;
 
 void vertex() {
 	vec3 centre = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
@@ -20,6 +25,7 @@ void vertex() {
 	size *= smoothstep(0.3, 1.0, -opening(centre, CAMERA_POSITION_WORLD));
 	VERTEX = centre + (INV_VIEW_MATRIX[0].xyz * VERTEX.x + INV_VIEW_MATRIX[1].xyz * VERTEX.y) * size;
 	height = VERTEX.y;
+	air = mix(THIN, 1.0, smoothstep(THINS.x, THINS.y, distance(centre, CAMERA_POSITION_WORLD)));
 	MODELVIEW_MATRIX = VIEW_MATRIX;
 }
 
@@ -30,5 +36,5 @@ void fragment() {
 	fall = fall * fall * 0.75 + smoothstep(0.45, 0.75, fall) * 0.25;
 	// It dies out just over the floor, or the floor would cut it off in a line.
 	fall *= smoothstep(0.0, 0.4, height);
-	ALBEDO = warm * fall * strength * (1.0 + flare * 0.7);
+	ALBEDO = warm * fall * strength * air * (1.0 + flare * 0.7);
 }

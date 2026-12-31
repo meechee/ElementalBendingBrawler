@@ -513,6 +513,11 @@ func test_stone_that_comes_up_in_front_of_a_staged_pair_fades() -> void:
 	var out: Dictionary[int, float] = cam.before_the_pair()
 	check(out.get(before.get_instance_id(), 0.0) >= FollowCamera.GLASS, "the one in front fades")
 	check(not out.has(behind.get_instance_id()), "the one behind them stays stone")
+	# Several blocks of glass one behind the other would be a veil over the pair.
+	for i: int in 30:
+		cam._see_through(1.0 / 60.0)
+	for part: Node in before.find_children("*", "GeometryInstance3D", true, false):
+		near((part as GeometryInstance3D).transparency, 1.0, 0.001, "and is gone altogether")
 
 
 func test_a_pillar_that_is_only_drawn_does_not_hide_the_fighter() -> void:
