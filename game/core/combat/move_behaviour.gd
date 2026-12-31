@@ -56,6 +56,18 @@ func tracks_aim() -> bool:
 	return false
 
 
+## Whether the fighter goes through low walls and raised stone while the move
+## runs, instead of being stopped by them.
+func passes_stone() -> bool:
+	return false
+
+
+## The fighter raised their guard just before a blow landed (see
+## Fighter.PERFECT_TICKS). Called on the guard slot's behaviour.
+func on_perfect_guard(_hit: HitInfo) -> void:
+	pass
+
+
 ## A hit, guard break or knockout cut the move short.
 func on_interrupt() -> void:
 	pass

@@ -14,6 +14,10 @@ var breath: float = 100.0
 var focus: float = 0.0
 var status: int = 0
 var guarding: bool = false
+var guard_ticks: int = 0
+var guard_rest: int = 0
+var fallen: bool = false
+var invulnerable_ticks: int = 0
 ## Index into Sim.SLOTS of the move in progress, or -1.
 var move_slot: int = -1
 var move_tick: int = 0
@@ -29,7 +33,10 @@ func encode() -> PackedByteArray:
 			knock.x, knock.y, glide.x, glide.y, facing.x, facing.y, health, breath, focus]:
 		s.put_float(v)
 	s.put_u8(status)
-	s.put_u8(1 if guarding else 0)
+	s.put_u8((1 if guarding else 0) | (2 if fallen else 0))
+	s.put_u8(guard_ticks)
+	s.put_u8(guard_rest)
+	s.put_u8(invulnerable_ticks)
 	s.put_8(move_slot)
 	s.put_u16(move_tick)
 	s.put_u16(stun_ticks)
@@ -52,7 +59,12 @@ static func decode(bytes: PackedByteArray) -> FighterState:
 	f.breath = s.get_float()
 	f.focus = s.get_float()
 	f.status = s.get_u8()
-	f.guarding = s.get_u8() == 1
+	var flags: int = s.get_u8()
+	f.guarding = flags & 1 != 0
+	f.fallen = flags & 2 != 0
+	f.guard_ticks = s.get_u8()
+	f.guard_rest = s.get_u8()
+	f.invulnerable_ticks = s.get_u8()
 	f.move_slot = s.get_8()
 	f.move_tick = s.get_u16()
 	f.stun_ticks = s.get_u16()

@@ -18,6 +18,8 @@ const BOTTOM_MARGIN: float = 0.88
 ## ...and below the HUD band at the top (in the 1080-high layout).
 const TOP_LIMIT: float = 1.0 - 2.0 * (Hud.BAND_HEIGHT + 28.0) / 1080.0
 const HEAD: float = 2.0
+## Steps the glide may skip ahead in one frame when someone nears the edge.
+const CATCH_UP: int = 8
 
 var world: SimWorld
 var yaw: float = 0.0
@@ -68,7 +70,14 @@ func _place(blend: float) -> void:
 		eye = _centre + Vector3.UP * _height + back * _height * 0.62
 		_eye = eye
 	else:
-		_eye = _eye.lerp(_fit(back), blend)
+		var wanted: Vector3 = _fit(back)
+		_eye = _eye.lerp(wanted, blend)
+		# It glides, but someone thrown or dashing at 20 m/s can outrun the
+		# glide. Then it catches up as far as it takes to keep them in sight.
+		for _i: int in CATCH_UP:
+			if _holds_everyone(back):
+				break
+			_eye = _eye.lerp(wanted, 0.3)
 		eye = _eye
 	if _shake > 0.0:
 		var d: int = Stepped.drawing()
@@ -76,6 +85,28 @@ func _place(blend: float) -> void:
 	global_position = eye
 	var tilt: float = deg_to_rad(ELEVATION)
 	look_at(eye - back * cos(tilt) - Vector3.UP * sin(tilt))
+
+
+func _holds_everyone(back: Vector3) -> bool:
+	if world == null:
+		return true
+	var tilt: float = deg_to_rad(ELEVATION)
+	global_position = _eye
+	look_at(_eye - back * cos(tilt) - Vector3.UP * sin(tilt))
+	var aspect: float = _aspect()
+	for f: Fighter in world.living():
+		for p: Vector3 in [f.pos, f.pos + Vector3.UP * HEAD]:
+			var s: Vector3 = frame_point(p, aspect)
+			if s.z <= 0.0 or absf(s.x) > 0.97 or absf(s.y) > 0.97:
+				return false
+	return true
+
+
+func _aspect() -> float:
+	if aspect_override > 0.0:
+		return aspect_override
+	var size: Vector2 = get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(16, 9)
+	return size.x / maxf(size.y, 1.0)
 
 
 ## The eye position that frames everyone standing. The view direction never
@@ -99,10 +130,7 @@ func _fit(back: Vector3) -> Vector3:
 	var out: Vector3 = (back * cos(tilt) + Vector3.UP * sin(tilt)).normalized()
 	var right := Vector3(cos(yaw), 0, -sin(yaw))
 	var up: Vector3 = out.cross(right).normalized()
-	var aspect: float = aspect_override
-	if aspect <= 0.0:
-		var size: Vector2 = get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(16, 9)
-		aspect = size.x / maxf(size.y, 1.0)
+	var aspect: float = _aspect()
 	var half_y: float = tan(deg_to_rad(fov) * 0.5)
 	var half_x: float = half_y * aspect
 	# Each point as (sideways, upward, depth from the middle) in the camera's

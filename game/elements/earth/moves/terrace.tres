@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://game/shared/move_data.gd" id="1"]
+[ext_resource type="Script" path="res://game/elements/earth/terrace.gd" id="2"]
+[ext_resource type="Script" path="res://game/elements/earth/terrace_shove_effect.gd" id="3"]
+
+[resource]
+script = ExtResource("1")
+id = &"earth_terrace"
+display_name = "Terrace"
+slot = &"guard"
+behaviour = ExtResource("2")
+startup = 5
+active = 1
+recovery = 0
+damage = 8.0
+knockback = 11.0
+hitstun = 20
+hit_pause = 6
+reach = 3.0
+radius = 0.8
+speed = 15.0
+pose = &"guard"
+effect = ExtResource("3")
+params = {
+"wall_height": 1.3
+}

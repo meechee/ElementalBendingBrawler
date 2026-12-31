@@ -2,7 +2,7 @@ class_name HitInfo
 extends RefCounted
 ## One attack landing on one target.
 
-enum Result { IGNORED, HIT, GUARDED, GUARD_BROKEN }
+enum Result { IGNORED, HIT, GUARDED, GUARD_BROKEN, PERFECT }
 
 var damage: float = 0.0
 ## Direction the target is pushed, on the ground plane, unit length.

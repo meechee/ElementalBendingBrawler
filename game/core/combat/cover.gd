@@ -27,6 +27,10 @@ var muddy: bool = false
 var glow_left: int = 0
 var _glow_arm: int = 0
 
+## Rooted stone (a slab, a pillar of Quarry Day) cannot be sent; a loose rock
+## can, by any Stonewright next to it.
+var rooted: bool = false
+
 var _respawn_left: int = 0
 var _life_left: int = 0
 
@@ -40,9 +44,11 @@ func configure(cover_kind: Kind, toughness: float, cracks_at: float) -> void:
 
 
 ## Earth made by a fighter. Capped for each fighter and for the arena: the
-## oldest piece crumbles first.
+## oldest piece crumbles first. Round, unless `half_extents` gives it the
+## shape of a slab, turned by `turn`.
 static func spawn_raised(w: SimWorld, center: Vector2, radius: float, height: float,
-		toughness: float, life_ticks: int, by_slot: int) -> Cover:
+		toughness: float, life_ticks: int, by_slot: int, half_extents: Vector2 = Vector2.ZERO,
+		turn: float = 0.0) -> Cover:
 	var c := Cover.new()
 	c.configure(Kind.RAISED, toughness, 0.0)
 	c.lifetime = life_ticks
@@ -50,7 +56,11 @@ static func spawn_raised(w: SimWorld, center: Vector2, radius: float, height: fl
 	c.owner_slot = by_slot
 	c.spawn_tick = w.tick
 	c.position = Vector3(center.x, 0.0, center.y)
-	c.obstacle = w.collision.add_circle(center, radius, height, c)
+	if half_extents == Vector2.ZERO:
+		c.obstacle = w.collision.add_circle(center, radius, height, c)
+	else:
+		c.obstacle = w.collision.add_box(center, half_extents, turn, height, c)
+		c.rooted = true
 	w.spawn(c)
 	c.reset_physics_interpolation()
 	var raised: Array[Cover] = []
@@ -81,6 +91,14 @@ func take_damage(amount: float, source_slot: int) -> void:
 		crumble(source_slot)
 	elif durability <= crack_at and state == State.WHOLE:
 		_set_state(State.CRACKED, source_slot)
+
+
+## A sent rock has hit it. Raised stone never stands up to one.
+func smash(source_slot: int) -> void:
+	if is_ready_to_burst():
+		burst(source_slot)
+	else:
+		crumble(source_slot)
 
 
 func crumble(source_slot: int, sent: bool = false) -> void:

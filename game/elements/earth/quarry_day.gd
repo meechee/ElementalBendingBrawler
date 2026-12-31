@@ -96,6 +96,7 @@ func _raise(k: int) -> void:
 				continue
 			var cover: Cover = Cover.spawn_raised(w, spots[i], data.radius, height,
 				float(data.params["standing_toughness"]), int(data.params["standing_lifetime"]), fighter.slot)
+			cover.rooted = true
 			var visual: Node3D = data.effect.new()
 			visual.name = "Whole"
 			visual.call(&"setup", fighter.element, data)

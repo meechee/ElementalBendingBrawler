@@ -28,6 +28,8 @@ static func missing(trade: StringName) -> PackedStringArray:
 	var def: ElementDef = ElementRegistry.get_element(trade)
 	if def != null:
 		for move: MoveData in def.moves.values():
+			if move.slot == Sim.SLOT_GUARD:
+				continue  # the guard state has its own clip
 			if not clips.has(move.id) and not clips.has(StringName("slot_" + String(move.slot))):
 				out.append("no clip for %s" % move.id)
 	return out

@@ -13,6 +13,8 @@ var curve: float = 0.0
 var hit: HitInfo
 var owner_slot: int = -1
 var element_id: StringName = &""
+## A sent rock: it breaks any raised stone it hits, however tough.
+var smashes: bool = false
 
 ## How much of a shot's width counts against cover it was already touching
 ## when it was thrown. A wide wave cast from beside a boulder is not stopped
@@ -102,7 +104,11 @@ func sim_step() -> void:
 		else:
 			var o: CollisionWorld.Obstacle = sweep.get("obstacle")
 			if o != null and o.owner is Cover:
-				(o.owner as Cover).take_damage(hit.damage, owner_slot)
+				var stone := o.owner as Cover
+				if smashes and stone.kind == Cover.Kind.RAISED:
+					stone.smash(owner_slot)
+				else:
+					stone.take_damage(hit.damage, owner_slot)
 			world.fire_cue(&"impact_cover", pos, element_id, {"move": hit.move_id})
 		# After the hit itself: a spark damages the stone, then heats it.
 		world.ground.shot_ended(_touch, element_id, point, owner_slot)

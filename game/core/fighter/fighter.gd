@@ -31,8 +31,18 @@ const GUARD_BREATH_PER_BLOCKED: float = 1.0
 const GUARD_BREAK_STUN: int = 45
 const GUARD_PUSH_SCALE: float = 0.25
 const BUFFER_TICKS: int = 8
-const FOCUS_PER_DEALT: float = 0.5
-const FOCUS_PER_TAKEN: float = 0.3
+## Raising the guard this many ticks or fewer before a blow is a perfect
+## guard: no damage and no breath. Tapping the button over and over does not
+## earn one, because the guard must have been down for a while first.
+const PERFECT_TICKS: int = 6
+const PERFECT_REST: int = 20
+## Ticks nothing can hit a fighter who was launched and is getting up. It
+## ends early if they attack.
+const GETUP_TICKS: int = 20
+## The bible fills the bar at 80 points, 1 for each point dealt and 0.5 for
+## each taken. The bar here is 100 long, so both are a quarter more.
+const FOCUS_PER_DEALT: float = 1.25
+const FOCUS_PER_TAKEN: float = 0.625
 
 var slot: int = 0
 var team: int = 0
@@ -55,6 +65,11 @@ var breath: float = MAX_BREATH
 var focus: float = 0.0
 var status: Status = Status.FREE
 var guarding: bool = false
+## Ticks the guard has been up, and how long it was down before (capped).
+var guard_ticks: int = 0
+var guard_rest: int = PERFECT_REST
+## Launched off their feet, and not yet up again.
+var fallen: bool = false
 var stun_ticks: int = 0
 var hit_pause: int = 0
 var invulnerable_ticks: int = 0
@@ -169,14 +184,19 @@ func sim_step() -> void:
 			b.idle_step()
 
 	var control := Vector2.ZERO
+	var was_guarding: bool = guarding
 	guarding = false
 	match status:
 		Status.KO:
 			pass
 		Status.HITSTUN:
-			stun_ticks -= 1
-			if stun_ticks <= 0:
+			stun_ticks = maxi(0, stun_ticks - 1)
+			# Whoever was launched lands first, then gets up out of reach.
+			if stun_ticks <= 0 and (not fallen or is_grounded()):
 				status = Status.FREE
+				if fallen:
+					fallen = false
+					invulnerable_ticks = GETUP_TICKS
 		Status.MOVE:
 			if current.tracks_aim():
 				_update_facing()
@@ -188,13 +208,23 @@ func sim_step() -> void:
 			_update_facing()
 			if input.is_down(InputRecord.GUARD) and breath > 0.0 and is_grounded():
 				guarding = true
+				if not was_guarding:
+					guard_ticks = 0
+				guard_ticks = mini(guard_ticks + 1, 250)
 				breath = maxf(0.0, breath - GUARD_HOLD_DRAIN)
 				_breath_delay = BREATH_DELAY
 				control = input.move * walk_speed() * GUARD_MOVE_SCALE
 			elif not _start_buffered():
 				control = input.move * walk_speed()
+	if not guarding:
+		guard_rest = 0 if was_guarding else mini(guard_rest + 1, PERFECT_REST)
 	_regen_breath()
 	_integrate(control)
+
+
+## True while a blow from the front would be met by a perfect guard.
+func guard_is_perfect() -> bool:
+	return guarding and guard_ticks <= PERFECT_TICKS and guard_rest >= PERFECT_REST
 
 
 func try_start(move_slot: StringName) -> bool:
@@ -223,6 +253,7 @@ func try_start(move_slot: StringName) -> bool:
 	current_slot = move_slot
 	b.begin(input)
 	if move_slot != Sim.SLOT_MOBILITY:
+		invulnerable_ticks = 0
 		shown_ticks = Ground.RULES.steam_shown_ticks
 	if world != null:
 		world.emit_event(CombatEvent.Type.MOVE_STARTED, slot, -1, 0.0, pos, b.data.id,
@@ -236,6 +267,8 @@ func receive_hit(hit: HitInfo) -> HitInfo.Result:
 	var result: HitInfo.Result = HitInfo.Result.HIT
 	var dmg: float = hit.damage
 	var from_front: bool = hit.direction == Vector2.ZERO or facing.dot(-hit.direction) > 0.0
+	if from_front and not hit.breaks_guard and guard_is_perfect():
+		return _guard_perfectly(hit)
 	if guarding and from_front:
 		if hit.breaks_guard:
 			result = HitInfo.Result.GUARD_BROKEN
@@ -271,6 +304,7 @@ func receive_hit(hit: HitInfo) -> HitInfo.Result:
 		knock = hit.direction * hit.knockback
 		if hit.lift > 0.0:
 			vel.y = hit.lift
+			fallen = true
 
 	if world != null:
 		var type: CombatEvent.Type = CombatEvent.Type.HIT
@@ -283,6 +317,18 @@ func receive_hit(hit: HitInfo) -> HitInfo.Result:
 	if health <= 0.0:
 		_knock_out(hit)
 	return result
+
+
+func _guard_perfectly(hit: HitInfo) -> HitInfo.Result:
+	shown_ticks = Ground.RULES.steam_shown_ticks
+	add_hit_pause(hit.hit_pause)
+	if world != null:
+		world.emit_event(CombatEvent.Type.PERFECT_GUARD, hit.source, slot, 0.0, hit.position,
+			hit.move_id, hit.element_id)
+	hit_received.emit(hit, HitInfo.Result.PERFECT)
+	if moves.has(Sim.SLOT_GUARD):
+		moves[Sim.SLOT_GUARD].on_perfect_guard(hit)
+	return HitInfo.Result.PERFECT
 
 
 ## Burning ground. It hurts without staggering, so standing in it is a price
@@ -312,6 +358,9 @@ func reset_for_round(spawn: Vector2, face: Vector2) -> void:
 	breath = MAX_BREATH
 	status = Status.FREE
 	guarding = false
+	guard_ticks = 0
+	guard_rest = PERFECT_REST
+	fallen = false
 	stun_ticks = 0
 	hit_pause = 0
 	invulnerable_ticks = 0
@@ -344,6 +393,10 @@ func capture_state() -> FighterState:
 	s.focus = focus
 	s.status = status
 	s.guarding = guarding
+	s.guard_ticks = guard_ticks
+	s.guard_rest = guard_rest
+	s.fallen = fallen
+	s.invulnerable_ticks = invulnerable_ticks
 	s.move_slot = Sim.slot_index(current_slot) if current != null else -1
 	s.move_tick = current.t if current != null else 0
 	s.stun_ticks = stun_ticks
@@ -442,8 +495,18 @@ func _integrate(control: Vector2) -> void:
 	vel.z = horizontal.y
 	var p: Vector2 = pos2() + horizontal * Sim.DT
 	if world != null:
-		p = world.collision.move_circle(pos2(), horizontal * Sim.DT, RADIUS, pos.y)
+		p = world.collision.move_circle(pos2(), horizontal * Sim.DT, RADIUS, pos.y, _passable())
 	set_pos2(p)
+
+
+## Stone this fighter goes through right now.
+func _passable() -> Array[CollisionWorld.Obstacle]:
+	var out: Array[CollisionWorld.Obstacle] = []
+	if status == Status.MOVE and current != null and current.passes_stone():
+		for c: Cover in world.covers():
+			if c.kind == Cover.Kind.RAISED or c.kind == Cover.Kind.LOW_WALL:
+				out.append(c.obstacle)
+	return out
 
 
 ## The walk this tick. On dry ground feet go where they are told. On wet
