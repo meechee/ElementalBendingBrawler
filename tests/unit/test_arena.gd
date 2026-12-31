@@ -14,10 +14,10 @@ func test_cover_counts() -> void:
 	var counts: Dictionary[Cover.Kind, int] = {}
 	for c: Cover in (b[0] as SimWorld).covers():
 		counts[c.kind] = counts.get(c.kind, 0) + 1
-	eq(counts.get(Cover.Kind.PILLAR, 0), 4, "three tall pillars and the brazier")
+	eq(counts.get(Cover.Kind.PILLAR, 0), 3, "three tall pillars")
 	eq(counts.get(Cover.Kind.LOW_WALL, 0), 6, "low walls")
 	eq(counts.get(Cover.Kind.BOULDER, 0), 3, "boulders")
-	eq((b[0] as SimWorld).collision.obstacles.size(), 13, "every piece is in the collision world")
+	eq((b[0] as SimWorld).collision.obstacles.size(), 12, "every piece is in the collision world")
 	eq((b[0] as SimWorld).collision.arena_radius, 18.0, "36 m across")
 
 
@@ -84,8 +84,6 @@ func test_every_start_is_as_good_as_any_other() -> void:
 func test_the_middle_is_open_floor() -> void:
 	var b: Array = _build()
 	for c: Cover in (b[0] as SimWorld).covers():
-		if c.name == &"Brazier":
-			continue
 		check(c.obstacle.center.length() >= 6.5, "%s stands in the middle, %s m out" % [c.name, c.obstacle.center.length()])
 
 

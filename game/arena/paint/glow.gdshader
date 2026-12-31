@@ -5,6 +5,7 @@ render_mode unshaded, blend_add, cull_disabled, shadows_disabled, depth_draw_nev
 // clock. Fire is the one thing in the game that glows.
 
 #include "shade.gdshaderinc"
+#include "opening.gdshaderinc"
 
 uniform vec3 warm : source_color = vec3(1.000, 0.520, 0.160);
 uniform float strength = 0.30;
@@ -14,6 +15,7 @@ uniform float flare = 0.0;
 void vertex() {
 	vec3 centre = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	float size = length(MODEL_MATRIX[0].xyz) * (1.0 + flare * 0.35);
+	size *= smoothstep(0.3, 1.0, -opening(centre, CAMERA_POSITION_WORLD));
 	VERTEX = centre + (INV_VIEW_MATRIX[0].xyz * VERTEX.x + INV_VIEW_MATRIX[1].xyz * VERTEX.y) * size;
 	MODELVIEW_MATRIX = VIEW_MATRIX;
 }

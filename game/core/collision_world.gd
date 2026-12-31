@@ -30,6 +30,9 @@ class Obstacle extends RefCounted:
 
 
 var arena_radius: float = 18.0
+## How far past the wall a player's camera may back, in metres. Above 0 only
+## where the drawing makes room for it. Nothing in the fight uses this.
+var camera_room: float = 0.0
 var obstacles: Array[Obstacle] = []
 
 
@@ -117,7 +120,7 @@ func sweep_circle(a: Vector2, b: Vector2, r: float, y: float, grazed: Array[Obst
 			best["obstacle"] = o
 			best["wall"] = false
 	var limit: float = arena_radius - (core if grazed_edge else r)
-	var wall_t: float = _exit_circle(a, d, limit)
+	var wall_t: float = exit_circle(a, d, limit)
 	if wall_t <= 1.0 and wall_t < best_t:
 		var point: Vector2 = a + d * wall_t
 		best = {"t": wall_t, "point": point, "normal": -point.normalized(),
@@ -249,7 +252,7 @@ func _sweep_one(o: Obstacle, a: Vector2, d: Vector2, r: float) -> Dictionary:
 
 ## Where a ray starting inside a circle of radius `limit` leaves it (t > 1 if
 ## it does not within the segment).
-func _exit_circle(a: Vector2, d: Vector2, limit: float) -> float:
+static func exit_circle(a: Vector2, d: Vector2, limit: float) -> float:
 	var aa: float = d.length_squared()
 	if aa < 0.0000001:
 		return 2.0

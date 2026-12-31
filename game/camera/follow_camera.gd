@@ -8,9 +8,11 @@ extends Camera3D
 ## stone fighters raise never move the camera: whichever stands in the way
 ## goes glassy instead. For anything else that is tall the
 ## camera chooses, from a handful of boom angles and lengths, the one that
-## keeps the fighter in sight with the least change. Against the cistern wall
-## it ends up above the fighter looking down. Whatever the boom does, the
-## view is tilted so the fighter stays whole inside the frame.
+## keeps the fighter in sight with the least change. With their back to the
+## rim it goes on back into the stands, which open up round it. An arena with
+## a solid wall leaves it no room, and there it ends up above the fighter
+## looking down. Whatever the boom does, the view is tilted so the fighter
+## stays whole inside the frame.
 
 const MOUSE_SENSITIVITY: float = 0.0028
 const STICK_SPEED: float = 2.6
@@ -58,6 +60,10 @@ const LOCK_PITCH: float = -0.10
 ## second.
 const LOCK_ASIDE: float = 0.40
 const ASIDE_AT: Vector2 = Vector2(2.2, 6.5)
+
+## The camera goes past the rim only as far as it looks away from it: none of
+## the way when it looks along the wall, all the way from the second share.
+const INTO_STANDS: Vector2 = Vector2(0.25, 0.85)
 
 ## How glassy a stone in the way gets (0 to 1), and how fast (a second).
 const GLASS: float = 0.72
@@ -245,8 +251,7 @@ func in_the_way() -> Dictionary[int, float]:
 	return out
 
 
-## Pillars and raised stone. The brazier counts as a pillar in the rules, but
-## it is low enough to look over.
+## Pillars and raised stone, unless a pillar is low enough to look over.
 static func _goes_glassy(o: CollisionWorld.Obstacle) -> bool:
 	var c := o.owner as Cover
 	return c != null and (c.kind == Cover.Kind.RAISED or c.kind == Cover.Kind.PILLAR and o.height > HEAD)
@@ -288,13 +293,14 @@ func _place(blend: float) -> void:
 	var eye: Vector3 = centre + right * shoulder + back * reach \
 		+ Vector3.UP * (PIVOT_HEIGHT + _distance * sin(_elevation) + LIFT) + feel.trail + feel.push
 	if world != null:
-		# Never outside the cistern, never inside stone.
+		# Never further out than the arena allows, never inside stone.
 		var flat := Vector2(eye.x, eye.z)
-		var limit: float = world.collision.arena_radius - CLEARANCE
+		var limit: float = _reach_of(flat, Vector2(back.x, back.z))
 		if flat.length() > limit:
 			flat = flat.normalized() * limit
-		flat = world.collision.resolve_circle(flat, CLEARANCE * 0.6, eye.y - CLEARANCE,
-			world.collision.obstacles.filter(_goes_glassy))
+		if flat.length() < world.collision.arena_radius - CLEARANCE:
+			flat = world.collision.resolve_circle(flat, CLEARANCE * 0.6, eye.y - CLEARANCE,
+				world.collision.obstacles.filter(_goes_glassy))
 		eye.x = flat.x
 		eye.z = flat.y
 
@@ -338,6 +344,13 @@ func _place(blend: float) -> void:
 		rotate_object_local(Vector3.BACK, turn.z)
 
 
+## How far from the centre the eye may be, near `at` and looking away from
+## `back`.
+func _reach_of(at: Vector2, back: Vector2) -> float:
+	var past: float = smoothstep(INTO_STANDS.x, INTO_STANDS.y, back.dot(at.normalized()))
+	return world.collision.arena_radius - CLEARANCE + world.collision.camera_room * past
+
+
 ## The lens, in degrees, for an eye this far behind the fighter.
 static func lens(away: float) -> float:
 	return lerpf(WIDE_FOV, FOV, smoothstep(WIDE_AT.x, WIDE_AT.y, away))
@@ -368,11 +381,8 @@ func _solve(centre: Vector3, back: Vector3, right: Vector3, wished: float, want:
 	var hits: Array[Array] = col.sweep_all(from, to, CLEARANCE).filter(
 		func(hit: Array) -> bool: return not _goes_glassy(hit[1]))
 	hits.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
-	# Room behind the fighter before the cistern wall.
-	var wall_room: float = length
-	var wall: Dictionary = col.sweep_circle(from, to, CLEARANCE, 1000.0)
-	if not wall.is_empty():
-		wall_room = float(wall["t"]) * length
+	# Room behind the fighter before the eye is as far out as it may go.
+	var wall_room: float = minf(CollisionWorld.exit_circle(from, to - from, _reach_of(to, back2)), 1.0) * length
 	var best := Vector3(wished, want, wall_room)
 	var best_cost: float = INF
 	for ei: int in ELEVATION_STEPS:

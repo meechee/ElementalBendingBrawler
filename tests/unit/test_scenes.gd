@@ -100,7 +100,8 @@ func test_one_local_player_gets_the_follow_camera() -> void:
 	check(cfg.combatants[1].input_source is SparringBot, "seat 2 is a bot")
 	eq((cfg.combatants[0].input_source as LocalInputSource).camera, scene.camera, "stick directions follow the camera")
 	var cam_pos: Vector3 = scene.camera.global_position
-	check(Vector2(cam_pos.x, cam_pos.z).length() < 18.0, "camera is inside the cistern, not in the wall")
+	var room: CollisionWorld = scene.world.collision
+	check(Vector2(cam_pos.x, cam_pos.z).length() < room.arena_radius + room.camera_room, "the camera is no further out than the arena has room for it")
 
 
 func test_two_local_players_share_the_overview() -> void:

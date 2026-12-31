@@ -2,7 +2,8 @@ shader_type spatial;
 render_mode ambient_light_disabled, specular_disabled;
 // What lies under the broken rim: dark earth in the joints, and in a few
 // places embers that still glow through the cracks. `embers` lists them: x, z,
-// how far they reach.
+// how far they reach. Behind the wall's face it is only the ground the stands
+// are built on, seen when they open up round a camera.
 
 #include "shade.gdshaderinc"
 
@@ -10,6 +11,7 @@ uniform sampler2D brush : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec3 joint : source_color = vec3(0.150, 0.125, 0.100);
 uniform vec3 hot : source_color = vec3(1.000, 0.560, 0.130);
 uniform vec3 warm : source_color = vec3(0.820, 0.250, 0.060);
+uniform vec3 ground : source_color = vec3(0.330, 0.290, 0.215);
 uniform vec3 embers[8];
 
 varying vec3 world_pos;
@@ -20,13 +22,16 @@ void vertex() {
 
 void fragment() {
 	vec3 b = texture(brush, world_pos.xz * 0.42).rgb;
+	float under = step(18.42, length(world_pos.xz));
 	ALBEDO = mix(joint, joint * 1.8, smoothstep(0.45, 0.6, b.r));
+	ALBEDO = mix(ALBEDO, mix(ground, ground * 0.78, smoothstep(0.42, 0.55, b.r)), under);
 	float heat = 0.0;
 	for (int i = 0; i < 8; i++) {
 		heat = max(heat, 1.0 - distance(world_pos.xz, embers[i].xy) / max(embers[i].z, 0.01));
 	}
+	heat *= 1.0 - under;
 	// It breathes, a drawing at a time.
-	heat += (value_noise(world_pos.xz * 3.0 + DRAWING * 0.06) - 0.5) * 0.35;
+	heat += (value_noise(world_pos.xz * 3.0 + DRAWING * 0.06) - 0.5) * 0.35 * (1.0 - under);
 	EMISSION = mix(warm, hot, smoothstep(0.30, 0.62, heat)) * smoothstep(0.05, 0.22, heat) * 1.15;
 }
 

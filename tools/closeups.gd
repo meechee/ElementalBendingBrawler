@@ -1,7 +1,7 @@
 extends SceneTree
 ## Renders close views of the places where rendering faults show first:
 ## shadow edges on wall faces, the line where cover meets the floor, and the
-## brazier's light on nearby stone. For looking at by eye, on a real GPU or a
+## light of a fire bowl on nearby stone. For looking at by eye, on a real GPU or a
 ## software driver.
 ##
 ##   godot --path . -s tools/closeups.gd -- <out_dir> [tier=<id>] [only=<name>] [--window=<W>x<H>]
@@ -20,8 +20,7 @@ const VIEWS: Dictionary[String, Array] = {
 	"pillar_foot": [Vector3(6.4, 1.1, 9.2), Vector3(3.75, 0.5, 6.5), 45.0],
 	"pillar_whole": [Vector3(8.6, 1.7, 11.5), Vector3(3.75, 1.8, 6.5), 55.0],
 	"boulder_whole": [Vector3(10.6, 1.5, 3.2), Vector3(7.5, 0.8, 0.0), 50.0],
-	"plinth_foot": [Vector3(2.8, 0.9, -2.6), Vector3(0.0, 0.4, 0.0), 45.0],
-	"brazier_glow": [Vector3(5.5, 3.2, 5.5), Vector3(0.0, 0.3, 0.0), 50.0],
+	"bowl_glow": [Vector3(13.6, 1.9, 2.2), Vector3(19.0, 1.0, 0.0), 50.0],
 	"fighter_feet": [Vector3(2.2, 0.9, 15.6), Vector3(0.0, 0.5, 13.5), 45.0],
 }
 

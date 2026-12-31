@@ -192,6 +192,8 @@ what each attack does to the floor, by `<element>/<slot>`. A new attack needs a 
   fighter's feet and head are inside the frame. `frame_point()` says where a world point lands on a
   screen of a given shape; the tests use it.
   Pillars and raised stone are left out of that: `in_the_way()` lists the ones to draw glassy instead.
+  With the back to the rim the eye goes past the wall by up to `CollisionWorld.camera_room` metres, and
+  the arena's shaders leave out what would stand in its way (`game/arena/paint/opening.gdshaderinc`).
   `lock` turns the view to the opponent and makes `LocalInputSource` hold the body square.
 - `CameraFeel` is the give in the follow camera: trail, lens, knocks and shake, added to whatever
   `FollowCamera` works out.

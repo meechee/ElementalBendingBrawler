@@ -163,7 +163,7 @@ func test_every_attack_from_against_every_kind_of_arena_cover() -> void:
 		var label: String = "%s %.1f m out" % [Cover.Kind.keys()[c.kind], c.obstacle.center.length()]
 		if not kinds.has(label):
 			kinds[label] = c.obstacle
-	eq(kinds.size(), 4, "brazier, low wall, pillar and boulder (%s)" % ", ".join(kinds.keys()))
+	eq(kinds.size(), 3, "low wall, pillar and boulder (%s)" % ", ".join(kinds.keys()))
 	var stances: Array[Array] = []  # [label, at, facing]
 	for label: String in kinds:
 		var o: CollisionWorld.Obstacle = kinds[label]
