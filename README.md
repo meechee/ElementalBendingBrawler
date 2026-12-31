@@ -12,12 +12,22 @@ mannequins.*
 
 ## What this is today
 
-This is the **foundation**, not the game. It is the part every later piece of work stands on:
+The **proof of concept**: one arena and one fight, Stonewright against Stonewright, you against a bot.
+Start the game and choose **Fight**. Under it is the foundation every later piece of work stands on:
 
+- **The duel.** First to three rounds of 90 seconds against one of three bots (Easy, Normal, Hard), with
+  introductions, a slow-motion knockout, a result screen and a rematch. You move freely: the body faces
+  where you walk, attacks and guard go where the camera aims, and Tab locks on if you want it to. Keep
+  going the same way and the walk becomes a run; small stones and a loose rock are thrown on the run.
+  Hard blows throw fighters, and being thrown into stone hurts more and cracks it. Guarding in the last
+  tenth of a second takes no damage at all.
+- **Sound and music**, every note and thud made by the scripts in `tools/sound/`: nothing is recorded or
+  bought. The theme has four layers that come in as a duel heats up.
 - A simulation that runs at 60 ticks a second with no graphics, so it can be tested and replayed exactly.
 - One arena, the Quarrelstone: a 36 m cistern with an open middle around a brazier. Every fighter starts
   behind a low wall of their own; between neighbours stands a pillar or a boulder, by turns, so every
   start mirrors the next. Cover blocks movement and shots. Walls and boulders crack and break.
+  Its stonework, running water, canvas and crowd are modelled and painted by scripts in `art/arena/`.
 - Fighters with movement, health, breath, guard, knockback, hit pause and knockouts.
 - An element interface. Every attack button is the trade's own element, and damage climbs light, heavy,
   special, signature:
@@ -46,14 +56,14 @@ This is the **foundation**, not the game. It is the part every later piece of wo
   Galewright's. Water turns raised stone to mud, half as tough with half its time left. Fire makes stone
   glow for 6 s, and the next hit bursts it for 8 damage within 2 m. Every number is in
   `game/core/ground/rules.tres`.
-- Rounds and matches for 2 to 6 fighters, with a placeholder practice bot.
+- Rounds and matches for 2 to 6 fighters (**Custom match**), with a simpler practice bot.
 - The first pass of the look: two-tone cel shading, inverted-hull outlines, poses held at 12 drawings a
   second, a painted backdrop without lines, and four graphics levels, picked in the menu and remembered.
-- 256 automated tests, a 200-match bot soak, a render check, a launch of the real game in every
+- 313 automated tests, a 200-match bot soak, a render check, a launch of the real game in every
   display choice, and Windows and macOS builds on every pull request.
 
-What it is **not** yet: no real character art or animation, no sound, no character creator, no lobbies
-or online play, and no real signature moves. See [docs/DECISIONS.md](docs/DECISIONS.md) for every
+What it is **not** yet: only the Stonewright has a drawn fighter, clips and a real signature; there is
+no character creator, no lobbies and no online play. See [docs/DECISIONS.md](docs/DECISIONS.md) for every
 gap and every call that was made.
 
 ## Run it
@@ -69,6 +79,7 @@ Or from a terminal in the repo folder:
 ```
 godot --path .
 godot --path . -- --demo              # skip the menu, watch six bots
+godot --path . -- --duel=normal       # straight into a duel: easy, normal or hard
 godot --path . -- --tier=ultra        # ultra, high, medium or low
 godot --path . -- --window=1920x1080  # a window of that size, for this run only
 godot --path . -- --display=windowed  # fullscreen, exclusive or windowed, for this run only
@@ -116,8 +127,9 @@ Developer ID certificate and notarization.
 With one local player, a panel in the bottom right corner lists these buttons with the names of your own
 trade's moves and what each costs. A move you cannot afford right now is dimmed.
 
-With one local player the camera sits behind that fighter and aim soft-locks to whoever is near the
-middle of the view. With two or more local players, or bots only, everyone shares one view of the floor.
+With one local player the camera sits behind that fighter, a small mark shows where a throw will go, and
+the aim is helped a little onto whoever is near the middle of the view. Pillars and raised stone that get
+in the way of the camera turn see-through. With two or more local players, or bots only, everyone shares one view of the floor.
 
 ## Test it
 
@@ -162,8 +174,10 @@ number of tests that ran to equal the number that exist, and scans the logs for 
 
 Verified in a Linux cloud container with Godot 4.8 stable:
 
-- All 256 tests pass. 48 six-bot matches and 600 duels, 100 of each pairing, finished cleanly; the
-  200-match soak runs in CI on every push.
+- All 313 tests pass. 48 six-bot matches and 600 duels, 100 of each pairing, finished
+  cleanly on the foundation; the 200-match soak runs in CI on every push.
+- In 128 rounds between two Hard Stonewrights the middle round took 46 to 47 s, 63% took 40 to 60 s and
+  none reached the clock. Hard beat Easy in 16 matches of 16.
 - The game renders with a software Vulkan driver and the frames were looked at, including every attack
   from the player's camera and close views of shadow edges and outlines.
 - The real game was launched 13 ways under a bare X server (first run, each saved choice, each
@@ -192,7 +206,9 @@ Not verified:
   48 times. Nothing has had a tuning pass.
 - How the controls and the third-person camera feel with real hands on a mouse or gamepad. Input
   mapping is tested with injected events only.
-- Sound. There is none.
+- How the sound and music actually sound. They were made and checked by measurement only: pitch, harmony,
+  loudness, seamless loops, no clipping. Nobody has listened yet.
+- The duel on a real graphics card, and how it plays with hands on it.
 
 ## Repo layout
 
@@ -208,9 +224,11 @@ game/
   elements/<id>/       element.tres, moves/*.tres, and that element's scripts
   vfx/                 toon, outline and painted shaders, graphics tiers, drawn effects
   characters/          the rig interface and the placeholder mannequin
-  bot/                 placeholder sparring bot
+  bot/                 the duellist (three levels) and the simpler sparring bot
+  duel/                staged shots and the tally of a one-against-one match
   ui/                  menus/ hud/ creator/ lobby/
-  audio/ net/          empty, owned by later lanes
+  audio/               what plays when, and the packed sounds (bank/)
+  net/                 empty, owned by a later lane
 services/lobby/        empty, for the lobby code service
 tests/                 unit/ replay/ sim/ net/ visual/, plus the test runner
 tools/                 test, export, capture and soak scripts

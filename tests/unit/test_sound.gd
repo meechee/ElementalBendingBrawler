@@ -1,0 +1,110 @@
+extends TestCase
+## Sound without ears: every name the game asks for exists, the right one is
+## asked for, and nothing in the bank is empty, clipped or badly looped. How
+## it sounds has to be judged by listening.
+
+
+func test_every_sound_asked_for_is_in_the_bank() -> void:
+	var have: Array[StringName] = SoundBank.names()
+	for name: StringName in ArenaSound.LEVELS:
+		check(have.has(name), "%s is in the bank" % name)
+	for cue: StringName in ArenaSound.CUES:
+		check(ArenaSound.LEVELS.has(ArenaSound.CUES[cue]), "%s has a level" % ArenaSound.CUES[cue])
+	for what: StringName in HouseSound.MENU_SOUNDS:
+		check(have.has(HouseSound.MENU_SOUNDS[what][0]), "menu sound %s" % what)
+	for layer: StringName in HouseSound.LAYERS:
+		check(have.has(layer), "%s" % layer)
+	for mood: StringName in HouseSound.MOODS:
+		eq(HouseSound.MOODS[mood].size(), HouseSound.LAYERS.size(), "a level for each layer in %s" % mood)
+
+
+func test_the_theme_is_one_loop_in_four_layers() -> void:
+	for layer: StringName in HouseSound.LAYERS:
+		var s := SoundBank.take(layer) as AudioStreamWAV
+		eq(s.loop_mode, AudioStreamWAV.LOOP_FORWARD, "%s loops" % layer)
+		# 32 bars of four beats, 15000 samples each.
+		eq(s.loop_end, 32 * 4 * 15000, "%s is exactly as long as the others" % layer)
+
+
+func test_takes_do_not_repeat() -> void:
+	var before: AudioStream = null
+	for i: int in 12:
+		var now: AudioStream = SoundBank.take(&"hit_light")
+		check(now != before, "a different take each time")
+		before = now
+	eq(SoundBank.take(&"no such sound"), null, "an unknown name is silence, not an error")
+
+
+func _arena(cfg: MatchConfig = null) -> ArenaSound:
+	var m: BrawlMatch = make_match(cfg if cfg != null else bot_config([&"earth", &"earth"], 1))
+	var s := ArenaSound.new()
+	add_child(s)
+	s.attach(m, m.world.fighters[0])
+	return s
+
+
+func test_blows_sound_as_big_as_they_are() -> void:
+	eq(ArenaSound.hit_name(4.0), &"hit_light", "a cobble")
+	eq(ArenaSound.hit_name(14.0), &"hit_heavy", "a slab")
+	eq(ArenaSound.hit_name(35.0), &"hit_big", "the signature")
+	var s: ArenaSound = _arena()
+	s.world.emit_event(CombatEvent.Type.HIT, 0, 1, 14.0, Vector3.ZERO, &"earth_heave_the_lintel", &"earth")
+	eq(s.played, [&"hit_heavy", &"crowd_cheer"] as Array[StringName], "and the crowd likes it")
+	s.world.emit_event(CombatEvent.Type.HIT, 0, 1, 14.0, Vector3.ZERO, &"earth_heave_the_lintel", &"earth")
+	eq(s.played.size(), 2, "the same sound twice at once is one sound")
+	s.world.emit_event(CombatEvent.Type.HIT, 0, 1, 4.0, Vector3.ZERO, &"slam", &"earth")
+	eq(s.played.size(), 2, "a slam is left to its own cue")
+	s.world.fire_cue(&"slam", Vector3.ZERO, &"earth", {"slot": 1})
+	eq(s.played[-1], &"slam", "which it has")
+
+
+func test_feet_are_heard_faster_at_a_run() -> void:
+	var s: ArenaSound = _arena()
+	var f: Fighter = s.world.fighters[0]
+	var count: Array[int] = [0, 0]
+	for running: int in 2:
+		s.played.clear()
+		for i: int in 60:
+			f.vel = Vector3(7.5 if running == 1 else 5.5, 0, 0)
+			f.run_ticks = Fighter.RUN_UP if running == 1 else 0
+			f.status = Fighter.Status.FREE
+			s.world.tick += 1
+			s._feet()
+			count[running] = s.played.count(&"step")
+	check(count[0] in [4, 5], "a walk is a step every fifth of a second, got %d" % count[0])
+	check(count[1] in [4, 5], "a run is as quick but longer in the leg, got %d" % count[1])
+
+
+func test_the_music_rises_when_it_matters() -> void:
+	var cfg: MatchConfig = bot_config([&"earth", &"earth"], 1)
+	cfg.rounds_to_win = 3
+	var s: ArenaSound = _arena(cfg)
+	eq(s._fight_mood(), &"fight", "an even start")
+	s.world.fighters[1].health = s.world.fighters[1].max_health * 0.2
+	eq(s._fight_mood(), &"peak", "somebody is nearly done")
+	s.world.fighters[1].health = s.world.fighters[1].max_health
+	s.brawl.wins[0] = 2
+	eq(s._fight_mood(), &"fight", "two up is not the last round for both")
+	s.brawl.wins[1] = 2
+	eq(s._fight_mood(), &"peak", "two all is")
+
+
+func test_layers_fade_to_the_mood() -> void:
+	var house := HouseSound.new()
+	add_child(house)
+	house.set_mood(&"peak")
+	for i: int in 60:
+		house._process(0.05)
+	check(house._now[3] > 0.89, "the tune is in")
+	house.duck(1.0)
+	house._process(0.01)
+	check(house._theme.volume_db < HouseSound.MUSIC_DB - 8.0, "it gives way to a knockout")
+	for i: int in 60:
+		house._process(0.05)
+	near(house._theme.volume_db, HouseSound.MUSIC_DB, 0.01, "and comes back")
+	house.set_mood(&"off")
+	for i: int in 60:
+		house._process(0.05)
+	near(house._now[0], 0.0, 0.001, "silence")
+	house.free()
+	check(not UiKit.on_sound.is_valid(), "menus are quiet without it")

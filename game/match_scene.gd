@@ -19,6 +19,7 @@ var brawl: BrawlMatch
 var camera: Camera3D
 var hud: Hud
 var vfx: VfxDirector
+var sound: ArenaSound
 var _locals: Array[LocalInputSource] = []
 ## Loading curtain: frames still to draw behind it, then it fades.
 var _curtain: CanvasLayer
@@ -118,6 +119,9 @@ func start(match_config: MatchConfig, tier: GraphicsTier = null, with_hud: bool 
 	vfx = VfxDirector.new()
 	add_child(vfx)
 	vfx.attach(world, camera)
+	sound = ArenaSound.new()
+	add_child(sound)
+	sound.attach(brawl, world.fighters[human_seats[0]] if human_seats.size() == 1 else null)
 	var is_duel: bool = config.combatants.size() == 2 and camera is FollowCamera
 	if is_duel:
 		director = DuelDirector.new()

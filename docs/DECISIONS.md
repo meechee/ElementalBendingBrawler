@@ -23,7 +23,7 @@ starting values unless noted, and every one is there to be tuned.
 | 13 | Graphics tiers | One `GraphicsTier` resource, four presets in `game/vfx/tiers/`. No tier sets a frame cap. Default is High, or Medium on a Mac. | Later effects read `GraphicsSettings.current`. |
 | 14 | Title | "Elemental Combat" lives in `GameInfo.TITLE`. `project.godot` and `export_presets.cfg` repeat it and must be changed by hand. | A public release may need a subtitle. |
 | 15 | `main` branch | Started with a short README and `.gitignore` so pull requests have a base. | The repo was empty. |
-| 16 | Git LFS | Set up for binaries under `game/`. Nothing uses it yet. | The first binary asset will need `git lfs install`. |
+| 16 | Git LFS | Set up for binaries under `game/`. Nothing uses it yet; the arena's models stay out of it, see A2. | The first binary asset that does will need `git lfs install`. |
 | 17 | Arena layout | 13 pieces of cover: the brazier, six low walls 3 m in front of the starts, and a ring at 7.5 m with three pillars and three boulders by turns. Nothing else within 6.5 m of the centre. | The first layout (19 pieces, two rings near the middle) left no open floor. Fairness is by mirror: a third of a turn and the mirror between neighbours both leave the arena unchanged, and a test checks it. |
 | 18 | Follow camera | It tries a handful of boom angles and lengths each frame and keeps the cheapest: low cover is looked over, cover it cannot see over stops the eye in front of it, and the view always tilts to keep the whole fighter in frame. | The first camera pulled in and rose for any cover at chest height, and lost the fighter off the bottom of the screen. Tested at about 2,000 places on the floor in 16:9 and 21:9. |
 | 19 | Shared camera and HUD | The clock and round line sit in the band of cards along the top. The shared camera fits everyone standing below that band. | They used to sit over the fighters. |
@@ -45,6 +45,28 @@ starting values unless noted, and every one is there to be tuned.
 | 35 | Steam and the player | Steam is opaque. A cloud the player stands in, or that comes between them and their camera, thins to a painted ring of mist on the floor. | The player must always see their own fighter and where the cloud ends. |
 | 36 | A sent rock flies at whoever is faced | Stomp and Send aims from where the rock stands to the enemy within 15 degrees of the way the Stonewright faces, not along the facing. A fighter hidden by steam is not picked. | One of the two has nearly always moved since the rock came up, so a rock sent along the facing flew past. In 10 bot duels against fire, 5 of 85 presses landed and earth won none; after the fix, and with the bot no longer waiting to send a rock that costs nothing, earth won 10 of 30. |
 | 37 | Raised stone is at least 1.3 m tall | The rules file sets a least height, and the slab uses it over its own number when that is lower. | At 1.1 m the top was exactly as high as a shot flies, so a slab stopped nothing. |
+| 38 | Free movement | By default the body faces where it walks and comes round at 22% of what is left each tick, 4 to 16 degrees: about a third of a second for an about-turn. Attacks and the guard snap to the aim in the rules; the drawn body swings after them at 36 degrees a tick and stays square for 14 ticks. One bit of the input record (`squared`) holds the body to the aim instead, for the lock and for a second stick. | Asked for after the first clips. Being always square to the opponent made every step a sidestep. |
+| 39 | Pace | 0.15 s to a walk, 0.1 s to stop. The same way for 24 ticks becomes a run, 36% faster. Being hit, guarding, a planted move or a throw over the shoulder ends it. A dash comes out running. | The design's feel targets ask for one second of running up; in a 36 m arena bots then hardly ever ran. |
+| 40 | Thrown into stone | Knocked into cover or the arena wall at 7 m/s or more: 4 damage, off your feet, 12 ticks longer dazed, and the stone takes 18. | The arena should take part in every exchange. |
+| 41 | Duel health 160 | Only in `MatchConfig.duel()`. | At 100 a round between good bots lasted under half a minute; the target is 40 to 60 s. |
+| 42 | Perfect guard | Raised 6 ticks or fewer before the blow: no damage, no breath, and the Stonewright's guard answers with a shoved wall. The guard must have been down for 20 ticks first. Heavies still break it. | So mashing the button does not earn one. |
+| 43 | Aim help | None behind you. In front, whoever is within 22 degrees of the middle of the view at arm's length, narrowing to 7 at ten metres. In the open the aim meets the middle of the view 12 m ahead, because the camera looks over one shoulder. | Light help was asked for. The mark on the display shows exactly where a throw goes. |
+| 44 | Glassy stone | Pillars and raised stone never move the follow camera. What stands between it and the fighter is drawn 72% see-through, and not at all while the eye is inside it. | With up to eight raised stones in a duel the camera spent much of it overhead. |
+| 45 | Slow motion | `DuelDirector` lowers the physics tick rate for the knockout and always puts it back. The rules count ticks, so nothing in them changes. | `time_scale` would also slow the menus, the camera and the display. |
+| 46 | Sound without files from outside | Noise, sines, struck-stone modes and plucked strings in numpy, packed as compressed `.res`. Not `.wav`, which this repository sends to Git LFS. | Everything stays our own, and a plain clone or zip has the sound in it. |
+
+## Calls made for the arena's look
+
+| # | Area | Call | Why |
+|---|---|---|---|
+| A1 | Models from code | The stonework is modelled by Python in `art/arena/` and painted by shaders. No image generator, no downloaded models, no paid tools. | Every stone can be changed and rebuilt in a minute, and there is no question about who owns it. |
+| A2 | No Git LFS for the models | The packed meshes (about 6 MB) are a plain file in git. | A computer without git-lfs checks out a text pointer, and the arena would be empty. Revisit if the file starts changing every week. |
+| A3 | Sun | From the side of the first start, 38 degrees up, so the rim's hard shadow lies over about a third of the floor and stops short of the brazier. | The bible's big floor shadow, kept off the middle where most of a fight happens. |
+| A4 | One shade tint, and it is cool | `SHADE_TINT` in `game/arena/paint/shade.gdshaderinc`, the same in `game/vfx/painted.gdshader`. | Warm stone against cool shade is what makes the sun feel hot. The first warm-grey tint looked like red brick. |
+| A5 | Nothing solid without cover | Rubble, tufts and scatter stay outside the water channel. The floor's only relief is painted. | Players would hide behind it. A test checks every corner of every mesh. |
+| A6 | Crowd | Flat figures in the wall's own colours, drawn in one go per figure type, on the 12-a-second clock. They jump for a big hit and roar at a knockout. | The bible asks for people as shapes, never details. |
+| A7 | What the tiers change | Only how full the stands are, whether they move, and the dust. | Two players on different settings must see the same fight. |
+| A8 | No light shafts, fog volumes or water reflections | Left out on purpose. | They would lay soft gradients over a look made of hard-edged paint, and cost the most on weak machines. |
 
 ## Built in part
 
@@ -68,23 +90,23 @@ starting values unless noted, and every one is there to be tuned.
 - **Spark Volley:** four darts on one press. The fourth does not burst.
 - **Cover:** durability and three drawn states. Boulders do not roll or get pushed. Broken boulders
   return after 30 seconds, and wait if a fighter stands on the spot.
-- **Brazier and channel:** drawn. The brazier is unbreakable cover. Neither gives a bonus.
+- **Brazier and channel:** drawn. The brazier is unbreakable cover, and feet in the water leave rings.
+  Neither gives a bonus.
 - **Network:** only the path is proven. Two copies of the simulation stay identical trading inputs with
   a fixed input delay. Host authority, prediction, snapshots and correction are the lobby lane's work,
   and one test is written to fail on purpose once snapshots exist, as a reminder.
-- **Bot:** one placeholder level that chases, closes to its own trade's reach, strikes, shoots and
-  sometimes guards. It does not use cover on purpose and never uses the signature.
+- **Bots:** `DuelistBot` (three levels) is for the Stonewright mirror: it sees late, fights in moods, hides
+  behind stone and uses the signature. Custom matches use `SparringBot`, one simple level that does not
+  use cover on purpose.
 
 - **The fight changes the arena:** the marks, the reactions, a first drawing of each and bots that read
-  them. No sounds, nothing on the HUD to say "you are hidden", and guards and signatures leave no marks
+  them. Nothing on the HUD to say "you are hidden", and guards and signatures leave no marks
   until those moves are real. Six bots at the limits have been looked at from above; six players have not.
 
 ## Not built
 
-Knockdown and get-up invulnerability. Spectator
-pebbles. Teams in the menu (the core supports them and they are tested). A pause menu, key rebinding and
-any setting besides the graphics tier and the window. Sound. Real characters, faces, hair, clothing and animation. The
-character creator. Lobbies and codes.
+Spectator pebbles. Teams in the menu (the core supports them and they are tested). Key rebinding. Drawn
+fighters, signatures and duel rules for the other three trades. The character creator. Lobbies and codes.
 
 ## Things to check first on real hardware
 
