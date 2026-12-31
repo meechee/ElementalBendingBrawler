@@ -80,6 +80,8 @@ func start(match_config: MatchConfig, tier: GraphicsTier = null, with_hud: bool 
 		follow.pad = local.pad if local.device == LocalInputSource.Device.GAMEPAD else -1
 		add_child(follow)
 		follow.follow(world.fighters[human_seats[0]], world)
+		# Each round starts looking at the middle from behind the fighter.
+		brawl.round_started.connect(func(_number: int) -> void: follow.new_round())
 		local.aim_mode = LocalInputSource.AimMode.CAMERA
 		camera = follow
 		if local.device == LocalInputSource.Device.KEYBOARD_MOUSE and DisplayServer.get_name() != "headless":

@@ -13,12 +13,7 @@ func setup(def: ElementDef, data: MoveData) -> void:
 	var seed_value: int = randi()
 	var squash := Vector3(1.0, 0.62, 0.72)
 	var size: float = data.radius * 1.2
-	var mi := MeshInstance3D.new()
-	mi.mesh = Shapes.rock(size, seed_value, squash, 0.22)
-	mi.material_override = Toon.material(def.main.lerp(Color(0.62, 0.55, 0.47), 0.45),
-		def.shadow.lerp(Color(0.35, 0.3, 0.38), 0.4), 0.0)
-	_body.add_child(mi)
-	_body.add_child(Shapes.hull_instance(Shapes.rock_hull(size, seed_value, squash, 0.22), Toon.line_of(def.shadow)))
+	_body.add_child(EarthStone.body(def, size, seed_value, squash, 0.22))
 	_body.position.y = float(data.params.get("slab_height", 1.1)) * 0.5
 
 

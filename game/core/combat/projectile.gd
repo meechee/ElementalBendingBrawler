@@ -14,6 +14,16 @@ var hit: HitInfo
 var owner_slot: int = -1
 var element_id: StringName = &""
 
+## How much of a shot's width counts against cover it was already touching
+## when it was thrown. A wide wave cast from beside a boulder is not stopped
+## by that boulder, and it still cannot be thrown through it.
+const CORE_RADIUS: float = 0.1
+## Cover this near the shot at the throw counts as touched.
+const GRAZE_SLACK: float = 0.05
+const TOUCH: float = 0.02
+var _grazed: Array[CollisionWorld.Obstacle] = []
+var _grazed_edge: bool = false
+
 
 ## Build and spawn a projectile for `data`, starting just in front of
 ## `origin` (ground plane) and flying along `direction`.
@@ -39,6 +49,7 @@ static func launch(owner: Fighter, data: MoveData, origin: Vector2, direction: V
 		visual = _default_visual(owner.element, data)
 	p.add_child(visual)
 	owner.world.spawn(p)
+	p._note_grazed()
 	p.rotation.y = atan2(-p.dir.x, -p.dir.y)
 	p.reset_physics_interpolation()
 	owner.world.fire_cue(&"launch", p.pos, p.element_id, {"move": data.id})
@@ -52,7 +63,8 @@ func sim_step() -> void:
 	var b: Vector2 = a + dir * speed * Sim.DT
 	var best_t: float = 2.0
 	var struck: Fighter = null
-	var sweep: Dictionary = world.collision.sweep_circle(a, b, radius, pos.y)
+	var sweep: Dictionary = world.collision.sweep_circle(a, b, radius, pos.y, _grazed,
+		minf(radius, CORE_RADIUS), _grazed_edge)
 	if not sweep.is_empty():
 		best_t = sweep["t"]
 	for f: Fighter in world.fighters:
@@ -86,10 +98,35 @@ func sim_step() -> void:
 	pos.z = b.y
 	position = pos
 	rotation.y = atan2(-dir.x, -dir.y)
+	_drop_cleared(b)
 	ticks_left -= 1
 	if ticks_left <= 0:
 		alive = false
 		world.fire_cue(&"fade", pos, element_id, {"move": hit.move_id})
+
+
+## Remember the cover and the arena edge the shot overlaps as it is thrown.
+func _note_grazed() -> void:
+	var c: CollisionWorld = world.collision
+	var at := Vector2(pos.x, pos.z)
+	var reach: float = radius + GRAZE_SLACK
+	_grazed.clear()
+	for o: CollisionWorld.Obstacle in c.obstacles:
+		if o.blocks_at(pos.y) and c.touches(o, at, reach):
+			_grazed.append(o)
+	_grazed_edge = at.length() > c.arena_radius - reach
+
+
+## Once the shot is clear of cover it was thrown beside, that cover stops it
+## at its full width again like any other.
+func _drop_cleared(at: Vector2) -> void:
+	var c: CollisionWorld = world.collision
+	var reach: float = radius + GRAZE_SLACK
+	for i: int in range(_grazed.size() - 1, -1, -1):
+		if not c.touches(_grazed[i], at, reach):
+			_grazed.remove_at(i)
+	if _grazed_edge and at.length() <= c.arena_radius - reach:
+		_grazed_edge = false
 
 
 func state_bytes() -> PackedByteArray:
@@ -104,7 +141,10 @@ func state_bytes() -> PackedByteArray:
 static func _ray_circle(a: Vector2, d: Vector2, c: Vector2, r: float) -> float:
 	var m: Vector2 = a - c
 	var cc: float = m.length_squared() - r * r
-	if cc <= 0.0:
+	# Touching counts as inside: about a centimetre of slack, so a fighter
+	# pressed against a rock is struck when it is sent whichever way rounding
+	# fell.
+	if cc <= TOUCH:
 		return 0.0
 	var aa: float = d.length_squared()
 	var bb: float = m.dot(d)

@@ -137,24 +137,94 @@ func test_everywhere_on_the_quarrelstone() -> void:
 
 
 func test_a_whole_fight_never_loses_the_fighter() -> void:
-	# The two cases the RTX 5080 check caught: seed 11, two and six fighters.
-	for elements: Array in [[&"earth", &"water"], [&"earth", &"water", &"air", &"fire", &"earth", &"fire"]]:
-		var typed: Array[StringName] = []
-		typed.assign(elements)
-		var m: BrawlMatch = make_match(bot_config(typed, 11))
+	# Fights the RTX 5080 checks caught, each run past the tick that failed:
+	# seed 11 (the first check), then seeds 6, 9 and 10, where the fighter
+	# passes just in front of a pillar or backs onto the cistern wall and the
+	# camera ends up nearly overhead. [fighters, seed, ticks]
+	var fights: Array[Array] = [[2, 11, 900], [6, 11, 900], [2, 6, 600], [6, 6, 500], [2, 9, 600], [2, 10, 1200]]
+	var six: Array[StringName] = [&"earth", &"water", &"air", &"fire", &"earth", &"fire"]
+	for fight: Array in fights:
+		var typed: Array[StringName] = six.slice(0, int(fight[0]))
+		var m: BrawlMatch = make_match(bot_config(typed, int(fight[1])))
 		var f: Fighter = m.world.fighters[0]
 		var cam: FollowCamera = _camera(m.world, f)
 		var lost: int = 0
-		for i: int in 900:
+		var first: String = ""
+		for i: int in int(fight[2]):
 			m.step()
 			f.sync_node()
 			cam._place(0.13)
 			if f.is_knocked_out():
 				continue
-			for p: Vector3 in _outline(f):
-				var s: Vector3 = cam.frame_point(p, 16.0 / 9.0)
-				if s.z <= 0.0 or absf(s.x) > 1.0 or absf(s.y) > 1.0:
-					lost += 1
-					break
-		eq(lost, 0, "ticks with the fighter partly off screen, %d fighters" % typed.size())
+			var out: bool = false
+			for aspect: float in ASPECTS:
+				for p: Vector3 in _outline(f):
+					var s: Vector3 = cam.frame_point(p, aspect)
+					if s.z <= 0.0 or absf(s.x) > 1.0 or absf(s.y) > 1.0:
+						out = true
+						if first == "":
+							first = "tick %d, point %s at %s" % [i, p - f.pos, s]
+			if out:
+				lost += 1
+		eq(lost, 0, "ticks with the fighter partly off screen, %d fighters, seed %d (%s)" % [fight[0], fight[1], first])
 		cam.free()
+
+
+func test_from_overhead_the_whole_body_stays_in_frame() -> void:
+	# Tall cover right behind the fighter leaves the camera nowhere to go but
+	# up. Looking nearly straight down, the back of the shoulders is the
+	# first thing to leave the frame, whichever way the fighter is turned.
+	for gap: float in [0.1, 0.3, 0.6]:
+		for turn: int in 8:
+			var w: SimWorld = make_world()
+			var facing: Vector2 = Vector2.from_angle(TAU * turn / 8.0)
+			var f: Fighter = add_fighter(w, &"air", Vector2.ZERO, -1, facing)
+			var cam: FollowCamera = _camera(w, f)
+			# The camera sits behind the fighter at +Z; the pillar goes there.
+			cam.yaw = 0.0
+			w.collision.add_circle(Vector2(0, Fighter.RADIUS + gap + 0.75), 0.75, 4.0)
+			for i: int in 90:
+				cam._place(0.13)
+			_in_frame(cam, f, "pillar %.1f m behind, turned %d eighths" % [gap, turn])
+			check(_eye_is_free(w, cam), "the eye is not inside the pillar")
+			cam.free()
+			w.free()
+
+
+func test_a_new_round_never_loses_the_fighter() -> void:
+	# A round ends wherever the fighter fell, with the camera wherever the
+	# player was looking, and the next begins at the start with the cistern
+	# wall behind. The view has to be whole on the very first frame, at 60
+	# and at 160 frames a second.
+	var m: BrawlMatch = make_match(bot_config([&"earth", &"fire"] as Array[StringName], 3))
+	var f: Fighter = m.world.fighters[0]
+	var start: Vector2 = f.pos2()
+	var face: Vector2 = f.facing
+	var lost: int = 0
+	var first: String = ""
+	for blend: float in [0.05, 0.13]:
+		for spot: Vector2 in [Vector2.ZERO, Vector2(0, 8), Vector2(-9, -9), Vector2(15, 2), start + Vector2(1.5, 0)]:
+			for turn: int in 8:
+				var cam: FollowCamera = _camera(m.world, f)
+				f.pos = Vector3(spot.x, 0, spot.y)
+				f.sync_node()
+				cam.yaw = TAU * turn / 8.0
+				for i: int in 90:
+					cam._place(blend)
+				f.reset_for_round(start, face)
+				cam.new_round()
+				for i: int in 60:
+					cam._place(blend)
+					for aspect: float in ASPECTS:
+						for p: Vector3 in _outline(f):
+							var s: Vector3 = cam.frame_point(p, aspect)
+							if s.z <= 0.0 or absf(s.x) > 1.0 or absf(s.y) > 1.0:
+								lost += 1
+								if first == "":
+									first = "from %s turned %d, frame %d, point %s at %s" % [spot, turn, i, p - f.pos, s]
+				# And it looks the way the fighter faces: at the middle.
+				if blend > 0.1 and turn == 4:
+					var ahead: Vector3 = cam.frame_point(Vector3(0, 1, 0), ASPECTS[0])
+					check(ahead.z > 0.0 and absf(ahead.x) < 0.5, "the middle of the arena is ahead, at %s" % ahead)
+				cam.free()
+	eq(lost, 0, "points off screen in the first second of a round (%s)" % first)

@@ -4,7 +4,11 @@ extends SceneTree
 ## brazier's light on nearby stone. For looking at by eye, on a real GPU or a
 ## software driver.
 ##
-##   godot --path . --windowed --resolution 2560x1440 -s tools/closeups.gd -- <out_dir> [tier=<id>] [only=<name>]
+##   godot --path . -s tools/closeups.gd -- <out_dir> [tier=<id>] [only=<name>] [--window=<W>x<H>]
+##
+## The window is 1920x1080 unless --window= says otherwise.
+
+const ToolWindow := preload("res://tools/tool_window.gd")
 
 const VIEWS: Dictionary[String, Array] = {
 	# name: [eye, look-at, vertical field of view]
@@ -25,6 +29,7 @@ const VIEWS: Dictionary[String, Array] = {
 func _initialize() -> void:
 	await process_frame
 	var args: PackedStringArray = OS.get_cmdline_user_args()
+	await ToolWindow.open(self, args)
 	var out_dir: String = args[0] if args.size() > 0 else "tests/visual/out"
 	var tier: GraphicsTier = GraphicsSettings.tier(&"ultra")
 	var only: String = ""

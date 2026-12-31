@@ -16,7 +16,7 @@ LOG=build/test-logs/capture.log
 : > "$LOG"
 fail=0
 run() { # width height [follow]
-  "$GODOT" --path . --fixed-fps 60 --resolution "$1x$2" -s tools/capture.gd -- "$OUT" ${3:-} tier=medium >> "$LOG" 2>&1
+  "$GODOT" --path . --fixed-fps 60 -s tools/capture.gd -- "$OUT" ${3:-} tier=medium "--window=$1x$2" >> "$LOG" 2>&1
   [ $? -eq 0 ] || fail=1
 }
 "$GODOT" --headless --path . --import > /dev/null 2>&1 || true

@@ -1,12 +1,18 @@
 extends SceneTree
 ## Renders every trade's attacks from the player's camera, on the drawing
 ## where the element is on screen. One picture per trade and button, for
-## checking by eye that each button shows its own element. Needs a real or
-## software graphics driver.
+## checking by eye that each button shows its own element. Each move is
+## then played out, and a move that does no damage fails the run. Needs a
+## real or software graphics driver.
 ##
-##   godot --path . --windowed --resolution 1920x1080 --fixed-fps 60 -s tools/move_shots.gd -- <out_dir> [tier=<id>] [only=<element>] [slot=<slot>]
+##   godot --path . --fixed-fps 60 -s tools/move_shots.gd -- <out_dir> [tier=<id>] [only=<element>] [slot=<slot>] [--window=<W>x<H>]
+##
+## The window is 1920x1080 unless --window= says otherwise.
 
 ## slot: [button]
+## Where the attacker stands and which way it attacks.
+const STAND := Vector2(-2.5, 3.2)
+const AIM := Vector2(1, 0)
 const SHOTS: Dictionary[StringName, Array] = {
 	&"light": [InputRecord.LIGHT],
 	&"heavy": [InputRecord.HEAVY],
@@ -15,9 +21,12 @@ const SHOTS: Dictionary[StringName, Array] = {
 }
 
 
+const ToolWindow := preload("res://tools/tool_window.gd")
+
 func _initialize() -> void:
 	await process_frame
 	var args: PackedStringArray = OS.get_cmdline_user_args()
+	await ToolWindow.open(self, args)
 	var out_dir: String = args[0] if args.size() > 0 else "tests/visual/out"
 	var tier: GraphicsTier = GraphicsSettings.tier(&"medium")
 	var only: String = ""
@@ -65,16 +74,16 @@ func _shoot(id: StringName, slot: StringName, tier: GraphicsTier, out_dir: Strin
 		scene.brawl.step()
 	var me: Fighter = scene.world.fighters[0]
 	var them: Fighter = scene.world.fighters[1]
-	# Open floor between the brazier and the low walls.
 	var shot: Array = SHOTS[slot]
 	var move: MoveData = me.element.moves[slot]
-	# Open floor in the middle, with the target just inside the move's reach
-	# (the special is thrown from further off).
+	# A lane of open floor between the brazier and the ring of pillars and
+	# boulders, with nothing within two metres of it, and the target just
+	# inside the move's reach (the special is thrown from further off).
 	var gap: float = 7.0 if slot == Sim.SLOT_RANGED else clampf(move.reach * 0.9, 1.7, 7.0)
-	me.reset_for_round(Vector2(-2.5, 5.5), Vector2(0, -1))
-	them.reset_for_round(Vector2(-2.5, 5.5 - gap), Vector2(0, 1))
+	me.reset_for_round(STAND, AIM)
+	them.reset_for_round(STAND + AIM * gap, -AIM)
 	me.focus = Fighter.MAX_FOCUS
-	hand.held.aim = Vector2(0, -1)
+	hand.held.aim = AIM
 	scene.camera.queue_free()
 	var cam := FollowCamera.new()
 	scene.add_child(cam)
@@ -95,8 +104,13 @@ func _shoot(id: StringName, slot: StringName, tier: GraphicsTier, out_dir: Strin
 	if slot == Sim.SLOT_RANGED:
 		wait = move.startup + 8
 		if move.params.has("launch_startup"):
-			wait += int(move.params["launch_startup"]) + 8
+			# A two-press move: let the first press finish, then press again
+			# and catch the thing in the air.
+			for i: int in move.startup + move.recovery + 4:
+				scene.brawl.step()
+				await physics_frame
 			hand.tap(int(shot[0]))
+			wait = int(move.params["launch_startup"]) + 9
 	elif move.speed > 0.0 and move.behaviour != null and slot != Sim.SLOT_SIGNATURE:
 		wait = move.startup + 5
 	for i: int in wait:
@@ -109,8 +123,18 @@ func _shoot(id: StringName, slot: StringName, tier: GraphicsTier, out_dir: Strin
 	var image: Image = root.get_texture().get_image()
 	var path: String = "%s/move_%s_%s_%dx%d.png" % [out_dir, id, slot, image.get_width(), image.get_height()]
 	var ok: bool = image.save_png(path) == OK
+	# Play the move out: a picture of an attack that then does nothing is a
+	# fault, not a result.
+	RenderingServer.render_loop_enabled = false
+	for i: int in 150:
+		scene.brawl.step()
+	RenderingServer.render_loop_enabled = true
+	var dealt: float = Fighter.MAX_HEALTH - them.health
 	if ok:
-		print("saved ", path, " (", move.display_name, ")")
+		print("saved ", path, " (", move.display_name, ") dealt=", dealt)
+	if dealt <= 0.0:
+		print("MOVE_SHOTS FAILED: ", move.display_name, " did no damage at ", gap, " m on open floor")
+		ok = false
 	scene.queue_free()
 	await process_frame
 	return ok

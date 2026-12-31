@@ -2,9 +2,13 @@ extends SceneTree
 ## Runs a six-bot brawl with real rendering and saves screenshots. Needs a
 ## real or software graphics driver: headless mode draws nothing.
 ##
-##   godot --path . --fixed-fps 60 -s tools/capture.gd -- <out_dir> [follow] [tier=<id>]
+##   godot --path . --fixed-fps 60 -s tools/capture.gd -- <out_dir> [follow] [tier=<id>] [--window=<W>x<H>]
+##
+## The window is 1920x1080 unless --window= says otherwise.
 ##
 ## Saves <out_dir>/<view>_<width>x<height>_<tick>.png at a few moments.
+
+const ToolWindow := preload("res://tools/tool_window.gd")
 
 const SHOTS: Array[int] = [200, 330, 480, 700]
 
@@ -13,6 +17,7 @@ func _initialize() -> void:
 	# The root window is not in the tree until the first frame.
 	await process_frame
 	var args: PackedStringArray = OS.get_cmdline_user_args()
+	await ToolWindow.open(self, args)
 	var out_dir: String = args[0] if args.size() > 0 else "tests/visual/out"
 	var follow: bool = args.has("follow")
 	var tier: GraphicsTier = GraphicsSettings.tier(&"medium")
@@ -43,14 +48,21 @@ func _initialize() -> void:
 		cam.follow(scene.world.fighters[0], scene.world)
 		cam.current = true
 		scene.vfx.camera = cam
-	# Step the simulation by hand between shots, so no time goes on drawing
-	# frames nobody keeps. Only the few frames before each shot are waited on.
+	# Step the simulation by hand between shots with nothing drawn, so no
+	# time goes on frames nobody keeps. One tick to each engine frame all the
+	# same: drawn effects live on the engine's frame clock, and a fight
+	# stepped in a tight loop leaves every hit star since the last shot frozen
+	# in the picture. This relies on --fixed-fps, and would have to go if the
+	# game ever used GPU particles.
 	scene.brawl.auto_step = false
 	var view: String = "follow" if follow else "overview"
 	var saved: int = 0
 	for shot: int in SHOTS:
+		RenderingServer.render_loop_enabled = false
 		while scene.world.tick < shot:
 			scene.brawl.step()
+			await physics_frame
+		RenderingServer.render_loop_enabled = true
 		for i: int in 4:
 			await process_frame
 		await RenderingServer.frame_post_draw

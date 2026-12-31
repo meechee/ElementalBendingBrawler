@@ -9,6 +9,9 @@ extends MoveBehaviour
 
 enum Mode { RAISE, LAUNCH }
 
+## How far the rock may shift sideways to find clear ground, in metres.
+const NUDGE: float = 0.6
+
 var rock: Cover
 var _mode: Mode = Mode.RAISE
 var _target: Cover
@@ -81,10 +84,15 @@ func _raise() -> void:
 	var element_id: StringName = fighter.element.id
 	w.fire_cue(&"stomp", fighter.pos, element_id)
 	for dist: float in [float(data.params["raise_distance"]), 1.25, 1.05]:
-		var p: Vector2 = fighter.pos2() + fighter.facing * dist
-		if p.length() > w.collision.arena_radius - radius:
+		var wished: Vector2 = fighter.pos2() + fighter.facing * dist
+		if wished.length() > w.collision.arena_radius - radius:
 			continue
-		if w.collision.obstacle_at(p, radius, 0.0) != null:
+		# Beside a wall the rock comes up as near the wished spot as there is
+		# clear ground, as long as that is still in front of the Stonewright.
+		var p: Vector2 = w.collision.resolve_circle(wished, radius, 0.0)
+		if p.distance_to(wished) > NUDGE or w.collision.obstacle_at(p, radius - 0.005, 0.0) != null:
+			continue
+		if p.distance_to(fighter.pos2()) < radius + Fighter.RADIUS - 0.05:
 			continue
 		rock = Cover.spawn_raised(w, p, radius, float(data.params["rock_height"]),
 			float(data.params["rock_toughness"]), int(data.params["rock_lifetime"]), fighter.slot)

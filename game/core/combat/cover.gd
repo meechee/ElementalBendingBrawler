@@ -71,19 +71,21 @@ func take_damage(amount: float, source_slot: int) -> void:
 		_set_state(State.CRACKED, source_slot)
 
 
-func crumble(source_slot: int) -> void:
+func crumble(source_slot: int, sent: bool = false) -> void:
 	if state == State.RUBBLE:
 		return
 	durability = 0.0
 	_respawn_left = respawn_ticks
-	_set_state(State.RUBBLE, source_slot)
+	_set_state(State.RUBBLE, source_slot, sent)
 	if kind == Kind.RAISED:
 		alive = false
 
 
 ## Taken out of play without rubble, for example a boulder that was thrown.
+## The effects layer hears "cover_sent", not "cover_rubble": the stone left
+## whole, it did not break.
 func consume(source_slot: int) -> void:
-	crumble(source_slot)
+	crumble(source_slot, true)
 	for n: StringName in [&"Rubble"]:
 		var node: Node3D = get_node_or_null(NodePath(n))
 		if node != null:
@@ -127,7 +129,7 @@ func state_bytes() -> PackedByteArray:
 	return s.data_array
 
 
-func _set_state(new_state: State, source_slot: int) -> void:
+func _set_state(new_state: State, source_slot: int, sent: bool = false) -> void:
 	state = new_state
 	if obstacle != null:
 		obstacle.enabled = new_state != State.RUBBLE
@@ -136,7 +138,8 @@ func _set_state(new_state: State, source_slot: int) -> void:
 	if world != null:
 		world.emit_event(CombatEvent.Type.COVER_CHANGED, source_slot, -1, durability, position,
 			&"", &"", {"kind": kind, "state": new_state})
-		world.fire_cue(&"cover_" + StringName(State.keys()[new_state].to_lower()), position)
+		world.fire_cue(&"cover_sent" if sent else &"cover_" + StringName(State.keys()[new_state].to_lower()),
+			position)
 
 
 ## Cover draws itself as up to three child nodes named Whole, Cracked, Rubble.

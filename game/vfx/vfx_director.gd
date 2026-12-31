@@ -55,15 +55,15 @@ func _on_event(e: CombatEvent) -> void:
 		CombatEvent.Type.HIT:
 			# Sized by the hit, but never so big that it hides the fight from
 			# the third-person camera.
-			add_child(ImpactBurst.make(e.position, clampf(0.55 + e.amount * 0.03, 0.6, 1.3), first, second))
+			_star(e.position, hit_size(e.amount), first, second)
 			_shake(0.05 + e.amount * 0.012)
 		CombatEvent.Type.GUARD:
-			add_child(ImpactBurst.make(e.position, 0.6, Color(0.9, 0.95, 1.0), Color(0.7, 0.8, 0.95), 4))
+			_star(e.position, 0.6, Color(0.9, 0.95, 1.0), Color(0.7, 0.8, 0.95), 4)
 		CombatEvent.Type.GUARD_BREAK:
-			add_child(ImpactBurst.make(e.position, 1.5, first, Color.WHITE, 9))
+			_star(e.position, 1.5, first, Color.WHITE, 9)
 			_shake(0.3)
 		CombatEvent.Type.KNOCKOUT:
-			add_child(ImpactBurst.make(e.position + Vector3(0, 1.2, 0), 1.7, first, second, 11))
+			_star(e.position + Vector3(0, 1.2, 0), 1.7, first, second, 11)
 			add_child(DustRing.make(e.position, 2.4, Color(0.95, 0.9, 0.8)))
 			_shake(0.5)
 
@@ -78,21 +78,55 @@ func _on_cue(cue_name: StringName, at: Vector3, element_id: StringName, _data: D
 		&"no_focus", &"no_breath":
 			# The button was pressed and the move could not start: a small grey
 			# puff, so the press never looks ignored.
-			add_child(ImpactBurst.make(at + Vector3(0, 0.9, 0), 0.4, Color(0.75, 0.75, 0.78), Color(0.6, 0.6, 0.64), 5))
+			_star(at + Vector3(0, 0.9, 0), 0.4, Color(0.75, 0.75, 0.78), Color(0.6, 0.6, 0.64), 5)
 		&"stomp":
-			add_child(DustRing.make(at, 1.6, Color(0.6, 0.52, 0.44)))
+			add_child(DustRing.make(at, 1.6, EarthStone.dust(def).darkened(0.25)))
 			_shake(0.12)
 		&"rock_raised":
-			add_child(DustRing.make(at, 1.0, Color(0.9, 0.85, 0.72)))
+			add_child(DustRing.make(at, 1.0, EarthStone.dust(def)))
+		&"launch":
+			# A thrown stone leaves a kick of mossy dust where it left the floor.
+			if element_id == &"earth":
+				add_child(DustRing.make(at, 0.7, EarthStone.dust(def)))
 		&"impact_cover":
-			add_child(ImpactBurst.make(at, 0.55, Color(0.95, 0.92, 0.85),
-				def.main if def != null else Color.GRAY, 5))
+			_star(at, 0.55, Color(0.95, 0.92, 0.85),
+				def.main if def != null else Color.GRAY, 5)
 		&"cover_cracked":
 			add_child(DustRing.make(at, 1.4, Color(0.85, 0.8, 0.7)))
+		&"cover_sent":
+			# A stone driven off whole leaves only the dust where it stood.
+			add_child(DustRing.make(at, 1.3, EarthStone.dust(ElementRegistry.get_element(&"earth"))))
 		&"cover_rubble":
 			add_child(DustRing.make(at, 2.0, Color(0.85, 0.8, 0.7)))
-			add_child(ImpactBurst.make(at + Vector3(0, 0.8, 0), 1.3, Color(0.95, 0.9, 0.8), Color(0.7, 0.65, 0.58), 6))
+			_star(at + Vector3(0, 0.8, 0), 1.3, Color(0.95, 0.9, 0.8), Color(0.7, 0.65, 0.58), 6)
 			_shake(0.18)
+
+
+## Reach of a hit star at size 1, in metres, on its biggest drawing.
+const STAR_REACH: float = 0.9
+## The most of the picture's height a star's reach may take. A burst right in
+## front of the third-person camera would otherwise fill the screen.
+const MAX_ON_SCREEN: float = 0.2
+
+
+## The largest size a star `distance` metres from a camera with this vertical
+## field of view (in degrees) may be drawn at.
+static func screen_cap(distance: float, fov_degrees: float) -> float:
+	return maxf(0.05, distance * tan(deg_to_rad(fov_degrees) * 0.5) * 2.0 * MAX_ON_SCREEN / STAR_REACH)
+
+
+## An impact star, held small enough for the camera in use.
+func _star(at: Vector3, size: float, first: Color, second: Color, points: int = 7) -> void:
+	var view: Camera3D = camera if is_instance_valid(camera) else null
+	if view != null and view.is_inside_tree():
+		size = minf(size, screen_cap(view.global_position.distance_to(at), view.fov))
+	add_child(ImpactBurst.make(at, size, first, second, points))
+
+
+## How big the star on a hit is drawn. A light hit gets a small one, so the
+## element that landed is what shows and not the star; a signature fills out.
+static func hit_size(damage: float) -> float:
+	return clampf(0.2 + damage * 0.036, 0.3, 1.25)
 
 
 ## The drawn effect of a close attack: the move's own effect script if it has

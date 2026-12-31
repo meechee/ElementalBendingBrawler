@@ -74,7 +74,7 @@ places the effect. For a thrown thing (`ProjectileMove`), the effect is the body
 every move's effect behind the loading curtain, so a new effect needs no registration there either.
 
 Cues in use: `swing`, `launch`, `impact`, `impact_cover`, `fade`, `stomp`, `rock_raised`, `dash`,
-`no_breath`, `no_focus`, `cover_cracked`, `cover_rubble`.
+`no_breath`, `no_focus`, `cover_cracked`, `cover_rubble`, `cover_sent` (a stone thrown whole).
 
 ### A character rig
 
@@ -104,7 +104,8 @@ A test that makes no checks fails.
 
 `CollisionWorld` holds the arena radius and a list of obstacles (circle or turned box, each with a
 height). `move_circle` slides a fighter, `sweep_circle` finds what a shot meets first, `segment_clear`
-answers "can A see B". An obstacle only blocks things lower than its height, so a shot above a low wall
+answers "can A see B". A shot that starts out overlapping cover (its caster is standing beside it)
+hands `sweep_circle` that cover as `grazed`, and only its thin core can hit it until the shot is clear. An obstacle only blocks things lower than its height, so a shot above a low wall
 would pass.
 
 ## Rendering
@@ -122,7 +123,14 @@ would pass.
   it never shows a stretched shadow map.
 - The outline hull is lifted in depth where it would sink under the floor, which draws the line where
   cover stands on the ground.
-- `DisplaySettings` owns the window: fullscreen by default, saved choice, engine switches win.
+- `DisplaySettings` owns the window. The project opens fullscreen. A choice from the menu is saved to
+  `user://settings.cfg` and mirrored to `user://window.cfg`, which the engine reads before it opens the
+  window (`application/config/project_settings_override`). `-- --window=WxH` and `-- --display=<id>`
+  apply to one run. The engine's own `--windowed` and `--resolution` cannot reach a script and do not
+  work on a project that opens fullscreen; see call 20 in DECISIONS.md.
+- Drawn effects are placed with local -Z along the fighter's facing and are looked at from behind and
+  above. Build them upright or lifted: a shape flat on the floor or in the plane of the shot reads as a
+  line from the follow camera. Capture tools must step one tick per engine frame, or effects never age.
 
 ## Cameras
 

@@ -27,9 +27,16 @@ starting values unless noted, and every one is there to be tuned.
 | 17 | Arena layout | 13 pieces of cover: the brazier, six low walls 3 m in front of the starts, and a ring at 7.5 m with three pillars and three boulders by turns. Nothing else within 6.5 m of the centre. | The first layout (19 pieces, two rings near the middle) left no open floor. Fairness is by mirror: a third of a turn and the mirror between neighbours both leave the arena unchanged, and a test checks it. |
 | 18 | Follow camera | It tries a handful of boom angles and lengths each frame and keeps the cheapest: low cover is looked over, cover it cannot see over stops the eye in front of it, and the view always tilts to keep the whole fighter in frame. | The first camera pulled in and rose for any cover at chest height, and lost the fighter off the bottom of the screen. Tested at about 2,000 places on the floor in 16:9 and 21:9. |
 | 19 | Shared camera and HUD | The clock and round line sit in the band of cards along the top. The shared camera fits everyone standing below that band. | They used to sit over the fighters. |
-| 20 | Window | Fullscreen at the screen's own resolution by default; borderless, exclusive or a window from the menu, F11 to flip; the engine's own switches win for a run. | Asked for after the first play test. |
+| 20 | Window | Fullscreen at the screen's own resolution by default; borderless, exclusive or a window from the menu, F11 to flip. The choice is saved twice: `settings.cfg` for the game, and `window.cfg`, which the engine itself reads at start-up (`project_settings_override`), so a saved window opens as a window with no flash of fullscreen. For one run: `-- --window=WxH` or `-- --display=<id>`. | Asked for after the first play test. The first version promised that the engine's `--windowed` and `--resolution` would win for a run. They cannot: the engine hides its own switches from scripts, `--windowed` does nothing in a running game (`main.cpp`: `if (init_windowed) { //do none..`), and `--resolution` is ignored when the project opens fullscreen. A real launch on Windows showed it; the unit test had fed the switches in by hand. `tools/check_display.sh` now launches the real game 13 ways. |
 | 21 | Loading curtain | The first eight frames of a match are drawn behind a plain screen while one of every effect and the announcer's lettering are shown out of sight. | To move first-use shader and glyph work out of the fight. Not measured on a graphics card yet. |
 | 22 | Sun shadows | Faces within about 9 degrees of edge-on to the sun are drawn as shade in the toon and painted shaders. Shadow filter quality and cascade blending are tier settings; the atlas is 8192 on Ultra and High. | A stretched shadow map on grazing faces showed as saw-teeth on a real graphics card. |
+| 23 | Shots beside cover | A shot ignores cover it overlaps at launch, except for a thin core (0.1 m), until it has cleared it. The arena edge is treated the same way. | A wide shot (the 0.85 m wave, the 0.6 m crescent) died at launch when its caster stood beside a boulder, and hiding beside cover is the point of the arena. Cover in the lane still blocks, and a shot fired with the nose against cover still dies. `tests/unit/test_attacks_beside_cover.gd` fires every attack from against every kind of cover on the real arena. |
+| 24 | Raised rock beside cover | Stomp and Send may raise its rock up to 0.6 m from the wished spot when cover is in the way. | It could not be raised at all alongside a low wall. |
+| 25 | A stone sent is not a stone broken | Sending a raised rock or a boulder fires the cue `cover_sent` (a dust ring), not `cover_rubble` (a large star). | The star covered the caster on every send. |
+| 26 | Effects face the player | Light and heavy effects are built upright (standing arches, walls, tongues of flame) or carried on a drawn lob, never flat on the floor or edge-on to the follow camera. A hit star grows with damage and is capped at a fifth of the screen height from the camera in use. | From behind and above, a flat or edge-on shape is a thin line, the fighter's own body hid anything at hand height, and a star close to the camera filled the screen. The old Kiln Door crescent was also drawn behind the fighter. `tests/unit/test_effects_readable.gd` pins size, uprightness and colour rules. |
+| 27 | Palette rules in code | Earth's rock is warm grey with a malachite band and moss-tinted dust (`EarthStone`); every air shape has a lavender edge at least as heavy as its fill; fire's cores are peach-white and nothing in fire is yellow. | The bible's palette. The element colours themselves live in each `element.tres` and are pinned by a test. |
+| 28 | Camera keeps the whole body | The follow camera's tilt limits are taken over feet, shoulders and head, a little in front of and behind the fighter's centre. | With the camera nearly overhead (back against tall cover) the part of the body nearest the bottom of the frame is the shoulders, not the feet. 249 of 93,985 frames over 24 bot fights lost them; none do now, on 16:9 and 21:9. |
+| 29 | Screenshot tool steps in real frames | `tools/capture.gd` steps one tick per engine frame with drawing switched off between shots. | Drawn effects age on the engine's frame clock. Stepping the fight in a tight loop froze every hit star since the last shot into the picture, so earlier screenshots looked more cluttered than the game. |
 
 ## Built in part
 
@@ -69,9 +76,15 @@ character creator. Lobbies and codes.
 
 ## Things to check first on real hardware
 
-1. The Windows build starts and holds frame rate at each tier.
-2. Shadows: edges are hard by design, but the software renderer showed stair-stepping on the floor.
-3. Mouse look and soft lock feel right. The camera rises when squeezed against the cistern wall; that
-   was only checked in screenshots.
-4. Above 60 fps, movement is interpolated between ticks by Godot's physics interpolation and the camera
-   updates every frame. That was not seen on a high-refresh display.
+Checked on an RTX 5080 at commit 5369965: the Windows build starts and holds its frame rate on Ultra,
+shadows and floor outlines are clean, and no frame is over 30 ms after the loading curtain. Still open:
+
+1. `tools\check_display.ps1`: the real game in every display choice on Windows. It has only been run
+   with PowerShell 7 on Linux, where a bare X server cannot hold a window fullscreen, so the mode the
+   system reports once the game is up has never been checked anywhere.
+2. The redrawn light and heavy attacks from the player's camera, in motion: can the element be told
+   from the hit star at a glance?
+3. Attacks from beside cover on the real build (Sluice Gate from (-2.5, 5.5) was the failing case).
+4. The follow camera with the back against a pillar or the cistern wall, and at the start of a round.
+5. Clean 1% lows with nothing else using the graphics card, and frame rate on High, Medium and Low.
+6. Mouse look and soft lock feel right with real hands.
