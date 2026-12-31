@@ -166,7 +166,7 @@ func restart() -> void:
 	partner.reset_for_round(SPOT + axis * take.gap * 0.5, -axis)
 	fighter.health = take.health
 	fighter.focus = take.focus
-	partner.focus = 0.0
+	partner.focus = take.partner_focus
 	for i: int in _hands.size():
 		_hands[i].reset()
 		_hands[i].held = InputRecord.new()
@@ -256,6 +256,11 @@ func _press(at: int) -> void:
 		if p.has("tap"):
 			if at == start:
 				hand.tap(int(p["tap"]))
+		elif p.has("falling"):
+			var falls: Fighter = fighter if int(p["who"]) == 0 else partner
+			# Once, as they come past knee height.
+			if at >= start and falls.fallen and falls.pos.y < 0.4 and falls.pos.y - falls.vel.y * Sim.DT >= 0.4:
+				hand.tap(int(p["falling"]))
 		elif at >= start and at < int(p["until"]):
 			if p.has("hold"):
 				hand.held.buttons |= int(p["hold"])

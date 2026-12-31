@@ -11,8 +11,16 @@ extends FighterVisual
 signal stepped(at: Vector3, weight: float)
 
 const HIT_FLASH := Color(1.0, 0.95, 0.80)
-## Ticks of getting up out of the crouch after being thrown.
+## Ticks of getting up out of the crouch after a throw they land on their
+## feet from. A crash onto the back lasts as long as its clip.
 const LANDING: int = 16
+## What a blow does to the body, by the clip it plays.
+const REACTIONS: Array[StringName] = [&"hit", &"hit_heavy", &"hit_back"]
+## The ways a throw can end.
+const LANDINGS: Array[StringName] = [&"land", &"crash", &"down"]
+## Whoever will come down slower than this, metres a second, was only bumped
+## off the floor: they take the blow as if they had stood.
+const HOP: float = 4.8
 ## Slower than this, metres a second, a move is played with the feet it was
 ## written with. Faster, and if the move lets the feet go, it is played over
 ## the stride.
@@ -56,6 +64,10 @@ var _move: MoveBehaviour
 var _move_pose: StringName
 var _fired: Dictionary[int, bool] = {}
 var _stun_total: int = 0
+## Thrown: how fast they will come down, metres a second, and whether that is
+## too hard to land on their feet.
+var _falls: float = Fighter.HARD_LANDING
+var _on_back: bool = false
 var _state_fx: Node3D
 ## The scene being played (an entrance, a win), and what it brought with it.
 var _scene: StringName = &""
@@ -109,6 +121,8 @@ func _on_cue(cue_name: StringName, at: Vector3, _element_id: StringName, info: D
 	if cue_name == &"near_miss":
 		_glance_at = fighter.world.fighter_in_slot(int(info.get("source", -1)))
 		_glance = GLANCE if _glance_at != null else 0
+	if cue_name == &"land" and _state in REACTIONS:
+		motion.drop(float(info.get("speed", 0.0)))
 	MoveFx.on_cue(self, cue_name, at, info)
 
 
@@ -163,11 +177,14 @@ func _begin_move(begun: float = 0.0) -> void:
 	timing = _timing_of(_move)
 	_fired.clear()
 	clip = _clip_for_move()
+	# Rolling up off the floor there is a whole body to bring round: it is on
+	# its way before it is up, and not up before it goes.
+	var from_floor: bool = _state in [&"flung", &"crash"] or _state == &"land" and _since < 8
 	_state = &"move"
 	_since = 0
 	_run_time = begun
 	if clip != null:
-		motion.play(clip, timing, 1.0, false, Vector3.ZERO, begun)
+		motion.play(clip, timing, 1.0, false, Vector3.ZERO, begun, from_floor)
 		# What was due before the change has been seen already.
 		for i: int in clip.events.size():
 			var e: Dictionary = clip.events[i]
@@ -267,6 +284,9 @@ func _end_scene() -> void:
 func _enter(state: StringName) -> void:
 	if _scene != state:
 		_end_scene()
+	if state == &"flung":
+		_falls = maxf(_falls_at(), 1.0)
+		_on_back = fighter.status == Fighter.Status.KO or fighter.fallen and _falls >= Fighter.HARD_LANDING
 	_state = state
 	_since = 0
 	_run_time = 0.0
@@ -276,11 +296,11 @@ func _enter(state: StringName) -> void:
 	else:
 		var c: RigClip = RigLibrary.clip(_trade, _drawn_as(state))
 		var scale: float = 1.0
-		if state in [&"hit", &"hit_heavy", &"hit_back"]:
+		if state in REACTIONS:
 			# The reaction takes as long as the stun does.
 			scale = maxf(float(_stun_total), 8.0) / maxf(c.length, 1.0)
 		# Coming down from a throw, the body is still falling as the feet stop.
-		var carry: Vector3 = motion.vel * Sim.DT * 0.9 if state in [&"land", &"down"] else Vector3.ZERO
+		var carry: Vector3 = motion.vel * Sim.DT * 0.9 if state in LANDINGS else Vector3.ZERO
 		motion.play(c, Vector3i(10, 3, 12), scale, state == _scene, carry)
 	_swap_state_fx()
 
@@ -288,9 +308,18 @@ func _enter(state: StringName) -> void:
 ## Which clip a state is drawn with. Whoever is not going to land on their
 ## feet falls on their back.
 func _drawn_as(state: StringName) -> StringName:
-	if state == &"flung" and fighter.status == Fighter.Status.KO:
-		return &"flung_down"
-	return state
+	return &"flung_down" if state == &"flung" and _on_back else state
+
+
+## How fast they will be coming down when they reach the floor, metres a
+## second, taken the way the simulation takes it, step by step.
+func _falls_at() -> float:
+	var y: float = fighter.pos.y
+	var v: float = fighter.vel.y
+	while y > 0.0 or v > 0.0:
+		v -= Fighter.GRAVITY * Sim.DT
+		y += v * Sim.DT
+	return -v
 
 
 func _swap_state_fx() -> void:
@@ -300,24 +329,25 @@ func _swap_state_fx() -> void:
 
 
 func _watch_state() -> void:
-	var in_air: bool = fighter.pos.y > 0.12
+	# Off the floor takes a hand's breadth. Down again is down.
+	var in_air: bool = fighter.pos.y > (0.01 if _state == &"flung" else 0.12)
 	match fighter.status:
 		Fighter.Status.KO:
 			# Thrown up by the last blow, they are down when they come down.
-			if in_air or fighter.vel.y > 1.0:
-				if _state != &"flung":
-					_enter(&"flung")
-			elif _state == &"flung":
-				_enter(&"down")
+			if _state == &"flung":
+				if not in_air and fighter.vel.y <= 1.0:
+					_enter(&"down")
+			elif (in_air or fighter.vel.y > 1.0) and _falls_at() > HOP:
+				_enter(&"flung")
 			elif _state not in [&"knockdown", &"down"]:
 				_enter(&"knockdown")
 		Fighter.Status.HITSTUN:
 			if in_air:
-				if _state != &"flung":
+				if _state != &"flung" and (_state not in REACTIONS or _falls_at() > HOP):
 					_enter(&"flung")
 			elif _state == &"flung":
-				_enter(&"land")
-			elif _state not in [&"hit", &"hit_heavy", &"hit_back", &"land"]:
+				_enter(&"crash" if _on_back else &"land")
+			elif _state not in REACTIONS and _state not in [&"land", &"crash"]:
 				_stun_total = fighter.stun_ticks
 				_enter(&"hit")
 		Fighter.Status.MOVE:
@@ -341,6 +371,8 @@ func _watch_state() -> void:
 				want = &"land"
 			elif _state == &"land" and _since < LANDING:
 				want = &"land"
+			elif _state == &"crash" and _since < int(RigLibrary.clip(_trade, &"crash").length):
+				want = &"crash"
 			elif Vector2(fighter.vel.x, fighter.vel.z).length() <= 0.6 and _scene != &"" and not _scene_over():
 				want = _scene
 			if _state != want:
@@ -410,9 +442,11 @@ func _tell_motion() -> void:
 	motion.at = fighter.pos
 	motion.facing = rad_to_deg(atan2(-fighter.facing.x, -fighter.facing.y))
 	motion.vel = fighter.vel
-	var walking_on: bool = _state == &"free" or _state == &"guard" or _state == &"land"
+	# Getting up they can walk off as soon as they are let go.
+	var walking_on: bool = _state in [&"free", &"guard", &"land"] or _state == &"crash" and fighter.status == Fighter.Status.FREE
 	motion.sliding = false
 	motion.gazing = 0.0
+	motion.hopping = _state in REACTIONS
 	if walking_on:
 		motion.legs_free = _state != &"land" or _since > 4
 		# Pushed along by a blow, not walking.
@@ -440,13 +474,17 @@ func _tell_motion() -> void:
 		# on by a hair, so that it is strain and not a photograph.
 		_run_time = minf(_run_time + 0.09, float(_move.t) + 0.9) if fighter.hit_pause > 0 and _run_time >= float(_move.t) else float(_move.t)
 	elif _state == &"flung":
-		# Rising, over the top, and coming down: read off the height it is
-		# still going up at, so any throw has its feet under it in time.
-		_run_time = minf(_run_time + 1.0, remap(fighter.vel.y, 9.0, -9.0, 3.0, 33.0))
-	elif _state in [&"hit", &"hit_heavy", &"hit_back"] and fighter.hit_pause > 0 and _since >= 3:
+		# Rising, over the top, and coming down, read off how fast the fighter
+		# still goes up or already comes down: a high throw or a low one, the
+		# last pose is there as the floor is.
+		var whole: float = motion.clip_length()
+		_run_time = minf(_run_time + maxf(1.0, whole * 0.27 / _falls), remap(fighter.vel.y, _falls, -_falls, 0.0, whole))
+	elif _state in REACTIONS and fighter.hit_pause > 0 and _since >= 3:
 		_run_time += 0.12
 	else:
-		_run_time += 0.0 if _since == 0 and _scene == _state else 1.0
+		# A scene is seen from its first pose. Coming down, the last of the
+		# fall is all this tick has room for.
+		_run_time += 0.0 if _since == 0 and (_scene == _state or _state in LANDINGS) else 1.0
 	motion.clip_at = _run_time
 	clip_tick = _run_time
 

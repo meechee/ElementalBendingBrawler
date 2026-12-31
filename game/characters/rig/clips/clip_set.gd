@@ -119,7 +119,7 @@ static func reactions(ready: RigPose) -> Dictionary[StringName, RigClip]:
 	var under: RigPose = p(flung_a, {
 		"hip": v(0, 0.84, 0), "hip_rot": v(4, 14, 0), "trunk": v(22, 10, 0), "look": v(16, 0, 0),
 		"hand_l": v(-0.40, 0.10, 0.12), "hand_r": v(0.42, 0.04, 0.04), "elbow_l": v(-1, -0.3, -0.4), "elbow_r": v(1, -0.3, -0.4),
-		"foot_l": v(-0.30, 0.20, 0.26), "step_l": v(24, 12, 0), "foot_r": v(0.32, 0.12, -0.14), "step_r": v(30, -28, 0), "expression": &"grit",
+		"foot_l": v(-0.30, 0.10, 0.24), "step_l": v(24, 12, 0), "foot_r": v(0.32, 0.04, -0.14), "step_r": v(30, -28, 0), "expression": &"grit",
 	})
 	out[&"flung"] = RigClip.timed(&"flung", 33.0).key(0, folded).key(9, flung_a).key(18, over).key(33, under).within(3.0)
 
@@ -130,7 +130,7 @@ static func reactions(ready: RigPose) -> Dictionary[StringName, RigClip]:
 		"hand_l": v(-0.04, -0.49, 0.14), "aim_l": v(-0.3, -1, 0.3), "elbow_l": v(-1, 0, -0.2),
 		"hand_r": v(0.34, -0.10, -0.24), "elbow_r": v(1, 0.2, -0.6), "grip_l": &"palm", "expression": &"grit",
 	})
-	out[&"land"] = RigClip.timed(&"land", 20.0).key(0, crouch, HIT).key(7, p(crouch, {"hip": v(0, 0.40, 0.0), "trunk": v(37, 10, 0)})).key(20, ready, FLOW).within(5.0) \
+	out[&"land"] = RigClip.timed(&"land", 20.0).key(0, crouch, SLOW).key(7, p(crouch, {"hip": v(0, 0.40, 0.0), "trunk": v(37, 10, 0)})).key(20, ready, FLOW).within(7.0) \
 		.event(1, &"dust", {"bone": &"foot_l", "size": 0.9}).event(1, &"dust", {"bone": &"foot_r", "size": 0.7})
 
 	# Coming down from a big throw nobody gets their feet under them: laid back

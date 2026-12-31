@@ -45,6 +45,8 @@ const LEAN_MOST: float = 17.0
 const JOLT_BEND: float = 0.62
 const JOLT_HIP: float = 0.0032
 const JOLT_MOST: float = 16.0
+## Metres the feet stay behind when a blow bumps the body off the floor.
+const HANG: float = 0.12
 
 # What FighterRig sets before each tick.
 var at := Vector3.ZERO
@@ -58,6 +60,8 @@ var gazing: float = 0.0
 var legs_free: bool = true
 ## The feet slide with the body: a skid, a shove, a dash.
 var sliding: bool = false
+## Bumped off the floor by a blow and taking it as if standing.
+var hopping: bool = false
 var size: float = 1.0
 ## Ticks into the clip that is playing.
 var clip_at: float = 0.0
@@ -178,13 +182,13 @@ static func _blank() -> PackedVector3Array:
 ## into the first key instead: the opening of a scene.
 ## `carry` is speed the hips bring with them though the fighter has stopped,
 ## world metres a tick: a landing.
-func play(clip: RigClip, timing: Vector3i = Vector3i(10, 3, 12), scale: float = 1.0, at_once: bool = false, carry := Vector3.ZERO, begun: float = 0.0) -> void:
+func play(clip: RigClip, timing: Vector3i = Vector3i(10, 3, 12), scale: float = 1.0, at_once: bool = false, carry := Vector3.ZERO, begun: float = 0.0, loose: bool = false) -> void:
 	clip_at = begun
 	_unwind(_blank())
 	if at_once:
 		_track = RigTrack.lay(clip, timing, scale)
 		cut = true
-	elif begun > 0.0:
+	elif begun > 0.0 or loose:
 		# A move that turns into something else part way is picked up where it
 		# is. The way there from the body's pose is let go of, not stitched in:
 		# the clip's own first key is already behind it.
@@ -258,6 +262,13 @@ func jolt(way: Vector3, power: float) -> void:
 	_shoved_speed += Vector3(across, -0.35, along) * hard * JOLT_HIP
 
 
+## The floor comes back at `speed` metres a second after a hop: the hips keep
+## going, the legs give, and the chest folds over them a little.
+func drop(speed: float) -> void:
+	_shoved_speed.y -= speed * Sim.DT
+	_jolt_speed.x += speed * 0.9
+
+
 func playing() -> RigClip:
 	return _track.clip if _track != null else null
 
@@ -307,6 +318,8 @@ func tick() -> void:
 	_fade(out)
 	_core = out.duplicate()
 	_place_feet(out, walks, on_floor)
+	if hopping and at.y > 0.0:
+		_hang_feet(out)
 	if _track != null:
 		worn.expression = _track.face(clip_at).expression
 	else:
@@ -473,6 +486,13 @@ func _place_feet(out: PackedVector3Array, walks: bool, on_floor: bool) -> void:
 		var f: RigFeet.Foot = feet.feet[i]
 		out[RigPose.FOOT_L + i] = _flip(back * f.at)
 		out[RigPose.STEP_L + i] = Vector3(f.heel, wrapf(f.yaw - _yaw, -180.0, 180.0), 0.0)
+
+
+## The feet are the last to leave the floor, toes down, and the first back.
+func _hang_feet(out: PackedVector3Array) -> void:
+	for i: int in 2:
+		out[RigPose.FOOT_L + i].y -= minf(at.y, HANG)
+		out[RigPose.STEP_L + i].x += 34.0 * smoothstep(0.0, HANG, at.y)
 
 
 static func _on_floor(foot: Vector3) -> Vector3:
