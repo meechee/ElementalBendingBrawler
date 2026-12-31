@@ -10,8 +10,6 @@ extends FighterVisual
 ## A foot has come down: where, and how hard from 0 to 1. For sounds.
 signal stepped(at: Vector3, weight: float)
 
-## A light pressed within this many ticks of the last one continues the string.
-const STRING_WINDOW: int = 24
 const HIT_FLASH := Color(1.0, 0.95, 0.80)
 ## Ticks of getting up out of the crouch after being thrown.
 const LANDING: int = 16
@@ -23,9 +21,14 @@ const STRIDE_SPEED: float = 1.3
 ## the way it was pushed: metres to either side for a light blow and for one
 ## of 12 damage and up.
 const RATTLE: Array[float] = [0.05, 0.09]
+## A blow that pushes this much along the way the fighter faces, from 0 across
+## to 1 straight ahead, came from behind.
+const FROM_BEHIND: float = 0.35
 ## Ticks a blink lasts, and the fewest and the most between two of them.
 const BLINK: int = 6
 const BLINK_EVERY := Vector2i(110, 290)
+## Ticks the head stays on whoever's blow has just gone past.
+const GLANCE: int = 26
 
 ## Poses shown a second. 0 is as many as the screen shows. The picture tools
 ## use this to set drawn-on-twos beside full motion.
@@ -51,9 +54,6 @@ var _since: int = 0
 var _run_time: float = 0.0
 var _move: MoveBehaviour
 var _move_pose: StringName
-var _string: int = 0
-var _light_tick: int = -1000
-var _light_length: int = 0
 var _fired: Dictionary[int, bool] = {}
 var _stun_total: int = 0
 var _state_fx: Node3D
@@ -72,6 +72,9 @@ var _rattle_far: float = 0.0
 var _rattle_ticks: int = 0
 var _blink_in: int = BLINK_EVERY.x
 var _blinks: int = 0
+## Who the head follows for a moment, and for how long yet.
+var _glance_at: Fighter
+var _glance: int = 0
 
 
 func bind(target: Fighter) -> void:
@@ -101,8 +104,12 @@ func bind(target: Fighter) -> void:
 
 
 func _on_cue(cue_name: StringName, at: Vector3, _element_id: StringName, info: Dictionary) -> void:
-	if fighter != null and int(info.get("slot", -1)) == fighter.slot:
-		MoveFx.on_cue(self, cue_name, at, info)
+	if fighter == null or int(info.get("slot", -1)) != fighter.slot:
+		return
+	if cue_name == &"near_miss":
+		_glance_at = fighter.world.fighter_in_slot(int(info.get("source", -1)))
+		_glance = GLANCE if _glance_at != null else 0
+	MoveFx.on_cue(self, cue_name, at, info)
 
 
 func _on_event(e: CombatEvent) -> void:
@@ -114,7 +121,7 @@ func _on_event(e: CombatEvent) -> void:
 		MoveFx.on_hit(self, e)
 	if (e.type == CombatEvent.Type.HIT or e.type == CombatEvent.Type.GUARD_BREAK) and e.target == fighter.slot:
 		_stun_total = fighter.stun_ticks
-		_enter(&"hit_heavy" if e.amount >= 10.0 or e.type == CombatEvent.Type.GUARD_BREAK else &"hit")
+		_enter(_reaction(e))
 	if e.target == fighter.slot and e.type in [CombatEvent.Type.HIT, CombatEvent.Type.GUARD, CombatEvent.Type.GUARD_BREAK, CombatEvent.Type.PERFECT_GUARD]:
 		var power: float = maxf(e.amount, 5.0)
 		motion.jolt(_push_of(e), power if e.type == CombatEvent.Type.HIT else power * 0.45)
@@ -128,12 +135,21 @@ func _on_event(e: CombatEvent) -> void:
 ## The way a blow pushes: how the fighter is being shoved, or else straight
 ## away from whoever threw it.
 func _push_of(e: CombatEvent) -> Vector3:
-	if fighter.knock.length() > 0.5:
-		return Vector3(fighter.knock.x, 0.0, fighter.knock.y)
+	if fighter.blow_dir != Vector2.ZERO:
+		return Vector3(fighter.blow_dir.x, 0.0, fighter.blow_dir.y)
 	var from: Fighter = fighter.world.fighter_in_slot(e.source) if fighter.world != null and e.source >= 0 else null
 	if from != null:
 		return fighter.pos - from.pos
 	return -Vector3(fighter.facing.x, 0.0, fighter.facing.y)
+
+
+## How the body takes a blow: a light one or a heavy one, and one that comes
+## from behind throws it forwards.
+func _reaction(e: CombatEvent) -> StringName:
+	var push: Vector3 = _push_of(e).normalized()
+	if push.dot(Vector3(fighter.facing.x, 0.0, fighter.facing.y)) > FROM_BEHIND and RigLibrary.has_clip(_trade, &"hit_back"):
+		return &"hit_back"
+	return &"hit_heavy" if e.amount >= 10.0 or e.type == CombatEvent.Type.GUARD_BREAK else &"hit"
 
 
 # ---- what the fighter is doing ------------------------------------------------
@@ -144,18 +160,8 @@ func _begin_move(begun: float = 0.0) -> void:
 		return
 	_end_scene()
 	_move_pose = _move.pose()
-	var now: int = fighter.world.tick
-	if fighter.current_slot == Sim.SLOT_LIGHT:
-		# The same light pressed again soon after the last one ended is the
-		# next strike of the string.
-		_string = (_string + 1) % 3 if now - _light_tick <= _light_length + STRING_WINDOW else 0
-		_light_tick = now
-		_light_length = _move.total_ticks()
-		# The move's drawn effect asks which strike this is, to send the
-		# cobble off the hand that hit it. A note for the picture only.
-		fighter.set_meta(&"light_string", _string)
-	_fired.clear()
 	timing = _timing_of(_move)
+	_fired.clear()
 	clip = _clip_for_move()
 	_state = &"move"
 	_since = 0
@@ -174,8 +180,8 @@ func _begin_move(begun: float = 0.0) -> void:
 
 func _clip_for_move() -> RigClip:
 	var variants: Array[String] = [String(_move.pose())]
-	if fighter.current_slot == Sim.SLOT_LIGHT and _string > 0:
-		variants.append(str(_string + 1))
+	if fighter.current_slot == Sim.SLOT_LIGHT and fighter.string_step > 0:
+		variants.append(str(fighter.string_step + 1))
 	var found: RigClip = RigLibrary.move_clip(_trade, _move.data.id, variants)
 	if found == null:
 		found = RigLibrary.clip(_trade, StringName("slot_" + String(fighter.current_slot)))
@@ -270,7 +276,7 @@ func _enter(state: StringName) -> void:
 	else:
 		var c: RigClip = RigLibrary.clip(_trade, state)
 		var scale: float = 1.0
-		if state == &"hit" or state == &"hit_heavy":
+		if state in [&"hit", &"hit_heavy", &"hit_back"]:
 			# The reaction takes as long as the stun does.
 			scale = maxf(float(_stun_total), 8.0) / maxf(c.length, 1.0)
 		# Coming down from a throw, the body is still falling as the feet stop.
@@ -297,7 +303,7 @@ func _watch_state() -> void:
 					_enter(&"flung")
 			elif _state == &"flung":
 				_enter(&"land")
-			elif _state != &"hit" and _state != &"hit_heavy" and _state != &"land":
+			elif _state not in [&"hit", &"hit_heavy", &"hit_back", &"land"]:
 				_stun_total = fighter.stun_ticks
 				_enter(&"hit")
 		Fighter.Status.MOVE:
@@ -305,6 +311,10 @@ func _watch_state() -> void:
 				_begin_move()
 			elif _move != null and _move.pose() != _move_pose:
 				_begin_move(float(_move.t))
+			elif _since == 0 and _move != null and _move.t > 1:
+				# It came out of the move before it with some of its wind-up
+				# already done.
+				_begin_move(float(_move.t) - 1.0)
 		_:
 			if _state == &"move":
 				_move = null
@@ -406,6 +416,10 @@ func _tell_motion() -> void:
 		motion.legs_free = false
 		motion.sliding = true
 	var aim: Vector2 = fighter.input.aim
+	if _glance > 0 and is_instance_valid(_glance_at):
+		_glance -= 1
+		aim = _glance_at.pos2() - fighter.pos2()
+		motion.gazing = 1.0
 	motion.gaze = rad_to_deg(atan2(-aim.x, -aim.y)) if aim.length_squared() > 0.0001 else motion.facing
 	if _state == &"move" and _move != null:
 		# A blow that lands holds everyone still for a moment. The body goes
@@ -415,7 +429,7 @@ func _tell_motion() -> void:
 		# Rising, over the top, and coming down: read off the height it is
 		# still going up at, so any throw has its feet under it in time.
 		_run_time = minf(_run_time + 1.0, remap(fighter.vel.y, 9.0, -9.0, 3.0, 33.0))
-	elif (_state == &"hit" or _state == &"hit_heavy") and fighter.hit_pause > 0 and _since >= 3:
+	elif _state in [&"hit", &"hit_heavy", &"hit_back"] and fighter.hit_pause > 0 and _since >= 3:
 		_run_time += 0.12
 	else:
 		_run_time += 0.0 if _since == 0 and _scene == _state else 1.0
@@ -458,10 +472,8 @@ func _footfalls() -> void:
 func reset() -> void:
 	_move = null
 	clip = null
-	_string = 0
-	_light_tick = -1000
-	_light_length = 0
 	_stun_total = 0
+	_glance = 0
 	if _state_fx != null and is_instance_valid(_state_fx):
 		_state_fx.free()
 	_state_fx = null

@@ -57,7 +57,7 @@ func _stack(height: float) -> void:
 	var top: Node3D = EarthFx.stone(_width * 0.5, _seed + 99, Vector3(1.0, 0.75, 0.95), _element, 1.0, 0.26)
 	top.position = Vector3(0, height - cap * 0.62, 0)
 	_body.add_child(top)
-	_chips = EarthFx.chips(4, _width * 0.85, 0.07, _seed, _element)
+	_chips = EarthFx.chips(4, _width * 0.85, 0.07, _seed, _element, EarthFx.floor_under(self))
 	add_child(_chips)
 
 

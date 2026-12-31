@@ -1,0 +1,189 @@
+extends TestCase
+## What the drawn bodies make of a fight: which clip a blow or a strike
+## plays, where the eyes go, what hair and skirts do meanwhile, and the stage
+## the move viewer shows it all on.
+
+const TRADES: Array[StringName] = [&"earth", &"water", &"air", &"fire"]
+
+
+## Two fighters facing each other along z, with their bodies on.
+func _duel(trade: StringName, gap: float = 2.4) -> Array:
+	var w: SimWorld = make_world()
+	var a: Fighter = add_fighter(w, trade, Vector2(0, gap * 0.5), -1, Vector2(0, -1))
+	var b: Fighter = add_fighter(w, &"earth", Vector2(0, -gap * 0.5), -1, Vector2(0, 1))
+	script_of(a).held.aim = Vector2(0, -1)
+	script_of(b).held.aim = Vector2(0, 1)
+	var rigs: Array[FighterRig] = []
+	for f: Fighter in [a, b]:
+		var rig := FighterRig.new()
+		rig.bind(f)
+		rigs.append(rig)
+	return [w, a, b, rigs]
+
+
+func _hit(w: SimWorld, by: Fighter, on: Fighter, push: Vector2, amount: float) -> void:
+	on.blow_dir = push
+	var e := CombatEvent.new()
+	e.type = CombatEvent.Type.HIT
+	e.source = by.slot
+	e.target = on.slot
+	e.amount = amount
+	w.combat_event.emit(e)
+
+
+func test_each_strike_of_a_string_has_its_own_clip() -> void:
+	for trade: StringName in TRADES:
+		var p: Array = _duel(trade)
+		var rig: FighterRig = p[3][0]
+		var played: Array[RigClip] = []
+		var steps: Array[int] = []
+		for i: int in 70:
+			if i % 9 == 0:
+				script_of(p[1]).tap(InputRecord.LIGHT)
+			step(p[0])
+			rig.advance()
+			if rig.fighter.current != null and (played.is_empty() or played[-1] != rig.clip):
+				played.append(rig.clip)
+				steps.append(rig.fighter.string_step)
+		if check(played.size() >= 3, "%s: three strikes (%d)" % [trade, played.size()]):
+			eq(steps.slice(0, 3), [0, 1, 2] as Array[int], "%s: first, second, third" % trade)
+			check(played[0] != played[1] and played[1] != played[2] and played[0] != played[2], "%s: three clips" % trade)
+
+
+## The next strike of a string comes in with some of its wind-up done. The
+## hands go on from where they were: the first tick of it is no faster than
+## the ticks round it, which a jump would be.
+func test_a_strike_that_starts_early_does_not_jump() -> void:
+	for trade: StringName in TRADES:
+		var p: Array = _duel(trade)
+		var rig: FighterRig = p[3][0]
+		var hand: int = rig.body.model.bone("hand_r")
+		var at := PackedVector3Array()
+		var began := PackedInt32Array()
+		var on: RigClip = null
+		for i: int in 60:
+			if i % 9 == 0:
+				script_of(p[1]).tap(InputRecord.LIGHT)
+			step(p[0])
+			rig.advance()
+			at.append(rig.body.bones[hand].origin)
+			if rig.fighter.current != null and rig.clip != on:
+				on = rig.clip
+				began.append(i)
+		check(began.size() >= 3, "%s: three strikes" % trade)
+		for i: int in began:
+			if i < 2 or i + 2 >= at.size():
+				continue
+			var first: float = at[i].distance_to(at[i - 1])
+			var before: float = at[i - 1].distance_to(at[i - 2])
+			var after: float = at[i + 1].distance_to(at[i])
+			check(first <= maxf(before, after) + 0.05, "%s: %.2f m in tick %d, after %.2f and before %.2f" % [trade, first, i, before, after])
+
+
+func test_a_blow_throws_the_body_the_way_it_pushes() -> void:
+	var p: Array = _duel(&"fire")
+	var struck: Fighter = p[2]
+	var rig: FighterRig = p[3][1]
+	# It faces +z, towards the other one.
+	for case: Array in [[Vector2(0, -1), 4.0, &"hit"], [Vector2(0, -1), 12.0, &"hit_heavy"], [Vector2(1, 0), 4.0, &"hit"],
+			[Vector2(0, 1), 4.0, &"hit_back"], [Vector2(0.4, 0.9), 12.0, &"hit_back"]]:
+		_hit(p[0], p[1], struck, case[0], case[1])
+		eq(rig.get(&"_state"), case[2], "pushed along %s with %d" % [case[0], case[1]])
+
+
+## A blow that goes past turns the head after whoever threw it, and only for
+## a moment.
+func test_a_near_miss_draws_a_glance() -> void:
+	var p: Array = _duel(&"earth")
+	var w: SimWorld = p[0]
+	var rig: FighterRig = p[3][1]
+	var a: Fighter = p[1]
+	a.reset_for_round(Vector2(2.0, -0.6), Vector2(-1, 0))
+	var head: int = rig.body.model.bone("head")
+	# How far the face is turned from the way the fighter stands, to its left.
+	var turned := func() -> float:
+		var way: Vector3 = -(rig.body.bones[head].basis.z)
+		return rad_to_deg(atan2(-way.x, -way.z))
+	for i: int in 30:
+		rig.advance()
+	var before: float = turned.call()
+	w.cue.emit(&"near_miss", rig.fighter.pos, &"earth", {"slot": rig.fighter.slot, "source": a.slot})
+	var most: float = 0.0
+	for i: int in FighterRig.GLANCE:
+		rig.advance()
+		most = maxf(most, absf(turned.call() - before))
+	check(most > 12.0, "the head turns %.0f degrees" % most)
+	for i: int in 60:
+		rig.advance()
+	near(turned.call(), before, 6.0, "and comes back")
+
+
+## Seen on the first generated bodies: a ponytail that stood on end or curled
+## into a bun, and a skirt that flipped up behind to the shoulders.
+func test_hair_streams_and_skirts_hang_in_every_clip() -> void:
+	for trade: StringName in TRADES:
+		var body := RigBody.new()
+		add_child(body)
+		body.build(trade, SeatLooks.look(trade), SeatLooks.kit(trade))
+		var head: int = body.model.bone("head")
+		var hips: int = body.model.bone("hips")
+		var tail: Dictionary = {}
+		var skirts: Array[Dictionary] = []
+		for chain: Dictionary in body.model.chains:
+			var id: String = body.model.bone_names[int(chain["first"])]
+			if id.begins_with("tail"):
+				tail = chain
+			elif body.model.bone_parents[int(chain["first"])] == hips and (chain.get("slide", Vector3.ZERO) as Vector3).z > 0.5:
+				skirts.append(chain)
+		check(not tail.is_empty() and not skirts.is_empty(), "%s: a tail of hair and a skirt behind" % trade)
+		var high_tail: float = -1.0
+		var high_skirt: float = -1.0
+		var where_tail: String = ""
+		var where_skirt: String = ""
+		for id: StringName in RigLibrary.trade(trade):
+			var clip: RigClip = RigLibrary.clip(trade, id)
+			var laid: RigTrack = RigTrack.lay(clip, Vector3i(10, 3, 16)) if clip.beats else null
+			var long: int = mini(29 if clip.beats else int(clip.length), 40)
+			for k: int in long:
+				var pose: RigPose = laid.pose(k) if clip.beats else clip.sample(float(k))
+				body.step(pose, Transform3D.IDENTITY, k == 0)
+				body.draw(pose)
+				var up: Vector3 = body.bones[head].basis.y
+				var end: int = int(tail["first"]) + int(tail["count"]) - 1
+				var rise: float = (body.bones[end].origin - body.bones[int(tail["first"])].origin).dot(up)
+				if rise > high_tail:
+					high_tail = rise
+					where_tail = "%s %d" % [id, k]
+				for skirt: Dictionary in skirts:
+					end = int(skirt["first"]) + int(skirt["count"]) - 1
+					rise = (body.bones[end].origin - body.bones[int(skirt["first"])].origin).dot(body.bones[hips].basis.y)
+					if rise > high_skirt:
+						high_skirt = rise
+						where_skirt = "%s %d" % [id, k]
+		check(high_tail < 0.10, "%s: the tail goes %.2f m above its tie in %s" % [trade, high_tail, where_tail])
+		check(high_skirt < 0.0, "%s: the back of the skirt goes %.2f m above the sash in %s" % [trade, high_skirt, where_skirt])
+
+
+## Broken floor takes the colour of the floor it came from, so the effects
+## have to know where the disc ends. The disc itself is painted by a shader.
+func test_effects_know_where_the_disc_is() -> void:
+	var code: String = (load("res://game/arena/paint/sand.gdshader") as Shader).code
+	var found: RegExMatch = RegEx.create_from_string("uniform float disc = ([0-9.]+);").search(code)
+	if check(found != null, "the shader names its disc"):
+		near(EarthFx.DISC, float(found.get_string(1)), 0.001, "radius of the disc")
+	var white: Array[Color] = EarthFx.floor_at(Vector3(0.0, 0.0, -4.8))
+	var black: Array[Color] = EarthFx.floor_at(Vector3(0.0, 0.0, 4.8))
+	check(white[0].get_luminance() > black[0].get_luminance() + 0.3, "a pale half and a dark one")
+	eq(EarthFx.floor_at(Vector3(9.0, 0.0, 0.0)), EarthFx.PAVING_TONES, "sand outside")
+
+
+func test_the_move_viewer_stands_in_the_arena() -> void:
+	for trade: StringName in TRADES:
+		var stage := MoveStage.new()
+		add_child(stage)
+		var takes: Array[MoveTake] = stage.build(trade, false)
+		check(stage.yard is Quarrelstone, "%s: the real arena" % trade)
+		check(takes.any(func(t: MoveTake) -> bool: return t.id == &"hit_back"), "%s: a hit from behind can be watched" % trade)
+		for f: Fighter in [stage.fighter, stage.partner]:
+			check(f.pos2().length() < EarthFx.DISC, "%s: in the open middle (%s)" % [trade, f.pos2()])
+		stage.free()

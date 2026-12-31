@@ -262,6 +262,12 @@ func playing() -> RigClip:
 	return _track.clip if _track != null else null
 
 
+## The body is still being seen on its way to where the rules have put it,
+## and the feet go along with it.
+func catching_up() -> bool:
+	return _behind.length_squared() > 0.0004
+
+
 func clip_length() -> float:
 	return _track.length if _track != null else 0.0
 
