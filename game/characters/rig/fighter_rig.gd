@@ -25,6 +25,11 @@ const REACTIONS: Array[StringName] = [&"hit", &"hit_heavy", &"hit_back"]
 const RECOIL: float = 1.3
 ## The ways a throw can end.
 const LANDINGS: Array[StringName] = [&"land", &"crash", &"down"]
+## Off their feet, and then twice as long as the circle the rules know them
+## by: how thick the parts are that must not end up in a wall, the ones that
+## matter most last.
+const LYING: Array[StringName] = [&"flung", &"crash", &"knockdown", &"down"]
+const LAID: Dictionary[StringName, float] = {&"foot_l": 0.10, &"foot_r": 0.10, &"hips": 0.16, &"chest": 0.18, &"head": 0.16}
 ## Whoever will come down slower than this, metres a second, was only bumped
 ## off the floor: they take the blow as if they had stood.
 const HOP: float = 4.8
@@ -499,12 +504,32 @@ func advance() -> void:
 	_wear()
 	body.global_transform = motion.root
 	body.step(_pose, motion.root, motion.cut)
+	_make_room()
 	motion.seen()
 	_shake()
 	_blink()
 	_fire_events()
 	_footfalls()
 	_since += 1
+
+
+## Someone thrown against a wall, or lying next to one, comes to rest with the
+## head and the feet on this side of it. Looked for from their own middle,
+## which the rules keep clear, so a low wall does not let them through.
+func _make_room() -> void:
+	var over := Vector2.ZERO
+	if _state in LYING and fighter.world != null:
+		var middle: Vector2 = fighter.pos2()
+		for part: StringName in LAID:
+			var p: Vector3 = point(part) - motion.aside()
+			var out := Vector2(p.x, p.z)
+			var met: Dictionary = fighter.world.collision.sweep_circle(middle, out, LAID[part], p.y)
+			if met.is_empty():
+				continue
+			var way: Vector2 = met["normal"]
+			var deep: float = ((met["point"] as Vector2) - out).dot(way)
+			over += way * maxf(0.0, deep - over.dot(way))
+	motion.room = Vector3(over.x, 0.0, over.y)
 
 
 ## Only the picture rattles, and only of the one who was hit: whoever threw
