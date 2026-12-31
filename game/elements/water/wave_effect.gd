@@ -82,12 +82,20 @@ func _exit_tree() -> void:
 	var world: Node = shot.get_parent()
 	if world == null or world.is_queued_for_deletion():
 		return
-	var rest: Node3D = (get_script() as GDScript).new()
-	rest.call(&"setup", _def, _data)
-	rest.set(&"_born", _born)
+	_go_on.call_deferred(world.get_instance_id(), get_script(), _def, _data, _born, shot.transform * transform)
+
+
+## Made only once it is sure there is still a place to put it.
+static func _go_on(world_id: int, script: GDScript, def: ElementDef, data: MoveData, born: int, at: Transform3D) -> void:
+	var world: Node = instance_from_id(world_id) as Node
+	if world == null or not world.is_inside_tree() or world.is_queued_for_deletion():
+		return
+	var rest: Node3D = script.new()
+	rest.call(&"setup", def, data)
+	rest.set(&"_born", born)
 	rest.set(&"_broke", Stepped.tick())
-	rest.transform = shot.transform * transform
-	world.add_child.call_deferred(rest)
+	rest.transform = at
+	world.add_child(rest)
 
 
 func _process(_delta: float) -> void:
