@@ -90,13 +90,11 @@ func _ready() -> void:
 ## fight.
 func _show_fighters() -> void:
 	var ids: Array[StringName] = ElementRegistry.ids()
-	mine.accent = _strip_of(ids[mine.index])
+	UiKit.accent = _strip_of(ids[mine.index])
 	theirs.accent = _strip_of(ids[theirs.index]) if theirs.index < ids.size() else UiKit.INK
-	for b: Node in _layout.find_children("*", "Button", true, false):
-		if b is StripButton:
-			(b as StripButton).accent = mine.accent
-	mine.queue_redraw()
-	theirs.queue_redraw()
+	for part: Node in _layout.find_children("*", "Control", true, false):
+		if part is StripButton or part is ChoiceRow:
+			(part as Control).queue_redraw()
 	if stage != null:
 		stage.cast(ids[mine.index], ids[theirs.index] if theirs.index < ids.size() else ids[randi() % ids.size()])
 

@@ -149,7 +149,7 @@ func test_settings_panel_changes_them() -> void:
 	var panel := SettingsPanel.new()
 	add_child(panel)
 	var rows: Array[Node] = panel.get_children().filter(func(n: Node) -> bool: return n is ChoiceRow)
-	eq(rows.size(), 8, "graphics, display, three volumes, two for the camera, look up and down")
+	eq(rows.size(), 9, "graphics, display, three volumes, two for the camera, vibration, look up and down")
 	(rows[-1] as ChoiceRow).select(1)
 	near(PlayerSettings.value(&"invert"), 1.0, 0.001, "looking up and down turned over")
 	panel.free()

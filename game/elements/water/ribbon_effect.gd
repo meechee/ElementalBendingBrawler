@@ -15,11 +15,12 @@ const WEAR: Array[float] = [0.0, 0.0, 0.05, 0.34, 0.80]
 const WITHIN: float = 60.0
 const PAST: float = 1.1
 const LEAST: float = 2.2
+## How big the spray off the tip is, next to the splash of a hit.
+const CRACK: float = 0.42
 
 var _ribbon: MeshInstance3D
 var _strand: MeshInstance3D
-var _ring: MeshInstance3D
-var _spray: MeshInstance3D
+var _cracked: bool = false
 var _lash: int = 0
 var _side: float = 1.0
 ## Whoever is there to be lashed, and how far out this one goes: past them and
@@ -37,11 +38,6 @@ func _build() -> void:
 	add_child(_ribbon)
 	_strand = WaterFx.body(_lash * 5 + 3, 12.0)
 	add_child(_strand)
-	_ring = WaterFx.body(_lash + 40, 4.0)
-	add_child(_ring)
-	_spray = Paint.node(Paint.splash(_lash + 2, 8, 0.62, 0.085, Vector3(-0.35 * _side, 0.25, -1), 78.0, 0.22),
-		Paint.stroke(WaterFx.SPRAY, _lash + 3, {&"dry_from": 0.7, &"ragged": 0.3, &"bristles": 4.0}))
-	add_child(_spray)
 
 
 ## Who it is for and how much ribbon that takes.
@@ -69,27 +65,20 @@ func _show(age: float) -> void:
 		wound.append(line[i] + Vector3(cos(turn) * 0.6, sin(turn), 0) * thick * (0.55 + 0.35 * sin(PI * u)) * minf(1.0, u * 4.0 + 0.2))
 	Bodies.along(_strand, wound, WaterFx.ribbon_radii(POINTS, 0.12, 0.4), WaterFx.tip_foam(POINTS, 0.5, 0.75))
 	WaterFx.wear(_strand, Stepped.along(WEAR, age + 0.5))
-	# Where the tip cracks: a ring that opens, and drops flung on.
-	var tip: Vector3 = line[0]
-	_ring.visible = age > 0.3 and age < 3.0
-	_spray.visible = _ring.visible
-	if not _ring.visible:
+	if age > 0.3 and not _cracked:
+		_cracked = true
+		_crack(line[0])
+
+
+## Where the tip cracks, drops are flung on the way it was going. Whoever it
+## hits has a splash of their own.
+func _crack(tip: Vector3) -> void:
+	if not is_inside_tree() or _who != null and is_instance_valid(_who) and _who.status == Fighter.Status.HITSTUN:
 		return
-	var open: float = Stepped.along([0.5, 1.2, 1.5, 1.6], age)
-	var loop := PackedVector3Array()
-	var radii := PackedFloat32Array()
-	var foam := PackedFloat32Array()
-	for i: int in 13:
-		var a: float = TAU * i / 12
-		loop.append(Vector3(cos(a), sin(a) * 0.9, sin(a) * 0.25) * 0.25 * open)
-		radii.append(0.035 / open)
-		foam.append(0.8)
-	Bodies.along(_ring, loop, radii, foam)
-	_ring.position = tip
-	WaterFx.wear(_ring, 0.30 * maxf(age - 0.8, 0.0))
-	_spray.position = tip
-	_spray.scale = Vector3.ONE * open * 0.8
-	(_spray.material_override as ShaderMaterial).set_shader_parameter(&"wear", clampf((age - 1.0) * 0.5, 0.0, 1.0))
+	var on := Vector3(-0.8 * _side if _lash < 2 else 0.0, 0.25, -0.7)
+	var spray: FxSplash = FxSplash.make(CRACK, _lash * 7 + Stepped.tick(), global_basis * on, false)
+	get_parent().add_child(spray)
+	spray.global_position = to_global(tip)
 
 
 ## The centre line, tip first, in the fighter's own space.

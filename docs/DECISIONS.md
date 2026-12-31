@@ -87,6 +87,8 @@ starting values unless noted, and every one is there to be tuned.
 | 77 | Wind shows who is in it | Wherever wind passes in front of the one it is wound round, as the camera sees it, it goes see-through (`before_them()` in `flow.gdshaderinc`). | The guard's hoops crossed the face and Mill Turn's ring hid the turning foot. |
 | 78 | What the floor throws up | Feet, slides, falls and dodges raise dust on sand and stone and spray on wet ground (`FloorFx`). Broken stone is dust anywhere. | Sand dust rolled across the middle of a pool. |
 | 79 | Behind the wall | The walk goes on under the stands as paved stone, in shade, and stone within two metres of the lens fades whether or not it stands before the fighter. | With the camera at the rim up to a third of the picture was near black, and a column passing the lens covered half of it. |
+| 80 | Blows in the hands | A gamepad shakes for blows given, blows taken (lower and longer), guards, slams and the knockout, and only for that player's own. It can be turned down or off. | Every blow was seen and heard and none was felt. How it feels in a real pad is unverified. |
+| 81 | Told when hidden | The corner says "Hidden in steam" while no opponent can make the player out. | Steam hides a fighter from the other side only, so the player had no way to know it was working. |
 
 ## Calls made for the arena's look
 

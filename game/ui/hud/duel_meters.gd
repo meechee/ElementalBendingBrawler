@@ -12,6 +12,7 @@ const THIN: float = 12.0
 const LEAN: float = 0.62
 ## Seconds the row shakes and burns red after a move was refused.
 const REFUSED: float = 0.34
+const STEAM := Color(0.89, 0.86, 0.82)
 
 var fighter: Fighter
 ## What the signature button is called on this player's device.
@@ -21,6 +22,8 @@ var _lacks: String = ""
 var _breath: float = 1.0
 var _focus: float = 0.0
 var _ready_for: float = -1.0
+## 0 to 1: how far the word for being out of sight has come in.
+var _unseen: float = 0.0
 
 
 func _init() -> void:
@@ -41,6 +44,7 @@ func _process(delta: float) -> void:
 	# The bars follow what is spent quickly and what comes back at its pace.
 	_breath = lerpf(_breath, clampf(fighter.breath / Fighter.MAX_BREATH, 0.0, 1.0), clampf(delta * 18.0, 0.0, 1.0))
 	_focus = lerpf(_focus, clampf(fighter.focus / Fighter.MAX_FOCUS, 0.0, 1.0), clampf(delta * 12.0, 0.0, 1.0))
+	_unseen = move_toward(_unseen, 1.0 if unseen() else 0.0, delta * 6.0)
 	if fighter.focus >= Fighter.MAX_FOCUS * 0.999:
 		_ready_for = maxf(0.0, _ready_for) + delta
 	else:
@@ -48,9 +52,24 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+## True while no opponent who is still standing can make the player out.
+## Steam hides a fighter whole from the other side, and only this says so on
+## the player's own.
+func unseen() -> bool:
+	var watched := false
+	for other: Fighter in fighter.world.fighters:
+		if other.team != fighter.team and not other.is_knocked_out():
+			if not fighter.world.ground.hides(fighter, other):
+				return false
+			watched = true
+	return watched
+
+
 func _draw() -> void:
 	if fighter == null:
 		return
+	if _unseen > 0.0:
+		_write(UiKit.body_font(), "Hidden in steam", 30, Vector2(8.0 - 24.0 * (1.0 - _unseen), -16), Color(STEAM, _unseen))
 	var no: float = clampf(1.0 - _refused / REFUSED, 0.0, 1.0)
 	var breath_no: float = no if _lacks.contains("breath") else 0.0
 	var focus_no: float = no - breath_no

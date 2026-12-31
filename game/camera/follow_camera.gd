@@ -277,21 +277,8 @@ func _see_through(delta: float) -> void:
 ## The stones that have to go glassy for the fighter to be seen from here:
 ## the cover's instance id -> how glassy.
 func in_the_way() -> Dictionary[int, float]:
-	var out: Dictionary[int, float] = {}
+	var out: Dictionary[int, float] = _before(target.pos2(), 0.3)
 	var eye := Vector2(global_position.x, global_position.z)
-	# How far short of the fighter the line of sight leaves each stone: it is
-	# lowest there, so that edge is the one that hides them.
-	var short: Dictionary[CollisionWorld.Obstacle, float] = {}
-	for hit: Array in world.collision.sweep_all(target.pos2(), eye, 0.3):
-		short[hit[1]] = clampf(float(hit[0]), 0.0, 1.0)
-	for hit: Array in world.collision.sweep_all(eye, target.pos2(), 0.3):
-		var o: CollisionWorld.Obstacle = hit[1]
-		if not o.owner is Cover:
-			continue
-		var sight: float = lerpf(Fighter.CHEST * 0.7, global_position.y, short.get(o, 0.0))
-		if sight < o.height + 0.15:
-			var off: float = float(hit[0]) * eye.distance_to(target.pos2())
-			out[o.owner.get_instance_id()] = lerpf(1.0, GLASS, clampf(off / FILLS_VIEW, 0.0, 1.0))
 	var ahead := Vector2(-global_basis.z.x, -global_basis.z.z)
 	for o: CollisionWorld.Obstacle in world.collision.obstacles:
 		if o.owner is Cover and o.blocks_at(global_position.y - 0.4) and ahead.dot(o.center - eye) > 0.0:
@@ -302,14 +289,37 @@ func in_the_way() -> Dictionary[int, float]:
 	return out
 
 
+## The stones between the eye and somebody standing at `at`, `margin` metres
+## wide to either side of the line.
+func _before(at: Vector2, margin: float) -> Dictionary[int, float]:
+	var out: Dictionary[int, float] = {}
+	var eye := Vector2(global_position.x, global_position.z)
+	# How far short of the fighter the line of sight leaves each stone: it is
+	# lowest there, so that edge is the one that hides them.
+	var short: Dictionary[CollisionWorld.Obstacle, float] = {}
+	for hit: Array in world.collision.sweep_all(at, eye, margin):
+		short[hit[1]] = clampf(float(hit[0]), 0.0, 1.0)
+	for hit: Array in world.collision.sweep_all(eye, at, margin):
+		var o: CollisionWorld.Obstacle = hit[1]
+		if not o.owner is Cover:
+			continue
+		var sight: float = lerpf(Fighter.CHEST * 0.7, global_position.y, short.get(o, 0.0))
+		if sight < o.height + 0.15:
+			var off: float = float(hit[0]) * eye.distance_to(at)
+			out[o.owner.get_instance_id()] = lerpf(1.0, GLASS, clampf(off / FILLS_VIEW, 0.0, 1.0))
+	return out
+
+
 ## The same for a staged shot of two fighters: whatever stands in front of them
 ## or of the gap between them.
 func before_the_pair() -> Dictionary[int, float]:
 	var out: Dictionary[int, float] = {}
+	for f: Fighter in stage_pair:
+		out.merge(_before(f.pos2(), 0.5))
 	for stone: Cover in world.covers():
 		if stone.obstacle != null:
 			var amount: float = _before_the_pair(stone.global_position)
-			if amount > 0.0:
+			if amount > out.get(stone.get_instance_id(), 0.0):
 				out[stone.get_instance_id()] = amount
 	return out
 
