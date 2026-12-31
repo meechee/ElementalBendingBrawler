@@ -36,15 +36,18 @@ static func make(big: float, seed_number: int, towards: Vector3 = Vector3.UP, fl
 func _build() -> void:
 	drawings = LASTS
 	var lean: Vector3 = Vector3(way.x, 0.0, way.z)
-	var many: int = 7 if size > 0.7 else 5
+	# Off a body there is less of it, and further apart, to see them through.
+	var many: int = 7 if on_floor else 5
+	var share: float = 1.0 if on_floor else 0.62
+	var fast: float = 1.0 if on_floor else 1.6
 	for i: int in many + DROPS:
 		var drop: bool = i >= many
 		var a: float = TAU * (float(i) / many + 0.35 * rnd(seed_value, i))
-		var out: float = lerpf(1.1, 2.3, rnd(seed_value, i + 20)) * (1.35 if drop else 1.0)
+		var out: float = lerpf(1.1, 2.3, rnd(seed_value, i + 20)) * (1.35 if drop else 1.0) * fast
 		var up: float = lerpf(2.0, 3.6, rnd(seed_value, i + 40)) * (1.15 if drop else 1.0)
 		var throw: Vector3 = Vector3(cos(a) * out, up, sin(a) * out) + lean * 2.4
 		_throws.append(throw)
-		_thick.append(0.075 if drop else lerpf(0.15, 0.28, rnd(seed_value, i + 60)))
+		_thick.append(0.075 if drop else lerpf(0.15, 0.28, rnd(seed_value, i + 60)) * share)
 		var mi: MeshInstance3D = WaterFx.body(seed_value + i * 5, 3.0)
 		add_child(mi)
 		_arms.append(mi)
@@ -60,7 +63,8 @@ func _build() -> void:
 
 
 func _draw_age(age: float) -> void:
-	var now: float = (age + 1.0) * STEP
+	# It has already burst open on its first drawing.
+	var now: float = (age + 1.8) * STEP
 	var many: int = _arms.size() - DROPS
 	for i: int in _arms.size():
 		var drop: bool = i >= many

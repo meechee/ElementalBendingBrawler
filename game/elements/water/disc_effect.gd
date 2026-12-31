@@ -1,12 +1,17 @@
 extends Node3D
 ## Skipping Stones: a flat disc of frosted water, spinning, with the blue
-## showing through the middle and two fine lines curling off behind it.
+## showing through the middle and two ribbons that peel off its sides and
+## wind round each other behind it.
+
+const POINTS: int = 10
+const LONG: float = 1.9
 
 var _disc: MeshInstance3D
 var _rim: MeshInstance3D
-var _lines: MeshInstance3D
+var _tails: Array[MeshInstance3D] = []
 var _radius: float = 0.4
 var _picture: int = -1
+var _born: int = 0
 
 
 func setup(_def: ElementDef, data: MoveData) -> void:
@@ -28,13 +33,14 @@ func setup(_def: ElementDef, data: MoveData) -> void:
 	] as Array[Dictionary]), Paint.stroke([WaterFx.FOAM, Color.WHITE, Color("b9d6f6")] as Array[Color], 3, {&"lie_flat": 1.0, &"ragged": 0.3}))
 	_rim.position.y = _radius * 0.15
 	_disc.add_child(_rim)
-	var strokes: Array[Dictionary] = []
-	for side: float in [-1.0, 1.0]:
-		strokes.append({"points": PackedVector3Array([Vector3(side * _radius * 0.95, 0, 0.05), Vector3(side * _radius * 1.10, 0.03, 0.75),
-			Vector3(side * _radius * 0.45, -0.02, 1.7)]), "width": 0.10, "shape": Vector3(0.6, 1.0, 0.0)})
-	strokes.append({"points": PackedVector3Array([Vector3(0, 0.02, 0.3), Vector3(0.05, 0.0, 1.0), Vector3(-0.05, 0, 1.5)]), "width": 0.16, "shape": Vector3(0.5, 1.0, 0.0)})
-	_lines = Paint.node(Paint.many(strokes), Paint.stroke(WaterFx.SPRAY, 7, {&"dry_from": 0.4, &"ragged": 0.4, &"bristles": 4.0}))
-	add_child(_lines)
+	for i: int in 2:
+		var tail: MeshInstance3D = WaterFx.body(9 + i * 7, 8.0)
+		add_child(tail)
+		_tails.append(tail)
+
+
+func _ready() -> void:
+	_born = Stepped.tick()
 
 
 func _process(_delta: float) -> void:
@@ -42,4 +48,12 @@ func _process(_delta: float) -> void:
 		return
 	_picture = Stepped.picture()
 	_disc.rotation = Vector3(0.10 * sin(_picture * 1.1), _picture * 0.85, 0.12 * cos(_picture * 0.9))
-	(_lines.material_override as ShaderMaterial).set_shader_parameter(&"seed", float(_picture % 23))
+	# There are none yet as it leaves the hand.
+	var long: float = LONG * clampf(0.2 + Stepped.age(_born) * 0.35, 0.0, 1.0)
+	for i: int in _tails.size():
+		var line := PackedVector3Array()
+		for k: int in POINTS:
+			var u: float = float(k) / (POINTS - 1)
+			var a: float = PI * i + u * 5.2 - _picture * 0.7 * u
+			line.append(Vector3(cos(a), sin(a) * 0.55, 0.0) * _radius * lerpf(0.92, 0.45, u) + Vector3(0, 0, 0.05 + long * u))
+		Bodies.along(_tails[i], line, WaterFx.ribbon_radii(POINTS, 0.14, 0.2), WaterFx.tip_foam(POINTS, 0.2, 0.6))
