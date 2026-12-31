@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Models the four fighters from scratch and writes build/rig/<trade>.bin.
+"""Models the fighters from scratch and writes build/rig/<outfit>.bin.
 
     pip install numpy scikit-image fast-simplification
-    python3 tools/rig/build_models.py [trade ...]
+    python3 tools/rig/build_models.py [outfit ...]
     godot --headless --path . -s tools/rig/pack_models.gd
 
 The second command turns the output into game/characters/rig/models/*.res.
@@ -16,6 +16,7 @@ from concurrent.futures import ProcessPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from fighter import *  # noqa: E402,F403
+from porter import porter  # noqa: E402
 from stonewright import stonewright  # noqa: E402
 
 # ---- the four trades --------------------------------------------------------
@@ -338,7 +339,8 @@ def emberwright():
     return m
 
 
-TRADES = {"earth": stonewright, "water": tidewright, "air": galewright, "fire": emberwright}
+# A trade's first outfit carries the trade's name, any other a name of its own.
+TRADES = {"earth": stonewright, "earth_porter": porter, "water": tidewright, "air": galewright, "fire": emberwright}
 
 
 def build(name):

@@ -3,6 +3,12 @@ extends Resource
 ## One fighter's meshes and skeleton, as packed by tools/rig/pack_models.gd.
 ## Every bone's rest rotation is identity, so a rest is only a point.
 
+## Every outfit modelled for a trade, by the name of its file. A look's `top`
+## picks one, so the first is what a trade wears by default.
+const OUTFITS: Dictionary[StringName, Array] = {
+	&"earth": [&"earth", &"earth_porter"],
+}
+
 @export var trade: StringName
 @export var bone_names: PackedStringArray
 @export var bone_parents: PackedInt32Array
@@ -19,6 +25,18 @@ extends Resource
 static func load_trade(id: StringName) -> RigModel:
 	var path: String = "res://game/characters/rig/models/%s.res" % id
 	return load(path) as RigModel if ResourceLoader.exists(path) else null
+
+
+## The model a fighter of this trade wears with this look.
+static func load_look(id: StringName, look: LookRecord) -> RigModel:
+	var made: RigModel = load_trade(outfit(id, look))
+	return made if made != null else load_trade(id)
+
+
+## The name of the outfit this look picks.
+static func outfit(id: StringName, look: LookRecord) -> StringName:
+	var all: Array = OUTFITS.get(id, [id])
+	return all[look.get_part(&"top") % all.size()] if look != null else all[0]
 
 
 func bone(bone_name: String) -> int:

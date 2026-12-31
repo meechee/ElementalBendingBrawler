@@ -57,10 +57,11 @@ var _thigh: float
 var _shin: float
 
 
-## `overrides` recolours named materials (name -> Color): skin, hair, iris,
-## or any part of the outfit.
+## `look` picks the outfit and the colours of the person in it. `overrides`
+## recolours named materials (name -> Color): skin, hair, iris, or any part of
+## the outfit.
 func build(trade: StringName, look: LookRecord, overrides: Dictionary = {}) -> void:
-	model = RigModel.load_trade(trade)
+	model = RigModel.load_look(trade, look)
 	if model == null:
 		push_error("RigBody: no model for %s" % trade)
 		return

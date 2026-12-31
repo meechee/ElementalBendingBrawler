@@ -5,9 +5,12 @@ extends SceneTree
 ##
 ##   godot --path . --windowed --resolution 1920x1080 --fixed-fps 60 -s tools/viewer_shots.gd -- \
 ##       <out_dir> [trade=earth] [take=heavy] [every=5] [view=side] [from=0] [to=-1] [tier=medium]
-##       [turn=] [tilt=] [distance=] [solo=1]
+##       [turn=] [tilt=] [distance=] [solo=1] [seat=0] [partner=1]
 ##
-## view=game is the player's own camera, behind the fighter's shoulder.
+## view=game is the player's own camera, behind the fighter's shoulder; try
+## other places for it with behind= shoulder= pitch= lift= look_ahead=
+## look_height= and fov=.
+## partner=1 dresses the partner as a mirror match would, seat=1 the fighter.
 ## take=all renders every take, each into its own folder. Files are
 ## <take>_<tick>.png, so ffmpeg can turn a folder into a clip.
 
@@ -17,13 +20,16 @@ func _initialize() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	var out_dir: String = args[0] if args.size() > 0 else "build/shots/viewer"
 	var opt: Dictionary[String, String] = {"trade": "earth", "take": "heavy", "every": "5", "view": "side",
-		"from": "0", "to": "-1", "tier": "medium", "turn": "", "tilt": "", "distance": "", "solo": ""}
+		"from": "0", "to": "-1", "tier": "medium", "turn": "", "tilt": "", "distance": "", "solo": "",
+		"seat": "0", "partner": "-1"}
 	for a: String in args:
 		var eq: int = a.find("=")
 		if eq > 0:
 			opt[a.substr(0, eq)] = a.substr(eq + 1)
 	GraphicsSettings.apply(GraphicsSettings.tier(StringName(opt["tier"])), root)
 	var stage := MoveStage.new()
+	stage.seat = int(opt["seat"])
+	stage.partner_seat = int(opt["partner"])
 	root.add_child(stage)
 	stage.build(StringName(opt["trade"]))
 	stage.playing = false
@@ -32,6 +38,9 @@ func _initialize() -> void:
 	stage.add_child(cam)
 	if as_player:
 		(cam as GameView).fighter = stage.fighter
+		for number: String in ["behind", "shoulder", "pitch", "lift", "look_ahead", "look_height", "fov"]:
+			if opt.has(number):
+				cam.set(number, float(opt[number]))
 	cam.view(StringName(opt["view"]))
 	if opt["turn"] != "":
 		cam.turn = float(opt["turn"])

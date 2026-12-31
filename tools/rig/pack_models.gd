@@ -1,5 +1,5 @@
 extends SceneTree
-## Turns build/rig/<trade>.bin (from build_models.py) into the RigModel
+## Turns build/rig/<outfit>.bin (from build_models.py) into the RigModel
 ## resources the game loads.
 ##
 ##   godot --headless --path . -s tools/rig/pack_models.gd
@@ -7,14 +7,14 @@ extends SceneTree
 
 func _initialize() -> void:
 	var done: int = 0
-	for trade: String in ["earth", "water", "air", "fire"]:
+	for trade: String in ["earth", "earth_porter", "water", "air", "fire"]:
 		var f: FileAccess = FileAccess.open("res://build/rig/%s.bin" % trade, FileAccess.READ)
 		if f == null:
 			continue
 		var head: Dictionary = JSON.parse_string(f.get_buffer(f.get_32()).get_string_from_utf8())
 		var blob: PackedByteArray = f.get_buffer(f.get_length() - f.get_position())
 		var out := RigModel.new()
-		out.trade = StringName(trade)
+		out.trade = StringName(trade.get_slice("_", 0))
 		for b: Dictionary in head["bones"]:
 			out.bone_parents.append(out.bone_names.find(b["parent"]) if b["parent"] != "" else -1)
 			out.bone_names.append(b["name"])

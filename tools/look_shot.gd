@@ -6,7 +6,7 @@ extends SceneTree
 ##
 ##   godot --path . --windowed --resolution 1920x822 --fixed-fps 60 -s tools/look_shot.gd -- \
 ##       <out.png> [trade=earth] [take=ranged] [at=60 or at=40,45,50] [face=left] [turn=0] [tilt=4]
-##       [distance=4] [fov=38] [x=0] [y=1.1] [z=0] [roll=0] [solo=1] [tier=high]
+##       [distance=4] [fov=38] [x=0] [y=1.1] [z=0] [roll=0] [solo=1] [tier=high] [seat=0] [partner=1]
 ##
 ## x is metres in front of the fighter, y is height, z is metres towards the
 ## camera's side. With several moments, the tick is added to the file name.
@@ -17,7 +17,8 @@ func _initialize() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	var out: String = args[0] if args.size() > 0 else "build/shots/look.png"
 	var opt: Dictionary[String, String] = {"trade": "earth", "take": "ranged", "at": "60", "face": "right", "turn": "0", "tilt": "4",
-		"distance": "4", "fov": "38", "x": "0", "y": "1.1", "z": "0", "roll": "0", "solo": "0", "tier": "high"}
+		"distance": "4", "fov": "38", "x": "0", "y": "1.1", "z": "0", "roll": "0", "solo": "0", "tier": "high",
+		"seat": "0", "partner": "-1"}
 	for a: String in args:
 		var eq: int = a.find("=")
 		if eq > 0:
@@ -25,6 +26,8 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(out.get_base_dir())
 	GraphicsSettings.apply(GraphicsSettings.tier(StringName(opt["tier"])), root)
 	var stage := MoveStage.new()
+	stage.seat = int(opt["seat"])
+	stage.partner_seat = int(opt["partner"])
 	if opt["face"] == "left":
 		stage.axis = Vector2(-1.0, 0.0)
 	root.add_child(stage)

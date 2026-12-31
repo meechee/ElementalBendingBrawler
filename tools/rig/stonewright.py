@@ -51,24 +51,33 @@ def mason_foot(b, s):
     return union([foot, union(toes, 0.0012)], 0.007), toes
 
 
-def stonewright():
+KNOT = V(-0.150, 0.972, -0.168)
+NECK = ["chest", "neck"]
+
+
+def hang(y):
+    """How far in front of him the skirt of the apron falls."""
+    return 0.152 + 0.062 * np.clip((0.95 - y) / 0.55, 0, 1) ** 0.8
+
+
+def mason_body():
+    """The build and the joints, with the strands of cloth that swing."""
     b = Body(shoulder=1.40, hip=1.10, limb=1.22, chest=1.32, belly=1.22, arm=1.60, neck=1.42, trap=1.20)
     j = b.j
     # Cloth that swings: three strands across the front of the apron, two
     # down the back of it, and the two loose ends of the belt.
-    zf = lambda y: 0.152 + 0.062 * np.clip((0.95 - y) / 0.55, 0, 1) ** 0.8
     for name, x in (("l", -0.135), ("c", 0.0), ("r", 0.135)):
-        b.add_chain("apron_" + name, "hips", [(x, y, -zf(y) + 0.9 * x * x) for y in (0.945, 0.775, 0.600, 0.415)], 0.016, 0.34)
+        b.add_chain("apron_" + name, "hips", [(x, y, -hang(y) + 0.9 * x * x) for y in (0.945, 0.775, 0.600, 0.415)], 0.016, 0.34)
     for name, x in (("l", -0.115), ("r", 0.115)):
         b.add_chain("flap_" + name, "hips", [(x, y, 0.150 + 0.10 * (0.945 - y) - 1.2 * x * x) for y in (0.945, 0.790, 0.630, 0.470)], 0.016, 0.30)
-    KNOT = V(-0.150, 0.972, -0.168)
     b.add_chain("rope_a", "hips", [KNOT + V(0.006, -0.02, -0.012), KNOT + V(0.012, -0.10, -0.022), KNOT + V(0.004, -0.175, -0.022), KNOT + V(-0.006, -0.245, -0.018)], 0.022, 0.16)
     b.add_chain("rope_b", "hips", [KNOT + V(-0.022, -0.012, 0.004), KNOT + V(-0.074, -0.066, 0.016), KNOT + V(-0.098, -0.140, 0.030), KNOT + V(-0.108, -0.210, 0.036)], 0.022, 0.16)
-    m = Fighter("earth", b)
-    torso = b.torso()
-    NECK = ["chest", "neck"]
+    return b
 
-    # ---- neck and the open collar
+
+def collar(m, torso):
+    """The neck, the collar bones and the skin the open shirt shows."""
+    b, j = m.b, m.b.j
     throat = [b.neck()]
     for sx in (-1, 1):
         throat.append(cone((sx * 0.060, 1.560, 0.012), (sx * 0.016, 1.428, -0.072), 0.022, 0.015))
@@ -86,7 +95,10 @@ def stonewright():
     marks += hatch(c, (0.0, 1.352), (0.35, 1.0), 0.020, 6, 0.0095, 0.0020, 5)
     m.draw(marks, NECK)
 
-    # ---- shirt
+
+def canvas_shirt(m, torso):
+    """A canvas shirt with the sleeves rolled over the biceps."""
+    b, j = m.b, m.b.j
     sleeves, plain, rolls = [], [], []
     for s in "lr":
         a, e = j["arm_" + s], j["fore_" + s]
@@ -147,7 +159,10 @@ def stonewright():
             marks.append(ink(rc, S([(0.655, g), (0.600, g + lean * 0.4), (0.540, g + lean)]), 0.0036, 8))
         m.draw(marks, arm_bones)
 
-    # ---- arms
+
+def bare_arms(m):
+    """Arms, with rope and rag bound round the forearms."""
+    b, j = m.b, m.b.j
     for s, sx in (("l", -1), ("r", 1)):
         a, e, w = j["arm_" + s], j["fore_" + s], j["hand_" + s]
         arm = mason_arm(b, s)
@@ -190,7 +205,10 @@ def stonewright():
                 marks.append(ink(wc, np.column_stack([tt, g]), 0.0036, 18, 0.5, 0.5))
         m.draw(marks, ["arm_" + s, "fore_" + s])
 
-    # ---- trousers, bloused over a cuff at the calf
+
+def trousers(m, torso):
+    """Work trousers, bloused over a cuff at the calf."""
+    b, j = m.b, m.b.j
     legs, calm_legs = [], []
     for s in "lr":
         h, k, f_ = j["thigh_" + s], j["shin_" + s], j["foot_" + s]
@@ -233,7 +251,10 @@ def stonewright():
         marks += fold(dn, S([(0.35, -126), (0.22, -140), (0.08, -152)]), 24, "cloth_b", -1, 0.0044)
         m.draw(marks, ["hips", "thigh_" + s, "shin_" + s])
 
-    # ---- shins, feet and sandals
+
+def sandals(m):
+    """Shins, feet and a pair of sandals."""
+    b, j = m.b, m.b.j
     for s, sx in (("l", -1), ("r", 1)):
         k, f_, t_ = j["shin_" + s], j["foot_" + s], j["toe_" + s]
         foot, toes = mason_foot(b, s)
@@ -267,7 +288,10 @@ def stonewright():
         ]
         m.add("strap", clip(union(bands, 0.003), plane((0, .012, 0), (0, -1, 0)), 0.003), lo + V(-.02, 0, 0), hi + V(.02, -.16, .02), ["shin_" + s, "foot_" + s, "toe_" + s], voxel=0.0046, keep=0.3, line=2.2, calm=0.012)
 
-    # ---- shirt tails, showing on the hips between the apron's two halves
+
+def shirt_tails(m):
+    """Shirt tails, showing on the hips between the apron's two halves."""
+    b, j = m.b, m.b.j
     for sx in (-1, 1):
         def tail(q, sx=sx):
             g = np.radians(lerp(28.0, 152.0, q[:, 0]))
@@ -285,7 +309,10 @@ def stonewright():
             marks += fold(c, [(u, 0.10), (u + du * 0.5, 0.45), (u + du, 0.92)], 0.05, "tail", 1 if du > 0 else -1, 0.0040)
         m.draw(marks, bones, soft=0.07)
 
-    # ---- apron: a bib that wraps right round at the waist, back as well
+
+def bib(m, torso):
+    """The top of the apron: a bib that wraps right round at the waist."""
+    b, j = m.b, m.b.j
     def width(p):
         y = p[:, 1]
         front_w = 0.128 + 0.135 * smoothstep(1.245, 1.045, y)
@@ -317,17 +344,22 @@ def stonewright():
         marks += fold(bk, pts, wide, "apron", side, 0.0046)
     m.draw(marks, CORE)
 
+
+def apron_skirt(m, rows=3, across=4, high=0.074, torn=0.040):
+    """The front of the apron, with `rows` courses of stone along its hem,
+    `across` stones to a course, and a tear `torn` metres deep."""
+    b, j = m.b, m.b.j
     # The skirt: one cloth, gathered at the belt, falling in flutes that open
     # towards the hem, with a tear in one corner that nobody has mended.
     def skirt(q, cut_=True):
         u, v_ = q[:, 0], q[:, 1]
         x = (u - 0.5) * lerp(0.335, 0.405, v_) - 0.004 * np.sin(v_ * 3)
         hem = 0.412 + 0.012 * np.sin(u * 9.0 + 0.8) - 0.010 * np.cos(u * 21)
-        hem = hem + 0.040 * np.clip(1 - np.abs(u - 0.135) / 0.045, 0, 1)
+        hem = hem + torn * np.clip(1 - np.abs(u - 0.135) / 0.045, 0, 1)
         y = lerp(0.958, hem, v_)
         open_ = np.clip((v_ - 0.03) / 0.75, 0, 1) ** 0.85
         flute = 0.0155 * np.cos(2 * np.pi * (u * 2.9 + 0.10)) + 0.0085 * np.cos(2 * np.pi * (u * 4.7 + 0.55))
-        z = -(zf(y) + 0.010) + 0.95 * x * x - flute * open_
+        z = -(hang(y) + 0.010) + 0.95 * x * x - flute * open_
         return np.column_stack([x, y, z])
     sk = Sheet(skirt, 0.0045)
     v, n, t, s_ = sk.mesh(66, 34)
@@ -339,17 +371,16 @@ def stonewright():
         marks += fold(c, [(u, 0.055), (u + du * 0.4, v1 * 0.45), (u + du, v1)], w, "apron", side, 0.0050)
     for u, du in ((0.245, 0.012), (0.420, -0.008), (0.585, 0.010), (0.755, -0.012)):
         marks.append(ink(c, [(u, 0.050), (u + du * 0.5, 0.14), (u + du, 0.26)], 0.0036))
-    # Three courses of stone along the hem, laid like a wall.
-    rows, top_v, high = 3, 0.735, 0.074
+    # Courses of stone along the hem, laid like a wall.
+    top_v, long = 0.957 - rows * high, 0.85 / across
     for r in range(rows):
-        n_ = 4
         shift = 0.0 if r % 2 == 0 else -0.5
-        for i in range(n_ + 1):
-            u0, u1 = 0.075 + (i + shift) * 0.2125, 0.075 + (i + 1 + shift) * 0.2125
+        for i in range(across + 1):
+            u0, u1 = 0.075 + (i + shift) * long, 0.075 + (i + 1 + shift) * long
             u0, u1 = max(u0, 0.075) + 0.012, min(u1, 0.925) - 0.012
             v0 = top_v + r * high + 0.009
             v1 = v0 + high - 0.018
-            if u1 - u0 < 0.03 or (r == rows - 1 and u0 < 0.17):
+            if u1 - u0 < 0.03 or (torn and r == rows - 1 and u0 < 0.17):
                 continue
             q = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
             mark = patch(c, q, "hem", 8, 4)
@@ -357,6 +388,10 @@ def stonewright():
             marks += outline(c, q, 0.0030)
     m.draw(marks, front_bones, soft=0.060)
 
+
+def apron_flap(m):
+    """The back of the apron."""
+    b, j = m.b, m.b.j
     # The back half, shorter, open on the right where he reaches his tools.
     def flap(q):
         u, v_ = q[:, 0], q[:, 1]
@@ -377,7 +412,10 @@ def stonewright():
         marks += fold(c, [(u, 0.055), (u + du * 0.4, v1 * 0.45), (u + du, v1)], 0.055, "apron", side, 0.0048)
     m.draw(marks, back_bones, soft=0.060)
 
-    # ---- belt: two turns of rope, a knot at the left hip, two loose ends
+
+def rope_belt(m, torso):
+    """Two turns of rope, a knot at the left hip, two loose ends."""
+    b, j = m.b, m.b.j
     belt_bones = ["hips", "spine"]
     lean = euler(0, 0, 3)
     for y0, r0 in ((0.952, 0.046), (0.983, 0.046)):
@@ -419,6 +457,21 @@ def stonewright():
             marks.append(("ink",) + strip(p + nn * r[:, None], nn, 0.0026 * swell(np.linspace(0, 1, len(p)), 0.9, 0.2), 0.0008))
         m.draw(marks, bones, soft=0.02)
 
+
+def stonewright():
+    """The mason: pale shirt, malachite apron, a full beard."""
+    m = Fighter("earth", mason_body())
+    torso = m.b.torso()
+    collar(m, torso)
+    canvas_shirt(m, torso)
+    bare_arms(m)
+    trousers(m, torso)
+    sandals(m)
+    shirt_tails(m)
+    bib(m, torso)
+    apron_skirt(m)
+    apron_flap(m)
+    rope_belt(m, torso)
     mason_head(m)
     m.hands(1.40)
     return m
