@@ -97,9 +97,10 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_gained += Stepped.gained(delta)
 	var age: float = Stepped.age(_born - _gained)
-	if age >= GROW.size() or age < 0:
+	if age >= GROW.size() or Stepped.turned_back(_born - _gained):
 		queue_free()
 		return
+	age = maxf(age, 0.0)
 	visible = Stepped.has_come(_born)
 	_face()
 	if age != _shown:

@@ -52,6 +52,13 @@ static func landing() -> int:
 	return tick() if tick_override >= 0 or not Engine.is_in_physics_frame() else tick() + 1
 
 
+## Whether the clock has been turned back to before `born` (the move viewer
+## does that). What still waits for its landing() has not come yet, which is
+## something else.
+static func turned_back(born: float) -> bool:
+	return tick() < born - 1.0
+
+
 ## Whether the frame on show has got as far as `born`.
 static func has_come(born: float) -> bool:
 	return moment() >= born

@@ -96,6 +96,27 @@ func test_a_hit_does_not_hang_in_front_of_a_knockout() -> void:
 			mark.free()
 
 
+## The rules make these in the middle of a physics step, for the tick after it.
+## Being asked for a picture before that tick has come must not lose them.
+func test_a_mark_that_waits_for_its_blow_is_not_thrown_away() -> void:
+	await get_tree().physics_frame
+	var burst: ImpactBurst = ImpactBurst.make(Vector3.UP, 1.0, Color.WHITE, Color.BROWN)
+	var dust: FxShatter = FxShatter.make(ElementRegistry.get_element(&"earth"), 1, 0.4, Vector3.UP)
+	dust.waits = true
+	for mark: Node3D in [burst, dust]:
+		add_child(mark)
+		mark.set_process(false)
+		mark._process(1.0 / 60.0)
+		check(not mark.is_queued_for_deletion(), "still there")
+		check(not mark.visible, "and not to be seen yet")
+	for i: int in 3:
+		await get_tree().physics_frame
+	for mark: Node3D in [burst, dust]:
+		mark._process(1.0 / 60.0)
+		check(mark.visible, "seen once the blow is")
+		mark.free()
+
+
 ## The dust behind a thrown cobble shows the way it has come. It never runs
 ## ahead of the stone, so it does not go through whoever the stone breaks on,
 ## and it is soon gone once the stone is.
