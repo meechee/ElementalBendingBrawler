@@ -80,5 +80,6 @@ void fragment() {
 	col = mix(col, line_color, bright);
 	float body = mix(tint + 0.22 * (1.0 - smoothstep(0.18, 0.42, streak)), 0.97, bright) * left;
 	ALBEDO = mix(main_color, col, in_it);
-	ALPHA = mix(spill, body, in_it) * (1.0 - 0.72 * across_them);
+	// Right before the eye even its white lines are slabs across the picture.
+	ALPHA = mix(spill, body, in_it) * (1.0 - 0.72 * across_them) * (1.0 - 0.94 * close * close);
 }
