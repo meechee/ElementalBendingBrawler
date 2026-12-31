@@ -55,7 +55,7 @@ func _shoot(id: StringName, slot: StringName, tier: GraphicsTier, out_dir: Strin
 	cfg.combatants[1].look = LookRecord.randomised(513)
 	var scene := MatchScene.new()
 	root.add_child(scene)
-	var problems: PackedStringArray = scene.start(cfg, tier, false)
+	var problems: PackedStringArray = scene.start(cfg, tier, false, false)
 	if not problems.is_empty():
 		print("MOVE_SHOTS FAILED: ", problems)
 		scene.queue_free()

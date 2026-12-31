@@ -170,3 +170,72 @@ func test_rig_follows_the_fighters_state() -> void:
 	hit.breaks_guard = true
 	f.receive_hit(hit)
 	eq(rig.pose_family(), &"ko", "knocked out")
+
+
+func test_display_choice_defaults_to_fullscreen_and_respects_the_command_line() -> void:
+	eq(DisplaySettings.DEFAULT, &"fullscreen", "fullscreen unless told otherwise")
+	eq(DisplaySettings.window_mode(&"fullscreen"), Window.MODE_FULLSCREEN, "borderless fullscreen at the screen's own size")
+	eq(DisplaySettings.window_mode(&"exclusive"), Window.MODE_EXCLUSIVE_FULLSCREEN, "exclusive")
+	eq(DisplaySettings.window_mode(&"windowed"), Window.MODE_WINDOWED, "window")
+	eq(DisplaySettings.window_mode(&"nonsense"), Window.MODE_FULLSCREEN, "unknown falls back to fullscreen")
+	check(DisplaySettings.set_on_command_line(PackedStringArray(["--path", ".", "--windowed"])), "--windowed is respected")
+	check(DisplaySettings.set_on_command_line(PackedStringArray(["--resolution", "1280x720"])), "--resolution is respected")
+	check(DisplaySettings.set_on_command_line(PackedStringArray(["--headless"])), "headless is left alone")
+	check(not DisplaySettings.set_on_command_line(PackedStringArray(["--path", "."])), "nothing given: the saved choice applies")
+	eq(DisplaySettings.window_size(Vector2i(3440, 1440)), Vector2i(1920, 1080), "1080p window on a 1440-high ultrawide")
+	eq(DisplaySettings.window_size(Vector2i(3840, 2160)), Vector2i(2560, 1440), "1440p window on a 4K screen")
+	eq(DisplaySettings.window_size(Vector2i(1920, 1080)), Vector2i(1600, 900), "smaller window on a 1080p screen")
+	var small: Vector2i = DisplaySettings.window_size(Vector2i(1366, 768))
+	check(small.x <= 1366 and small.y <= 768 and small.x * 9 == small.y * 16, "fits a small laptop, still 16:9: %s" % small)
+
+
+func test_menu_offers_the_display_choice() -> void:
+	var menu := SetupMenu.new()
+	add_child(menu)
+	var display: OptionButton = menu.find_child("Display", true, false) as OptionButton
+	check(display != null, "the menu has a Display option")
+	if display != null:
+		eq(display.item_count, DisplaySettings.MODES.size(), "every mode is offered")
+	menu.free()
+
+
+func test_one_local_player_sees_their_controls() -> void:
+	var cfg: MatchConfig = MatchConfig.free_for_all([&"fire", &"water"], &"bot")
+	cfg.combatants[0].controller = &"keyboard"
+	var scene := MatchScene.new()
+	add_child(scene)
+	eq(scene.start(cfg, GraphicsSettings.tier(&"low")).size(), 0, "starts")
+	var rows: Array[PackedStringArray] = scene.hud.controls_text()
+	eq(rows.size(), 6, "six buttons on screen")
+	if rows.size() == 6:
+		eq(rows[0][1], "Bellows Combo", "left click is the Emberwright's light")
+		eq(rows[1][1], "Kiln Door", "right click is the Emberwright's heavy")
+	scene.free()
+
+
+func test_loading_curtain_shows_every_effect_once_then_lifts() -> void:
+	var cfg: MatchConfig = MatchConfig.free_for_all([&"earth", &"water", &"air", &"fire"], &"bot")
+	var scene := MatchScene.new()
+	add_child(scene)
+	eq(scene.start(cfg, GraphicsSettings.tier(&"low")).size(), 0, "starts")
+	check(not scene.is_loading(), "no curtain without a screen to draw on")
+	scene.raise_curtain()
+	check(scene.is_loading(), "curtain is up")
+	var stage: Node3D = scene.vfx.get_node_or_null(^"Prewarm")
+	check(stage != null, "the effects are staged")
+	if stage != null:
+		# Every move with a drawn effect, a burst per trade, two dust rings
+		# and the plain swing.
+		var drawn: int = 0
+		for id: StringName in ElementRegistry.ids():
+			for move: MoveData in ElementRegistry.get_element(id).moves.values():
+				if move.effect != null:
+					drawn += 1
+		check(drawn >= 16, "light, heavy, special and signature of four trades have effects (%d)" % drawn)
+		eq(stage.get_child_count(), drawn + 4 + 2 + 1, "all of them are on the stage")
+		check(stage.global_position.y < -2.0, "out of sight under the floor")
+	for i: int in MatchScene.CURTAIN_FRAMES + 40:
+		await get_tree().process_frame
+	check(not scene.is_loading(), "the curtain lifts")
+	check(scene.vfx.get_node_or_null(^"Prewarm") == null, "and the stage is cleared away")
+	scene.free()

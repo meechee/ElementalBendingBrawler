@@ -33,6 +33,9 @@ func _initialize() -> void:
 		print("CAPTURE FAILED: ", problems)
 		quit(1)
 		return
+	# Let the loading curtain lift, as it does in play.
+	while scene.is_loading():
+		await process_frame
 	if follow:
 		scene.camera.queue_free()
 		var cam := FollowCamera.new()

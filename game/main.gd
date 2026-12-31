@@ -4,6 +4,11 @@ extends Node
 ## Command line (after `--`):
 ##   --demo           skip the menu and run a six-bot brawl
 ##   --tier=<id>      ultra, high, medium or low for this run
+##
+## The window opens fullscreen at the screen's own resolution. The menu's
+## Display choice and F11 change that and are remembered. The engine's own
+## switches (before `--`: --windowed, --fullscreen, --resolution WxH) win for
+## that run.
 ##   --selfcheck      with --demo: play 300 ticks, print SELFCHECK ..., quit.
 ##                    CI runs this against the exported build to prove the
 ##                    packed game finds its data and plays.
@@ -17,6 +22,9 @@ var _selfcheck: bool = false
 func _ready() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	_selfcheck = args.has("--selfcheck")
+	# The whole screen at its own resolution unless the player chose
+	# otherwise, in the menu or with the engine's own window switches.
+	DisplaySettings.apply_saved(get_window())
 	if args.has("--demo") or _selfcheck:
 		var cfg: MatchConfig = MatchConfig.free_for_all(
 			[&"earth", &"water", &"air", &"fire", &"earth", &"fire"], &"bot")
@@ -79,6 +87,13 @@ func _start(cfg: MatchConfig) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F11:
+		# F11 flips between the whole screen and a window, and remembers it.
+		var now: StringName = &"windowed" if get_window().mode != Window.MODE_WINDOWED else &"fullscreen"
+		DisplaySettings.save_choice(now)
+		DisplaySettings.apply(now, get_window())
+		get_viewport().set_input_as_handled()
+		return
 	if _scene == null:
 		return
 	var leave: bool = event.is_action_pressed(&"ui_cancel")

@@ -64,6 +64,18 @@ Nothing else needs editing. `ElementRegistry` finds the file.
 
 Add `game/elements/<id>/element.tres` (an `ElementDef`) and a `moves/` folder. It appears in the menu.
 
+### A drawn effect for a move
+
+Set the move's `effect` to a script. For a close attack (`StrikeMove`), extend `SwingEffect`: build the
+shapes in `_build()` along -Z from the fighter's feet, and change them per drawing in `_show(age)`. The
+strike fires the cue `swing` with `{data, facing, slot}` on its first active tick and `VfxDirector`
+places the effect. For a thrown thing (`ProjectileMove`), the effect is the body of the projectile: a
+`Node3D` with `setup(element, data)`, centred at chest height. `VfxDirector.prewarm()` shows one of
+every move's effect behind the loading curtain, so a new effect needs no registration there either.
+
+Cues in use: `swing`, `launch`, `impact`, `impact_cover`, `fade`, `stomp`, `rock_raised`, `dash`,
+`no_breath`, `no_focus`, `cover_cracked`, `cover_rubble`.
+
 ### A character rig
 
 Extend `FighterVisual`, build the body in `bind()`, and read `pose_family()` and `pose_phase()` each
@@ -103,4 +115,20 @@ would pass.
   at 1080p and scales with window height. Faceted meshes need `Shapes.smooth_hull()`.
 - `painted.gdshader`: the backdrop. Mottled, mid-value, no line, hard-edged cool shadows.
 - `Stepped.drawing()` is the 12-a-second clock for poses and drawn effects.
-- `GraphicsSettings.apply()` sets MSAA, render scale, post-process AA and shadow size from the tier.
+- `GraphicsSettings.apply()` sets MSAA, render scale, post-process AA, shadow size and shadow filter
+  from the tier; `apply_to_sun()` sets the cascades, their blending and how far shadows reach for the
+  camera in use.
+- A face nearly edge-on to the sun is drawn as shade (`sun_graze` in the toon and painted shaders), so
+  it never shows a stretched shadow map.
+- The outline hull is lifted in depth where it would sink under the floor, which draws the line where
+  cover stands on the ground.
+- `DisplaySettings` owns the window: fullscreen by default, saved choice, engine switches win.
+
+## Cameras
+
+- `FollowCamera` (one local player): a boom behind the fighter. Each frame it scores a few boom angles
+  and lengths against the cover behind the fighter and keeps the cheapest, then tilts the view so the
+  fighter's feet and head are inside the frame. `frame_point()` says where a world point lands on a
+  screen of a given shape; the tests use it.
+- `OverviewCamera` (everyone else): fixed direction, and the nearest eye position from which every
+  standing fighter fits below the HUD band (`Hud.BAND_HEIGHT`) and inside the other edges.
