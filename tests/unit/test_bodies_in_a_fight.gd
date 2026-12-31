@@ -199,6 +199,41 @@ func test_a_hard_throw_ends_on_the_back_and_a_light_one_on_the_feet() -> void:
 
 ## A blow that goes past turns the head after whoever threw it, and only for
 ## a moment.
+## Close to beaten, a fighter breathes hard: the head goes up and down
+## clearly further and hangs lower, and it comes on over a second and a half,
+## not at once.
+func test_a_fighter_close_to_beaten_breathes_hard() -> void:
+	for trade: StringName in TRADES:
+		var p: Array = _duel(trade, 12.0)
+		var rig: FighterRig = p[3][0]
+		var head: int = rig.body.model.bone("head")
+		var heights: Array[PackedFloat32Array] = [PackedFloat32Array(), PackedFloat32Array()]
+		var jump: float = 0.0
+		for i: int in 560:
+			if i == 200:
+				p[1].health = p[1].max_health * 0.1
+			step(p[0])
+			var was: float = rig.body.bones[head].origin.y
+			rig.advance()
+			var now: float = rig.body.bones[head].origin.y
+			if i > 20:
+				jump = maxf(jump, absf(now - was))
+			if i >= 20 and i < 200:
+				heights[0].append(now)
+			elif i >= 380:
+				heights[1].append(now)
+		var far: Array[float] = []
+		var middle: Array[float] = []
+		for h: PackedFloat32Array in heights:
+			var sorted: PackedFloat32Array = h.duplicate()
+			sorted.sort()
+			far.append(sorted[-1] - sorted[0])
+			middle.append(sorted[sorted.size() / 2])
+		check(far[1] > far[0] * 1.4, "%s: the head goes %.3f up and down, fresh %.3f" % [trade, far[1], far[0]])
+		check(middle[1] < middle[0] - 0.02, "%s: and hangs at %.3f, fresh %.3f" % [trade, middle[1], middle[0]])
+		check(jump < 0.012, "%s: never more than %.3f in a tick" % [trade, jump])
+
+
 func test_a_near_miss_draws_a_glance() -> void:
 	var p: Array = _duel(&"earth")
 	var w: SimWorld = p[0]

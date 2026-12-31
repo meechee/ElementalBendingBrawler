@@ -17,6 +17,8 @@ const BESIDE: float = 0.6
 ## (drawings).
 const SAME_PLACE: float = 1.5
 const SAME_BEAT: float = 1.5
+## Dust off a pair of hands comes down again, metres a second, each second.
+const SINKS: float = 3.0
 
 static var _hanging: Array[FxDust] = []
 static var _kept: Dictionary[int, ArrayMesh] = {}
@@ -113,7 +115,9 @@ func _draw_age(age: float) -> void:
 	_told = age
 	age = _age
 	visible = age < drawings
+	var sunk: float = 0.0
 	if airborne:
+		sunk = 0.5 * SINKS * pow(age * Sim.POSE_TICKS * Sim.DT, 2.0)
 		# It is over sooner: there is nothing for it to settle on.
 		age *= float(OUT.size() - 1) / 5.0
 	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
@@ -127,7 +131,7 @@ func _draw_age(age: float) -> void:
 		mi.scale = Vector3(each * 1.65, each * 0.92, each)
 		if airborne:
 			mi.scale.x = each * 1.20
-			mi.position += (Vector3.UP * (rnd(seed_value + i, 24) - 0.5) * Stepped.along(OUT, age) - Vector3(0, 0.36, 0)) * each
+			mi.position += (Vector3.UP * (rnd(seed_value + i, 24) - 0.5) * Stepped.along(OUT, age) - Vector3(0, 0.36, 0)) * each - Vector3(0, sunk, 0)
 		var m: ShaderMaterial = mi.material_override
 		m.set_shader_parameter(&"wear", clampf(Stepped.along(WEAR, age) + 0.12 * (rnd(seed_value + i, 23) - 0.5), 0.0, 1.0))
 		m.set_shader_parameter(&"lean", -_dirs[i].dot(across) * 0.8)

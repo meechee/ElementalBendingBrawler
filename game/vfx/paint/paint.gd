@@ -116,6 +116,35 @@ static func splash(any_seed: int, count: int, length: float, width: float, axis:
 	return _kept[key]
 
 
+## Sand kicked up off the floor: `count` strokes that leap from a ring round
+## the middle, `inner` wide, lean outwards and curl over at the top. They
+## leave the middle free, so whoever stamped can be seen in it.
+static func crown(any_seed: int, count: int, inner: float, reach: float, tall: float, width: float, shape: Vector3 = LEAF) -> ArrayMesh:
+	var seed_value: int = posmod(any_seed, VARIANTS)
+	inner = snappedf(inner, 0.05)
+	reach = snappedf(reach, 0.1)
+	tall = snappedf(tall, 0.1)
+	width = maxf(snappedf(width, 0.02), 0.02)
+	var key: String = "crown %d %d %.2f %.2f %.2f %.3f %s" % [seed_value, count, inner, reach, tall, width, shape]
+	if _kept.has(key):
+		return _kept[key]
+	var strokes: Array[Dictionary] = []
+	for i: int in count:
+		var turn: float = TAU * (i + 0.8 * DrawnFx.rnd(seed_value, i + 1)) / count
+		var way := Vector3(cos(turn), 0.0, sin(turn))
+		var aside: Vector3 = Vector3(-way.z, 0.0, way.x) * (DrawnFx.rnd(seed_value, i + 120) - 0.5) * 0.30 * reach
+		var much: float = 0.40 + 0.60 * DrawnFx.rnd(seed_value, i + 80)
+		var steep: float = 0.75 + 0.5 * DrawnFx.rnd(seed_value, i + 40)
+		var top: float = tall * much * steep
+		strokes.append({
+			"points": PackedVector3Array([
+				way * inner, way * (inner + reach * much * 0.36) + Vector3(0, top * 0.74, 0), way * (inner + reach * much) + aside + Vector3(0, top * 0.90, 0)]),
+			"width": width * (0.6 + 0.8 * DrawnFx.rnd(seed_value, i + 160)), "shape": shape,
+		})
+	_kept[key] = many(strokes)
+	return _kept[key]
+
+
 ## An arc round the up axis, in degrees, 0 being -Z.
 static func arc(radius: float, from: float, sweep: float, steps: int = 14, climb: float = 0.0, widen: float = 0.0) -> PackedVector3Array:
 	var out := PackedVector3Array()

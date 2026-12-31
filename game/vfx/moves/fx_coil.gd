@@ -29,6 +29,9 @@ var speed: float = 9.0
 var stays: bool = false
 ## Made of water, which hides what is behind it, and not of wind.
 var wet: bool = false
+## For an entrance or a win, which is no move: the tick it lets go on. -1 for
+## a coil that belongs to a move.
+var until: int = -1
 var _bands: Array[MeshInstance3D] = []
 var _born: int = 0
 var _over: int = -1
@@ -62,9 +65,21 @@ func let_go() -> void:
 		_over = Stepped.tick()
 
 
+## The scene that brought it has ended.
+func leave() -> void:
+	let_go()
+
+
+func _is_over() -> bool:
+	if not is_instance_valid(who):
+		return true
+	if until >= 0:
+		return Stepped.tick() >= until
+	return who.current != move or who.status != Fighter.Status.MOVE or (move != null and not stays and move.phase() > 0)
+
+
 func _process(_delta: float) -> void:
-	if _over < 0 and (not is_instance_valid(who) or who.current != move or who.status != Fighter.Status.MOVE \
-			or (move != null and not stays and move.phase() > 0)):
+	if _over < 0 and _is_over():
 		let_go()
 	if is_instance_valid(who):
 		# It goes where they go, but does not jump there.
