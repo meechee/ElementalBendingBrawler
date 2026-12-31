@@ -4,7 +4,9 @@ extends Camera3D
 ## the nearest opponent gets further away. Mouse or right stick turns it.
 ##
 ## Cover behind the fighter never pushes the camera into a view that loses
-## them. Low cover (boulders, low walls) is looked over. For tall cover the
+## them. Low cover (boulders, low walls) is looked over. Pillars and the
+## stone fighters raise never move the camera: whichever stands in the way
+## goes glassy instead. For anything else that is tall the
 ## camera chooses, from a handful of boom angles and lengths, the one that
 ## keeps the fighter in sight with the least change. Against the cistern wall
 ## it ends up above the fighter looking down. Whatever the boom does, the
@@ -50,6 +52,10 @@ const WIDE_AT: Vector2 = Vector2(0.7, 2.6)
 const LOCK_TURN: float = 7.0
 const LOCK_PITCH: float = -0.10
 
+## How glassy a stone in the way gets (0 to 1), and how fast (a second).
+const GLASS: float = 0.72
+const GLASS_SPEED: float = 6.0
+
 var target: Fighter
 var world: SimWorld
 ## Gamepad index that turns the camera, or -1 for the mouse.
@@ -71,6 +77,8 @@ var _room: float = 100.0
 var _shake: float = 0.0
 ## A quick squeeze of the view on a heavy blow, in degrees.
 var _kick: float = 0.0
+## Stone that is glassy now: its instance id -> how much.
+var _glass: Dictionary[int, float] = {}
 
 
 func _ready() -> void:
@@ -170,6 +178,54 @@ func _process(delta: float) -> void:
 	_shake = maxf(0.0, _shake - delta * 1.8)
 	_kick = lerpf(_kick, 0.0, clampf(delta * 9.0, 0.0, 1.0))
 	_place(clampf(delta * 8.0, 0.0, 1.0))
+	_see_through(delta)
+
+
+## Stone between the eye and the fighter goes glassy, and is gone altogether
+## while the eye is inside it. It clears once it is out of the way. Staged
+## shots pick a spot with a clear view, so there it all turns solid.
+func _see_through(delta: float) -> void:
+	if world == null:
+		return
+	var in_way: Dictionary[int, float] = {}
+	if stage <= 0.0:
+		in_way = in_the_way()
+	for id: int in in_way:
+		if not _glass.has(id):
+			_glass[id] = 0.0
+	for id: int in _glass.keys():
+		var stone := instance_from_id(id) as Cover
+		if stone == null:
+			_glass.erase(id)
+			continue
+		var amount: float = move_toward(_glass[id], in_way.get(id, 0.0), delta * GLASS_SPEED)
+		_glass[id] = amount
+		for part: Node in stone.find_children("*", "GeometryInstance3D", true, false):
+			(part as GeometryInstance3D).transparency = amount
+		if amount <= 0.0:
+			_glass.erase(id)
+
+
+## The stones that have to go glassy for the fighter to be seen from here:
+## the cover's instance id -> how glassy.
+func in_the_way() -> Dictionary[int, float]:
+	var out: Dictionary[int, float] = {}
+	var eye := Vector2(global_position.x, global_position.z)
+	for hit: Array in world.collision.sweep_all(eye, target.pos2(), 0.3):
+		var o: CollisionWorld.Obstacle = hit[1]
+		if not _goes_glassy(o):
+			continue
+		var sight: float = lerpf(global_position.y, Fighter.CHEST * 0.7, clampf(float(hit[0]), 0.0, 1.0))
+		if sight < o.height + 0.15:
+			out[o.owner.get_instance_id()] = 1.0 if float(hit[0]) <= 0.0 else GLASS
+	return out
+
+
+## Pillars and raised stone. The brazier counts as a pillar in the rules, but
+## it is low enough to look over.
+static func _goes_glassy(o: CollisionWorld.Obstacle) -> bool:
+	var c := o.owner as Cover
+	return c != null and (c.kind == Cover.Kind.RAISED or c.kind == Cover.Kind.PILLAR and o.height > HEAD)
 
 
 ## Where a world point lands in the picture for a screen `aspect` (width over
@@ -213,7 +269,8 @@ func _place(blend: float) -> void:
 		var limit: float = world.collision.arena_radius - CLEARANCE
 		if flat.length() > limit:
 			flat = flat.normalized() * limit
-		flat = world.collision.resolve_circle(flat, CLEARANCE * 0.6, eye.y - CLEARANCE)
+		flat = world.collision.resolve_circle(flat, CLEARANCE * 0.6, eye.y - CLEARANCE,
+			world.collision.obstacles.filter(_goes_glassy))
 		eye.x = flat.x
 		eye.z = flat.y
 
@@ -280,7 +337,8 @@ func _solve(centre: Vector3, back: Vector3, right: Vector3, wished: float, want:
 	var back2 := Vector2(back.x, back.z)
 	var length: float = want + 1.0
 	var to: Vector2 = from + back2 * length + Vector2(right.x, right.z) * SHOULDER
-	var hits: Array[Array] = col.sweep_all(from, to, CLEARANCE)
+	var hits: Array[Array] = col.sweep_all(from, to, CLEARANCE).filter(
+		func(hit: Array) -> bool: return not _goes_glassy(hit[1]))
 	hits.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
 	# Room behind the fighter before the cistern wall.
 	var wall_room: float = length

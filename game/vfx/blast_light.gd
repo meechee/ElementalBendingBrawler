@@ -26,8 +26,8 @@ static func make(at: Vector3, colour: Color, size: float) -> BlastLight:
 		_lit.pop_front().queue_free()
 	var l := BlastLight.new()
 	l.position = at + Vector3(0, 0.7, 0)
-	l.light_color = colour.lerp(Color.WHITE, 0.25)
-	l._full = lerpf(5.0, 11.0, clampf(size, 0.0, 1.0))
+	l.light_color = colour.lerp(Color.WHITE, 0.12)
+	l._full = lerpf(1.0, 2.1, clampf(size, 0.0, 1.0))
 	l.light_energy = l._full
 	l.omni_range = lerpf(4.0, 10.0, clampf(size, 0.0, 1.0))
 	l.omni_attenuation = 0.8

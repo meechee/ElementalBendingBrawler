@@ -33,13 +33,15 @@ func _in_frame(cam: FollowCamera, f: Fighter, what: String) -> bool:
 
 
 ## True when the straight line from the eye to the top of the fighter's head
-## passes through no cover.
+## passes through no cover, or only through stone the camera turns glassy.
 func _head_in_sight(w: SimWorld, cam: FollowCamera, f: Fighter) -> bool:
 	var eye: Vector3 = cam.global_position
 	var head: Vector3 = f.pos + Vector3.UP * Fighter.HEIGHT
+	var glassy: Dictionary[int, float] = cam.in_the_way()
 	for i: int in 41:
 		var p: Vector3 = eye.lerp(head, float(i) / 40.0)
-		if w.collision.obstacle_at(Vector2(p.x, p.z), 0.0, p.y) != null:
+		var met: CollisionWorld.Obstacle = w.collision.obstacle_at(Vector2(p.x, p.z), 0.0, p.y)
+		if met != null and not (met.owner is Cover and glassy.has(met.owner.get_instance_id())):
 			return false
 	return true
 
@@ -47,7 +49,34 @@ func _head_in_sight(w: SimWorld, cam: FollowCamera, f: Fighter) -> bool:
 func _eye_is_free(w: SimWorld, cam: FollowCamera) -> bool:
 	var eye: Vector3 = cam.global_position
 	var flat := Vector2(eye.x, eye.z)
-	return flat.length() <= w.collision.arena_radius and w.collision.obstacle_at(flat, 0.2, eye.y) == null
+	if flat.length() > w.collision.arena_radius:
+		return false
+	var met: CollisionWorld.Obstacle = w.collision.obstacle_at(flat, 0.2, eye.y)
+	# Inside a pillar is fine as long as the pillar is not drawn.
+	return met == null or met.owner is Cover and cam.in_the_way().get(met.owner.get_instance_id(), 0.0) >= 1.0
+
+
+func test_stone_in_the_way_goes_glassy_and_comes_back() -> void:
+	var w: SimWorld = make_world()
+	var f: Fighter = add_fighter(w, &"earth", Vector2.ZERO)
+	var behind: Cover = Cover.spawn_raised(w, Vector2(0.4, 2.2), 0.6, 1.6, 30.0, 720, 0)
+	var beside: Cover = Cover.spawn_raised(w, Vector2(-3.0, 0.5), 0.6, 1.6, 30.0, 720, 0)
+	for c: Cover in [behind, beside]:
+		var drawn := MeshInstance3D.new()
+		drawn.mesh = BoxMesh.new()
+		c.add_child(drawn)
+	var cam: FollowCamera = _camera(w, f)
+	near(cam.global_position.z, FollowCamera.BASE_DISTANCE, 0.3, "the camera stays where it was")
+	check(cam.global_position.y < 2.4, "and does not climb over")
+	for i: int in 30:
+		cam._see_through(1.0 / 60.0)
+	near((behind.get_child(-1) as MeshInstance3D).transparency, FollowCamera.GLASS, 0.01, "the stone in the way goes glassy")
+	near((beside.get_child(-1) as MeshInstance3D).transparency, 0.0, 0.001, "the one beside does not")
+	cam.yaw = PI * 0.5
+	cam._place(1.0)
+	for i: int in 30:
+		cam._see_through(1.0 / 60.0)
+	near((behind.get_child(-1) as MeshInstance3D).transparency, 0.0, 0.001, "out of the way it is stone again")
 
 
 func test_open_floor_is_the_classic_view() -> void:
