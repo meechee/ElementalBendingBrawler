@@ -76,7 +76,7 @@ void fragment() {
 		float u = clamp(x / len, 0.0, 1.0);
 		vec4 mark = marks[i];
 		y += mark.x * u * u + sin(u * 5.0 - clock * 11.0 + mark.z * 6.3) * 0.10 * len * u;
-		float fine = noise(vec2(x / r * 1.15 - clock * 7.0, y / r * 1.7 + mark.z * 31.0));
+		float fine = noise(vec2(x / r * 0.62 - clock * 6.0, y / r * 1.9 + mark.z * 31.0));
 		// Broad a third of the way up, then a hollow curve to the point.
 		float wide = r * (x < 0.0 ? sqrt(max(1.0 - x * x / (r * r), 0.0)) : pow(1.0 - u, 0.85) * (1.0 + 0.9 * u * (1.0 - u)));
 		wide *= 0.80 + 0.45 * fine;
@@ -110,13 +110,13 @@ void fragment() {
 		vec3 h = head.xyz - eye;
 		float ha = dot(h, look);
 		float off = length(look * ha - h);
-		deep -= (1.0 - smoothstep(head.w * 0.6, head.w * 1.3, off)) * step(far, ha + 0.1) * 0.9;
+		deep -= (1.0 - smoothstep(head.w * 0.5, head.w * 1.8, off)) * step(far, ha + 0.1) * 0.8;
 	}
 	deep -= 1.0 - smoothstep(0.8, 1.9, far);
 
 	float px = clamp(fwidth(deep), 0.004, 0.25);
 	float inside = smoothstep(0.10 - px * 0.5, 0.10 + px * 0.5, deep) * shown * step(0.0001, sum);
-	float v = deep * (0.30 + 0.62 * heat) + (grain - 0.55) * 0.55;
+	float v = deep * (0.30 + 0.62 * heat) + (grain - 0.55) * 0.42;
 	float soft = clamp(fwidth(v), 0.004, 0.08);
 	// The edge line swells where the flame is thick and is gone at the tips.
 	vec3 col = mix(dark_color, main_color, smoothstep(0.17 - px * 0.5, 0.17 + px * 0.5, deep + (grain - 0.5) * 0.08));

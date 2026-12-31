@@ -190,7 +190,7 @@ func _burn(path: PackedVector3Array, which: int) -> void:
 		var back: float = float(k) / many
 		var off := Vector3(DrawnFx.rnd(now, which * 7 + k) - 0.5, 0.3, DrawnFx.rnd(now, which * 7 + k + 40) - 0.5)
 		fire.lick(path[n - 1] - goes * Sim.DT * back + off * 0.10 * grown, goes * 0.16 + off * 1.1, width * 0.95 * grown,
-			lerpf(0.17, 0.30, big), 0.85, 1.0, 5.0, 7.0)
+			lerpf(0.15, 0.25, big), 0.85, 1.0, 5.0, 4.0)
 
 
 ## A hand that hardly moves leaves nothing behind it.

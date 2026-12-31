@@ -49,7 +49,7 @@ func _pour() -> void:
 		var drag: float = 11.0
 		var heart: bool = i == 0
 		fire.lick(root + going * 0.08, going * drag, (0.62 if heart else lerpf(0.26, 0.46, DrawnFx.rnd(n, 4))) * kick * (1.0 - 0.25 * part),
-			lerpf(0.24, 0.42, DrawnFx.rnd(n, 5)), 1.15 if heart else 0.75, 1.15, drag, 6.0)
+			lerpf(0.20, 0.36, DrawnFx.rnd(n, 5)), 1.15 if heart else 0.75, 1.15, drag, 4.0)
 	if _poured == 0:
 		FireFx.sparks(fire, root + way * 0.4, way.normalized() * 7.0, 7, _blow * 11 + Stepped.tick())
 	_poured += 1

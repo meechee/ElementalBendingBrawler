@@ -10,7 +10,7 @@ extends MeshInstance3D
 const MOST: int = 64
 ## How fast the air stops a lick (a second), and how hot air climbs, m/s2.
 const DRAG: float = 5.0
-const CLIMB: float = 3.4
+const CLIMB: float = 3.0
 const TURN: float = 1.0 / Sim.TICK_RATE
 
 class Lick:
@@ -136,12 +136,12 @@ func draw_now() -> void:
 		var going: Vector3 = l.speed * slows + Vector3.UP * (l.climb * age + 0.8)
 		# It is at its full size at once, swells a little, and is eaten rather
 		# than shrunk.
-		var r: float = l.size * 0.5 * lerpf(0.45, 1.0, minf(age / 0.07, 1.0)) * (1.0 + 0.45 * u) * (1.0 - 0.35 * u * u)
+		var r: float = l.size * 0.5 * lerpf(0.45, 1.0, minf(age / 0.07, 1.0)) * (1.0 + 0.40 * u) * (1.0 - 0.62 * u * u)
 		var run: Vector3 = going.normalized() * r * (2.2 + minf(going.length() * 0.16, 2.6)) * l.long
 		var tip: Vector3 = at + run
 		feet.append(Vector4(at.x, at.y, at.z, r))
 		tips.append(Vector4(tip.x, tip.y, tip.z, clampf(l.hot * (1.15 - 1.05 * u), 0.0, 1.2)))
-		marks.append(Vector4(l.bend * r * 1.5, smoothstep(0.35, 1.0, u), l.own, 0.0))
+		marks.append(Vector4(l.bend * r * 1.5, smoothstep(0.28, 0.95, u), l.own, 0.0))
 		var own := AABB(at, Vector3.ZERO).expand(tip).grow(r * 2.4)
 		box = own if feet.size() == 1 else box.merge(own)
 	if _held.w > 0.0:
