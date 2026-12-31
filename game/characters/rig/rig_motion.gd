@@ -180,6 +180,7 @@ static func _blank() -> PackedVector3Array:
 ## world metres a tick: a landing.
 func play(clip: RigClip, timing: Vector3i = Vector3i(10, 3, 12), scale: float = 1.0, at_once: bool = false, carry := Vector3.ZERO) -> void:
 	clip_at = 0.0
+	_unwind(0.0)
 	if at_once:
 		_track = RigTrack.lay(clip, timing, scale)
 		cut = true
@@ -205,11 +206,24 @@ func release() -> void:
 		return
 	_track = null
 	var next: PackedVector3Array = _free_row()
+	_unwind(next[RigPose.TURN].x)
 	for i: int in RigPose.ROW:
 		_slip[i] = _core[i] - next[i]
 		_slip_speed[i] = _core[i] - _core_was[i]
 	_slipping = true
 	_clip_feet = false
+
+
+## A spin ends facing the way it began, whole circles away in numbers. Forget
+## the whole circles, or the body would turn all the way back.
+func _unwind(to: float) -> void:
+	var circles: float = roundf((_core[RigPose.TURN].x - to) / 360.0) * 360.0
+	if circles == 0.0:
+		return
+	_core[RigPose.TURN].x -= circles
+	_core_was[RigPose.TURN].x -= circles
+	row[RigPose.TURN].x -= circles
+	row_was[RigPose.TURN].x -= circles
 
 
 ## A blow lands: `way` is the world direction it pushes in and `power` its

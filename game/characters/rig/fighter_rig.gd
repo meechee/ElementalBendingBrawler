@@ -343,7 +343,8 @@ func _tell_motion() -> void:
 			motion.gazing = 1.0
 	elif _state == &"move" and _move != null:
 		var speed: float = Vector2(fighter.vel.x, fighter.vel.z).length()
-		var lets_go: bool = _move.move_scale() > 0.2 and fighter.current_slot != Sim.SLOT_MOBILITY
+		var lets_go: bool = _move.move_scale() > 0.2 and fighter.current_slot != Sim.SLOT_MOBILITY \
+			and (clip == null or not clip.own_legs)
 		motion.legs_free = lets_go and (speed > STRIDE_SPEED or motion.feet.walking and speed > 0.6)
 		motion.sliding = not lets_go and speed > 1.0
 	else:

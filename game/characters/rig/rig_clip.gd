@@ -27,6 +27,9 @@ var loop: bool = false
 var length: float = 0.0
 ## Ticks the body takes to get from what it was doing to the first key.
 var soon: float = 3.0
+## The legs are the clip's own even while the fighter travels: kicks, lunges.
+## Otherwise a move thrown on the run borrows the legs of the run.
+var own_legs: bool = false
 var keys: Array[Dictionary] = []
 ## Things the body sets off: {at, kind, ...}. See FighterRig.
 var events: Array[Dictionary] = []
@@ -61,6 +64,8 @@ func home(ready: RigPose, share: float = 0.6, at: float = 3.0) -> RigClip:
 	var back: RigPose = RigPose.mix(last, ready, share)
 	for f: StringName in [&"foot_l", &"foot_r", &"step_l", &"step_r"]:
 		back.set(f, last.get(f))
+	# A spin comes home the short way: on to the next whole circle.
+	back.turn = lerpf(last.turn, ready.turn + roundf((last.turn - ready.turn) / 360.0) * 360.0, share)
 	back.expression = ready.expression
 	return key(at, back, Ease.FLOW)
 
@@ -70,6 +75,11 @@ func event(at: float, kind: StringName, extra: Dictionary = {}) -> RigClip:
 	e["at"] = at
 	e["kind"] = kind
 	events.append(e)
+	return self
+
+
+func with_legs() -> RigClip:
+	own_legs = true
 	return self
 
 
