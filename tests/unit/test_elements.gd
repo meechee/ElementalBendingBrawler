@@ -22,10 +22,10 @@ func test_each_element_has_names_and_its_own_palette() -> void:
 ## The bible's palette (Art direction, Palette), as main / accent / shadow.
 ## A change here is a change to the bible first.
 const PALETTE: Dictionary = {
-	&"earth": ["2fa36b", "9bbf4a", "1e4d3b"],
-	&"water": ["2590d9", "e6fbf7", "143f6e"],
-	&"air": ["ffd23f", "fff3c9", "9c8fd0"],
-	&"fire": ["ff6a3d", "ffe2c4", "7a1f3d"],
+	&"earth": ["7a6852", "c9b99f", "4c3f2f"],
+	&"water": ["1456c8", "eaf6ff", "0b2a6b"],
+	&"air": ["bce4ee", "f2fafc", "6f97ab"],
+	&"fire": ["f07a28", "ffd447", "9a2e14"],
 }
 
 
@@ -36,15 +36,33 @@ func test_palette_is_the_bibles() -> void:
 		eq(def.main.to_html(false), want[0], "%s main colour" % id)
 		eq(def.accent.to_html(false), want[1], "%s accent colour" % id)
 		eq(def.shadow.to_html(false), want[2], "%s shadow colour" % id)
-	# Four separate hues: no two mains within a twelfth of the colour wheel.
-	var ids: Array = PALETTE.keys()
+
+
+## Two pairs share a colour family: fire with earth, air with water. The
+## bible tells those apart by how light they are, and fire by its glow.
+func test_the_two_warm_and_the_two_cool_trades_differ_in_lightness() -> void:
+	for pair: Array in [[&"fire", &"earth"], [&"air", &"water"]]:
+		var bright: float = _luminance(ElementRegistry.get_element(pair[0]).main)
+		var dark: float = _luminance(ElementRegistry.get_element(pair[1]).main)
+		var contrast: float = (bright + 0.05) / (dark + 0.05)
+		check(contrast >= 1.8, "%s stands %.1f to 1 against %s" % [pair[0], contrast, pair[1]])
+
+
+## And on bars and cards every trade has a colour of its own.
+func test_every_trade_has_a_badge_colour() -> void:
+	var ids: Array[StringName] = ElementRegistry.ids()
 	for i: int in ids.size():
 		for j: int in range(i + 1, ids.size()):
-			var a: float = ElementRegistry.get_element(ids[i]).main.h
-			var b: float = ElementRegistry.get_element(ids[j]).main.h
-			var gap: float = absf(a - b)
+			var a: Color = ElementRegistry.get_element(ids[i]).badge
+			var b: Color = ElementRegistry.get_element(ids[j]).badge
+			var gap: float = absf(a.h - b.h)
 			gap = minf(gap, 1.0 - gap)
-			check(gap > 1.0 / 12.0, "%s and %s read as different hues (%.2f apart)" % [ids[i], ids[j], gap])
+			check(gap > 0.03 or absf(_luminance(a) - _luminance(b)) > 0.12, "%s and %s have badges apart" % [ids[i], ids[j]])
+
+
+static func _luminance(c: Color) -> float:
+	var l: Color = c.srgb_to_linear()
+	return 0.2126 * l.r + 0.7152 * l.g + 0.0722 * l.b
 
 
 func test_every_element_fills_the_playable_slots() -> void:

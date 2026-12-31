@@ -87,11 +87,15 @@ func sim_step() -> void:
 	if not sweep.is_empty():
 		best_t = sweep["t"]
 	for f: Fighter in world.fighters:
-		if not world.can_hit(owner_slot, f) or f.invulnerable_ticks > 0:
+		if not world.can_hit(owner_slot, f):
 			continue
 		if pos.y < f.pos.y - radius or pos.y > f.pos.y + Fighter.HEIGHT + radius:
 			continue
 		var t: float = _ray_circle(a, b - a, f.pos2(), Fighter.RADIUS + radius)
+		if f.is_untouchable():
+			if t >= 0.0:
+				f.slip_past(owner_slot)
+			continue
 		if t >= 0.0 and t < best_t:
 			best_t = t
 			struck = f

@@ -111,10 +111,13 @@ func test_bent_reed_curves_with_the_stick() -> void:
 		script_of(a).held.move = Vector2(stick, 0)
 		script_of(a).tap(InputRecord.RANGED)
 		var last_x: float = 0.0
+		var from: float = 0.0
 		for i: int in 60:
 			step(w)
+			if a.current != null and a.current.phase() == 0:
+				from = a.pos.x
 			for p: Projectile in _projectiles(w):
-				last_x = p.pos.x - a.pos.x
+				last_x = p.pos.x - from
 		ends.append(last_x)
 		w.free()
 	check(ends[0] < -1.0, "stick left bends left, got %f" % ends[0])

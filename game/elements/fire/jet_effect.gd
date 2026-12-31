@@ -31,9 +31,9 @@ func _build() -> void:
 		_core.append(c)
 
 
-func _show(age: int) -> void:
+func _show(age: float) -> void:
 	var jet: float = data.reach - 0.2
-	var grow: float = [0.85, 1.0, 0.6][age]
+	var grow: float = Stepped.along([0.85, 1.0, 0.6], age)
 	for i: int in _outer.size():
 		var t: Array = TONGUES[i]
 		var flick: float = float(hash([i, age]) % 100) / 100.0

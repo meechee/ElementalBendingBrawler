@@ -242,10 +242,10 @@ class FloorNode extends MarkNode:
 ## Steam: round, solid, two-tone puffs piled into a cloud.
 class SteamNode extends MarkNode:
 	const PUFFS: int = 20
-	const LIGHT := Color("f1faf8")
-	const MIDDLE := Color("d3e0ec")
-	const SHADE := Color("a9bcd4")
-	const LINE := Color("6f84a6")
+	const LIGHT := Color("f6f1e8")
+	const MIDDLE := Color("e3dcd2")
+	const SHADE := Color("bdb2a6")
+	const LINE := Color("8d8177")
 	static var _ball: SphereMesh
 	static var _paint: ShaderMaterial
 

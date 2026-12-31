@@ -37,6 +37,11 @@ func total_ticks() -> int:
 	return data.startup + data.recovery
 
 
+## Up goes the rock; the thrust behind it can follow at once.
+func settles_at() -> int:
+	return data.startup if _mode == Mode.RAISE else int(data.params["launch_startup"])
+
+
 func on_tick() -> void:
 	if _mode == Mode.RAISE and t == data.startup:
 		_raise()

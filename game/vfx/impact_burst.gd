@@ -16,7 +16,7 @@ const SPARK := Color("fff3d2")
 const LONG: float = 0.75
 
 var _born: int = 0
-var _shown: int = -1
+var _shown: float = -1.0
 var _size: float = 1.0
 var _layers: Array[MeshInstance3D] = []
 var _crumbs: MeshInstance3D
@@ -75,13 +75,13 @@ static func _crumb_ring(variant: int, count: int) -> ArrayMesh:
 
 
 func _ready() -> void:
-	_born = Stepped.drawing()
+	_born = Stepped.tick()
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_show(0)
 
 
 func _process(_delta: float) -> void:
-	var age: int = Stepped.drawing() - _born
+	var age: float = Stepped.age(_born)
 	if age >= GROW.size() or age < 0:
 		queue_free()
 		return
@@ -96,14 +96,14 @@ func _face() -> void:
 		global_basis = cam.global_basis
 
 
-func _show(age: int) -> void:
+func _show(age: float) -> void:
 	_shown = age
 	_face()
 	for i: int in _layers.size():
-		_layers[i].scale = Vector3.ONE * _size * GROW[age]
+		_layers[i].scale = Vector3.ONE * _size * Stepped.along(GROW, age)
 		_layers[i].rotation.z = 0.12 * age * (1.0 if i % 2 == 0 else -1.0)
-		(_layers[i].material_override as ShaderMaterial).set_shader_parameter(&"wear", WEAR[age])
-	_crumbs.scale = Vector3.ONE * _size * THROW[age]
-	(_crumbs.material_override as ShaderMaterial).set_shader_parameter(&"wear", WEAR[age] * 0.6)
-	_spark.visible = age == 0
+		(_layers[i].material_override as ShaderMaterial).set_shader_parameter(&"wear", Stepped.along(WEAR, age))
+	_crumbs.scale = Vector3.ONE * _size * Stepped.along(THROW, age)
+	(_crumbs.material_override as ShaderMaterial).set_shader_parameter(&"wear", Stepped.along(WEAR, age) * 0.6)
+	_spark.visible = age < 1.0
 	_spark.scale = Vector3.ONE * _size

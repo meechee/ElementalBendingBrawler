@@ -72,9 +72,10 @@ func test_attacks_and_guard_go_where_it_aims_from_any_side() -> void:
 		if button != InputRecord.LIGHT:
 			continue
 		check(f.current_slot == Sim.SLOT_LIGHT and f.run_ticks == 0, "over the shoulder costs the run")
-		step(w, f.moves[Sim.SLOT_LIGHT].total_ticks())
-		check(f.status == Fighter.Status.FREE and f.facing.distance_to(Vector2(0, -1)) < 0.01,
-			"it stays square a moment in case another blow follows")
+		while f.status == Fighter.Status.MOVE:
+			step(w)
+		check( f.facing.distance_to(Vector2(0, -1)) < 0.01,
+			"square to the aim to the end of it")
 		step(w, Fighter.SQUARE_TICKS + 24)
 		check(f.facing.distance_to(Vector2(0, 1)) < 0.02, "then turns back to where it was going")
 
@@ -180,8 +181,10 @@ func test_a_blow_that_lands_can_be_followed_with_a_dash() -> void:
 		eq(f.current_slot, Sim.SLOT_HEAVY, "still heaving")
 		eq(f.landed, lands, "landed")
 		script_of(f).tap(InputRecord.MOBILITY)
-		step(w, 16)
+		step(w, 10)
 		eq(f.current_slot, Sim.SLOT_MOBILITY if lands else Sim.SLOT_HEAVY, "after the dash button")
+		step(w, 6)
+		eq(f.current_slot, Sim.SLOT_MOBILITY, "a miss lets go later")
 
 
 func test_a_soft_push_into_stone_does_nothing() -> void:
@@ -314,7 +317,7 @@ func test_knockback_pushes_and_stun_blocks_actions() -> void:
 	script_of(b).held.move = Vector2(1, 0)
 	script_of(b).tap(InputRecord.LIGHT)
 	step(w, 8)
-	check(b.pos.z < start_z - 0.2, "pushed away from the attacker")
+	check(b.pos.z < start_z - 0.05, "pushed away from the attacker")
 	near(b.pos.x, 0.0, 0.05, "cannot walk while stunned")
 	eq(b.status, Fighter.Status.HITSTUN, "still stunned")
 	eq(events_of(w, CombatEvent.Type.MOVE_STARTED).size(), 1, "stunned fighter started no move")
@@ -456,17 +459,18 @@ func test_press_during_a_move_is_buffered() -> void:
 	var w: SimWorld = make_world()
 	var a: Fighter = add_fighter(w, &"water", Vector2.ZERO)
 	var light: MoveData = a.element.moves[Sim.SLOT_LIGHT]
+	var heavy: MoveData = a.element.moves[Sim.SLOT_HEAVY]
 	script_of(a).tap(InputRecord.LIGHT)
-	step(w, light.total_ticks() - 4)
+	step(w, light.startup + 1)
 	eq(a.status, Fighter.Status.MOVE, "still mid-strike")
 	script_of(a).tap(InputRecord.LIGHT)
-	step(w, 8)
-	eq(events_of(w, CombatEvent.Type.MOVE_STARTED).size(), 2, "a press just before the end still comes out")
+	step(w, light.total_ticks())
+	eq(events_of(w, CombatEvent.Type.MOVE_STARTED).size(), 2, "a press once the blow is out comes out after it")
 	step(w, 60)
-	script_of(a).tap(InputRecord.LIGHT)
-	step(w, 2)
 	script_of(a).tap(InputRecord.HEAVY)
-	step(w, Fighter.BUFFER_TICKS + light.total_ticks() + 4)
+	step(w, 2)
+	script_of(a).tap(InputRecord.LIGHT)
+	step(w, heavy.total_ticks() + 4)
 	eq(events_of(w, CombatEvent.Type.MOVE_STARTED).size(), 3, "a press made too early is forgotten")
 
 

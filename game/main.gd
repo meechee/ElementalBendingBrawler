@@ -32,9 +32,12 @@ var _over: bool = false
 ## The bot level of the duel being played, or -1 for a custom match.
 var _duel_level: int = -1
 var _selfcheck: bool = false
+var _leaving: bool = false
 
 
 func _ready() -> void:
+	# The window's own close button leaves the same way the menu does.
+	get_tree().auto_accept_quit = false
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	_selfcheck = args.has("--selfcheck")
 	# The whole screen at its own resolution unless the player chose
@@ -58,6 +61,11 @@ func _ready() -> void:
 		show_title()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		leave()
+
+
 func _physics_process(_delta: float) -> void:
 	if not _selfcheck or _scene == null or _scene.world == null or _scene.world.tick < 300:
 		return
@@ -72,12 +80,21 @@ func _physics_process(_delta: float) -> void:
 		"PASSED" if ok else "FAILED", GameInfo.TITLE, ElementRegistry.ids().size(),
 		GraphicsSettings.tiers().size(), _scene.world.fighters.size(), moved, _scene.world.tick,
 		DisplaySettings.startup_decision, get_window().size.x, get_window().size.y])
-	_leave(0 if ok else 1)
+	leave(0 if ok else 1)
 
 
-## Quit with the music stopped first. The mixer lets go of a sound a moment
-## after it is stopped, and quitting before that is reported as a leak.
-func _leave(code: int = 0) -> void:
+## Every way out of the game comes through here, for two reasons.
+## The mixer lets go of a sound a moment after it is stopped, and quitting
+## before that is reported as a leak. And the engine never finishes quitting
+## while shaders are still waiting to be prepared, as they are for the first
+## seconds of a run: the window stays, frozen. They are prepared in the order
+## they were asked for, so an empty job sent to the back of the same line is
+## done once nothing is left waiting.
+func leave(code: int = 0) -> void:
+	if _leaving:
+		return
+	_leaving = true
+	get_tree().root.disable_3d = true
 	if _scene != null:
 		_scene.queue_free()
 		_scene = null
@@ -86,6 +103,11 @@ func _leave(code: int = 0) -> void:
 		await get_tree().process_frame
 		# The mixer keeps real time, whatever clock the game is run on.
 		OS.delay_msec(20)
+	var last_in_line: int = WorkerThreadPool.add_task(func() -> void: pass, false, "leaving")
+	while not WorkerThreadPool.is_task_completed(last_in_line):
+		await get_tree().process_frame
+		OS.delay_msec(5)
+	WorkerThreadPool.wait_for_task_completion(last_in_line)
 	get_tree().quit(code)
 
 
@@ -137,7 +159,7 @@ func show_title(page: StringName = &"main") -> void:
 	_title.duel_requested.connect(start_duel)
 	_title.custom_requested.connect(show_custom)
 	_title.viewer_requested.connect(_open_viewer)
-	_title.quit_requested.connect(_leave)
+	_title.quit_requested.connect(leave)
 	if page != &"main":
 		_title.show_page(page)
 

@@ -21,9 +21,25 @@ const OUTFITS: Dictionary[StringName, Array] = {
 ## face_shout or hand_r_fist.
 @export var pieces: Array[Dictionary] = []
 
+# Only a generated body has these (tools/rig/figure.py).
+## The parts its paint tells apart, in the order the sheet numbers them.
+@export var regions: PackedStringArray
+## Which two parts meet nearest to each spot, and how far away their border is.
+@export var pairs: Texture2D
+@export var field: Texture2D
+## Bones that do not rest the way RigSolver counts from: bone -> its rest.
+@export var turns: Dictionary[int, Basis] = {}
+## Bones between two joints that keep a folded limb round: {bone, a, b, kind, share}.
+@export var helpers: Array[Dictionary] = []
+## Finger joints: {bone, hand, finger, joint, curl, fan, rest, fanned}. See RigFlesh.
+@export var fingers: Array[Dictionary] = []
+
+## For tools: show this model instead of the one an outfit names.
+static var instead: Dictionary[StringName, StringName] = {}
+
 
 static func load_trade(id: StringName) -> RigModel:
-	var path: String = "res://game/characters/rig/models/%s.res" % id
+	var path: String = "res://game/characters/rig/models/%s.res" % instead.get(id, id)
 	return load(path) as RigModel if ResourceLoader.exists(path) else null
 
 
