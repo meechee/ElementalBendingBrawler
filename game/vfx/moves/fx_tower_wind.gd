@@ -41,9 +41,9 @@ func _ready() -> void:
 	position = _middle
 	_born = Stepped.tick()
 	for i: int in ARMS:
-		_low.append(_wind(i * 9 + 2, 0.28, 6.0))
-		_tall.append(_wind(i * 9 + 5, 0.20, 5.0))
-		_wisps.append(_wind(i * 9 + 7, 0.12, 3.0))
+		_low.append(_wind(i * 9 + 2, 0.45))
+		_tall.append(_wind(i * 9 + 5, 0.42))
+		_wisps.append(_wind(i * 9 + 7, 0.35))
 	var lines: Array[Dictionary] = []
 	for i: int in 12:
 		lines.append({"points": Paint.arc(0.58 + 0.36 * DrawnFx.rnd(i, 4), i * 31.0, 34.0 + 22.0 * DrawnFx.rnd(i, 6), 8, 0.0, 0.07),
@@ -54,8 +54,13 @@ func _ready() -> void:
 	_draw()
 
 
-func _wind(any_seed: int, tint: float, lanes: float) -> MeshInstance3D:
-	var mi: MeshInstance3D = WindFx.body(any_seed, 18.0, tint, lanes)
+func _wind(any_seed: int, tint: float) -> MeshInstance3D:
+	var mi: MeshInstance3D = WindFx.body(any_seed, 18.0, tint)
+	var paint: ShaderMaterial = mi.material_override
+	# It is wide enough to pass right in front of the eye.
+	paint.set_shader_parameter(&"near_eye", Vector2(2.0, 5.0))
+	paint.set_shader_parameter(&"white", 0.18)
+	paint.set_shader_parameter(&"lanes", 3.6)
 	add_child(mi)
 	return mi
 
@@ -102,12 +107,12 @@ func _draw() -> void:
 	var full: float = clampf(_width / 6.0, 0.15, 1.0)
 	for i: int in ARMS:
 		var turn: float = TAU * i / ARMS + now * TURNS
-		_arm(_low[i], turn, 1.3, out, 0.30, 0.55, 2.3, 0.44 * full, 0.35)
+		_arm(_low[i], turn, 1.3, out, 0.30, 0.55, 2.3, 0.85 * full, 0.35)
 		WindFx.wear(_low[i], gone)
 		# The climbing arms: narrow at the floor, wide overhead.
-		_arm(_tall[i], turn * 1.15 + 0.9, 0.8, 0.52 * out, 0.5, 3.6 * full, 3.4, 0.27 * full, 0.6)
+		_arm(_tall[i], turn * 1.15 + 0.9, 0.8, 0.52 * out, 0.5, 3.6 * full, 3.4, 0.66 * full, 0.6)
 		WindFx.wear(_tall[i], gone * 1.1)
-		_arm(_wisps[i], turn * 1.4 + 2.0, 1.6, 0.72 * out, 1.1, 2.4 * full, 1.8, 0.14 * full, 0.6)
+		_arm(_wisps[i], turn * 1.4 + 2.0, 1.6, 0.72 * out, 1.1, 2.4 * full, 1.8, 0.24 * full, 0.6)
 		WindFx.wear(_wisps[i], gone * 1.2)
 	_dust.scale = Vector3(out, 1.0, out)
 	_dust.rotation.y = -now * TURNS * 0.55
@@ -117,14 +122,14 @@ func _draw() -> void:
 
 
 ## One arm of a spiral: its head is the far end, which leads.
-func _arm(mi: MeshInstance3D, turn: float, near: float, far: float, low: float, high: float, winds: float, thick: float, flat: float) -> void:
+func _arm(mi: MeshInstance3D, turn: float, near: float, far: float, low: float, high: float, winds: float, thick: float, _flat: float) -> void:
 	var points := PackedVector3Array()
 	for k: int in POINTS:
 		var u: float = 1.0 - float(k) / (POINTS - 1)
 		var a: float = turn + winds * (u - 1.0)
 		var r: float = lerpf(near, far, u)
 		points.append(Vector3(cos(a) * r, lerpf(low, high, u * u), sin(a) * r))
-	Bodies.along(mi, points, WindFx.taper(POINTS, thick, 0.35), WindFx.thinning(POINTS, 0.55, 0.75), flat, Vector3.UP)
+	Bodies.along(mi, points, WindFx.taper(POINTS, thick, 0.35), WindFx.thinning(POINTS, 0.55, 0.75))
 
 
 func _ride(stone: Node3D, i: int, now: float) -> void:

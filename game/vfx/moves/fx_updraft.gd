@@ -3,7 +3,7 @@ extends DrawnFx
 ## Updraft: a ring of dust pushed out where they stood, and three open turns
 ## of wind that wind up from the floor after them.
 
-const TURNS: int = 4
+const TURNS: int = 3
 const POINTS: int = 18
 ## Where the head and the tail of each turn have got to, by drawing, as
 ## shares of the whole height.
@@ -25,7 +25,7 @@ static func make(high: float, any_seed: int) -> FxUpdraft:
 func _build() -> void:
 	drawings = HEAD.size()
 	for i: int in TURNS:
-		var mi: MeshInstance3D = WindFx.body(seed_value + i * 5, 12.0, 0.18, 3.0)
+		var mi: MeshInstance3D = WindFx.body(seed_value + i * 5, 12.0, 0.45)
 		add_child(mi)
 		_winds.append(mi)
 
@@ -40,5 +40,5 @@ func _draw_age(age: float) -> void:
 			var a: float = TAU * i / TURNS + u * (3.6 + 1.6 * rnd(seed_value, i + 5)) + age * 0.25
 			var wide: float = lerpf(1.0, 0.55, clampf(u, 0.0, 1.0)) * (0.85 + 0.3 * rnd(seed_value, i)) + 0.05 * age
 			points.append(Vector3(sin(a) * wide, 0.08 + u * height * 0.92, -cos(a) * wide))
-		Bodies.along(_winds[i], points, WindFx.taper(POINTS, 0.10 + 0.10 * rnd(seed_value, i + 9), 0.3), WindFx.thinning(POINTS, 0.4, 0.7), 0.6, Vector3.UP)
+		Bodies.along(_winds[i], points, WindFx.taper(POINTS, 0.30 + 0.16 * rnd(seed_value, i + 9), 0.35), WindFx.thinning(POINTS, 0.4, 0.7))
 		WindFx.wear(_winds[i], age / drawings * 0.7)

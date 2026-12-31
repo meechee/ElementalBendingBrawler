@@ -4,7 +4,7 @@ extends SceneTree
 ## player sees it. For looking at how an effect moves and how moves join up.
 ##
 ##   godot --path . --fixed-fps 60 -s tools/move_strip.gd -- <out.jpg> trade=water press=light@0,light@12,heavy@30
-##         [from=0] [to=60] [every=3] [gap=4] [cols=4] [view=player|side] [them=earth] [walk=x,y] [theirs=light@4] [hold=guard@10-40] [--window=640x360]
+##         [from=0] [to=60] [every=3] [gap=4] [cols=4] [view=player|side|near] [them=earth] [walk=x,y] [theirs=light@4] [hold=guard@10-40] [--window=640x360]
 ##
 ## Presses are "<button>@<tick>", ticks counted from the first picture's 0.
 ## `theirs` are the other fighter's presses; `hold` keeps one button down.
@@ -61,6 +61,11 @@ func _initialize() -> void:
 		var off: float = 5.5 + float(o["gap"]) * 0.55
 		cam.position = Vector3(middle.x, 1.9, middle.y + off)
 		cam.look_at(Vector3(middle.x, 1.15, middle.y))
+	elif o["view"] == "near":
+		# From in front and to one side, close enough to see how it is drawn.
+		cam = Camera3D.new()
+		cam.fov = 46.0
+		scene.add_child(cam)
 	else:
 		var follow := FollowCamera.new()
 		scene.add_child(follow)
@@ -93,6 +98,9 @@ func _initialize() -> void:
 				other.tap(p[0])
 		scene.brawl.step()
 		var shown: bool = tick >= first and (tick - first) % every == 0
+		if o["view"] == "near":
+			cam.position = Vector3(me.pos.x + 1.9, 1.55, me.pos.z + 3.3)
+			cam.look_at(Vector3(me.pos.x + 0.5, 1.05, me.pos.z))
 		if shown:
 			RenderingServer.render_loop_enabled = true
 		await physics_frame

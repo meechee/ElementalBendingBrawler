@@ -19,10 +19,10 @@ var _sweeps: MeshInstance3D
 func _build() -> void:
 	drawings = 5
 	for i: int in ARCS:
-		var low: MeshInstance3D = WindFx.body(i * 9 + 1, 16.0, 0.30, 5.0)
+		var low: MeshInstance3D = WindFx.body(i * 9 + 1, 16.0, 0.45)
 		add_child(low)
 		_ring.append(low)
-		var high: MeshInstance3D = WindFx.body(i * 9 + 5, 16.0, 0.18, 3.0)
+		var high: MeshInstance3D = WindFx.body(i * 9 + 5, 16.0, 0.40)
 		add_child(high)
 		_upper.append(high)
 	var lines: Array[Dictionary] = []
@@ -40,11 +40,11 @@ func _show(age: float) -> void:
 	for i: int in ARCS:
 		var from: float = i * 90.0 + round_
 		# Each piece climbs a little along its length, like the vanes of a mill.
-		Bodies.along(_ring[i], WindFx.arc(data.reach * out, from, SWEEP, 0.95, 0.22, -0.18 * out), WindFx.taper(POINTS, 0.46 * out, 0.3),
-			WindFx.thinning(POINTS, 0.5, 0.6), 0.45, Vector3.UP)
+		Bodies.along(_ring[i], WindFx.arc(data.reach * out, from, SWEEP, 0.95, 0.22, -0.18 * out), WindFx.taper(POINTS, 0.78 * out, 0.4),
+			WindFx.thinning(POINTS, 0.5, 0.6))
 		WindFx.wear(_ring[i], worn)
-		Bodies.along(_upper[i], WindFx.arc(data.reach * out * 0.66, from + 40.0 - round_ * 0.6, SWEEP * 0.8, 1.35, 0.18, -0.1), WindFx.taper(POINTS, 0.20, 0.3),
-			WindFx.thinning(POINTS, 0.4, 0.7), 0.5, Vector3.UP)
+		Bodies.along(_upper[i], WindFx.arc(data.reach * out * 0.66, from + 40.0 - round_ * 0.6, SWEEP * 0.8, 1.35, 0.18, -0.1), WindFx.taper(POINTS, 0.40, 0.4),
+			WindFx.thinning(POINTS, 0.4, 0.7))
 		WindFx.wear(_upper[i], worn + 0.12)
 	_sweeps.scale = Vector3(data.reach * out, 1.0, data.reach * out)
 	_sweeps.rotation.y = deg_to_rad(12.0 * age)

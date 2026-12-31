@@ -33,6 +33,9 @@ static func behind(who: Fighter) -> FxHandTrail:
 	var body: FighterRig = MoveFx.rig_of(who)
 	if body == null or who.element == null or who.element.id == &"earth":
 		return null
+	if who.element.id == &"air" and who.current_slot != Sim.SLOT_LIGHT:
+		# The wind is wound round the whole of them then.
+		return null
 	var out := FxHandTrail.new()
 	out.fighter = who
 	out.rig = body
@@ -43,9 +46,9 @@ static func behind(who: Fighter) -> FxHandTrail:
 		out._long = 9
 		out.width = 0.22
 	elif out._trade == &"air":
-		# Thin and long: it shows the whole of the turn that made it.
+		# Long: it shows the whole of the turn that made it.
 		out._long = 18
-		out.width = 0.12
+		out.width = 0.20
 	return out
 
 
@@ -62,7 +65,7 @@ func _paint(i: int) -> ShaderMaterial:
 	if _trade == &"fire":
 		return FireFx.paint(i * 7 + _began, 6.0, 0.85, 1.7)
 	if _trade == &"air":
-		return WindFx.paint(i * 7 + _began, 5.0, 0.12, 2.5)
+		return WindFx.paint(i * 7 + _began, 5.0, 0.4)
 	return WaterFx.paint(i * 7 + _began, 3.0, 0.14)
 
 

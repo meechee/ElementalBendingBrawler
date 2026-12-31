@@ -36,6 +36,13 @@ vec4 path_at(float at) {
 	return 0.5 * (2.0 * b + (c - a) * f + (2.0 * a - 5.0 * b + 4.0 * c - d) * f * f + (3.0 * b - a - 3.0 * c + d) * f * f * f);
 }
 
+// Which way it runs there, `u` 0 at the head to 1 at the tail.
+vec3 path_run(float u) {
+	float last = float(path_count - 1);
+	vec3 way = path_at(min(u * last + 0.08, last)).xyz - path_at(max(u * last - 0.08, 0.0)).xyz;
+	return dot(way, way) > 0.0000001 ? normalize(way) : vec3(0.0, 0.0, 1.0);
+}
+
 void path_bend(inout vec3 at, inout vec3 normal, inout vec2 uv, vec2 end, inout vec4 colour) {
 	if (path_count < 2) {
 		return;
@@ -43,8 +50,7 @@ void path_bend(inout vec3 at, inout vec3 normal, inout vec2 uv, vec2 end, inout 
 	float last = float(path_count - 1);
 	float u = uv.x * last;
 	vec4 here = path_at(u);
-	vec3 run = path_at(min(u + 0.08, last)).xyz - path_at(max(u - 0.08, 0.0)).xyz;
-	run = dot(run, run) > 0.0000001 ? normalize(run) : vec3(0.0, 0.0, 1.0);
+	vec3 run = path_run(uv.x);
 	vec3 side = cross(run, path_across);
 	side = dot(side, side) > 0.0001 ? normalize(side) : vec3(1.0, 0.0, 0.0);
 	vec3 over = cross(side, run);

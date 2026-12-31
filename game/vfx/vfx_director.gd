@@ -111,6 +111,8 @@ func _on_event(e: CombatEvent) -> void:
 	match e.type:
 		CombatEvent.Type.MOVE_STARTED:
 			var starter: Fighter = world.fighter_in_slot(e.source)
+			if starter != null and e.element_id == &"air":
+				_wind_round(starter)
 			if starter != null and starter.current_slot != Sim.SLOT_MOBILITY:
 				var trail: FxHandTrail = FxHandTrail.behind(starter)
 				if trail != null:
@@ -393,11 +395,32 @@ func _let_off(who: Fighter) -> void:
 	add_at(FxWindBurst.make(ahead, 2, 0.75, world.tick), rig.point(bone) if rig != null else who.chest() + ahead * 0.6)
 
 
+## The wind a Galewright gathers round themselves for a blow: a loop for a
+## palm, wound right round them for anything bigger.
+func _wind_round(who: Fighter) -> void:
+	var coil: FxWindCoil
+	match who.current_slot:
+		Sim.SLOT_LIGHT:
+			coil = FxWindCoil.round_of(who, 0.30, 0.8, 1.2)
+			coil.way = 1.0 if who.string_step % 2 == 0 else -1.0
+		Sim.SLOT_SIGNATURE:
+			coil = FxWindCoil.round_of(who, 0.60, 2.1, 1.75)
+		Sim.SLOT_HEAVY, Sim.SLOT_RANGED:
+			coil = FxWindCoil.round_of(who, 0.46)
+		Sim.SLOT_MOBILITY:
+			coil = FxWindCoil.round_of(who, 0.40, 1.3, 1.3)
+			coil.stays = true
+			coil.speed = 15.0
+		_:
+			return
+	add_child(coil)
+
+
 ## Lines of wind behind a Galewright who is going somewhere: off the head, a
 ## shoulder and the heels, for as long as the dodge lasts or for `ticks`.
 func _wind_behind(who: Fighter, long: int, ticks: int = -1) -> void:
 	var trail: FxWindTrail = FxWindTrail.behind(who, PackedVector3Array([Vector3(-0.50, 1.30, 0.0), Vector3(0.46, 0.95, 0.12),
-		Vector3(0.10, 1.05, -0.36), Vector3(-0.30, 0.35, 0.20)]), 0.10, long, world.tick)
+		Vector3(-0.20, 0.35, 0.20)]), 0.30, long, world.tick)
 	trail.spins = 0.40
 	trail.lasts = ticks
 	if ticks < 0:
