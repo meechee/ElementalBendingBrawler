@@ -130,8 +130,8 @@ func test_mud_and_heat_show_on_the_stone_and_clear_again() -> void:
 	check(view._stones.is_empty(), "nothing kept for a stone that fell")
 
 
-## Mud and heat belong on the rock. The dust at its foot is paint, and would
-## be flat dark boxes in any other material.
+## Mud and heat belong on the rock. Dust on it is paint, and would be flat dark
+## boxes in any other material. What came up with the rock lies on the floor.
 func test_mud_leaves_the_dust_round_a_stone_alone() -> void:
 	var s: Dictionary = _scene()
 	var w: SimWorld = s["w"]
@@ -144,6 +144,9 @@ func test_mud_leaves_the_dust_round_a_stone_alone() -> void:
 			rock = w.covers()[0]
 			break
 	check(rock != null, "a rock is up")
+	var raised: Array[Node] = w.find_children("*", "Node3D", true, false).filter(func(n: Node) -> bool: return n is FxDust)
+	check(not raised.is_empty() and not raised.any(rock.is_ancestor_of), "its dust is on the floor, not on the rock")
+	rock.get_node(^"Whole").add_child(FxDust.make(0.7, 1))
 	rock.soak(0.5)
 	_draw(view)
 	var wet: int = 0
@@ -156,7 +159,7 @@ func test_mud_leaves_the_dust_round_a_stone_alone() -> void:
 		elif mesh.material_overlay != null:
 			wet += 1
 	check(wet > 0, "the rock is wet (%d parts)" % wet)
-	check(dust > 0, "there was dust round it (%d)" % dust)
+	check(dust > 0, "there was dust on it (%d)" % dust)
 
 
 func test_a_painted_stone_may_vanish_at_any_time() -> void:

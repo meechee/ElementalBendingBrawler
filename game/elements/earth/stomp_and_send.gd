@@ -148,8 +148,6 @@ func _launch() -> void:
 		return
 	var origin: Vector2 = _target.obstacle.center
 	var glowing: bool = _target.glow_left > 0
-	var stood: Cover = _target
-	var glow: float = float(stood.glow_left) / fighter.world.ground.rules.glow_ticks
 	_target.consume(fighter.slot)
 	if _target == rock:
 		rock = null
@@ -158,4 +156,3 @@ func _launch() -> void:
 	if glowing:
 		sent.hit.damage += fighter.world.ground.rules.glow_sent_damage
 	sent.smashes = true
-	sent.torn_from(stood, glow)

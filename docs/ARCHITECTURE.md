@@ -81,6 +81,10 @@ random seed: at every frame that is noise. A trail behind something is a `Traced
 once a tick is shown through `Shown`. The strike fires the cue `swing` with `{data, facing, slot}` on its
 first active tick and `VfxDirector` places the effect. For a thrown thing (`ProjectileMove`), the effect is
 the body of the projectile: a `Node3D` with `setup(element, data)`, centred at chest height.
+A thing that was already to be seen before it is thrown must be the thing that flies: the sent rock takes the
+standing one's own drawing over, and the thrown cobble is built from the number of the one that hung there.
+Whatever such a thing leaves on the floor goes there with `MoveFx.leave()` and not on the thing itself, or
+the floor closes the moment the thing is gone.
 `VfxDirector.prewarm()` shows one of every move's effect behind the loading curtain, so a new effect needs
 no registration there either.
 

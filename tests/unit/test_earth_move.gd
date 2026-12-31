@@ -168,45 +168,43 @@ func test_sends_a_nearby_arena_boulder_when_it_has_no_rock() -> void:
 	eq(a.breath, Fighter.MAX_BREATH, "for free")
 
 
-## What flies is the stone that stood there: at the same place, as big and
-## turned the same way in the first picture, and still aglow if it glowed.
-func test_a_sent_stone_is_the_one_that_stood_there() -> void:
-	for boulder: bool in [false, true]:
+## A boulder is bigger than what flies. It starts as it stood, as big and as
+## hot, and leaves its shell behind. (The rock that was raised for it is in
+## test_sent_stone.gd.)
+func test_a_boulder_flies_out_of_its_shell() -> void:
+	for hot: bool in [false, true]:
 		var s: Array = _setup()
 		var w: SimWorld = s[0]
-		var stood_at := Vector3.ZERO
-		var big: float = 0.0
-		if boulder:
-			var c: Cover = Cover.spawn_raised(w, Vector2(0, -1.8), 0.9, 1.8, 40.0, 6000, 1)
-			c.heat(300)
-			stood_at = Vector3(0, 0.9, -1.8)
-			big = 0.9
-		else:
-			script_of(s[1]).tap(InputRecord.RANGED)
-			step(w, 60)
-			var body: Node3D = _raised(w)[0].get_node(^"Whole").get(&"_body")
-			stood_at = body.global_position
-			big = (s[1] as Fighter).element.moves[Sim.SLOT_RANGED].radius
+		var boulder: Cover = Cover.spawn_raised(w, Vector2(0, -1.8), 0.9, 1.8, 40.0, 6000, 1)
+		var drawn := MeshInstance3D.new()
+		drawn.name = "Whole"
+		if hot:
+			drawn.material_overlay = ShaderMaterial.new()
+		boulder.add_child(drawn)
+		Stepped.tick_override = 100
 		script_of(s[1]).tap(InputRecord.RANGED)
-		var shot: Projectile = null
+		var stone: Node3D = null
 		for i: int in 40:
 			step(w)
-			var shots: Array = w.get_children().filter(func(n: Node) -> bool: return n is Projectile)
-			if not shots.is_empty():
-				shot = shots[0]
+			for n: Node in w.get_children():
+				if n is Projectile:
+					stone = n.get_child(0)
+			if stone != null:
 				break
-		check(shot != null, "it is sent")
-		var stone: Node3D = shot.get_child(0).get(&"_body")
-		# The shot has already come a tick's way.
-		var come: Vector3 = shot.pos - Vector3(stood_at.x, Fighter.CHEST, stood_at.z)
-		near(stone.global_position.distance_to(stood_at + come), 0.0, 0.03, "it starts where it stood")
-		var size: float = stone.global_basis.get_scale().x * float(shot.get_child(0).get(&"_radius"))
-		near(size, big, 0.05, "as big as it was")
-		var hot: Array = stone.find_children("*", "MeshInstance3D", true, false).filter(
-			func(n: Node) -> bool: return (n as MeshInstance3D).material_overlay != null)
-		if stone is MeshInstance3D and (stone as MeshInstance3D).material_overlay != null:
-			hot.append(stone)
-		eq(not hot.is_empty(), boulder, "it glows on if it glowed")
+		check(stone != null, "it is sent")
+		var body: Node3D = stone.get(&"_body")
+		stone.call(&"_process", 0.0)
+		near(body.global_position.y, 0.9, 0.03, "its middle is where it was")
+		near(body.global_basis.get_scale().x * float(stone.get(&"_radius")), 0.9, 0.03, "as big as it was")
+		var glows: bool = (body.find_children("*", "MeshInstance3D", true, false) + [body]).any(
+			func(n: Node) -> bool: return n is MeshInstance3D and (n as MeshInstance3D).material_overlay != null)
+		eq(glows, hot, "it glows on if it glowed")
+		check(w.get_children().any(func(n: Node) -> bool: return n is FxShatter), "the shell stays behind")
+		Stepped.tick_override = 100 + 12
+		stone.call(&"_process", 0.0)
+		near(body.global_position.y, Fighter.CHEST, 0.03, "it has climbed to where it flies")
+		near(body.global_basis.get_scale().x, 1.0, 0.02, "and is its own size")
+		Stepped.tick_override = -1
 		w.free()
 
 

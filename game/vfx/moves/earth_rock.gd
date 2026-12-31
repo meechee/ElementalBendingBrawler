@@ -8,9 +8,9 @@ extends Node3D
 const PEBBLES: int = 9
 ## It drags dust up off the floor every so many ticks.
 const DUST_EACH: int = 9
-## Ticks in which a stone that was standing there gets to where it flies, and
-## one that was bigger loses its shell.
-const COMES_LOOSE: float = 7.0
+## Ticks in which a stone that stood on the floor climbs to the line of the
+## shot, and one that was bigger loses its shell.
+const CLIMBS: float = 8.0
 
 var _born: int = -1
 var _rising: bool = false
@@ -26,11 +26,12 @@ var _seed: int = 0
 ## The tick it was thrown.
 var _left: int = 0
 var _way := Traced.new()
-## How it stood before: how much bigger, how much lower and which way round.
+## How it stood before: how much bigger, and which way round.
 var _was_big: float = 1.0
-var _was_at := Vector3.ZERO
 var _was_turned: float = 0.0
 var _next_dust: int = 0
+## How far under the line of the shot it stood.
+var _stood_low: float = 0.0
 
 
 func setup(def: ElementDef, data: MoveData) -> void:
@@ -47,57 +48,67 @@ func rise() -> void:
 	_born = Stepped.tick()
 	_chips = EarthFx.chips(9, _radius * 1.25, 0.085, _seed, EarthFx.floor_under(self))
 	add_child(_chips)
-	var broken: FxCrack = FxCrack.make(1.15, _seed, _element)
-	add_child(broken)
-	add_child(FxDust.make(1.1, _seed + 2))
 	_step(0)
 
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	if _rising:
+		MoveFx.leave(FxCrack.make(1.15, _seed, _element), self)
+		MoveFx.leave(FxDust.make(1.1, _seed + 2), self)
+	elif get_parent() is Projectile:
+		_take_over(get_parent() as Projectile)
 	StoneWear.watch(self, _body, _radius, _element)
 
 
-## The stone that flies is the one that stood there a moment ago, `middle` in
-## the world and turned by `turned`. One this move raised is the very same
-## stone; an arena boulder sheds its shell in one burst and goes on as what was
-## inside it. A stone that glowed glows on.
-func torn_from(stood: Node3D, middle: Vector3, turned: float, big: float, glow: float) -> void:
-	var same: bool = stood != null and stood.get_script() == get_script()
-	if same:
-		_seed = stood.get(&"_seed")
-		middle = (stood.get(&"_body") as Node3D).global_position
-		_body.free()
-		_body = EarthFx.stone(_radius, _seed, Vector3(1, 1.06, 1))
+## The rock that stood here until this moment is the one that flies: the same
+## stone, with its cracks and its heat. What lay round it stays where it is.
+func _take_over(shot: Projectile) -> void:
+	for other: Node in (shot.world.get_children() if shot.world != null else []):
+		var cover := other as Cover
+		if cover == null or cover.is_solid() or cover.is_queued_for_deletion() or not cover.obstacle.center.is_equal_approx(Vector2(shot.pos.x, shot.pos.z)):
+			continue
+		var stood: Node3D = cover.get_node_or_null(^"Whole")
+		if stood == null or stood.get_script() != get_script():
+			_shed(cover, shot)
+			return
+		_stood_low = maxf(shot.pos.y - _radius, 0.0)
+		_was_turned = stood.global_rotation.y - atan2(-shot.dir.x, -shot.dir.y)
+		stood.process_mode = Node.PROCESS_MODE_DISABLED
+		var fresh: Node3D = _body
+		_body = stood.get("_body")
+		stood.set("_body", fresh)
+		remove_child(fresh)
+		stood.remove_child(_body)
+		stood.add_child(fresh)
 		add_child(_body)
-	var shot := get_parent() as Node3D
-	_was_big = 1.0 if same else maxf(big / _radius, 1.0)
-	_was_at = shot.global_transform.affine_inverse() * middle
-	_was_turned = turned - shot.global_rotation.y
-	if glow > 0.0:
-		var paint := ShaderMaterial.new()
-		paint.shader = GroundView.STONE_STATE
-		paint.set_shader_parameter(&"seed", float(_seed % 97))
-		GroundView.dress_stone(paint, true, Stepped.drawing(), glow)
-		GroundView.paint_parts(_body, paint)
-	_loosen(0.0)
-	var root: Node3D = MoveFx.root_near(self)
-	if root == null:
+		_body.position = Vector3.ZERO
+		var lay: Node3D = stood.get("_chips")
+		if lay != null:
+			stood.set("_chips", null)
+			stood.remove_child(lay)
+			MoveFx.leave(FxLoose.make(lay), self)
 		return
-	if same:
-		# What broke open when it came up stays behind when it goes.
-		for left: Node in stood.get_children():
-			if left is FxCrack or left is FxDust:
-				left.reparent(root)
-	else:
-		var shell: FxShatter = FxShatter.make(_element, _seed, big * 0.5, Vector3.UP * 0.6 + shot.global_basis.z)
+
+
+## An arena boulder is half as big again as what flies. It bursts out of its
+## shell where it stood and goes on, still aglow if it was, as what was inside.
+func _shed(cover: Cover, shot: Projectile) -> void:
+	var tall: float = cover.obstacle.height
+	var big: float = minf(cover.obstacle.radius, tall * 0.55)
+	_stood_low = maxf(shot.pos.y - tall * 0.5, 0.0)
+	_was_big = maxf(big / _radius, 1.0)
+	_body.scale = Vector3.ONE * _was_big
+	for part: Node in cover.find_children("*", "MeshInstance3D", true, false):
+		var heat: ShaderMaterial = (part as MeshInstance3D).material_overlay as ShaderMaterial
+		if heat != null:
+			GroundView.paint_parts(_body, heat)
+			break
+	var root: Node3D = MoveFx.root_near(self)
+	if root != null:
+		var shell: FxShatter = FxShatter.make(_element, _seed, big * 0.5, Vector3(-shot.dir.x, 0.6, -shot.dir.y))
+		shell.position = cover.position + Vector3.UP * tall * 0.5
 		root.add_child(shell)
-		shell.global_position = middle
-
-
-func _loosen(part: float) -> void:
-	_body.scale = Vector3.ONE * lerpf(_was_big, 1.0, part)
-	_body.position = _was_at * (1.0 - part)
 
 
 ## What goes with it: pebbles, near ones level with the rock and small ones
@@ -156,12 +167,12 @@ func _process(_delta: float) -> void:
 		var shot := get_parent() as Node3D
 		if shot != null and shot.is_inside_tree():
 			_way.put(shot.global_position)
-			global_position = _way.seen()
+			global_position = _way.seen() + Vector3.DOWN * _stood_low * (1.0 - smoothstep(0.0, CLIMBS, Stepped.since(_left)))
 		# Thrown: the stone and what flies with it tumble smoothly.
 		var n: float = Stepped.age(_left) * Sim.POSE_TICKS / Stepped.FX_TICKS
-		var way: float = global_position.distance_to(_from)
+		var way: float = Vector2(global_position.x - _from.x, global_position.z - _from.z).length()
 		_body.basis = Basis.from_euler(Vector3(n * 0.54, n * 0.22, 0)) * Basis(Vector3.UP, _was_turned)
-		_loosen(Stepped.opens(_left, COMES_LOOSE))
+		_body.scale = Vector3.ONE * lerpf(_was_big, 1.0, smoothstep(0.0, CLIMBS, Stepped.since(_left)))
 		for i: int in _pebbles.size():
 			_pebbles[i].position = _pebble_at(i, n, way)
 			_pebbles[i].rotation = Vector3(n * (0.5 + 0.5 * rnd(i + 250)) + i, i * 1.7, n * 0.23)
