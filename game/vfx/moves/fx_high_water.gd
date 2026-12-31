@@ -244,7 +244,8 @@ func _on_body(axis: PackedVector3Array, girth: PackedFloat32Array, u: float, at:
 	var run: Vector3 = (_along(axis, u + 0.06) - _along(axis, u - 0.06)).normalized()
 	var over: Vector3 = side.cross(run).normalized()
 	var a: float = (at.x + 0.22 * u) * TAU
-	var thick: float = Stepped.along(Array(girth), (1.0 - u) * (POINTS - 1))
+	var k: float = clampf(1.0 - u, 0.0, 1.0) * (POINTS - 1)
+	var thick: float = lerpf(girth[int(k)], girth[mini(int(k) + 1, POINTS - 1)], k - floorf(k))
 	var on: Vector3 = middle + (run.cross(over).normalized() * cos(a) + over * sin(a)) * thick * 0.80
 	if fan <= 0.0:
 		return on
