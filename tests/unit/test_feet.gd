@@ -79,6 +79,32 @@ func test_every_step_takes_its_time() -> void:
 			check(foot.y < 0.01 and Vector2(foot.x, foot.z).length() < 0.8, "%s: both feet end on the floor under the body" % trade)
 
 
+## Out of a wide stance into a sidestep with a blow on top: the foot that is
+## left behind is picked up before it pulls the hips down. They used to drop
+## 20 cm in one tick, and the fighter went on on its knees.
+func test_a_blow_on_the_move_keeps_the_hips_up() -> void:
+	for trade: StringName in TRADES:
+		var light: StringName = {&"earth": &"earth_masons_three:2", &"water": &"water_running_line:2", &"air": &"air_threading_palms:2", &"fire": &"fire_bellows_combo:2"}[trade]
+		for way: float in [-90.0, 90.0, 150.0, 20.0]:
+			var m: RigMotion = _set_down(trade)
+			m.legs_free = false
+			m.play(RigLibrary.clip(trade, &"guard"))
+			for i: int in 20:
+				_go(m, 0.0, 0.0, 0.0)
+			m.legs_free = true
+			m.play(RigLibrary.clip(trade, light))
+			var low: float = 9.0
+			var drop: float = 0.0
+			for i: int in 30:
+				var was: float = m.row[RigPose.HIP].y
+				_go(m, 7.0 - minf(3.5, i * 0.45), way, 0.0)
+				drop = maxf(drop, was - m.row[RigPose.HIP].y)
+				if i > 8:
+					low = minf(low, m.row[RigPose.HIP].y)
+			check(low > 0.60, "%s going %d: the hips stay up (%.2f)" % [trade, way, low])
+			check(drop < 0.06, "%s going %d: and do not drop in a tick (%.2f)" % [trade, way, drop])
+
+
 ## Driven on by a blow, or turned on the spot by the aim, the feet a clip has
 ## on the floor stay on it and step after the body.
 func test_a_clip_does_not_skate() -> void:

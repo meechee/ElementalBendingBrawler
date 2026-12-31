@@ -45,6 +45,8 @@ class Foot extends RefCounted:
 	var off_yaw: float = 0.0
 	## The leg cannot reach the spot it holds any more.
 	var strained: bool = false
+	## How much of a step is behind it, 0 to 1.
+	var there: float = 1.0
 
 	func pick_up() -> void:
 		planted = false
@@ -59,6 +61,14 @@ class Foot extends RefCounted:
 		from_heel = heel
 		gone = 0.0
 		span = 8.0
+		there = 0.0
+
+
+	## How much the hips have to do with where it is: a leg that swings does
+	## not hold them down, one that stands or is about to does.
+	func bears() -> float:
+		return 1.0 if planted or led else smoothstep(0.55, 1.0, there)
+
 
 	## Where it is to come down. The body can change its mind on the way, and
 	## the foot goes along with that quickly but not at once: thrown into
@@ -72,6 +82,8 @@ class Foot extends RefCounted:
 		landed = not planted
 		planted = true
 		strained = false
+		there = 1.0
+
 
 	## What is left of the way down, a hand's breadth a tick.
 	func settle() -> void:
@@ -102,6 +114,8 @@ const STRAY: float = 0.10
 const TWIST: float = 26.0
 ## How much faster a first step is, or one that is overdue.
 const QUICK: float = 1.5
+## Degrees the heel comes up behind for a leg that is running out of length.
+const TIPTOE: float = 46.0
 ## Metres in a tick the place a step is going to can shift.
 const SWERVE: float = 0.26
 ## Share of the way back to half a stride apart the feet go in a tick.
@@ -141,14 +155,14 @@ func _init(how: RigStride) -> void:
 ## Another tick of travelling at `vel`, with the hips facing `heading`.
 ## `back` is 1 when the legs are going backwards, and `fresh` says that
 ## nothing is swinging in time with them yet. `tops` is where the legs hang
-## from, and `limbs` how far from under there a foot can be on the floor: up on
-## its toes behind the body, and flat in front of it.
+## from and `hips` how high that is, in the measures of a pose, for a body of
+## `size`: no foot is put down or kept further from there than a leg is long.
 ##
 ## Each foot keeps its own time: 0 as it lands, `duty` as it leaves the floor
 ## and 1 as it lands again. So a step always begins where the foot is and is
 ## never cut short, however suddenly the fighter starts, stops or turns, and
 ## the two of them drift back to half a stride apart.
-func walk(body: Vector3, vel: Vector3, heading: float, back: float, fresh: bool, tops: Array[Vector3], limbs: Vector2) -> void:
+func walk(body: Vector3, vel: Vector3, heading: float, back: float, fresh: bool, tops: Array[Vector3], hips: float, size: float = 1.0) -> void:
 	var flat := Vector3(vel.x, 0.0, vel.z)
 	var speed: float = flat.length()
 	var duty: float = stride.at(stride.down, speed)
@@ -161,7 +175,8 @@ func walk(body: Vector3, vel: Vector3, heading: float, back: float, fresh: bool,
 	var push: float = stride.at(stride.push, speed) * lerpf(1.0, 0.35, back)
 	var high: float = stride.at(stride.lift, speed) * lerpf(1.0, 0.6, back)
 	var kick: float = stride.at(stride.kick, speed) * lerpf(1.0, 0.25, back)
-	var ahead: Vector3 = (flat * Sim.DT * duty / rate * stride.reach).limit_length(limbs.y)
+	var most: float = RigPose.reach_out(hips, maxf(push, TIPTOE)) * size
+	var ahead: Vector3 = (flat * Sim.DT * duty / rate * stride.reach).limit_length(RigPose.reach_out(hips, 0.0) * 0.92 * size)
 	var apart: float = wrapf(left.turn - right.turn - 0.5, -0.5, 0.5) * EVEN
 	for f: Foot in feet:
 		f.landed = false
@@ -172,13 +187,14 @@ func walk(body: Vector3, vel: Vector3, heading: float, back: float, fresh: bool,
 			# Slowed down or turned round in the middle of a stride, a foot can
 			# be left further behind than a leg is long. It goes at once then.
 			# Otherwise one of them stays on the floor, unless this is a run.
-			var far: bool = _flat(f.at, tops[0] if f == left else tops[1]) > limbs.x
+			var top: Vector3 = tops[0] if f == left else tops[1]
+			var far: bool = _flat(f.at, top + flat * Sim.DT) > most
 			if far or f.turn >= duty and (duty < 0.5 or (left if f == right else right).planted):
 				_lift(f, duty, rate, QUICK if far else 1.0)
 			else:
 				f.turn = minf(f.turn, duty)
 				f.settle()
-				f.heel = push * smoothstep(duty * 0.45, duty, f.turn)
+				f.heel = maxf(push * smoothstep(duty * 0.45, duty, f.turn), minf(RigPose.heel_at(hips, _flat(f.at, top) / size), TIPTOE))
 				f.pivot(toes, WALK_TWIST)
 				continue
 		var s: float = clampf((f.turn - f.lifted) / (1.0 - f.lifted), 0.0, 1.0)
@@ -359,6 +375,7 @@ static func _flat(a: Vector3, b: Vector3) -> float:
 ## Move a foot that is in the air to `s` of the way through its step. `rise`
 ## shapes when it is highest.
 static func _carry(f: Foot, s: float, yaw: float, high: float, kick: float, rise: float) -> void:
+	f.there = s
 	var e: float = s * s * (3.0 - 2.0 * s)
 	var fade: float = (1.0 - s) * (1.0 - s)
 	f.at = f.from.lerp(f.goal, e)

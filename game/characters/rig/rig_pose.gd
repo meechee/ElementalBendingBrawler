@@ -199,6 +199,13 @@ static func reach_out(hips: float, heel: float) -> float:
 	return sqrt(maxf(0.02, LEG * LEG - up * up))
 
 
+## The other way round: how many degrees the heel has to come up for a foot
+## that is so far out.
+static func heel_at(hips: float, far: float) -> float:
+	var up: float = hips - ANKLE - sqrt(maxf(0.0, LEG * LEG - far * far))
+	return rad_to_deg(asin(clampf(up / BALL, 0.0, 0.94)))
+
+
 ## The same pose seen in a mirror.
 func mirrored() -> RigPose:
 	var p: RigPose = copy()

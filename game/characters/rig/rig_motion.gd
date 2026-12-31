@@ -115,6 +115,9 @@ var _lean := Vector2.ZERO
 var _lean_speed := Vector2.ZERO
 var _look: float = 0.0
 var _look_speed: float = 0.0
+## How far a blow thrown on the move has the hips down or up.
+var _dip: float = 0.0
+var _dip_speed: float = 0.0
 var _sink: float = 0.0
 var _sink_speed: float = 0.0
 var _at_was := Vector3.ZERO
@@ -341,6 +344,8 @@ func tick() -> void:
 	if _track == null:
 		out = _free_row()
 		face = _free_words()
+		_dip = 0.0
+		_dip_speed = 0.0
 	else:
 		out = _track.row(clip_at)
 		face = _track.grips(clip_at)
@@ -470,8 +475,12 @@ func _carry_on_legs(out: PackedVector3Array) -> void:
 	var chest: Vector3 = out[RigPose.HIP_ROT] + out[RigPose.TRUNK]
 	var stands: float = _idle.row(_clock)[RigPose.HIP].y
 	var hip: Vector3 = run[RigPose.HIP]
-	# What the blow does to the hips' height is still felt over the stride.
-	hip.y += clampf(out[RigPose.HIP].y - stands, -0.10, 0.06) * 0.5
+	# What the blow does to the hips' height is still felt over the stride,
+	# once the clip is on its way to it.
+	var felt: float = clampf(out[RigPose.HIP].y - stands, -0.06, 0.06) * 0.5 * smoothstep(1.0, 6.0, clip_at)
+	_dip = _ease_to(_dip, _dip_speed, felt, 2.0)
+	_dip_speed = _sprung
+	hip.y += _dip
 	var turned: Vector3 = run[RigPose.HIP_ROT]
 	turned.y = turned.y * 0.6 + _hips + clampf(chest.y, -60.0, 60.0) * 0.25
 	out[RigPose.HIP] = out[RigPose.HIP].lerp(hip, _go)
@@ -489,16 +498,17 @@ func _place_feet(out: PackedVector3Array, walks: bool, on_floor: bool) -> void:
 	if clip_has_them:
 		feet.follow(_spots(out), _toes(out), _heels(out), vel, skating or not on_floor)
 	elif walks:
-		# The hips as they were a moment ago, with the lean that is still to
-		# come for this tick, and not yet sunk for the sake of the legs.
-		var stood: Transform3D = _ground(row)
+		# Where the hips are about to be: what the pose says, with the lean and
+		# the breath of a moment ago, not yet sunk for the sake of the legs.
+		var hung: PackedVector3Array = out.duplicate()
+		for i: int in [RigPose.HIP, RigPose.HIP_ROT]:
+			hung[i] += row[i] - _core_was[i]
+		hung[RigPose.HIP].y += maxf(_sink, 0.0)
 		var tops: Array[Vector3] = []
 		for i: int in 2:
-			var top: Vector2 = RigPose.leg_top(row, i)
-			tops.append(stood * Vector3(top.x, 0.0, -top.y) + Vector3(vel.x, 0.0, vel.z) * Sim.DT)
-		var high: float = row[RigPose.HIP].y + maxf(_sink, 0.0) - SAG
-		feet.walk(at, vel, _yaw + _hips, _back, _go < 0.12, tops,
-			Vector2(RigPose.reach_out(high, feet.stride.at(feet.stride.push, Vector2(vel.x, vel.z).length())), RigPose.reach_out(high, 0.0) * 0.92) * size)
+			var top: Vector2 = RigPose.leg_top(hung, i)
+			tops.append(_ground(hung) * Vector3(top.x, 0.0, -top.y))
+		feet.walk(at, vel, _yaw + _hips, _back, _go < 0.12, tops, hung[RigPose.HIP].y - SAG, size)
 		for i: int in [RigPose.KNEE_L, RigPose.KNEE_R]:
 			out[i] = out[i] * (1.0 - _go)
 	else:
@@ -568,7 +578,9 @@ static func _flip(v: Vector3) -> Vector3:
 ## Sink far enough for both legs to reach the floor they stand on: at once
 ## when they need it, and back up slowly.
 func _fit_hips(out: PackedVector3Array) -> void:
-	var need: float = RigPose.sinks(out)
+	var need: float = 0.0
+	for i: int in 2:
+		need = maxf(need, RigPose.short(out, i) * feet.feet[i].bears())
 	_sink = _ease_to(_sink, _sink_speed, need, 0.8 if need > _sink else 3.0)
 	_sink_speed = _sprung
 	if _sink < need * 0.9:
