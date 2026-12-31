@@ -118,6 +118,21 @@ func sweep_circle(a: Vector2, b: Vector2, r: float, y: float) -> Dictionary:
 	return best
 
 
+## Every obstacle a moving circle would meet between two points, whatever
+## its height: [fraction along the path, obstacle], in no particular order.
+## For the camera, which may pass over low cover.
+func sweep_all(a: Vector2, b: Vector2, r: float) -> Array[Array]:
+	var out: Array[Array] = []
+	var d: Vector2 = b - a
+	for o: Obstacle in obstacles:
+		if not o.enabled:
+			continue
+		var hit: Dictionary = _sweep_one(o, a, d, r)
+		if not hit.is_empty():
+			out.append([float(hit["t"]), o])
+	return out
+
+
 ## True when nothing at height `y` stands between two points.
 func segment_clear(a: Vector2, b: Vector2, y: float) -> bool:
 	var d: Vector2 = b - a

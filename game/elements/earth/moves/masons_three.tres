@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://game/shared/move_data.gd" id="1"]
+[ext_resource type="Script" path="res://game/core/combat/moves/projectile_move.gd" id="2"]
+[ext_resource type="Script" path="res://game/elements/earth/cobble_effect.gd" id="3"]
+
+[resource]
+script = ExtResource("1")
+id = &"earth_masons_three"
+display_name = "Mason's Three"
+slot = &"light"
+behaviour = ExtResource("2")
+startup = 10
+active = 3
+recovery = 12
+damage = 4.0
+knockback = 4.5
+hitstun = 12
+hit_pause = 3
+reach = 2.5
+radius = 0.16
+speed = 15.0
+move_scale = 0.25
+pose = &"punch"
+effect = ExtResource("3")
+params = {
+"count": 1
+}

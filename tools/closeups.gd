@@ -1,0 +1,73 @@
+extends SceneTree
+## Renders close views of the places where rendering faults show first:
+## shadow edges on wall faces, the line where cover meets the floor, and the
+## brazier's light on nearby stone. For looking at by eye, on a real GPU or a
+## software driver.
+##
+##   godot --path . --windowed --resolution 2560x1440 -s tools/closeups.gd -- <out_dir> [tier=<id>] [only=<name>]
+
+const VIEWS: Dictionary[String, Array] = {
+	# name: [eye, look-at, vertical field of view]
+	"wall_end": [Vector3(9.9, 1.3, -7.2), Vector3(6.98, 0.6, -8.09), 50.0],
+	"wall_face": [Vector3(-7.4, 1.3, -12.4), Vector3(-5.25, 0.6, -9.09), 55.0],
+	"wall_foot": [Vector3(7.6, 0.9, 13.2), Vector3(5.25, 0.25, 9.09), 45.0],
+	"cistern_graze": [Vector3(7.7, 2.0, 9.2), Vector3(14.2, 2.4, 11.1), 60.0],
+	"cistern_far": [Vector3(0.0, 2.2, 6.0), Vector3(-13.8, 2.6, -11.6), 55.0],
+	"pillar_foot": [Vector3(2.4, 1.1, 10.2), Vector3(0.0, 0.5, 7.0), 45.0],
+	"pillar_whole": [Vector3(4.5, 1.7, 12.5), Vector3(0.0, 1.8, 7.0), 55.0],
+	"brazier_boulder": [Vector3(5.6, 1.7, 7.2), Vector3(1.4, 0.8, 2.4), 50.0],
+	"plinth_foot": [Vector3(2.8, 0.9, -2.6), Vector3(0.0, 0.4, 0.0), 45.0],
+	"fighter_feet": [Vector3(2.2, 0.9, 15.6), Vector3(0.0, 0.5, 13.5), 45.0],
+}
+
+
+func _initialize() -> void:
+	await process_frame
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	var out_dir: String = args[0] if args.size() > 0 else "tests/visual/out"
+	var tier: GraphicsTier = GraphicsSettings.tier(&"ultra")
+	var only: String = ""
+	for a: String in args:
+		if a.begins_with("tier="):
+			tier = GraphicsSettings.tier(StringName(a.trim_prefix("tier=")))
+		elif a.begins_with("only="):
+			only = a.trim_prefix("only=")
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	var cfg: MatchConfig = MatchConfig.free_for_all(
+		[&"earth", &"water", &"air", &"fire", &"earth", &"fire"], &"bot")
+	cfg.seed_value = 11
+	for i: int in cfg.combatants.size():
+		cfg.combatants[i].look = LookRecord.randomised(500 + i * 13)
+	var scene := MatchScene.new()
+	root.add_child(scene)
+	var problems: PackedStringArray = scene.start(cfg, tier, false)
+	if not problems.is_empty():
+		print("CLOSEUPS FAILED: ", problems)
+		quit(1)
+		return
+	scene.brawl.auto_step = false
+	for i: int in 20:
+		scene.brawl.step()
+	var cam := Camera3D.new()
+	cam.far = 400.0
+	scene.add_child(cam)
+	cam.current = true
+	var saved: int = 0
+	var wanted: int = 0
+	for view: String in VIEWS:
+		if only != "" and view != only:
+			continue
+		wanted += 1
+		var v: Array = VIEWS[view]
+		cam.fov = v[2]
+		cam.look_at_from_position(v[0], v[1])
+		for i: int in 4:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		var image: Image = root.get_texture().get_image()
+		var path: String = "%s/close_%s_%s_%dx%d.png" % [out_dir, view, tier.id, image.get_width(), image.get_height()]
+		if image.save_png(path) == OK:
+			saved += 1
+			print("saved ", path)
+	print("CLOSEUPS_RESULT saved=%d expected=%d adapter=%s" % [saved, wanted, RenderingServer.get_video_adapter_name()])
+	quit(0 if saved == wanted and wanted > 0 else 1)

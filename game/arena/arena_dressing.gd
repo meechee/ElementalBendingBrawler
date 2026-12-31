@@ -8,6 +8,7 @@ const CREAM := Color(0.87, 0.82, 0.70)
 const WARM_GREY := Color(0.76, 0.71, 0.62)
 const WALL_A := Color(0.78, 0.71, 0.60)
 const WALL_B := Color(0.69, 0.62, 0.54)
+const BLUR: float = 1.5
 const CANVAS: Array[Color] = [
 	Color(0.80, 0.62, 0.42), Color(0.52, 0.70, 0.72), Color(0.76, 0.73, 0.84),
 	Color(0.84, 0.58, 0.50), Color(0.86, 0.80, 0.62), Color(0.62, 0.72, 0.56),
@@ -298,9 +299,14 @@ static func light_and_sky(parent: Node3D) -> void:
 	sun.rotation_degrees = Vector3(-47, 140, 0)
 	sun.light_energy = 1.0
 	sun.shadow_enabled = true
-	sun.shadow_blur = 0.6
+	# The two-tone shaders turn the shadow into a hard edge, so the shadow map
+	# has to be smooth before that: a wide enough blur rounds off its texels.
+	sun.shadow_blur = BLUR
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.directional_shadow_max_distance = 80.0
+	sun.directional_shadow_max_distance = 62.0
+	sun.directional_shadow_split_1 = 0.1
+	sun.directional_shadow_split_2 = 0.25
+	sun.directional_shadow_split_3 = 0.5
 	sun.shadow_bias = 0.05
 	sun.shadow_normal_bias = 1.2
 	parent.add_child(sun)

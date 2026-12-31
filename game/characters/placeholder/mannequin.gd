@@ -10,7 +10,7 @@ const KEY_LIGHT := Vector3(0.45, 0.8, 0.4)
 ## here would show the idle stance, so a test checks the data against it.
 const POSES: Array[StringName] = [
 	&"idle", &"walk", &"guard", &"hitstun", &"ko", &"strike", &"punch", &"heavy",
-	&"stomp", &"send", &"flick", &"sweep", &"dash",
+	&"stomp", &"send", &"flick", &"sweep", &"dash", &"kick",
 ]
 
 var _hips: Node3D
@@ -321,6 +321,23 @@ func _apply_pose(family: StringName, phase: int, frame: int) -> void:
 				lean = 8.0
 				ll = 22.0
 				lr = -22.0
+		&"kick":
+			if phase == 0:
+				# Turn away and chamber the knee.
+				twist = 80.0
+				lr = 70.0
+				hips_y = 0.88
+				al = Vector3(40, 0, -30)
+				ar = Vector3(-20, 0, 40)
+			else:
+				# Heel through a wide arc, body leaning away from the leg.
+				twist = -70.0 if phase == 1 else -40.0
+				lr = 96.0 if phase == 1 else 60.0
+				ll = -12.0
+				lean = -22.0
+				hips_y = 0.9
+				al = Vector3(-30, 0, -50)
+				ar = Vector3(30, 0, 55)
 		&"dash":
 			lean = 36.0
 			hips_y = 0.78

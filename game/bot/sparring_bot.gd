@@ -47,18 +47,21 @@ func sample(fighter: Fighter, world: SimWorld) -> InputRecord:
 	if rng.randf() < 0.15:
 		_strafe = -_strafe
 	var side: Vector2 = to.orthogonal() * _strafe
+	# Each trade's light attack reaches a different distance: a ribbon of
+	# water goes further than a puff of air. Close in to that distance.
+	var close: float = _reach(fighter, Sim.SLOT_LIGHT) + Fighter.RADIUS - 0.1
 	if dist > 9.0 or not clear:
 		_plan.move = (to + side * (0.9 if not clear else 0.3)).normalized()
-	elif dist > 2.2:
+	elif dist > close - 0.1:
 		_plan.move = (to * 0.6 + side * 0.8).normalized()
 	else:
 		_plan.move = side * 0.5
 
 	var roll: float = rng.randf()
-	if dist < 2.3:
+	if clear and dist < close:
 		if roll < 0.55:
 			_tap = InputRecord.LIGHT
-		elif roll < 0.7 and fighter.breath > 40.0:
+		elif roll < 0.7 and fighter.breath > 40.0 and dist < _reach(fighter, Sim.SLOT_HEAVY) + Fighter.RADIUS:
 			_tap = InputRecord.HEAVY
 		elif roll < 0.85:
 			_plan.buttons = InputRecord.GUARD
@@ -70,3 +73,8 @@ func sample(fighter: Fighter, world: SimWorld) -> InputRecord:
 	elif roll < 0.1 and fighter.breath > 70.0:
 		_tap = InputRecord.MOBILITY
 	return out
+
+
+static func _reach(fighter: Fighter, move_slot: StringName) -> float:
+	var b: MoveBehaviour = fighter.moves.get(move_slot)
+	return b.data.reach if b != null else 2.0

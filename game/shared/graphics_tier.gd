@@ -20,7 +20,15 @@ extends Resource
 @export var shadow_size: int = 4096
 ## 1, 2 or 4 cascades for the sun.
 @export var shadow_splits: int = 4
-@export var shadow_distance: float = 80.0
+## The furthest the sun's shadows are ever drawn, in metres. A scene uses
+## less when its camera never sees that far: the shorter the reach, the
+## finer the shadow.
+@export var shadow_distance: float = 60.0
+## How many samples smooth a shadow edge: 1 (cheapest) to 5 (best), as
+## RenderingServer.ShadowQuality.
+@export var shadow_filter: int = 3
+## Blend between cascades so the seams between them do not show.
+@export var shadow_blend: bool = false
 ## How many lights besides the sun may cast shadows.
 @export var extra_shadow_lights: int = 0
 ## Harmless physics debris and other optional extras.

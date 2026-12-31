@@ -11,6 +11,6 @@ startup = 2
 active = 14
 recovery = 6
 reach = 5.0
-breath_cost = 25.0
+breath_cost = 20.0
 move_scale = 0.0
 pose = &"dash"

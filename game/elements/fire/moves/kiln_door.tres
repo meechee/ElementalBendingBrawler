@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://game/shared/move_data.gd" id="1"]
+[ext_resource type="Script" path="res://game/elements/fire/kiln_crescent_effect.gd" id="3"]
+
+[resource]
+script = ExtResource("1")
+id = &"fire_kiln_door"
+display_name = "Kiln Door"
+slot = &"heavy"
+startup = 25
+active = 15
+recovery = 23
+damage = 16.0
+knockback = 10.0
+lift = 3.0
+hitstun = 24
+hit_pause = 7
+breaks_guard = true
+reach = 2.6
+arc_degrees = 150.0
+breath_cost = 15.0
+move_scale = 0.0
+pose = &"kick"
+effect = ExtResource("3")
+params = {
+"lunge": 1.0
+}

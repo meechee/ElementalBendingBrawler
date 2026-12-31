@@ -45,7 +45,7 @@ func test_shots_wear_cover_down() -> void:
 	script_of(f).held.aim = Vector2(0, -1)
 	script_of(f).tap(InputRecord.RANGED)
 	step(w, 90)
-	near(wall.durability, 60.0 - 4.0 * 4, 0.001, "four sparks of 4")
+	near(wall.durability, 60.0 - 6.0 * 4, 0.001, "four sparks of 6")
 
 
 func test_boulder_comes_back_after_thirty_seconds() -> void:

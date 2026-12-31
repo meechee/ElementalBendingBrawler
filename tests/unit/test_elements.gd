@@ -54,8 +54,8 @@ func test_bible_starting_values() -> void:
 	var stomp: MoveData = ElementRegistry.get_element(&"earth").moves[Sim.SLOT_RANGED]
 	eq(stomp.startup, 15, "raise")
 	eq(int(stomp.params["launch_startup"]), 10, "launch")
-	eq(stomp.damage, 18.0, "damage")
-	eq(ElementRegistry.get_element(&"air").moves[Sim.SLOT_RANGED].damage, 10.0, "Bent Reed")
+	eq(stomp.damage, 22.0, "damage")
+	eq(ElementRegistry.get_element(&"air").moves[Sim.SLOT_RANGED].damage, 16.0, "Bent Reed")
 	eq(int(ElementRegistry.get_element(&"fire").moves[Sim.SLOT_RANGED].params["count"]), 4, "Spark Volley shots")
 	eq(int(ElementRegistry.get_element(&"water").moves[Sim.SLOT_RANGED].params["count"]), 3, "Skipping Stones beads")
 	check(ElementRegistry.get_element(&"earth").walk_speed_scale < ElementRegistry.get_element(&"water").walk_speed_scale, "earth walks slowest")

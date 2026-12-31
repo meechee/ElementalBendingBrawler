@@ -8,6 +8,10 @@ uniform vec3 base_color : source_color = vec3(0.8);
 uniform vec3 shadow_color : source_color = vec3(0.4);
 uniform float band_edge = 0.05;
 uniform float band_soft = 0.012;
+// A face the sun only grazes counts as shadow. Below this the shadow map is
+// stretched so thin across the face that it breaks into saw-teeth, and a hard
+// two-tone edge would show every tooth.
+uniform float sun_graze = 0.16;
 // World-space direction towards this object's own key light. Zero = use the sun.
 uniform vec3 key_dir = vec3(0.0);
 uniform vec3 rim_color : source_color = vec3(1.0);
@@ -32,10 +36,13 @@ void light() {
 		vec3 l = dot(key_view, key_view) > 0.0001 ? normalize(key_view) : LIGHT;
 		float lit = smoothstep(band_edge - band_soft, band_edge + band_soft, dot(NORMAL, l));
 		lit *= smoothstep(0.42, 0.58, ATTENUATION);
+		lit *= smoothstep(sun_graze - band_soft, sun_graze + band_soft, dot(NORMAL, LIGHT));
 		DIFFUSE_LIGHT += mix(mix(shadow_color, base_color, lit), flash_color, flash);
 	} else {
-		// Element effects light what is near them, in one stepped band.
-		float near = step(0.12, ATTENUATION * max(dot(NORMAL, LIGHT), 0.0));
-		DIFFUSE_LIGHT += LIGHT_COLOR * base_color * near * 0.12;
+		// A flame or an element effect warms whatever stands inside one clean
+		// ring around it. Distance only: asking which way each face points
+		// turned faceted stone into a patchwork of lit triangles.
+		float near = smoothstep(0.105, 0.125, ATTENUATION);
+		DIFFUSE_LIGHT += LIGHT_COLOR * base_color * near * 0.05;
 	}
 }
