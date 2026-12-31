@@ -67,6 +67,49 @@ func test_a_burst_is_on_the_one_who_was_hit() -> void:
 		w.free()
 
 
+## The dust behind a thrown cobble shows the way it has come. It never runs
+## ahead of the stone, so it does not go through whoever the stone breaks on,
+## and it is soon gone once the stone is.
+func test_a_cobbles_dust_ends_where_the_cobble_does() -> void:
+	var w: SimWorld = make_world()
+	var a: Fighter = add_fighter(w, &"earth", Vector2(0, 1.6))
+	var b: Fighter = add_fighter(w, &"fire", Vector2(0, -1.6), -1, Vector2(0, 1))
+	step(w, 5)
+	script_of(a).tap(InputRecord.LIGHT)
+	var seen: int = 0
+	var furthest: float = INF
+	var broke: int = -1
+	for i: int in 90:
+		step(w)
+		Stepped.tick_override = i
+		var trails: Array[FxCobbleTrail] = []
+		for node: Node in w.get_children():
+			if node is Projectile and not node.is_queued_for_deletion():
+				node.get_child(0).call(&"_process", 0.0)
+			elif node is Projectile and node.get_child_count() > 0:
+				# At the end of the frame it would be gone.
+				broke = i
+				node.free()
+		for node: Node in w.get_children():
+			if node is FxCobbleTrail and not node.is_queued_for_deletion():
+				node.call(&"_process", 0.0)
+				trails.append(node as FxCobbleTrail)
+		for trail: FxCobbleTrail in trails:
+			for line: MeshInstance3D in trail._lines:
+				if line.visible:
+					seen += 1
+					furthest = minf(furthest, (line.global_transform * Vector3(0, 0, -1)).z)
+		if broke >= 0 and i > broke + int(FxCobbleTrail.DRY + 1.0) * Sim.POSE_TICKS:
+			check(trails.is_empty(), "the dust is gone %d ticks after the stone" % (i - broke))
+			break
+	Stepped.tick_override = -1
+	eq(events_of(w, CombatEvent.Type.HIT).size(), 1, "the cobble hit")
+	check(broke > 0, "and broke")
+	check(seen > 10, "there was dust to see (%d)" % seen)
+	check(furthest > b.pos.z, "it stops on them, %.2f m short of going through" % (furthest - b.pos.z))
+	w.free()
+
+
 ## Three stamps in half a second in one place: the newest dust is there in full
 ## and the older dust gives way to it.
 func test_dust_does_not_pile_up() -> void:

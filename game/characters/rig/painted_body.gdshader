@@ -60,6 +60,8 @@ uniform vec3 rim_color : source_color = vec3(1.0, 0.93, 0.76);
 uniform float rim_width = 0.0;
 uniform vec3 flash_color : source_color = vec3(1.0);
 uniform float flash = 0.0;
+// How much further into the light than its own border a blow burns it out.
+const float GLARE = 0.54;
 
 varying vec3 key_view;
 varying vec3 rest;
@@ -142,8 +144,11 @@ void fragment() {
 	float away = smoothstep(-0.15, 0.35, dot(normalize(n.xy + vec2(0.0001)), -normalize(key.xy + vec2(0.0001))));
 	float rim = smoothstep(1.0 - rim_width - 0.02, 1.0 - rim_width + 0.02, edge) * step(0.001, rim_width) * away;
 	paint = mix(paint, rim_color, rim * 0.80 * rim_share);
-	float burn = smoothstep(0.40, 0.46, edge) * flash;
-	paint = mix(paint * (1.0 + 0.45 * lit * flash), flash_color, burn * 0.92);
+	// A blow lights the figure up from the side its light comes from: a third
+	// tone inside the lit one, with a drawn border. Burning in from the outline
+	// instead left a blot of bare skin in the middle of an arm, like a wound.
+	float glare = smoothstep(band_edge + GLARE - soft, band_edge + GLARE + soft, facing) * flash;
+	paint = mix(paint * (1.0 + 0.35 * flash), flash_color, glare * 0.80);
 	ALBEDO = vec3(0.0);
 	EMISSION = paint;
 }

@@ -330,6 +330,36 @@ func test_the_move_viewer_stands_in_the_arena() -> void:
 		stage.free()
 
 
+## Whoever turns the viewer's camera into a pillar looks through it, as a
+## player would, and does not sit in a red box.
+func test_the_move_viewer_looks_through_stone() -> void:
+	var stage := MoveStage.new()
+	add_child(stage)
+	stage.build(&"earth", false)
+	var cam := OrbitCamera.new()
+	stage.add_child(cam)
+	stage.set_camera(cam)
+	stage.select(stage.take_named(&"heavy"))
+	cam.want_focus = MoveViewer.focus_of(stage)
+	var inside: int = 0
+	for far: float in [5.0, 7.0, 9.0, 11.0]:
+		for turn: int in range(-180, 180, 4):
+			cam.turn = turn
+			cam.distance = far
+			cam.snap()
+			var eye := Vector2(cam.global_position.x, cam.global_position.z)
+			for o: CollisionWorld.Obstacle in stage.world.collision.obstacles:
+				if o.owner is Cover and o.blocks_at(cam.global_position.y) and o.off(eye) <= 0.0:
+					inside += 1
+					near(cam._sight._glass.get(o.owner.get_instance_id(), 0.0), 1.0, 0.001, "turned %d, %.0f m off: the stone round the camera is gone" % [turn, far])
+	check(inside > 5, "the camera has been in stone %d times" % inside)
+	cam.turn = 0.0
+	cam.distance = 3.0
+	cam.snap()
+	check(cam._sight._glass.is_empty(), "with nothing in the way every stone is solid again")
+	stage.free()
+
+
 ## A blow turns back the shoulder it lands on, so the blows of a string look
 ## different on the one who takes them, and not three times the same.
 func test_a_blow_turns_the_shoulder_it_lands_on() -> void:

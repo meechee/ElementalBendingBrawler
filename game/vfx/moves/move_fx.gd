@@ -28,10 +28,6 @@ static func spawn(rig: FighterRig, e: Dictionary) -> void:
 		&"cobble_pop":
 			var pop: FxCobblePop = FxCobblePop.make(def, _seed(rig))
 			_add(root, pop, rig.floor_ahead(0.5, float(e.get("side", 0.0)) * FxCobbleTrail.SIDE), facing)
-		&"cobble_trail":
-			var thrown: MoveData = def.moves.get(Sim.SLOT_LIGHT)
-			_add(root, FxCobbleTrail.make(def, _seed(rig), float(e.get("side", -1.0)), thrown.reach if thrown != null else 2.5),
-				rig.floor_ahead(0.0) + Vector3(0, Fighter.CHEST, 0), facing)
 		&"palm_burst":
 			var at: Vector3 = rig.point(e.get("bone", &"hand_r"))
 			_add(root, FxPalmBurst.make(def, _seed(rig)), at, facing)
