@@ -25,9 +25,9 @@ static func behind(who: Fighter) -> FxGlide:
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_film = Paint.node(null, Paint.stroke([Color("3f83dd"), Color("86b6f2"), WaterFx.MAIN] as Array[Color], 3,
+	_film = Paint.node(null, Paint.stroke([WaterFx.MAIN.lerp(WaterFx.LIGHT, 0.35), WaterFx.LIGHT, WaterFx.MAIN] as Array[Color], 3,
 		{&"lie_flat": 1.0, &"ragged": 0.35, &"dry_from": 0.45, &"bristles": 6.0}))
-	_lines = Paint.node(null, Paint.stroke([WaterFx.FOAM, Color.WHITE, Color("a9ccf5")] as Array[Color], 5,
+	_lines = Paint.node(null, Paint.stroke([WaterFx.FOAM, Color.WHITE, WaterFx.LIGHT.lerp(WaterFx.FOAM, 0.4)] as Array[Color], 5,
 		{&"lie_flat": 1.0, &"ragged": 0.4, &"dry_from": 0.4, &"bristles": 4.0}))
 	_curl = WaterFx.body(12, 9.0)
 	for mi: MeshInstance3D in [_film, _lines, _curl]:

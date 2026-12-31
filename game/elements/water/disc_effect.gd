@@ -36,7 +36,7 @@ func setup(_def: ElementDef, data: MoveData) -> void:
 		] as Array[Dictionary])]
 	_disc.mesh = _cut[_radius][0]
 	add_child(_disc)
-	_rim = Paint.node(_cut[_radius][1], Paint.stroke([WaterFx.FOAM, Color.WHITE, Color("b9d6f6")] as Array[Color], 3, {&"lie_flat": 1.0, &"ragged": 0.3}))
+	_rim = Paint.node(_cut[_radius][1], Paint.stroke([WaterFx.FOAM, Color.WHITE, WaterFx.LIGHT.lerp(WaterFx.FOAM, 0.4)] as Array[Color], 3, {&"lie_flat": 1.0, &"ragged": 0.3}))
 	_rim.position.y = _radius * 0.15
 	_disc.add_child(_rim)
 	for i: int in 2:

@@ -12,7 +12,7 @@ const SHAPE: Array[Vector2] = [
 	Vector2(0.86, 0.46), Vector2(0.88, 0.62), Vector2(0.76, 0.80), Vector2(0.52, 0.94), Vector2(0.24, 1.0),
 	Vector2(-0.06, 0.94), Vector2(-0.38, 0.76), Vector2(-0.74, 0.48), Vector2(-1.16, 0.20), Vector2(-1.70, 0.0),
 ]
-const FOAM: Array[float] = [0.95, 0.85, 0.55, 0.25, 0.05, 0.0, 0.0, 0.0, 0.0, 0.0]
+const FOAM: Array[float] = [1.0, 1.0, 0.92, 0.74, 0.50, 0.24, 0.05, 0.0, 0.0, 0.0]
 const TALL: float = 1.25
 const TRAILS: int = 4
 const LONG: int = 14
