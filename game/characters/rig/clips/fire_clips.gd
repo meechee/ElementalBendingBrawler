@@ -19,7 +19,7 @@ static func ready() -> RigPose:
 		"foot_l": v(-0.14, 0, 0.62), "step_l": v(0, -4, 0), "knee_l": v(-0.35, 0, 1),
 		"foot_r": v(0.20, 0, -0.50), "step_r": v(0, -62, 0), "knee_r": v(1, 0, 0.35),
 		"hand_l": v(-0.02, -0.05, 0.475), "elbow_l": v(-0.5, -1, 0), "aim_l": v(0.05, 1, 0.15), "face_l": v(0.05, -0.1, 1),
-		"hand_r": v(0.20, -0.30, -0.33), "elbow_r": v(0.5, -0.9, -0.4), "aim_r": v(0.35, -0.3, -0.5), "face_r": v(0.1, 0.2, 1),
+		"hand_r": v(0.21, -0.20, -0.36), "elbow_r": v(0.5, -0.9, -0.4), "aim_r": v(0.35, -0.3, -0.5), "face_r": v(0.1, 0.2, 1),
 		"grip_l": &"palm", "grip_r": &"fist", "expression": &"fierce",
 	})
 
@@ -45,8 +45,8 @@ static func build() -> Dictionary[StringName, RigClip]:
 	var c: Dictionary[StringName, RigClip] = reactions(r)
 	# A light bounce over the front foot, twice as quick as anyone else's
 	# breath, and a pull of the rear fist on every second one.
-	var dip: RigPose = p(r, {"hip": v(0.0, 0.503, -0.045), "trunk": v(7, 11, -5), "hand_l": v(-0.02, -0.075, 0.465), "hand_r": v(0.20, -0.325, -0.31)})
-	var load_up: RigPose = p(r, {"hip": v(0.0, 0.545, -0.085), "trunk": v(2, 9, -3), "hand_l": v(-0.01, -0.035, 0.485), "hand_r": v(0.17, -0.26, -0.36)})
+	var dip: RigPose = p(r, {"hip": v(0.0, 0.503, -0.045), "trunk": v(7, 11, -5), "hand_l": v(-0.02, -0.075, 0.465), "hand_r": v(0.21, -0.225, -0.34)})
+	var load_up: RigPose = p(r, {"hip": v(0.0, 0.545, -0.085), "trunk": v(2, 9, -3), "hand_l": v(-0.01, -0.035, 0.485), "hand_r": v(0.18, -0.16, -0.385)})
 	c[&"idle"] = RigClip.timed(&"idle", 80.0, true).key(0, r).key(18, dip).key(40, r).key(58, p(dip, {"hip": v(0.0, 0.51, -0.05)})).key(70, load_up)
 	c[&"run"] = _bound(r)
 	_guard(c, r)
