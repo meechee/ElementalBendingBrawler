@@ -104,6 +104,35 @@ func test_mud_and_heat_show_on_the_stone_and_clear_again() -> void:
 	check(view._stones.is_empty(), "nothing kept for a stone that fell")
 
 
+## Mud and heat belong on the rock. The dust at its foot is paint, and would
+## be flat dark boxes in any other material.
+func test_mud_leaves_the_dust_round_a_stone_alone() -> void:
+	var s: Dictionary = _scene()
+	var w: SimWorld = s["w"]
+	var view: GroundView = s["view"]
+	script_of(s["own"]).tap(InputRecord.RANGED)
+	var rock: Cover = null
+	for i: int in 60:
+		step(w)
+		if rock == null and not w.covers().is_empty():
+			rock = w.covers()[0]
+			break
+	check(rock != null, "a rock is up")
+	rock.soak(0.5)
+	_draw(view)
+	var wet: int = 0
+	var dust: int = 0
+	for part: Node in rock.find_children("*", "MeshInstance3D", true, false):
+		var mesh := part as MeshInstance3D
+		if Paint.is_paint(mesh):
+			dust += 1
+			eq(mesh.material_overlay, null, "dust stays dust")
+		elif mesh.material_overlay != null:
+			wet += 1
+	check(wet > 0, "the rock is wet (%d parts)" % wet)
+	check(dust > 0, "there was dust round it (%d)" % dust)
+
+
 func test_a_painted_stone_may_vanish_at_any_time() -> void:
 	var s: Dictionary = _scene()
 	var w: SimWorld = s["w"]

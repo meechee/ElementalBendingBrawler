@@ -48,6 +48,13 @@ static func cloud(tones: Array[Color], seed_value: int, options: Dictionary = {}
 	return m
 
 
+## Whether this mesh is a stroke or a cloud. Its shape is made in the shader, so
+## in any other material it is a flat box.
+static func is_paint(mesh: MeshInstance3D) -> bool:
+	var paint := mesh.material_override as ShaderMaterial
+	return paint != null and (paint.shader == STROKE or paint.shader == CLOUD)
+
+
 static func node(mesh: Mesh, material: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh

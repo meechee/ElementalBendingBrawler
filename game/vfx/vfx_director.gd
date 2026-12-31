@@ -312,7 +312,8 @@ func _on_cue(cue_name: StringName, at: Vector3, element_id: StringName, _data: D
 			add_at(FloorFx.blown(world, at, Vector3(-going.x, 0, -going.y), 0.9, world.tick) if going != Vector2.ZERO \
 				else FloorFx.puff(world, at, 0.8, world.tick), Vector3(at.x, 0, at.z))
 			if who != null:
-				add_child(FxRush.behind(who, paints_of(def)))
+				var rush: MoveData = def.moves.get(Sim.SLOT_MOBILITY)
+				add_child(FxRush.behind_of(who, going, rush.reach if rush != null else 6.0))
 		&"column_rises":
 			var caller: Fighter = world.fighter_in_slot(int(_data.get("slot", -1)))
 			if caller != null and caller.current != null:
