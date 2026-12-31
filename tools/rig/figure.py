@@ -318,6 +318,11 @@ class Figure:
             head = self.bones.at["head"]
             drawn = ((spots[:, 2] < head[2] - 0.02) & (spots[:, 1] > head[1] - 0.045) & (np.abs(spots[:, 0]) < 0.075) & (mine == self.regions.index("skin"))).astype(float)
             mark, deep = mark * (1 - drawn), deep * (1 - drawn)
+        # Hollows the picture has filled with black, on both sides of the body.
+        for x, y, z, r in self.plan.get("quiet", []):
+            off = np.linalg.norm(np.stack([np.abs(spots[:, 0]) - x, spots[:, 1] - y, spots[:, 2] - z], 1), axis=1)
+            keep = smooth_step((off / r - 0.75) * 4)
+            mark, deep = mark * keep, deep * keep
         return mine, other, far, deep, mark
 
     def sizes(self):

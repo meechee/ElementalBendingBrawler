@@ -28,17 +28,17 @@ def _cells(image, across=3, down=2):
     return [image[round(r * h):round((r + 1) * h), round(c * w):round((c + 1) * w)] for r in range(down) for c in range(across)]
 
 
-def _classes(cell, eyes, mouth, skin):
+def _classes(cell, eyes, mouth, skin, iris):
     """One expression: how much of every pixel is white, iris, mouth or
     tongue, and how much ink lies over it. `eyes` and `mouth` are where on the
-    cell either may be."""
+    cell either may be, `skin` and `iris` the colours those have there."""
     here = lab(cell).reshape(cell.shape)
-    names = [skin, WHITE, IRIS, MOUTH, TONGUE]
+    names = [skin, WHITE, iris, MOUTH, TONGUE]
     want = np.array([lab([hex_rgb(n)])[0] for n in names])
     d = np.linalg.norm(here[:, :, None] - want, axis=3)
     d[..., 1] = np.where(eyes | mouth, d[..., 1], 999)
     chroma = np.hypot(here[..., 1], here[..., 2])
-    d[..., 2] = np.where(eyes & (chroma < 11), d[..., 2], 999)
+    d[..., 2] = np.where(eyes & (chroma < np.hypot(*want[2, 1:]) + 9), d[..., 2], 999)
     d[..., 3:] = np.where(mouth[..., None], d[..., 3:], 999)
     base = d.argmin(2)
     # Lines say nothing about what they are drawn on. Let what is beside them
@@ -68,7 +68,8 @@ def build(plan):
     """`plan` is {sheet, render: paths, eyes: (x, y), mouth: (half width, y),
     face: (half width at the eyes, half width at the mouth, height that parts
     the two, how far the chin is below that, top), blink: the height under
-    the brows}, all in metres on the head. Returns the map as an RGBA picture
+    the brows, iris: its colour on the sheet if that is no dark grey}, all in
+    metres on the head. Returns the map as an RGBA picture
     (white, iris, mouth and tongue, ink) and where it lies: left, top, side,
     the height that parts eyes from mouth, the one under the brows, and how
     far back on the head it goes."""
@@ -93,7 +94,7 @@ def build(plan):
         eyes = ((np.abs(np.abs(x) - ex) < 0.0225) & (np.abs(y - ey) < 0.0140))
         mx, my = plan["mouth"]
         mouth = (np.abs(x) < mx) & (np.abs(y - my) < 0.027) & (y < split)
-        base, over = _classes(cell, eyes, mouth, skin)
+        base, over = _classes(cell, eyes, mouth, skin, plan.get("iris", IRIS))
         keep = covers(plan, x, y)
         layers = np.stack([base == 1, base == 2, (base == 3) * 0.5 + (base == 4) * 1.0, over], 2).astype(float) * keep[..., None]
         # On to the square map: one texel is a little finer than a pixel.

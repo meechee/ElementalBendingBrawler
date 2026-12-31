@@ -62,7 +62,9 @@ void vertex() {
 		clip.xy += shift;
 		moved.xy += vec2(shift.x / PROJECTION_MATRIX[0][0], shift.y / PROJECTION_MATRIX[1][1]);
 	}
-	float away = push - (1.0 - COLOR.a) * 0.08;
+	// A lifted layer is thin. Its line counts as a little less near than the
+	// layer does, or the line behind it would come through from the back.
+	float away = push - (1.0 - COLOR.a) * 0.045;
 	// Under a sole the line would sink into the floor. Bring it up to the
 	// floor's own depth instead, as if it were drawn on the ground.
 	vec3 eye = INV_VIEW_MATRIX[3].xyz;

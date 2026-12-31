@@ -10,7 +10,7 @@ const FIELDS: Array[Array] = [
 	["build", 4], ["height", 3], ["face", 6], ["brow", 6], ["mark", 5],
 	["hair", 12], ["beard", 5], ["skin", 10], ["top", 5], ["bottom", 5],
 	["footwear", 5], ["accessory", 7], ["colour_a", 20], ["colour_b", 20],
-	["hair_colour", 21], ["eyes", 9],
+	["hair_colour", 21], ["eyes", 10],
 ]
 const VERSION: int = 1
 const _ALPHABET: String = "ABCDEFGHJKMNPQRSTUVWXYZ23456789a"

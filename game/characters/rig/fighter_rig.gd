@@ -23,6 +23,9 @@ const STRIDE_SPEED: float = 1.3
 ## the way it was pushed: metres to either side for a light blow and for one
 ## of 12 damage and up.
 const RATTLE: Array[float] = [0.05, 0.09]
+## Ticks a blink lasts, and the fewest and the most between two of them.
+const BLINK: int = 6
+const BLINK_EVERY := Vector2i(110, 290)
 
 ## Poses shown a second. 0 is as many as the screen shows. The picture tools
 ## use this to set drawn-on-twos beside full motion.
@@ -67,6 +70,8 @@ var _rattle_was := Vector3.ZERO
 var _rattle_way := Vector3.ZERO
 var _rattle_far: float = 0.0
 var _rattle_ticks: int = 0
+var _blink_in: int = BLINK_EVERY.x
+var _blinks: int = 0
 
 
 func bind(target: Fighter) -> void:
@@ -340,6 +345,7 @@ func advance() -> void:
 	body.step(_pose, motion.root, motion.cut)
 	motion.seen()
 	_shake()
+	_blink()
 	_fire_events()
 	_footfalls()
 	_since += 1
@@ -360,6 +366,15 @@ func _shake() -> void:
 	_rattle_ticks = maxi(_rattle_ticks, left)
 	var side: float = 1.0 if (_rattle_ticks - left) % 2 == 0 else -1.0
 	_rattle = _rattle_way * _rattle_far * side * float(left) / float(_rattle_ticks)
+
+
+## Never evenly, and never two fighters together.
+func _blink() -> void:
+	_blink_in -= 1
+	body.blink = _blink_in < BLINK
+	if _blink_in <= 0:
+		_blinks += 1
+		_blink_in = BLINK + BLINK_EVERY.x + absi(hash(Vector2i(_blinks, fighter.slot))) % (BLINK_EVERY.y - BLINK_EVERY.x)
 
 
 func _tell_motion() -> void:

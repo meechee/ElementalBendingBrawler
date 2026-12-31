@@ -54,7 +54,7 @@ def bob(fig, p):
     mid, away, wide = tail_from(fig)
     d = p - mid
     along = d @ away
-    return (along > 0.004) & (np.linalg.norm(d - np.outer(along, away), axis=1) < wide * 2.4)
+    return (along > 0.004) & (np.linalg.norm(d - np.outer(along, away), axis=1) < wide * (2.4 + 70 * np.maximum(along - 0.012, 0)))
 
 
 def under_the_belt(fig, down):
@@ -64,12 +64,14 @@ def under_the_belt(fig, down):
     return low, drape.Round(trunk, low - down, low - 0.004, (0.0, fig.spots("sash")[:, 2].mean()))
 
 
-def tail(fig, long, locks, up=0.0, joints=6, stiff=0.085, radius=0.030):
+def tail(fig, long, locks, up=0.0, rise=1.0, joints=6, stiff=0.085, radius=0.030):
     """A high tail: it leaves the cord as thick as the cord is wide, bulges
     up over it and falls. `long` is how far it falls, `up` how much higher
-    than the cord it rises."""
+    than the cord it rises, and `rise` how much of the way the cord points
+    up it keeps to."""
     mid, away, wide = tail_from(fig)
-    run = [mid - away * 0.010, mid + away * 0.028 + [0, up * 0.4, 0], mid + away * 0.058 + [0, up, 0.024], mid + [0, up - 0.012, 0.125],
+    on = away * [1, rise, 1]
+    run = [mid - away * 0.010, mid + (away + on) * 0.014 + [0, up * 0.4, 0], mid + on * 0.058 + [0, up, 0.024], mid + [0, up - 0.012, 0.125],
            mid + [0, -0.30 * long, 0.158], mid + [0, -0.63 * long, 0.152], mid + [0, -long, 0.128]]
     for k in locks:
         k["size"] *= wide
@@ -180,6 +182,24 @@ def water_cloth(fig):
     ] + fringe(fig, (1.05, 0.90))
 
 
+def air_cloth(fig):
+    b = fig.bones
+    low, skirt = under_the_belt(fig, 0.44)
+    return [
+        # Light panels before and behind, banded down both sides.
+        drape.panel(b, "front", "hips", skirt, 0, 47, low + 0.008, 0.34, "tunic", "trim", 0.024, flare=0.060, widen=6, point=0.0, strands=5, folds=30),
+        drape.panel(b, "back", "hips", skirt, 180, 72, low + 0.008, 0.36, "tunic", "trim", 0.024, flare=0.070, widen=8, point=0.02, strands=7, cols=61, pleats=4.0, folds=26),
+        tail(fig, 0.31, [
+            {"to": 1.00, "size": 1.16, "flat": 0.80, "root": 0.70, "tip": 0.36, "wave": 0.016, "curl": (0.006, 0.044)},
+            {"to": 1.10, "size": 0.86, "flat": 0.74, "root": 0.64, "tip": 0.36, "off": (0.012, 0.004), "out": (0.034, -0.002), "curl": (0.044, 0.024), "wave": 0.018, "phase": 0.5},
+            {"to": 0.92, "size": 0.84, "flat": 0.74, "root": 0.64, "tip": 0.32, "off": (-0.013, 0.004), "out": (-0.036, 0.010), "curl": (-0.046, 0.042), "wave": 0.018, "phase": 1.6},
+            {"to": 0.74, "size": 0.52, "flat": 0.80, "root": 0.72, "tip": 0.30, "split": 0.22, "off": (0.004, 0.016), "out": (0.016, 0.054), "curl": (0.026, 0.056), "wave": 0.012, "phase": 2.2},
+            {"to": 0.56, "size": 0.30, "flat": 0.80, "root": 0.80, "tip": 0.28, "split": 0.16, "off": (-0.012, 0.018), "out": (-0.040, 0.050), "curl": (-0.036, 0.054)},
+            {"to": 1.20, "size": 0.26, "flat": 0.80, "root": 0.80, "tip": 0.30, "split": 0.20, "off": (0.014, 0.010), "out": (0.056, 0.026), "curl": (0.050, 0.030), "wave": 0.020, "phase": 1.0},
+        ], rise=0.30, joints=6, stiff=0.095),
+    ] + fringe(fig, (0.86, 1.0))
+
+
 ## Where the drawings are that a model was made from.
 ART = "/mnt/project-files/animation/model3d/"
 
@@ -193,15 +213,15 @@ PLANS = {
                  "face": (0.0715, 0.058, 1.556, 0.079, 1.632), "blink": 1.6035},
         "regions": [
             {"name": "skin", "like": ["ecbba0", "e3ad8e", "cc9679", "f0c08f", "b18268"], "marks": 0.6},
-            {"name": "hair", "like": ["26201b", "17100c", "3a332d"], "shines": 0.20, "where": both(above(1.512), off_the_face(0.068, 1.50, 1.648, -0.02))},
-            {"name": "tie", "like": ["8a1418", "6a1216", "5a1014"], "where": above(1.665), "hold": 1.5},
-            {"name": "tunic", "like": ["732221", "63191b", "6f1f20", "4f1213"], "where": between(1.050, 1.50)},
-            {"name": "trim", "like": ["221b16", "17100c", "2a231d"], "where": between(1.050, 1.512)},
-            {"name": "sash", "like": ["221b16", "17120e", "2a231d"], "where": between(0.985, 1.085)},
-            {"name": "trousers", "like": ["732221", "63191b", "6f1f20", "4f1213"], "where": between(0.374, 1.030)},
-            {"name": "wraps", "like": ["221b16", "17120e", "2a231d"], "where": between(0.095, 0.400)},
-            {"name": "band", "like": ["6d1d21", "4c1012", "5d1417"], "where": between(0.310, 0.374), "hold": 1.2},
-            {"name": "shoes", "like": ["221b16", "17120e", "2a231d"], "where": below(0.090)},
+            {"name": "hair", "like": ["26201b", "17100c", "3a332d"], "shines": 0.20, "where": both(above(1.512, 200), off_the_face(0.068, 1.50, 1.648, -0.02))},
+            {"name": "tie", "like": ["8a1418", "6a1216", "5a1014"], "where": above(1.665, 200), "hold": 1.5},
+            {"name": "tunic", "like": ["732221", "63191b", "6f1f20", "4f1213"], "where": between(1.050, 1.50, 200)},
+            {"name": "trim", "like": ["221b16", "17100c", "2a231d"], "where": between(1.050, 1.512, 200)},
+            {"name": "sash", "like": ["221b16", "17120e", "2a231d"], "where": between(0.985, 1.085, 200)},
+            {"name": "trousers", "like": ["732221", "63191b", "6f1f20", "4f1213"], "where": between(0.374, 1.030, 200)},
+            {"name": "wraps", "like": ["221b16", "17120e", "2a231d"], "where": between(0.095, 0.400, 200)},
+            {"name": "band", "like": ["6d1d21", "4c1012", "5d1417"], "where": between(0.310, 0.374, 200), "hold": 1.2},
+            {"name": "shoes", "like": ["221b16", "17120e", "2a231d"], "where": below(0.090, 200)},
         ],
     },
     # The ochre one: a wrap with wide brown bands, a knotted sash and boots.
@@ -231,6 +251,8 @@ PLANS = {
         "triangles": 60000,
         "cut": bob,
         "drape": water_cloth,
+        "face": {"sheet": ART + "water_faces.png", "render": ART + "water_head.png", "eyes": (0.0465, 1.6130), "mouth": (0.037, 1.5285),
+                 "face": (0.0810, 0.060, 1.5775, 0.085, 1.653), "blink": 1.6240},
         "regions": [
             {"name": "skin", "like": ["d4b29d", "dab097", "d1ac95", "cfa890", "dbad90", "ac846c"], "where": above(0.72, 200), "marks": 0.6},
             {"name": "hair", "like": ["2d2821", "373028", "332b23", "231f19", "3b3229"], "shines": 0.20,
@@ -245,6 +267,30 @@ PLANS = {
             {"name": "band", "like": ["1f3649", "213747", "293c4c"], "where": between(0.310, 0.405, 200), "hold": 1.4},
             {"name": "boots", "like": ["20201e", "232220", "2a2927"], "where": both(below(0.364, 200), above(0.0165, 200))},
             {"name": "soles", "like": ["a0a1a3", "9a9896", "676563"], "where": below(0.035, 200)},
+        ],
+    },
+    # The white one: short wide sleeves with pale blue cuffs, a slate sash,
+    # light blue trousers and white boots.
+    "air": {
+        "tall": 1.77,
+        "triangles": 60000,
+        "cut": bob,
+        "drape": air_cloth,
+        "face": {"sheet": ART + "air_faces.png", "render": ART + "air_head.png", "eyes": (0.0430, 1.5872), "mouth": (0.036, 1.5105),
+                 "face": (0.0725, 0.060, 1.567, 0.091, 1.6240), "blink": 1.5992, "iris": "6b4131"},
+        "quiet": [(0.180, 1.215, -0.01, 0.085), (0.170, 1.215, 0.070, 0.075)],
+        "regions": [
+            {"name": "skin", "like": ["e5b898", "e9b896", "e8b38b", "e2ab88", "ddae92", "c49474"], "where": above(0.72, 200), "marks": 0.6},
+            {"name": "hair", "like": ["20130a", "1b0e07", "281a10", "26160d", "3a2a1c"], "shines": 0.34, "marks": 0.75,
+             "where": both(above(1.480, 200), off_the_face(0.068, 1.50, 1.632, -0.02), off_the_face(0.054, 1.50, 1.656, -0.02))},
+            {"name": "tie", "like": ["2d6ea3", "3e7fb2", "295070"], "where": above(1.665, 200), "hold": 1.4},
+            {"name": "tunic", "like": ["f9faf8", "fafbf9", "eeeeed", "d0d5db", "c2c6cb"], "where": between(1.050, 1.520, 200)},
+            {"name": "trim", "like": ["85a9c0", "89acc2", "7c9fb4"], "where": both(between(1.222, 1.435, 200), within(0.255)), "hold": 1.2, "marks": 0.0},
+            {"name": "cuffs", "like": ["84aac2", "7ea4bf", "6d92ab"], "where": both(between(1.035, 1.222, 200), beyond(0.222)), "marks": 0.0},
+            {"name": "sash", "like": ["203b55", "122d46", "213d58", "0a273f"], "where": between(0.950, 1.090, 200)},
+            {"name": "trousers", "like": ["82a2ba", "80a8c3", "799eba", "85b1cb", "89b7cc"], "where": between(0.322, 1.000, 200)},
+            {"name": "boots", "like": ["f6f6f4", "d5d6d3", "ebebe9", "d4cec6"], "where": both(below(0.358, 200), above(0.016, 200))},
+            {"name": "soles", "like": ["baaa94", "a89a86", "968e86"], "where": below(0.036, 200)},
         ],
     },
 }

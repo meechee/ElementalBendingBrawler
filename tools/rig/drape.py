@@ -167,12 +167,13 @@ def tucks(name, u, v, half, every=17.0):
 
 
 def panel(bones, name, parent, body, turn, half, top, length, fill, trim=None, width=0.0, hem=False, gap=0.004, flare=0.05,
-          widen=4.0, point=0.0, corner=0.0, pleats=2.5, pleat=0.006, creased=1.6, strands=4, joints=5, rows=30, cols=33, thick=0.004, stiff=0.10,
+          widen=4.0, point=0.0, corner=0.0, pleats=2.5, pleat=0.006, creased=1.6, folds=17.0, strands=4, joints=5, rows=30, cols=33, thick=0.004, stiff=0.10,
           radius=0.014):
     """A piece of skirt that starts at height `top` and faces `turn`, reaching
     `half` degrees round to either side (`widen` more at the hem). `flare` is
     how far it stands out at the hem, `point` how much longer its middle is
-    than its sides, and `corner` how far the two ends of the hem hang down."""
+    than its sides, `corner` how far the two ends of the hem hang down, and
+    `folds` how many degrees apart the folds drawn on it are."""
     v = np.linspace(0, 1, rows)[:, None]
     u = np.linspace(-1, 1, cols)[None, :]
     a = np.radians(turn + (half + widen * v) * u)
@@ -210,7 +211,7 @@ def panel(bones, name, parent, body, turn, half, top, length, fill, trim=None, w
         for k, wk in follow(v[r, 0] * joints, joints):
             np.add.at(w, (np.arange(len(p)), s * joints + k), ws * wk)
     return Piece(p, t, calm, hull, names, w, fill, np.stack(edge, 1), trim, width, sewn=1 - smooth(v[r, 0] / 0.14), lift=0.045 * smooth(v[r, 0] / 0.25),
-                 dark=np.clip(tucks(name, u, v, half)[r, c] * 1.5, 0, 1))
+                 dark=np.clip(tucks(name, u, v, half, folds)[r, c] * 1.5, 0, 1))
 
 
 def ribbon(bones, name, parent, points, wide, fill, outward, trim=None, width=0.0, thick=0.006, joints=4, rows=24, cols=7, tip=1.15,
