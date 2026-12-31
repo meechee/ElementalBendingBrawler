@@ -2,8 +2,9 @@ class_name FxHandTrail
 extends Node3D
 ## The element gathering on a fighter's hands as they wind up and following
 ## them round: a ribbon along the way each hand has really gone, thicker the
-## faster it moves. It lasts as long as the move's wind-up and blow, then
-## dries out where it is.
+## faster it moves. It lasts as long as the move's wind-up and blow, then its
+## end catches up with the hand while it dries, so none of it is left hanging
+## where a hand used to be.
 
 ## Ticks of the hand's path that are drawn.
 const LONG: int = 13
@@ -113,21 +114,28 @@ func _process(_delta: float) -> void:
 	if age >= DRY or age < 0.0:
 		queue_free()
 		return
+	_draw_on(ceili(_long * (1.0 - age / DRY)))
 	for mi: MeshInstance3D in _drawn:
 		(mi.material_override as ShaderMaterial).set_shader_parameter(&"wear", 0.25 + 0.75 * age / DRY)
 
 
 func _follow() -> void:
+	if Stepped.tick() == _last_tick:
+		return
+	if _is_over():
+		_over = Stepped.tick()
+	_draw_on(_long)
+
+
+## One more tick of where the hands have been, keeping the last `long`.
+func _draw_on(long: int) -> void:
 	var now: int = Stepped.tick()
 	if now == _last_tick:
 		return
 	_last_tick = now
-	if _is_over():
-		_over = now
-		return
 	for i: int in bones.size():
 		_paths[i].append(rig.point(bones[i]))
-		if _paths[i].size() > _long:
+		while _paths[i].size() > long:
 			_paths[i].remove_at(0)
 	if Stepped.picture() == _picture:
 		return

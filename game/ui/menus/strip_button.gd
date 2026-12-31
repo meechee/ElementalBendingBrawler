@@ -6,7 +6,8 @@ extends Button
 
 var letters: int = 56
 var note: String = ""
-var accent: Color = Color(0.13, 0.46, 0.31)
+## Its own colour. Without one it takes the player's (UiKit.accent).
+var accent: Color = Color.TRANSPARENT
 var _step: float = 0.0
 var _picked: float = 0.0
 
@@ -61,7 +62,7 @@ func _draw() -> void:
 	var line: float = letters * 1.32
 	var x: float = 18.0 + 20.0 * _step
 	if _step > 0.0:
-		var colour: Color = accent.lerp(UiKit.INK, _picked)
+		var colour: Color = (accent if accent.a > 0.0 else UiKit.accent).lerp(UiKit.INK, _picked)
 		UiKit.torn_strip(self, Vector2(x + wide * 0.5, line * 0.5), (wide * 0.5 + 44.0) * lerpf(0.7, 1.0, _step),
 			line * 0.47, colour, hash(text), false)
 	var ink: Color = UiKit.INK.lerp(UiKit.PAPER, _step)

@@ -113,8 +113,10 @@ func start(match_config: MatchConfig, tier: GraphicsTier = null, with_hud: bool 
 	# side of the cistern, so its shadows can be spent on a shorter range.
 	GraphicsSettings.apply_to_sun(arena.get_node_or_null(^"Sun") as DirectionalLight3D,
 		FOLLOW_SHADOW_REACH if camera is FollowCamera else 0.0)
-	for l: LocalInputSource in _locals:
-		l.camera = camera
+	for i: int in _locals.size():
+		_locals[i].camera = camera
+		if _locals[i].device == LocalInputSource.Device.GAMEPAD:
+			add_child(PadFeel.for_player(world.fighters[human_seats[i]], _locals[i].pad))
 
 	vfx = VfxDirector.new()
 	add_child(vfx)

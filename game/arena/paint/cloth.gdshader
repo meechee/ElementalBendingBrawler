@@ -5,6 +5,7 @@ render_mode ambient_light_disabled, specular_disabled, cull_disabled;
 // `torn` cuts a ragged pennant out of the sheet and paints our mark on it.
 
 #include "shade.gdshaderinc"
+#include "opening.gdshaderinc"
 
 uniform sampler2D brush : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec3 cloth : source_color = vec3(0.365, 0.100, 0.080);
@@ -18,6 +19,7 @@ uniform float phase = 0.0;
 uniform float haze_most = 0.06;
 
 varying float id;
+varying vec3 world_pos;
 
 void vertex() {
 	id = UV2.y;
@@ -26,10 +28,16 @@ void vertex() {
 	float wave = sin(t * 2.6 + phase + id * 9.0 - UV.y * 3.0 + UV.x * 1.6) + 0.45 * sin(t * 4.3 + id * 17.0 - UV.y * 5.0);
 	VERTEX += NORMAL * wave * sway * gust * UV2.x;
 	VERTEX.y += 0.4 * wave * sway * gust * UV2.x * UV2.x;
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
 	vec3 b = texture(brush, UV * vec2(0.24, 0.40) + id * 7.0 + phase).rgb;
+	// Strung over the rim, it makes way with the rim, or it hangs down into
+	// the top of the picture.
+	if (opening(world_pos, CAMERA_POSITION_WORLD) > -0.6 + (b.r - 0.5) * 0.5) {
+		discard;
+	}
 	float hang = UV.y * 3.0;
 	float folds = sin(UV.x * 15.0 + hang + b.r * 2.4 + id * 11.0);
 	vec3 col = mix(cloth, fold_dark, smoothstep(0.30, 0.62, folds) * (0.35 + 0.65 * UV.y));

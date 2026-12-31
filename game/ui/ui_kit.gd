@@ -9,6 +9,10 @@ const PAPER := Color(0.97, 0.94, 0.86)
 const DIM := Color(0.36, 0.31, 0.36)
 const HURT := Color(0.93, 0.42, 0.27)
 
+## The strip under what is picked wears the colour of the trade the player
+## fights with, in every menu.
+static var accent: Color = Color("4c3f2f")
+
 ## Set by whoever plays sounds: called with &"move", &"tick", &"pick" or
 ## &"back" when something happens in a menu.
 static var on_sound: Callable
@@ -118,23 +122,13 @@ static func stage() -> Control:
 
 
 ## A strip with ragged ends and nearly straight sides, leaning like a stroke.
+## The narrower or thinner it gets the less ragged it is, so that its sides
+## never cross; closed to a hair it is not drawn at all.
 static func torn_strip(on: CanvasItem, middle: Vector2, half_wide: float, half_tall: float, colour: Color,
 		seed_value: int, splinters: bool = true) -> void:
-	var top := PackedVector2Array()
-	var bottom := PackedVector2Array()
-	var steps: int = 14
-	for i: int in steps + 1:
-		var u: float = float(i) / steps
-		var x: float = lerpf(-half_wide, half_wide, u)
-		var end: float = clampf(minf(u, 1.0 - u) * 7.0, 0.0, 1.0)
-		var thick: float = half_tall * lerpf(0.55, 1.0, end)
-		var rough: float = float(hash([seed_value, i]) % 100) / 100.0 - 0.5
-		var rough2: float = float(hash([seed_value, i, 7]) % 100) / 100.0 - 0.5
-		top.append(middle + Vector2(x + 18.0 + rough * 16.0, -thick + rough * 9.0))
-		bottom.append(middle + Vector2(x - 18.0 + rough2 * 16.0, thick + rough2 * 9.0))
-	bottom.reverse()
-	top.append_array(bottom)
-	on.draw_colored_polygon(top, colour)
+	if half_tall < 1.0 or half_wide < 1.0:
+		return
+	on.draw_colored_polygon(torn_outline(middle, half_wide, half_tall, seed_value), colour)
 	if not splinters:
 		return
 	# Two loose splinters off each end.
@@ -144,3 +138,24 @@ static func torn_strip(on: CanvasItem, middle: Vector2, half_wide: float, half_t
 			var at: Vector2 = middle + Vector2(side * (half_wide + 26.0 + k * 34.0), lerpf(-half_tall * 0.6, half_tall * 0.6, r))
 			var long: float = 34.0 - k * 12.0
 			on.draw_colored_polygon(PackedVector2Array([at + Vector2(-long, 3), at + Vector2(0, -6), at + Vector2(long, -2), at + Vector2(2, 7)]), colour)
+
+
+## The way round it, once.
+static func torn_outline(middle: Vector2, half_wide: float, half_tall: float, seed_value: int) -> PackedVector2Array:
+	var top := PackedVector2Array()
+	var bottom := PackedVector2Array()
+	var steps: int = 14
+	var jag_wide: float = minf(16.0, half_wide / steps * 1.6)
+	for i: int in steps + 1:
+		var u: float = float(i) / steps
+		var x: float = lerpf(-half_wide, half_wide, u)
+		var end: float = clampf(minf(u, 1.0 - u) * 7.0, 0.0, 1.0)
+		var thick: float = half_tall * lerpf(0.55, 1.0, end)
+		var rough: float = float(hash([seed_value, i]) % 100) / 100.0 - 0.5
+		var rough2: float = float(hash([seed_value, i, 7]) % 100) / 100.0 - 0.5
+		var jag: float = minf(9.0, thick * 1.2)
+		top.append(middle + Vector2(x + 18.0 + rough * jag_wide, -thick + rough * jag))
+		bottom.append(middle + Vector2(x - 18.0 + rough2 * jag_wide, thick + rough2 * jag))
+	bottom.reverse()
+	top.append_array(bottom)
+	return top

@@ -88,11 +88,13 @@ void fragment() {
 	// How deep inside the flame this is: 0 at its edge.
 	float deep = edge(at, out_to, which, body) - out_to;
 	// Going out it thins from the sides and opens in holes.
-	deep -= wear * 0.62 + max(wear * 1.25 - 0.28 - streak, 0.0) * 1.6;
+	// Right before the eye it goes out the same way, or it is a wall of it.
+	float worn = max(wear, 1.0 - smoothstep(0.7, 1.7, length(VERTEX)));
+	deep -= worn * 0.62 + max(worn * 1.25 - 0.28 - streak, 0.0) * 1.6;
 	if (deep < 0.0) {
 		discard;
 	}
-	float heat = deep + (streak - 0.5) * 0.34 + COLOR.r * 0.34 * smoothstep(0.0, 0.18, deep) - 0.16 * (1.0 - share) - wear * 0.20;
+	float heat = deep + (streak - 0.5) * 0.34 + COLOR.r * 0.34 * smoothstep(0.0, 0.18, deep) - 0.16 * (1.0 - share) - worn * 0.20;
 	vec3 col = mix(dark_color, main_color, smoothstep(0.035, 0.060, deep + (streak - 0.5) * 0.05));
 	col = mix(col, mix(main_color, core_color, 0.50), smoothstep(0.20, 0.23, heat));
 	col = mix(col, core_color, smoothstep(0.34, 0.37, heat));

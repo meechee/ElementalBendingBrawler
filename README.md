@@ -57,7 +57,7 @@ Start the game and choose **Fight**. Under it is the foundation every later piec
 - Rounds and matches for 2 to 6 fighters (**Custom match**), with a simpler practice bot.
 - The look: drawn 3D fighters with ink lines and two-tone shade, bodies that move on every frame, painted
   effects drawn 20 times a second, and four graphics levels, picked in the menu and remembered.
-- 440 automated tests, a 200-match bot soak, a render check, a launch of the real game in every
+- 450 automated tests, a 200-match bot soak, a render check, a launch of the real game in every
   display choice, and Windows and macOS builds on every pull request.
 
 What it is **not** yet: there is no character creator, no team mode, no lobbies and no online play, and the
@@ -178,7 +178,7 @@ number of tests that ran to equal the number that exist, and scans the logs for 
 
 Verified in a Linux cloud container with Godot 4.8 stable:
 
-- All 372 tests pass. 48 six-bot matches and 600 duels, 100 of each pairing, finished
+- All 450 tests pass. 48 six-bot matches and 600 duels, 100 of each pairing, finished
   cleanly on the foundation; the 200-match soak runs in CI on every push.
 - In 128 rounds between two Hard Stonewrights the middle round took 46 to 47 s, 63% took 40 to 60 s and
   none reached the clock. Hard beat Easy in 16 matches of 16.
@@ -205,9 +205,9 @@ Not verified:
   motion, and not what they cost in frame time.
 - A clean frame rate since 5369965.
 - That the macOS app starts at all.
-- Balance. In 100 bot duels for each pairing, water lost to everyone (it won 2 against earth, 5 against
-  air and 1 against fire). The rest are nearer: earth beat air 64 times and fire 38, and air beat fire
-  48 times. Nothing has had a tuning pass.
+- Balance between people. Between two bots on Hard every pairing of different trades is inside 45 to 55
+  rounds in 100 (16 to 20 matches a pairing, so the gaps left are inside the noise). Bots do not
+  play the way people do.
 - How the controls and the third-person camera feel with real hands on a mouse or gamepad. Input
   mapping is tested with injected events only.
 - How the sound and music actually sound. They were made and checked by measurement only: pitch, harmony,

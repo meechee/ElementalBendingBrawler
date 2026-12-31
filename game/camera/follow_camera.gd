@@ -87,6 +87,9 @@ const GLASS: float = 0.80
 ## this many metres in it fades the rest of the way.
 const FILLS_VIEW: float = 2.2
 const GLASS_SPEED: float = 8.0
+## The line round a stone is a dark shell behind it. Seen through the stone
+## the shell would turn it black, so the ink is gone well before the stone is.
+const INK_FIRST: float = 6.0
 ## Stone this close to the eye goes whether or not it stands before the
 ## fighter, or it is a wall of colour across half the picture: gone from the
 ## first distance, none of it from the second (metres).
@@ -117,6 +120,8 @@ var stage_pair: Array[Fighter] = []
 ## Where the camera takes the fighter to be: them, a moment ago.
 var _centre: Vector3 = Vector3.INF
 var _centre_speed: Vector3 = Vector3.ZERO
+## How fast the lock is turning the picture, radians a second.
+var _turning: float = 0.0
 var _want: float = BASE_DISTANCE
 var _distance: float = BASE_DISTANCE
 var _elevation: float = 0.25
@@ -138,6 +143,7 @@ func follow(fighter: Fighter, sim_world: SimWorld) -> void:
 	world = sim_world
 	yaw = atan2(-fighter.facing.x, -fighter.facing.y)
 	_room = 100.0
+	_turning = 0.0
 	feel.rest()
 	_place(1.0)
 
@@ -205,14 +211,22 @@ func locked_on() -> Fighter:
 ## steps swing the bearing a lot, so the turn is gentler there.
 func _follow_opponent(delta: float) -> void:
 	var enemy: Fighter = world.nearest_enemy(target, true) if world != null else null
-	if enemy == null:
-		return
-	var off: Vector2 = enemy.pos2() - target.pos2()
+	var off: Vector2 = enemy.pos2() - target.pos2() if enemy != null else Vector2.ZERO
 	if off.length() < 0.6:
+		# Nobody to turn to, or no telling which way: it runs out by itself.
+		yaw += _turning * delta
+		_turning *= exp(-LOCK_TURN * delta)
 		return
 	var turn: float = LOCK_TURN * clampf(off.length() / 4.0, 0.35, 1.0)
 	var aside: float = LOCK_ASIDE * (1.0 - smoothstep(ASIDE_AT.x, ASIDE_AT.y, off.length()))
-	yaw = lerp_angle(yaw, atan2(-off.x, -off.y) + aside, clampf(delta * turn, 0.0, 1.0))
+	# On a spring, like the eye: somebody dashing past swings the bearing
+	# round at once, and the picture has to gather speed after it.
+	var way: float = atan2(-off.x, -off.y) + aside
+	var behind: float = wrapf(yaw - way, -PI, PI)
+	var stiff: float = turn * 2.0
+	var push: float = (_turning + stiff * behind) * delta
+	_turning = (_turning - stiff * push) * exp(-stiff * delta)
+	yaw = way + (behind + push) * exp(-stiff * delta)
 	pitch = lerpf(pitch, LOCK_PITCH, clampf(delta * 3.0, 0.0, 1.0))
 
 
@@ -221,6 +235,8 @@ func _process(delta: float) -> void:
 		return
 	if lock:
 		_follow_opponent(delta)
+	else:
+		_turning = 0.0
 	if pad >= 0:
 		var x: float = Input.get_joy_axis(pad, JOY_AXIS_RIGHT_X)
 		var y: float = Input.get_joy_axis(pad, JOY_AXIS_RIGHT_Y)
@@ -269,7 +285,7 @@ func _see_through(delta: float) -> void:
 		var amount: float = move_toward(_glass[id], in_way.get(id, 0.0), delta * GLASS_SPEED)
 		_glass[id] = amount
 		for part: Node in stone.find_children("*", "GeometryInstance3D", true, false):
-			(part as GeometryInstance3D).transparency = amount
+			(part as GeometryInstance3D).transparency = amount if part.name != &"Line" else minf(1.0, amount * INK_FIRST)
 		if amount <= 0.0:
 			_glass.erase(id)
 
@@ -277,21 +293,8 @@ func _see_through(delta: float) -> void:
 ## The stones that have to go glassy for the fighter to be seen from here:
 ## the cover's instance id -> how glassy.
 func in_the_way() -> Dictionary[int, float]:
-	var out: Dictionary[int, float] = {}
+	var out: Dictionary[int, float] = _before(target.pos2(), 0.3)
 	var eye := Vector2(global_position.x, global_position.z)
-	# How far short of the fighter the line of sight leaves each stone: it is
-	# lowest there, so that edge is the one that hides them.
-	var short: Dictionary[CollisionWorld.Obstacle, float] = {}
-	for hit: Array in world.collision.sweep_all(target.pos2(), eye, 0.3):
-		short[hit[1]] = clampf(float(hit[0]), 0.0, 1.0)
-	for hit: Array in world.collision.sweep_all(eye, target.pos2(), 0.3):
-		var o: CollisionWorld.Obstacle = hit[1]
-		if not o.owner is Cover:
-			continue
-		var sight: float = lerpf(Fighter.CHEST * 0.7, global_position.y, short.get(o, 0.0))
-		if sight < o.height + 0.15:
-			var off: float = float(hit[0]) * eye.distance_to(target.pos2())
-			out[o.owner.get_instance_id()] = lerpf(1.0, GLASS, clampf(off / FILLS_VIEW, 0.0, 1.0))
 	var ahead := Vector2(-global_basis.z.x, -global_basis.z.z)
 	for o: CollisionWorld.Obstacle in world.collision.obstacles:
 		if o.owner is Cover and o.blocks_at(global_position.y - 0.4) and ahead.dot(o.center - eye) > 0.0:
@@ -302,14 +305,37 @@ func in_the_way() -> Dictionary[int, float]:
 	return out
 
 
+## The stones between the eye and somebody standing at `at`, `margin` metres
+## wide to either side of the line.
+func _before(at: Vector2, margin: float) -> Dictionary[int, float]:
+	var out: Dictionary[int, float] = {}
+	var eye := Vector2(global_position.x, global_position.z)
+	# How far short of the fighter the line of sight leaves each stone: it is
+	# lowest there, so that edge is the one that hides them.
+	var short: Dictionary[CollisionWorld.Obstacle, float] = {}
+	for hit: Array in world.collision.sweep_all(at, eye, margin):
+		short[hit[1]] = clampf(float(hit[0]), 0.0, 1.0)
+	for hit: Array in world.collision.sweep_all(eye, at, margin):
+		var o: CollisionWorld.Obstacle = hit[1]
+		if not o.owner is Cover:
+			continue
+		var sight: float = lerpf(Fighter.CHEST * 0.7, global_position.y, short.get(o, 0.0))
+		if sight < o.height + 0.15:
+			var off: float = float(hit[0]) * eye.distance_to(at)
+			out[o.owner.get_instance_id()] = lerpf(1.0, GLASS, clampf(off / FILLS_VIEW, 0.0, 1.0))
+	return out
+
+
 ## The same for a staged shot of two fighters: whatever stands in front of them
 ## or of the gap between them.
 func before_the_pair() -> Dictionary[int, float]:
 	var out: Dictionary[int, float] = {}
+	for f: Fighter in stage_pair:
+		out.merge(_before(f.pos2(), 0.5))
 	for stone: Cover in world.covers():
 		if stone.obstacle != null:
 			var amount: float = _before_the_pair(stone.global_position)
-			if amount > 0.0:
+			if amount > out.get(stone.get_instance_id(), 0.0):
 				out[stone.get_instance_id()] = amount
 	return out
 
