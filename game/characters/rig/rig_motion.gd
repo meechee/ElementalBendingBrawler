@@ -83,6 +83,8 @@ var skating: bool = false
 var hopping: bool = false
 ## Thrown, with nothing under it to hold on to.
 var adrift: bool = false
+## Close to beaten, 0 to 1: the breath goes hard and the shoulders hang.
+var weary: float = 0.0
 var size: float = 1.0
 ## Ticks into the clip that is playing.
 var clip_at: float = 0.0
@@ -141,6 +143,8 @@ var _shoved := Vector3.ZERO
 var _shoved_speed := Vector3.ZERO
 ## Ticks it has been adrift.
 var _aloft: float = 0.0
+var _breath: float = 0.0
+var _worn_out: float = 0.0
 ## Where the knees and the elbows are, left and right, from the hip or the
 ## shoulder they hang on.
 var _joints: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
@@ -697,18 +701,22 @@ func _fade(out: PackedVector3Array) -> void:
 ## chest fills, the hands circle. Three clocks that never line up, so it does
 ## not repeat.
 func _breathe(out: PackedVector3Array) -> void:
+	_worn_out = move_toward(_worn_out, weary, 0.012)
+	_breath += TAU / lerpf(97.0, 56.0, _worn_out)
 	var much: float = (1.0 - _go) * (1.0 if _track == null else 0.45)
 	if much < 0.01:
 		return
-	var a: float = _clock * TAU / 97.0
+	var worn: float = _worn_out
+	var deep: float = 1.0 + 2.2 * worn
+	var a: float = _breath
 	var b: float = _clock * TAU / 173.0
 	var c: float = _clock * TAU / 229.0
-	out[RigPose.HIP] += Vector3(0.018 * sin(b), -0.007 + 0.008 * sin(a), 0.010 * sin(c + 0.8)) * much
+	out[RigPose.HIP] += Vector3(0.018 * sin(b), -0.007 - 0.025 * worn + 0.008 * deep * sin(a), 0.010 * sin(c + 0.8)) * much
 	out[RigPose.HIP_ROT] += Vector3(0.0, 2.4 * sin(c), 1.2 * sin(b)) * much
-	out[RigPose.TRUNK] += Vector3(1.9 * sin(a - 0.7), 2.0 * sin(c - 0.5), -1.1 * sin(b - 0.4)) * much
-	out[RigPose.LOOK] += Vector3(0.9 * sin(a - 1.2), 1.6 * sin(c + 1.9), 0.0) * much
-	out[RigPose.HAND_L] += Vector3(0.016 * sin(b + 0.6), 0.018 * sin(a - 0.9), 0.014 * cos(b + 0.6)) * much
-	out[RigPose.HAND_R] += Vector3(0.008 * sin(b - 0.5), 0.013 * sin(a - 1.1), 0.010 * cos(c)) * much
+	out[RigPose.TRUNK] += Vector3(8.0 * worn - 1.9 * deep * sin(a - 0.7), 2.0 * sin(c - 0.5), -1.1 * sin(b - 0.4)) * much
+	out[RigPose.LOOK] += Vector3(5.0 * worn - 0.9 * deep * sin(a - 1.2), 1.6 * sin(c + 1.9), 0.0) * much
+	out[RigPose.HAND_L] += Vector3(0.016 * sin(b + 0.6), -0.06 * worn + 0.018 * deep * sin(a - 0.9), 0.014 * cos(b + 0.6)) * much
+	out[RigPose.HAND_R] += Vector3(0.008 * sin(b - 0.5), -0.06 * worn + 0.013 * deep * sin(a - 1.1), 0.010 * cos(c)) * much
 
 
 func _lean_over(out: PackedVector3Array, flat: Vector3, on_floor: bool) -> void:
