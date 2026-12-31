@@ -100,7 +100,8 @@ func test_one_local_player_gets_the_follow_camera() -> void:
 	check(cfg.combatants[1].input_source is SparringBot, "seat 2 is a bot")
 	eq((cfg.combatants[0].input_source as LocalInputSource).camera, scene.camera, "stick directions follow the camera")
 	var cam_pos: Vector3 = scene.camera.global_position
-	check(Vector2(cam_pos.x, cam_pos.z).length() < 18.0, "camera is inside the cistern, not in the wall")
+	var room: CollisionWorld = scene.world.collision
+	check(Vector2(cam_pos.x, cam_pos.z).length() < room.arena_radius + room.camera_room, "the camera is no further out than the arena has room for it")
 
 
 func test_two_local_players_share_the_overview() -> void:
@@ -299,7 +300,7 @@ func test_loading_curtain_shows_every_effect_once_then_lifts() -> void:
 			for move: MoveData in ElementRegistry.get_element(id).moves.values():
 				if move.effect != null:
 					drawn += 1
-		check(drawn >= 16, "light, heavy, special and signature of four trades have effects (%d)" % drawn)
+		check(drawn >= 12, "light, heavy and special of four trades have effects (%d)" % drawn)
 		eq(stage.get_child_count(), drawn + 4 + 2 + 1 + 1 + 3 + 1 + 1, "all of them are on the stage")
 		check(stage.get_node(^"Stock").get_child_count() > 40, "with every variant of what a fight draws most")
 		check(stage.global_position.y < -2.0, "out of sight under the floor")

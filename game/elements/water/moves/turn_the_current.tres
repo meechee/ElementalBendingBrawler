@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://game/shared/move_data.gd" id="1"]
+[ext_resource type="Script" path="res://game/elements/water/turn_the_current.gd" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"water_turn_the_current"
+display_name = "Turn the Current"
+slot = &"guard"
+behaviour = ExtResource("2")
+startup = 5
+active = 1
+recovery = 0
+hitstun = 20
+hit_pause = 5
+reach = 5.5
+pose = &"guard"
+params = {
+"aside": 0.9,
+"beyond": 1.5
+}

@@ -34,6 +34,12 @@ func on_tick() -> void:
 	if since / _interval() < _count() - 1:
 		# One mark on the floor for a whole volley: the last shot leaves it.
 		shot.leave_no_mark()
+	released(shot)
+
+
+## Called for each shot as it leaves the hand.
+func released(_shot: Projectile) -> void:
+	pass
 
 
 func phase() -> int:

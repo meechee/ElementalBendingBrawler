@@ -12,6 +12,9 @@ render_mode unshaded, cull_front;
 // buried part buried: only shells whose own vertices rest on or above the
 // floor are lifted.
 
+// The arena's rim opens up round a camera that backs into it, lines and all.
+#include "res://game/arena/paint/opening.gdshaderinc"
+
 uniform vec3 line_color : source_color = vec3(0.1);
 uniform float width_px = 3.0;
 // Height of the floor the shape stands on, in world space.
@@ -40,6 +43,11 @@ void vertex() {
 }
 
 void fragment() {
+	// Lines go a good way before the stone does: with the face turned away
+	// from the camera the shell behind it would show as a black slab.
+	if (opens > 0.5 && opening(opens_at((INV_VIEW_MATRIX * vec4(pushed_view, 1.0)).xyz, MODEL_MATRIX[3].xyz), CAMERA_POSITION_WORLD) > -7.0) {
+		discard;
+	}
 	ALBEDO = line_color;
 	float depth = FRAGCOORD.z;
 	float ground = floor_height + 0.004;

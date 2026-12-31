@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://game/shared/move_data.gd" id="1"]
+[ext_resource type="Script" path="res://game/elements/fire/flue_jump.gd" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"fire_flue_jump"
+display_name = "Flue Jump"
+slot = &"mobility"
+behaviour = ExtResource("2")
+startup = 3
+active = 17
+recovery = 5
+damage = 8.0
+knockback = 10.0
+lift = 3.0
+hitstun = 20
+hit_pause = 6
+reach = 8.0
+radius = 1.5
+breath_cost = 20.0
+pose = &"dash"
+slips = Vector2i(2, 10)
+params = {
+"kick_from": 7,
+"kick_recovery": 12
+}

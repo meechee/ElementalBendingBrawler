@@ -4,6 +4,8 @@ extends Node3D
 ## the gameplay part) and builds its own drawing (that is the art part).
 
 var radius: float = 18.0
+## How far past the wall a camera may back (see CollisionWorld.camera_room).
+var camera_room: float = 0.0
 var world: SimWorld
 
 
@@ -12,6 +14,7 @@ var world: SimWorld
 func build(sim_world: SimWorld, with_visuals: bool = true) -> void:
 	world = sim_world
 	world.collision.arena_radius = radius
+	world.collision.camera_room = camera_room
 	_build_cover(with_visuals)
 	if with_visuals:
 		_build_scenery()

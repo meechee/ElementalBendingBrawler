@@ -7,8 +7,8 @@ Galewright (air) and Emberwright (fire). Its world, names and art are its own.
 ![Third-person view](docs/screenshots/follow.png)
 ![Shared view of the whole arena](docs/screenshots/overview.png)
 
-*Screenshots are from a software renderer in CI, not a real graphics card. The Stonewright is drawn; the
-other three fighters are still placeholder mannequins.*
+*Screenshots are from a software renderer in CI, not a real graphics card. The fighters'
+final bodies are still being made.*
 
 ## What this is today
 
@@ -24,8 +24,8 @@ Start the game and choose **Fight**. Under it is the foundation every later piec
 - **Sound and music**, every note and thud made by the scripts in `tools/sound/`: nothing is recorded or
   bought. The theme has four layers that come in as a duel heats up.
 - A simulation that runs at 60 ticks a second with no graphics, so it can be tested and replayed exactly.
-- One arena, the Quarrelstone: a 36 m ring of packed sand inside a broken stone rim, with a great
-  fire bowl on a cracked black and white disc in the middle. Every fighter starts
+- One arena, the Quarrelstone: a 36 m ring of packed sand inside a broken stone rim, with six
+  fire bowls in the rim and nothing standing on the black and white disc in the middle. Every fighter starts
   behind a low wall of their own; between neighbours stands a pillar or a boulder, by turns, so every
   start mirrors the next. Cover blocks movement and shots. Walls and boulders crack and break.
   Its stonework, dragon columns, banners, crowd and town are modelled and painted by scripts in `art/arena/`.
@@ -180,7 +180,7 @@ number of tests that ran to equal the number that exist, and scans the logs for 
 
 Verified in a Linux cloud container with Godot 4.8 stable:
 
-- All 350 tests pass. 48 six-bot matches and 600 duels, 100 of each pairing, finished
+- All 372 tests pass. 48 six-bot matches and 600 duels, 100 of each pairing, finished
   cleanly on the foundation; the 200-match soak runs in CI on every push.
 - In 128 rounds between two Hard Stonewrights the middle round took 46 to 47 s, 63% took 40 to 60 s and
   none reached the clock. Hard beat Easy in 16 matches of 16.

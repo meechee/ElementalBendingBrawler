@@ -19,6 +19,14 @@ var smashes: bool = false
 ## 0: the same at any distance.
 var far_from: float = 0.0
 var far_scale: float = 1.0
+## How many times it can still glance off cover instead of stopping there.
+var skips: int = 0
+## Told about every fighter it hits: func(target: Fighter, result).
+var on_struck: Callable
+## How far it may fly, metres.
+var reach: float = 0.0
+## Wherever it ends it goes off, this many metres round. 0: it does not.
+var bursts: float = 0.0
 
 ## How much of a shot's width counts against cover it was already touching
 ## when it was thrown. A wide wave cast from beside a boulder is not stopped
@@ -44,8 +52,10 @@ static func launch(owner: Fighter, data: MoveData, origin: Vector2, direction: V
 	p.speed = data.speed
 	p.radius = data.radius
 	p.curve = bend
+	p.reach = data.reach
 	p.ticks_left = maxi(1, ceili(data.reach / (data.speed * Sim.DT)))
 	p.hit = HitInfo.from_move(data, owner, p.dir)
+	p.skips = int(data.params.get("skips", 0))
 	p.far_from = float(data.params.get("far_from", 0.0))
 	p.far_scale = float(data.params.get("far_scale", 1.0))
 	p.owner_slot = owner.slot
@@ -65,8 +75,27 @@ static func launch(owner: Fighter, data: MoveData, origin: Vector2, direction: V
 	p._note_grazed()
 	p.rotation.y = atan2(-p.dir.x, -p.dir.y)
 	p.reset_physics_interpolation()
-	owner.world.fire_cue(&"launch", p.pos, p.element_id, {"move": data.id})
+	owner.world.fire_cue(&"launch", p.pos, p.element_id, {"move": data.id, "slot": owner.slot})
 	return p
+
+
+## A guard has caught it and it flies on another way, as `by`'s own. Only a
+## plain guard stops it now, so two guards cannot pass it to and fro for ever.
+func turn(by: Fighter, way: Vector2) -> void:
+	alive = true
+	dir = way.normalized()
+	curve = 0.0
+	owner_slot = by.slot
+	hit = hit.copy()
+	hit.source = by.slot
+	hit.answer = true
+	hit.shot = null
+	hit.use = by.world.tick
+	on_struck = Callable()
+	ticks_left = maxi(1, ceili(reach / (speed * Sim.DT)))
+	_flown = 0.0
+	rotation.y = atan2(-dir.x, -dir.y)
+	world.fire_cue(&"turned", pos, by.element.id if by.element != null else &"", {"slot": by.slot, "facing": dir})
 
 
 ## This shot still reacts with the marks it meets, but leaves none itself.
@@ -99,6 +128,8 @@ func sim_step() -> void:
 		if t >= 0.0 and t < best_t:
 			best_t = t
 			struck = f
+	if best_t <= 1.0 and struck == null and _skip(sweep, a, b):
+		return
 	if best_t <= 1.0:
 		var point: Vector2 = a + (b - a) * best_t
 		pos.x = point.x
@@ -111,7 +142,13 @@ func sim_step() -> void:
 			if far_from > 0.0 and _flown > far_from:
 				h.damage *= far_scale
 			h.position = pos
-			struck.receive_hit(h)
+			h.shot = self
+			var result: HitInfo.Result = struck.receive_hit(h)
+			if on_struck.is_valid():
+				on_struck.call(struck, result)
+			if alive:
+				# Caught and sent on.
+				return
 			world.fire_cue(&"impact", pos, element_id, {"move": hit.move_id})
 		else:
 			var o: CollisionWorld.Obstacle = sweep.get("obstacle")
@@ -122,6 +159,7 @@ func sim_step() -> void:
 				else:
 					stone.take_damage(hit.damage, owner_slot)
 			world.fire_cue(&"impact_cover", pos, element_id, {"move": hit.move_id})
+		_go_off(struck)
 		# After the hit itself: a spark damages the stone, then heats it.
 		world.ground.shot_ended(_touch, element_id, point, owner_slot)
 		return
@@ -136,8 +174,51 @@ func sim_step() -> void:
 	ticks_left -= 1
 	if ticks_left <= 0:
 		alive = false
+		_go_off(null)
 		world.ground.shot_ended(_touch, element_id, b, owner_slot)
 		world.fire_cue(&"fade", pos, element_id, {"move": hit.move_id})
+
+
+## Everyone near where it ended is hit too, but for whoever it met.
+func _go_off(met: Fighter) -> void:
+	if bursts <= 0.0:
+		return
+	var at := Vector2(pos.x, pos.z)
+	world.fire_cue(&"dart_bursts", pos, element_id, {"slot": owner_slot, "facing": dir, "radius": bursts})
+	for f: Fighter in world.fighters:
+		if f == met or not world.can_hit(owner_slot, f) or f.pos2().distance_to(at) > bursts + Fighter.RADIUS \
+				or absf(f.pos.y + Fighter.CHEST - pos.y) > Fighter.HEIGHT:
+			continue
+		var h: HitInfo = hit.copy()
+		h.direction = (f.pos2() - at).normalized() if f.pos2().distance_to(at) > 0.05 else dir
+		h.position = f.chest()
+		f.receive_hit(h)
+
+
+## Glance off a stone, wearing it down as it goes. The arena wall stops it.
+func _skip(sweep: Dictionary, a: Vector2, b: Vector2) -> bool:
+	if skips <= 0 or sweep.get("obstacle") == null:
+		return false
+	var normal: Vector2 = sweep["normal"]
+	if dir.dot(normal) >= 0.0:
+		return false
+	skips -= 1
+	dir = dir.bounce(normal).normalized()
+	curve = 0.0
+	var point: Vector2 = a + (b - a) * float(sweep["t"]) + normal * 0.02
+	pos.x = point.x
+	pos.z = point.y
+	position = pos
+	rotation.y = atan2(-dir.x, -dir.y)
+	var stone := (sweep["obstacle"] as CollisionWorld.Obstacle).owner as Cover
+	if stone != null:
+		stone.take_damage(hit.damage, owner_slot)
+	var brushed: Dictionary = _touch.duplicate()
+	brushed.erase("leaves")
+	world.ground.shot_ended(brushed, element_id, point, owner_slot)
+	world.fire_cue(&"skip", pos, element_id, {"move": hit.move_id})
+	ticks_left -= 1
+	return true
 
 
 ## Remember the cover and the arena edge the shot overlaps as it is thrown.
@@ -170,6 +251,7 @@ func state_bytes() -> PackedByteArray:
 		s.put_float(v)
 	s.put_u16(ticks_left)
 	s.put_8(owner_slot)
+	s.put_8(skips)
 	return s.data_array
 
 

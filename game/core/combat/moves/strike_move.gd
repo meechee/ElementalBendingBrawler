@@ -71,12 +71,18 @@ func on_tick() -> void:
 			continue
 		var hit: HitInfo = HitInfo.from_move(data, fighter, off if dist > 0.05 else fighter.facing)
 		hit.position = target.chest()
+		shape_hit(hit, target)
 		_already_hit.append(target.slot)
 		var result: HitInfo.Result = target.receive_hit(hit)
 		if result != HitInfo.Result.IGNORED:
 			# The attacker freezes with the target: the hit pause.
 			fighter.add_hit_pause(data.hit_pause)
 			on_hit(target, result)
+
+
+## A last say in what this blow does to this target, before it lands.
+func shape_hit(_hit: HitInfo, _target: Fighter) -> void:
+	pass
 
 
 ## Called once for each enemy the strike lands on.

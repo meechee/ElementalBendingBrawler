@@ -11,8 +11,8 @@ import wave
 
 import numpy as np
 
-from synth import (SR, band, clack, debris, decay, finish, grind, noise, put, rng, room, silence, t_of, thump, tilt,
-                   whoosh)
+from synth import (SR, band, bubbles, clack, debris, decay, finish, grind, noise, put, rng, roar, room, silence, slap,
+                   t_of, thump, tilt, whistle, whoosh)
 
 SOUNDS = {}
 
@@ -256,19 +256,13 @@ def cloth(r):
     return whoosh(r, 0.22, r.uniform(700, 900), r.uniform(1800, 2600), 0.4, 1.4)
 
 
-# --- the other trades, simply -------------------------------------------------
+# --- what is left on the floor ------------------------------------------------
 
 @takes("water", 3)
 def water(r):
     x = whoosh(r, 0.5, 500, 1700, 0.25, 1.6) * 0.8
-    t = t_of(0.5)
-    for _ in range(26):
-        at = r.uniform(0, 0.38)
-        d = r.uniform(0.02, 0.05)
-        tt = t_of(d)
-        f = r.uniform(500, 1500) * (1 + tt / d * r.uniform(0.3, 0.9))
-        put(x, np.sin(2 * np.pi * np.cumsum(f) / SR) * np.sin(tt / d * np.pi), at, 0.16)
-    return room(x[: len(t)], r, 0.25, 0.05, 0.12)
+    put(x, bubbles(r, 0.5, 26, 500, 1500), 0, 0.3)
+    return room(x, r, 0.25, 0.05, 0.12)
 
 
 @takes("air", 3)
@@ -278,19 +272,280 @@ def air(r):
 
 @takes("fire", 3)
 def fire(r):
-    x = whoosh(r, 0.55, 260, 1100, 0.18, 1.8)
-    flutter = 0.6 + 0.4 * np.abs(band(noise(r, 0.55), 12, 60, 0.6))[: len(x)] / 0.03
-    x = x * np.clip(flutter, 0, 1.4)
-    n = len(x)
-    pops = np.zeros(n)
-    pops[r.integers(0, n, 30)] = r.uniform(0.3, 1, 30)
-    return x + band(pops, 1500, 9000) * 6
+    return roar(r, 0.55, 160, 1500, 24, lambda u: np.minimum(1, u * 9) * (1 - u) ** 1.4)
 
 
 @takes("steam", 2)
 def steam(r):
     x = band(noise(r, 1.4), 2200, 12000) * decay(1.4, 0.35, 0.05)
     return x + band(noise(r, 1.4), 400, 1200) * decay(1.4, 0.2, 0.03) * 0.5
+
+
+# --- the Tidewright: round, wet, nothing sharp but the crack of a tip ----------
+
+@takes("water_light", 4)
+def water_light(r):
+    x = silence(0.42)
+    put(x, whoosh(r, 0.24, r.uniform(420, 560), r.uniform(1700, 2300), 0.62, 1.3), 0, 0.75)
+    put(x, slap(r, 0.2, 700, 6500, 0.012), 0.12, 0.75)
+    put(x, bubbles(r, 0.38, 14, 600, 1900), 0.03, 0.35)
+    return room(x, r, 0.25, 0.05, 0.12)
+
+
+@takes("water_heavy", 2)
+def water_heavy(r):
+    # A wall of it let go: a deep surge that rolls away.
+    x = silence(1.15)
+    put(x, thump(0.5, 95, 46, 0.06, 0.14, 1.6), 0.02, 0.6)
+    surge = band(noise(r, 1.1), 110, 1300) * decay(1.1, 0.24, 0.05)
+    put(x, surge / np.abs(surge).max(), 0, 0.95)
+    put(x, whoosh(r, 0.95, 380, 1500, 0.24, 1.7), 0, 0.6)
+    put(x, slap(r, 0.4, 300, 5000, 0.05), 0.05, 0.45)
+    put(x, bubbles(r, 1.1, 46, 260, 1300, (0.02, 0.08)), 0.02, 0.4)
+    return room(x, r, 0.5, 0.1, 0.2)
+
+
+@takes("water_shot", 4)
+def water_shot(r):
+    # Flicked off the fingers: a slick, a skim, a ring.
+    x = silence(0.36)
+    put(x, whoosh(r, 0.3, r.uniform(1500, 1900), r.uniform(700, 900), 0.18, 0.9), 0, 0.7)
+    put(x, slap(r, 0.1, 1200, 9000, 0.007), 0, 0.5)
+    t = t_of(0.2)
+    f = r.uniform(880, 1080)
+    put(x, np.sin(2 * np.pi * f * t * (1 + 0.5 * t)) * decay(0.2, 0.03, 0.004), 0.01, 0.22)
+    return room(x, r, 0.2, 0.04, 0.1)
+
+
+@takes("water_skip", 3)
+def water_skip(r):
+    x = silence(0.26)
+    put(x, slap(r, 0.16, 600, 7500, 0.012), 0, 0.8)
+    put(x, bubbles(r, 0.24, 7, 900, 2100, (0.012, 0.03), (0.0, 0.5)), 0, 0.5)
+    return room(x, r, 0.2, 0.04, 0.12)
+
+
+@takes("water_gather", 1)
+def water_gather(r):
+    # The column drawn up: it starts under the floor and climbs over the head.
+    secs = 0.9
+    x = whoosh(r, secs, 130, 1500, 0.86, 1.9)
+    t = t_of(secs)
+    u = t / secs
+    f = 52 * 2 ** (1.5 * u)
+    put(x, np.sin(2 * np.pi * np.cumsum(f) / SR) * u ** 1.3 * np.minimum(1, (1 - u) * 12), 0, 0.55)
+    put(x, bubbles(r, secs, 60, 240, 1100, (0.03, 0.09), (0.1, 0.9)), 0, 0.35)
+    return x
+
+
+@takes("water_blast", 2)
+def water_blast(r):
+    x = silence(2.0)
+    put(x, thump(1.1, 105, 31, 0.07, 0.24, 2.6), 0, 1.0)
+    fall = band(noise(r, 1.9), 90, 2600) * decay(1.9, 0.26, 0.012)
+    put(x, fall / np.abs(fall).max(), 0, 0.95)
+    put(x, slap(r, 0.6, 200, 7000, 0.07), 0, 0.7)
+    for k in range(3):
+        put(x, slap(r, 0.4, 260, 6000, 0.05), 0.09 + 0.1 * k + r.uniform(0, 0.03), 0.45 - 0.1 * k)
+    put(x, bubbles(r, 1.9, 90, 220, 1500, (0.02, 0.09), (0.05, 0.8)), 0, 0.4)
+    return room(x, r, 0.9, 0.17, 0.3)
+
+
+@takes("water_dash", 2)
+def water_dash(r):
+    x = silence(0.6)
+    put(x, whoosh(r, 0.55, 900, 2100, 0.2, 1.4), 0, 0.8)
+    put(x, slap(r, 0.2, 500, 6000, 0.02), 0, 0.5)
+    put(x, bubbles(r, 0.55, 20, 700, 2000, (0.012, 0.04)), 0.02, 0.3)
+    return room(x, r, 0.2, 0.04, 0.1)
+
+
+@takes("water_guard", 2)
+def water_guard(r):
+    # What came in goes round, and leaves higher than it came.
+    x = silence(0.8)
+    put(x, whoosh(r, 0.75, 320, 1900, 0.5, 1.1), 0, 0.85)
+    t = t_of(0.7)
+    f = 210 * 2 ** (1.1 * t / 0.7)
+    put(x, np.sin(2 * np.pi * np.cumsum(f) / SR) * np.sin(t / 0.7 * np.pi) ** 2, 0, 0.3)
+    put(x, bubbles(r, 0.75, 26, 500, 1700), 0, 0.35)
+    return room(x, r, 0.3, 0.07, 0.15)
+
+
+@takes("water_hit", 4)
+def water_hit(r):
+    x = silence(0.5)
+    put(x, slap(r, 0.35, r.uniform(220, 320), 6000, 0.028), 0, 1.0)
+    put(x, bubbles(r, 0.45, 12, 420, 1300, (0.015, 0.05), (0.1, 0.7)), 0.02, 0.35)
+    return room(x, r, 0.25, 0.05, 0.14)
+
+
+# --- the Emberwright: a thump of heat, then the roar behind it -----------------
+
+@takes("fire_light", 4)
+def fire_light(r):
+    x = silence(0.5)
+    put(x, thump(0.2, r.uniform(150, 180), 62, 0.025, 0.045, 2.0), 0, 0.8)
+    put(x, roar(r, 0.42, 190, 2300, 30, lambda u: np.minimum(1, u * 22) * (1 - u) ** 1.9), 0, 0.95)
+    put(x, whoosh(r, 0.22, 700, 1900, 0.25, 1.0), 0, 0.35)
+    return room(x, r, 0.25, 0.05, 0.12)
+
+
+@takes("fire_heavy", 2)
+def fire_heavy(r):
+    x = silence(1.15)
+    put(x, thump(0.6, 125, 40, 0.045, 0.12, 2.6), 0, 1.0)
+    put(x, roar(r, 1.1, 90, 1900, 20, lambda u: np.minimum(1, u * 16) * (1 - u) ** 1.5), 0, 1.0)
+    put(x, whoosh(r, 0.5, 260, 1300, 0.3, 1.6), 0, 0.5)
+    return room(x, r, 0.6, 0.11, 0.22)
+
+
+@takes("fire_shot", 4)
+def fire_shot(r):
+    # A dart: a crack, and the hiss it draws after it.
+    x = silence(0.36)
+    put(x, band(noise(r, 0.06), 900, 9000) * decay(0.06, 0.006), 0, 0.32)
+    put(x, thump(0.1, 330, 140, 0.015, 0.02, 1.8), 0, 0.6)
+    put(x, whoosh(r, 0.3, r.uniform(2100, 2700), r.uniform(800, 1000), 0.12, 0.8), 0.005, 0.6)
+    put(x, roar(r, 0.3, 500, 3500, 45, lambda u: np.minimum(1, u * 30) * (1 - u) ** 2), 0, 0.35)
+    return room(x, r, 0.2, 0.04, 0.12)
+
+
+@takes("fire_burst", 2)
+def fire_burst(r):
+    x = silence(0.8)
+    put(x, thump(0.45, 190, 48, 0.03, 0.085, 2.6), 0, 1.0)
+    put(x, band(noise(r, 0.1), 500, 9000) * decay(0.1, 0.01), 0, 0.3)
+    put(x, roar(r, 0.75, 130, 2600, 26, lambda u: np.minimum(1, u * 40) * (1 - u) ** 2.2), 0, 0.85)
+    return room(x, r, 0.5, 0.1, 0.24)
+
+
+@takes("fire_gather", 1)
+def fire_gather(r):
+    # A furnace drawing breath: the roar runs backwards into the blow.
+    secs = 0.67
+    x = roar(r, secs, 80, 1700, 18, lambda u: u ** 1.7 * np.minimum(1, (1 - u) * 16))
+    t = t_of(secs)
+    u = t / secs
+    f = 44 * 2 ** (1.1 * u)
+    put(x, np.tanh(np.sin(2 * np.pi * np.cumsum(f) / SR) * 2) * u ** 1.5 * np.minimum(1, (1 - u) * 14), 0, 0.6)
+    put(x, whoosh(r, secs, 300, 2400, 0.92, 1.3), 0, 0.45)
+    return x
+
+
+@takes("fire_blast", 2)
+def fire_blast(r):
+    x = silence(2.0)
+    put(x, thump(1.2, 140, 30, 0.06, 0.24, 3.4), 0, 1.0)
+    put(x, band(noise(r, 0.16), 300, 8000) * decay(0.16, 0.02), 0, 0.4)
+    put(x, roar(r, 1.9, 60, 2200, 15, lambda u: np.minimum(1, u * 40) * (1 - u) ** 1.6), 0, 1.1)
+    put(x, thump(0.5, 80, 36, 0.05, 0.14, 2.0), 0.16, 0.5)
+    return room(x, r, 1.0, 0.18, 0.3)
+
+
+@takes("fire_dash", 2)
+def fire_dash(r):
+    x = silence(0.62)
+    put(x, thump(0.22, 170, 58, 0.025, 0.05, 2.2), 0, 0.75)
+    put(x, roar(r, 0.58, 240, 3000, 38, lambda u: np.minimum(1, u * 25) * (1 - u) ** 1.2), 0, 0.8)
+    put(x, whoosh(r, 0.5, 600, 2200, 0.2, 1.0), 0, 0.5)
+    return room(x, r, 0.25, 0.05, 0.12)
+
+
+@takes("fire_guard", 2)
+def fire_guard(r):
+    x = silence(0.5)
+    put(x, thump(0.25, 200, 70, 0.025, 0.05, 2.0), 0, 0.7)
+    put(x, roar(r, 0.45, 260, 3200, 34, lambda u: np.sin(np.minimum(1, u * 5) * np.pi / 2) * (1 - u) ** 1.6), 0, 0.9)
+    return room(x, r, 0.25, 0.05, 0.14)
+
+
+@takes("fire_hit", 4)
+def fire_hit(r):
+    x = silence(0.4)
+    put(x, thump(0.18, r.uniform(180, 220), 75, 0.02, 0.035, 2.0), 0, 0.8)
+    put(x, roar(r, 0.36, 300, 4200, 40, lambda u: np.minimum(1, u * 60) * (1 - u) ** 2.4), 0, 0.8)
+    return room(x, r, 0.22, 0.05, 0.12)
+
+
+# --- the Galewright: no weight at all, only edges ------------------------------
+
+@takes("air_light", 4)
+def air_light(r):
+    x = silence(0.36)
+    put(x, whoosh(r, 0.26, r.uniform(900, 1150), r.uniform(2700, 3500), 0.3, 0.8), 0, 0.8)
+    put(x, whistle(r, 0.28, r.uniform(1250, 1500), r.uniform(1900, 2300), 0.05, 0.25), 0.01, 0.28)
+    put(x, thump(0.08, 210, 120, 0.02, 0.018, 1.0), 0, 0.3)
+    return x
+
+
+@takes("air_heavy", 2)
+def air_heavy(r):
+    # A turn on the spot: the wind goes once round the ear.
+    x = silence(0.85)
+    for k in range(2):
+        put(x, whoosh(r, 0.55, 420 + 130 * k, 2300 - 500 * k, 0.45, 1.2), 0.0 + 0.16 * k, 0.8 - 0.25 * k)
+    put(x, whistle(r, 0.75, 620, 1240, 0.05, 0.4), 0, 0.35)
+    put(x, thump(0.3, 120, 60, 0.05, 0.08, 1.2), 0, 0.4)
+    return room(x, r, 0.35, 0.08, 0.15)
+
+
+@takes("air_shot", 3)
+def air_shot(r):
+    # The long crescent sings as it bends away.
+    x = silence(0.95)
+    put(x, whoosh(r, 0.3, 600, 3000, 0.25, 1.0), 0, 0.8)
+    put(x, whistle(r, 0.9, r.uniform(1500, 1650), r.uniform(980, 1080), 0.035, 0.14), 0.02, 0.6)
+    put(x, whistle(r, 0.8, 2350, 1500, 0.05, 0.14), 0.03, 0.2)
+    return room(x, r, 0.3, 0.07, 0.14)
+
+
+@takes("air_gather", 1)
+def air_gather(r):
+    secs = 0.67
+    x = whoosh(r, secs, 220, 1900, 0.88, 1.5)
+    put(x, whistle(r, secs, 380, 1520, 0.05, 0.88), 0, 0.5)
+    return x
+
+
+@takes("air_blast", 2)
+def air_blast(r):
+    # A tower of wind: it lasts, and it howls.
+    secs = 1.5
+    x = silence(secs + 0.2)
+    n = int(secs * SR)
+    u = np.linspace(0, 1, n)
+    turn = 0.6 + 0.4 * np.sin(2 * np.pi * 5.0 * u * secs)
+    body = band(noise(r, secs), 90, 1500) * turn * np.minimum(1, u * 12) * (1 - u) ** 0.9
+    put(x, body / np.abs(body).max(), 0, 1.0)
+    put(x, whistle(r, secs, 520, 880, 0.05, 0.45), 0, 0.5)
+    put(x, whistle(r, secs, 1300, 1900, 0.04, 0.5), 0, 0.22)
+    put(x, thump(0.7, 90, 38, 0.06, 0.18, 1.8), 0, 0.6)
+    return room(x, r, 0.8, 0.16, 0.25)
+
+
+@takes("air_dash", 3)
+def air_dash(r):
+    x = whoosh(r, 0.42, r.uniform(800, 950), r.uniform(3400, 4200), 0.28, 0.9)
+    put(x, whistle(r, 0.4, 1700, 2500, 0.05, 0.3), 0, 0.2)
+    return x
+
+
+@takes("air_guard", 2)
+def air_guard(r):
+    x = silence(0.6)
+    put(x, whoosh(r, 0.5, 1500, 600, 0.3, 1.0), 0, 0.8)
+    put(x, whistle(r, 0.5, 1050, 1750, 0.04, 0.35), 0, 0.5)
+    return room(x, r, 0.25, 0.05, 0.12)
+
+
+@takes("air_hit", 4)
+def air_hit(r):
+    x = silence(0.34)
+    put(x, band(noise(r, 0.2), 500, 7000) * decay(0.2, 0.014), 0, 0.3)
+    put(x, thump(0.14, r.uniform(230, 280), 110, 0.02, 0.025, 1.4), 0, 0.6)
+    put(x, whoosh(r, 0.26, 1600, 3200, 0.2, 0.8), 0, 0.5)
+    return room(x, r, 0.2, 0.04, 0.1)
 
 
 # --- the crowd ----------------------------------------------------------------

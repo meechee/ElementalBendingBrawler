@@ -5,6 +5,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
 // yellow and a nearly white heart. `flare` makes it leap for a big moment.
 
 #include "shade.gdshaderinc"
+#include "opening.gdshaderinc"
 
 uniform vec3 skin : source_color = vec3(0.970, 0.480, 0.130);
 uniform vec3 flesh : source_color = vec3(1.000, 0.760, 0.230);
@@ -21,6 +22,7 @@ void vertex() {
 	VERTEX.y *= 1.0 + flare * 0.7;
 	VERTEX.x *= (1.0 + flare * 0.25) * length(MODEL_MATRIX[0].xyz);
 	VERTEX.y *= length(MODEL_MATRIX[1].xyz);
+	VERTEX *= smoothstep(0.3, 1.0, -opening(MODEL_MATRIX[3].xyz + vec3(0.0, 0.8, 0.0), CAMERA_POSITION_WORLD));
 	MODELVIEW_MATRIX = VIEW_MATRIX * turn;
 }
 

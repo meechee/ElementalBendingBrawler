@@ -107,6 +107,12 @@ func _on_event(e: CombatEvent) -> void:
 	var first: Color = def.accent if def != null else Color(1.0, 0.95, 0.8)
 	var second: Color = def.main if def != null else Color(0.9, 0.8, 0.6)
 	match e.type:
+		CombatEvent.Type.MOVE_STARTED:
+			var starter: Fighter = world.fighter_in_slot(e.source)
+			if starter != null and starter.current_slot != Sim.SLOT_MOBILITY:
+				var trail: FxHandTrail = FxHandTrail.behind(starter)
+				if trail != null:
+					add_child(trail)
 		CombatEvent.Type.HIT:
 			# Sized by the hit, but never so big that it hides the fight from
 			# the third-person camera.
@@ -145,7 +151,11 @@ func _felt(e: CombatEvent, def: ElementDef) -> void:
 	# Paint flying at the camera would fill the picture, so there is less of
 	# it the closer it would come.
 	var size: float = lerpf(0.55, 1.35, strength) * _room_for(e.position, e.position + way * 2.4)
-	if size > 0.3:
+	if def != null and def.id == &"water" and size > 0.3:
+		add_at(FxSplash.make(size * 0.85, world.tick * 13 + e.target, way, false), e.position - Vector3(0, 0.15, 0))
+	elif def != null and def.id == &"fire" and size > 0.3:
+		add_at(FxFlame.burst(way, 3 + int(strength * 3.0), size * 0.95, 34.0, world.tick * 13 + e.target), e.position)
+	elif size > 0.3:
 		add_at(FxStreaks.make(way, size, paints_of(def), world.tick * 13 + e.target), e.position)
 	if e.amount >= HEAVY_FROM:
 		add_at(FxDust.blown(way, lerpf(0.6, 1.1, strength), world.tick * 7 + e.target), Vector3(hurt.pos.x, 0.0, hurt.pos.z))
@@ -204,11 +214,67 @@ func _on_cue(cue_name: StringName, at: Vector3, element_id: StringName, _data: D
 		&"dash":
 			var who: Fighter = world.fighter_in_slot(int(_data.get("slot", -1)))
 			var going: Vector2 = _data.get("facing", Vector2.ZERO)
+			if element_id == &"water" and who != null:
+				add_at(FxSplash.make(0.8, world.tick, Vector3(-going.x, 0, -going.y)), Vector3(at.x, 0, at.z))
+				add_child(FxGlide.behind(who))
+				return
+			if element_id == &"fire" and who != null:
+				add_at(FxDust.blown(Vector3(-going.x, 0, -going.y), 0.9, world.tick), Vector3(at.x, 0, at.z))
+				add_child(FxFlue.behind(who))
+				return
 			# The dust goes back, the way a sprinter's does.
 			add_at(FxDust.blown(Vector3(-going.x, 0, -going.y), 0.9, world.tick) if going != Vector2.ZERO \
 				else FxDust.make(0.8, world.tick), Vector3(at.x, 0, at.z))
 			if who != null:
 				add_child(FxRush.behind(who, paints_of(def)))
+		&"column_rises":
+			var caller: Fighter = world.fighter_in_slot(int(_data.get("slot", -1)))
+			if caller != null and caller.current != null:
+				add_child(FxHighWater.over(caller))
+		&"column_lands":
+			var lane := Vector3(_data["facing"].x, 0, _data["facing"].y)
+			for i: int in 4:
+				var share: float = [1.0, 0.72, 0.46, 0.22][i]
+				add_at(FxSplash.make(1.9 - 0.28 * i, world.tick + i * 7, lane * 0.6), Vector3(at.x, 0, at.z) + lane * float(_data["length"]) * share)
+			_shake(0.45)
+			_light(at + lane * float(_data["length"]) * 0.7, WaterFx.MAIN, 0.8)
+		&"cone":
+			var burner: Fighter = world.fighter_in_slot(int(_data.get("slot", -1)))
+			if burner != null and burner.current != null:
+				add_child(FxFiringDay.over(burner))
+			_shake(0.5)
+			_light(at + Vector3(_data["facing"].x, 0.4, _data["facing"].y) * 4.0, FireFx.MAIN, 1.0)
+		&"breath_in":
+			var drawn: Fighter = world.fighter_in_slot(int(_data.get("slot", -1)))
+			if drawn != null:
+				add_child(FxBreath.of(drawn))
+		&"flying_kick":
+			var kicker: Fighter = world.fighter_in_slot(int(_data.get("slot", -1)))
+			var ahead := Vector3(_data["facing"].x, 0.0, _data["facing"].y)
+			if kicker != null:
+				var spear: FxFlame = FxFlame.make(PackedVector3Array([ahead * 2.3, ahead.rotated(Vector3.UP, 0.34) * 1.5, ahead.rotated(Vector3.UP, -0.34) * 1.5]), 0.55, world.tick, 0.2)
+				spear.rig = MoveFx.rig_of(kicker)
+				spear.bone = &"foot_l"
+				add_at(spear, kicker.chest() + ahead * 0.6)
+		&"backdraft":
+			var fan := PackedVector3Array()
+			for i: int in 5:
+				fan.append(Vector3(_data["facing"].x, 0.0, _data["facing"].y).rotated(Vector3.UP, deg_to_rad(-44.0 + 22.0 * i)) * (2.1 if i % 2 == 0 else 1.7))
+			add_at(FxFlame.make(fan, 0.62, world.tick, 0.35), at + Vector3(0, 1.0, 0))
+			_shake(0.15)
+			_light(at, FireFx.MAIN, 0.4)
+		&"dart_bursts":
+			add_at(FxFlame.burst(Vector3(_data["facing"].x, 0.0, _data["facing"].y), 6, 0.8, 90.0, world.tick), at)
+			_star(at, 0.6, FireFx.CORE, FireFx.MAIN, 6)
+		&"turned", &"led_past":
+			if element_id == &"water":
+				var guard: Fighter = world.fighter_in_slot(int(_data.get("slot", -1)))
+				var round_: FxCurrent = FxCurrent.make(float(_data.get("side", 1.0)))
+				if guard != null:
+					round_.rotation.y = atan2(-guard.facing.x, -guard.facing.y)
+					add_at(round_, guard.pos)
+		&"skip":
+			add_at(FxSplash.make(0.55, world.tick, Vector3.UP, false), at)
 		&"skid":
 			var on: Vector2 = _data.get("facing", Vector2.ZERO)
 			add_at(FxDust.blown(Vector3(on.x, 0, on.y), 0.75, world.tick + 5), Vector3(at.x, 0, at.z))
@@ -246,6 +312,8 @@ func _on_cue(cue_name: StringName, at: Vector3, element_id: StringName, _data: D
 			# A thrown stone leaves a kick of dust where it left the floor.
 			if element_id == &"earth":
 				add_child(DustRing.make(at, 0.7, EarthFx.DUST))
+		&"impact_cover" when element_id == &"water":
+			add_at(FxSplash.make(0.9, world.tick, Vector3.UP, false), at)
 		&"impact_cover":
 			_star(at, 0.55, Color(0.95, 0.92, 0.85),
 				def.main if def != null else Color.GRAY, 5)
@@ -259,7 +327,7 @@ func _on_cue(cue_name: StringName, at: Vector3, element_id: StringName, _data: D
 			_star(at + Vector3(0, 0.8, 0), 1.3, Color(0.95, 0.9, 0.8), Color(0.7, 0.65, 0.58), 6)
 			_shake(0.18)
 		&"splash":
-			add_child(DustRing.make(at, Ground.RULES.wet_radius, ElementRegistry.get_element(&"water").accent))
+			add_at(FxSplash.make(1.25, world.tick), at * Vector3(1, 0, 1))
 		&"steam":
 			add_child(DustRing.make(at, Ground.RULES.steam_radius, GroundView.SteamNode.LIGHT))
 		&"steam_cleared":
@@ -320,6 +388,8 @@ func _swing(at: Vector3, def: ElementDef, info: Dictionary) -> void:
 		var plain := PlainSwing.new()
 		plain.setup(def, move)
 		effect = plain
+	if effect is SwingEffect:
+		(effect as SwingEffect).fighter = world.fighter_in_slot(int(info.get("slot", -1)))
 	effect.position = at
 	effect.rotation.y = atan2(-facing.x, -facing.y)
 	add_child(effect)

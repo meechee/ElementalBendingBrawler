@@ -39,11 +39,12 @@ func _dealt_in(w: SimWorld, id: StringName, slot: StringName, metres: float, at:
 		step(w, 45)
 		script_of(a).tap(BUTTONS[slot])
 	step(w, 150)
-	var dealt: float = Fighter.MAX_HEALTH - b.health
-	# Being thrown against the stone afterwards is not the attack itself.
+	var dealt: float = 0.0
+	# Being thrown against the stone afterwards is not the attack itself, and
+	# neither is lying in the fire it left.
 	for e: CombatEvent in events_of(w, CombatEvent.Type.HIT):
-		if e.move_id == &"slam":
-			dealt -= e.amount
+		if e.move_id != &"slam":
+			dealt += e.amount
 	w.free()
 	return dealt
 
@@ -163,7 +164,7 @@ func test_every_attack_from_against_every_kind_of_arena_cover() -> void:
 		var label: String = "%s %.1f m out" % [Cover.Kind.keys()[c.kind], c.obstacle.center.length()]
 		if not kinds.has(label):
 			kinds[label] = c.obstacle
-	eq(kinds.size(), 4, "brazier, low wall, pillar and boulder (%s)" % ", ".join(kinds.keys()))
+	eq(kinds.size(), 3, "low wall, pillar and boulder (%s)" % ", ".join(kinds.keys()))
 	var stances: Array[Array] = []  # [label, at, facing]
 	for label: String in kinds:
 		var o: CollisionWorld.Obstacle = kinds[label]

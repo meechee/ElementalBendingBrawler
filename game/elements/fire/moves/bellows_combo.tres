@@ -1,6 +1,7 @@
 [gd_resource type="Resource" script_class="MoveData" format=3]
 
 [ext_resource type="Script" path="res://game/shared/move_data.gd" id="1"]
+[ext_resource type="Script" path="res://game/elements/fire/forward_strike.gd" id="2"]
 [ext_resource type="Script" path="res://game/elements/fire/jet_effect.gd" id="3"]
 
 [resource]
@@ -8,28 +9,35 @@ script = ExtResource("1")
 id = &"fire_bellows_combo"
 display_name = "Bellows Combo"
 slot = &"light"
+behaviour = ExtResource("2")
 startup = 10
 active = 3
-recovery = 15
+recovery = 12
 damage = 5.0
-knockback = 3.5
-hitstun = 19
+knockback = 5.0
+hitstun = 14
 hit_pause = 4
-reach = 2.0
+reach = 3.0
 arc_degrees = 50.0
-move_scale = 0.25
+move_scale = 0.5
 pose = &"strike"
 effect = ExtResource("3")
 params = {
-"lunge": 3.0
+"carries": 1.5
 }
-closes = 2.0
 string = Array[Dictionary]([{
+"params": {
+"carries": 1.0,
+"blow": 1
+}
 }, {
+"arc_degrees": 30.0,
 "damage": 7.0,
-"hit_pause": 6,
-"hitstun": 22,
-"knockback": 11.0,
-"reach": 2.4,
-"recovery": 20
+"hit_pause": 5,
+"hitstun": 16,
+"knockback": 9.0,
+"params": {
+"blow": 2
+},
+"recovery": 18
 }])

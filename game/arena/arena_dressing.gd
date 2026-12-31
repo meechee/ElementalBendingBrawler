@@ -107,18 +107,12 @@ static func low_wall(cover: Cover, style: int, wedge: int, stone: Material) -> v
 	inked(_state(cover, "Rubble"), &"WallRubble", stone, ArenaPaint.STONE_INK, 2.0)
 
 
-## The great fire bowl in the middle of the disc.
-static func brazier(cover: Cover) -> void:
-	fire_bowl(_state(cover, "Whole"), ArenaPaint.bronze(), ArenaPaint.coals(), COVER_LINE, 5.2, 0.16)
-
-
-static func fire_bowl(parent: Node3D, bronze: Material, coals: Material, line_px: float, light_range: float, glow: float) -> void:
-	inked(parent, &"FireBowl", bronze, ArenaPaint.BRONZE_INK, line_px)
+## One of the six bowls that stand in the rim, with its fire.
+static func fire_bowl(parent: Node3D, bronze: Material, coals: Material) -> void:
+	inked(parent, &"FireBowl", bronze, ArenaPaint.BRONZE_INK, RIM_LINE)
 	no_shadow(piece(parent, &"Coals", coals))
 	var flame := BrazierFlame.new()
 	flame.name = "Fire"
-	flame.light_range = light_range
-	flame.glow = glow
 	flame.position.y = 1.06
 	parent.add_child(flame)
 
@@ -137,7 +131,7 @@ static func ground(parent: Node3D, radius: float) -> void:
 	# Dark earth and embers under the joints of the flagstones.
 	var bed := MeshInstance3D.new()
 	bed.name = "Bed"
-	bed.mesh = _disc([Vector2(KERB + 0.06, -0.062), Vector2(radius + 2.0, -0.062)], 128)
+	bed.mesh = _disc([Vector2(KERB + 0.06, -0.062), Vector2(radius + 9.0, -0.062)], 128)
 	bed.material_override = ArenaPaint.bed()
 	no_shadow(bed)
 	parent.add_child(bed)
@@ -180,7 +174,7 @@ static func rim(parent: Node3D, detail: ArenaDetail) -> void:
 		elif BAYS[i] == &"BayBowl":
 			var bowl: Node3D = _stand(wall, BOWL_AT, i * 30.0)
 			bowl.name = "Bowl%d" % i
-			fire_bowl(bowl, bronze, coals, RIM_LINE, 7.5, 0.34)
+			fire_bowl(bowl, bronze, coals)
 		# A column between each pair of bays. The dragons are carved in pairs,
 		# so the two either side of a gate mirror each other.
 		var column: Node3D = _stand(wall, COLUMN_AT, rad_to_deg(turn))
@@ -197,6 +191,9 @@ static func rim(parent: Node3D, detail: ArenaDetail) -> void:
 		var cloths: MeshInstance3D = piece(span, StringName("Pennants%d" % (i % 2)), ArenaPaint.pennant(i * 0.83))
 		cloths.extra_cull_margin = 0.5
 		no_shadow(cloths)
+	# All of it makes way for a camera that has to stand where it is.
+	for mi: Node in wall.find_children("*", "MeshInstance3D", true, false):
+		((mi as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter(&"opens", 1.0)
 	_crowd(parent, detail)
 
 
@@ -247,7 +244,7 @@ static func _crowd(parent: Node3D, detail: ArenaDetail) -> void:
 	var node := MultiMeshInstance3D.new()
 	node.name = "Crowd"
 	node.multimesh = mm
-	node.material_override = ArenaPaint.make(ArenaPaint.CROWD, {"moving": 1.0 if detail.crowd_moves else 0.0})
+	node.material_override = ArenaPaint.make(ArenaPaint.CROWD, {"opens": 1.0, "moving": 1.0 if detail.crowd_moves else 0.0})
 	node.extra_cull_margin = 1.0
 	no_shadow(node)
 	node.add_to_group(&"arena_crowd")

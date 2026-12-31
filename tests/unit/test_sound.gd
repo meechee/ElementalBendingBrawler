@@ -10,6 +10,10 @@ func test_every_sound_asked_for_is_in_the_bank() -> void:
 		check(have.has(name), "%s is in the bank" % name)
 	for cue: StringName in ArenaSound.CUES:
 		check(ArenaSound.LEVELS.has(ArenaSound.CUES[cue]), "%s has a level" % ArenaSound.CUES[cue])
+	for trade: StringName in [&"water", &"air", &"fire"]:
+		for kind: StringName in ArenaSound.KINDS.values() + ([&"hit", &"gather"] as Array[StringName]):
+			var own := StringName("%s_%s" % [trade, kind])
+			check(have.has(own) and ArenaSound.LEVELS.has(own), "%s is in the bank with a level" % own)
 	for what: StringName in HouseSound.MENU_SOUNDS:
 		check(have.has(HouseSound.MENU_SOUNDS[what][0]), "menu sound %s" % what)
 	for layer: StringName in HouseSound.LAYERS:
@@ -56,6 +60,24 @@ func test_blows_sound_as_big_as_they_are() -> void:
 	eq(s.played.size(), 2, "a slam is left to its own cue")
 	s.world.fire_cue(&"slam", Vector3.ZERO, &"earth", {"slot": 1})
 	eq(s.played[-1], &"slam", "which it has")
+
+
+func test_each_trade_has_its_own_voice() -> void:
+	var m: BrawlMatch = make_match(bot_config([&"water", &"fire"], 1))
+	var s := ArenaSound.new()
+	add_child(s)
+	s.attach(m, m.world.fighters[0])
+	m.world.fighters[0].current_slot = Sim.SLOT_HEAVY
+	m.world.fighters[1].current_slot = Sim.SLOT_RANGED
+	s.world.fire_cue(&"launch", Vector3.ZERO, &"water", {"slot": 0})
+	s.world.fire_cue(&"launch", Vector3.ZERO, &"fire", {"slot": 1})
+	s.world.fire_cue(&"dash", Vector3.ZERO, &"water", {"slot": 0})
+	eq(s.played, [&"water_heavy", &"fire_shot", &"water_dash"] as Array[StringName], "by trade and by attack")
+	s.played.clear()
+	s.world.emit_event(CombatEvent.Type.HIT, 1, 0, 6.0, Vector3.ZERO, &"fire_spark_volley", &"fire")
+	eq(s.played, [&"hit_light", &"fire_hit"] as Array[StringName], "a blow and what it was made of")
+	s.world.emit_event(CombatEvent.Type.PERFECT_GUARD, 1, 0, 0.0, Vector3.ZERO, &"fire_spark_volley", &"fire")
+	check(s.played.has(&"water_guard"), "and the one who turned it aside answers in their own")
 
 
 func test_feet_are_heard_faster_at_a_run() -> void:

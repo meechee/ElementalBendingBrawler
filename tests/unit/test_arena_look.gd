@@ -85,9 +85,28 @@ func test_every_ink_line_is_called_line_and_cover_has_the_widest() -> void:
 				cover_finest = minf(cover_finest, width)
 			else:
 				scenery_widest = maxf(scenery_widest, width)
-	check(lines >= 13, "every piece of cover has a line (%d)" % lines)
+	check(lines >= 12, "every piece of cover has a line (%d)" % lines)
 	check(scenery_widest > 0.0 and scenery_widest < cover_finest,
 		"scenery is drawn with a finer line (%.1f) than cover (%.1f)" % [scenery_widest, cover_finest])
+
+
+func test_the_rim_makes_way_for_a_camera_and_cover_never_does() -> void:
+	# A camera in the stands must not find the wall, the seats or the crowd
+	# between it and the fighter; and cover may never vanish from a picture.
+	var arena: Quarrelstone = _build()
+	check(arena.world.collision.camera_room > FollowCamera.BASE_DISTANCE, "there is room for the camera behind the rim")
+	var rim: Node = arena.get_node(^"Rim")
+	var opening: int = 0
+	for n: Node in arena.find_children("*", "GeometryInstance3D", true, false) + arena.world.find_children("*", "GeometryInstance3D", true, false):
+		var paint := (n as GeometryInstance3D).material_override as ShaderMaterial
+		if paint == null:
+			continue
+		var opens: bool = float(paint.get_shader_parameter(&"opens") if paint.get_shader_parameter(&"opens") != null else 0.0) > 0.5
+		eq(opens, rim.is_ancestor_of(n) or n.name == &"Crowd", "%s opens" % n.get_path())
+		if opens and paint.shader != ArenaPaint.CLOTH:
+			check("opening.gdshaderinc" in paint.shader.code, "%s knows how to" % paint.shader.resource_path)
+			opening += 1
+	check(opening > 60, "the rim was looked at (%d pieces)" % opening)
 
 
 func test_one_sun_casts_the_shadows() -> void:
