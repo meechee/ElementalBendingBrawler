@@ -170,8 +170,13 @@ static func landed_at(e: CombatEvent, hurt: Fighter, by: Fighter) -> Vector3:
 	var side := Vector3(off.x, 0.0, off.z)
 	if side.length() < 0.1 and by != null:
 		side = (by.pos - hurt.pos) * Vector3(1.0, 0.0, 1.0)
+	# Between where the rules have the chest and where a low stance has it: a
+	# stone flies at the one height and has to break on the other.
 	var rig: FighterRig = MoveFx.rig_of(hurt)
-	var chest: Vector3 = rig.point(&"chest") if rig != null and rig.is_inside_tree() else hurt.chest()
+	var chest: Vector3 = hurt.chest()
+	if rig != null and rig.is_inside_tree():
+		var drawn: Vector3 = rig.point(&"chest")
+		chest = Vector3(drawn.x, lerpf(drawn.y, chest.y, 0.6), drawn.z)
 	return chest + side.normalized() * (SKIN if e.type == CombatEvent.Type.HIT else ARMS) + Vector3(0.0, clampf(off.y, -0.7, 0.5), 0.0)
 
 
