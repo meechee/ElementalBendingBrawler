@@ -79,6 +79,8 @@ var sliding: bool = false
 var skating: bool = false
 ## Bumped off the floor by a blow and taking it as if standing.
 var hopping: bool = false
+## Thrown, with nothing under it to hold on to.
+var adrift: bool = false
 var size: float = 1.0
 ## Ticks into the clip that is playing.
 var clip_at: float = 0.0
@@ -135,6 +137,8 @@ var _jolt := Vector3.ZERO
 var _jolt_speed := Vector3.ZERO
 var _shoved := Vector3.ZERO
 var _shoved_speed := Vector3.ZERO
+## Ticks it has been adrift.
+var _aloft: float = 0.0
 ## Where the knees and the elbows are, left and right, from the hip or the
 ## shoulder they hang on.
 var _joints: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
@@ -357,6 +361,7 @@ func tick() -> void:
 		face = _track.grips(clip_at)
 		if _go > 0.01:
 			_carry_on_legs(out)
+	_tumble(out)
 	_fade(out)
 	_core = out.duplicate()
 	_place_feet(out, walks, on_floor)
@@ -740,6 +745,25 @@ func _give(out: PackedVector3Array) -> void:
 	out[RigPose.HIP_ROT] += _jolt * 0.35
 	out[RigPose.LOOK] += _jolt * 0.55 - _jolt_speed * 1.6
 	out[RigPose.HIP] += _shoved
+
+
+## Nobody hangs in the air like a picture. The arms go round for a hold that
+## is not there, the legs tread, and the body rolls over slowly: the longer
+## the flight, the more of it.
+func _tumble(out: PackedVector3Array) -> void:
+	_aloft = _aloft + 1.0 if adrift else 0.0
+	var much: float = smoothstep(2.0, 16.0, _aloft)
+	if much <= 0.0:
+		return
+	var a: float = _aloft * TAU / 48.0
+	out[RigPose.HIP_ROT] += Vector3(-10.0 * sin(a), 6.0 * sin(a * 0.5), 9.0 * sin(a * 0.7)) * much
+	out[RigPose.TRUNK] += Vector3(-8.0 * sin(a - 0.7), 7.0 * sin(a * 0.7 + 0.5), 5.0 * sin(a * 0.5)) * much
+	out[RigPose.LOOK] += Vector3(6.0 * sin(a - 1.4), 5.0 * sin(a * 0.7), 0.0) * much
+	for i: int in 2:
+		var arm: float = a * 1.15 + (0.5 if i == 0 else 3.1)
+		var leg: float = a * 1.3 + (0.9 if i == 0 else 4.0)
+		out[RigPose.HAND_L + i] += Vector3(0.0, 0.15 * sin(arm), 0.13 * cos(arm)) * much
+		out[RigPose.FOOT_L + i] += Vector3(0.0, 0.09 * sin(leg), 0.12 * cos(leg)) * much
 
 
 ## The eyes get there first: the head turns to what the player looks at while

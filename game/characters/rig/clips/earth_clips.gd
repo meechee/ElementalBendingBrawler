@@ -326,9 +326,41 @@ static func _signature(c: Dictionary[StringName, RigClip], r: RigPose) -> void:
 		"face_l": v(0, 0, -1), "face_r": v(0, 0, -1), "elbow_l": v(-1, 0.3, -0.1), "elbow_r": v(1, 0.3, -0.1),
 		"expression": &"shout",
 	})
+	# One effort for each ring. The fists drive the first one out. For the
+	# second the palms come up a hand's breadth and press down again, and the
+	# last and tallest is scooped off the floor and heaved up on both arms.
+	var coil: RigPose = p(slam, {
+		"hip": v(0, 0.46, -0.05), "hip_rot": v(14, 0, 0), "trunk": v(22, 0, 0), "look": v(4, 0, 0),
+		"hand_l": v(-0.08, -0.18, 0.24), "hand_r": v(0.08, -0.18, 0.24), "aim_l": v(0.3, 0.6, 0.8), "aim_r": v(-0.3, 0.6, 0.8),
+		"face_l": v(0, -0.9, 0.6), "face_r": v(0, -0.9, 0.6), "elbow_l": v(-1, 0, -0.5), "elbow_r": v(1, 0, -0.5),
+		"grip_l": &"palm", "grip_r": &"palm", "expression": &"grit",
+	})
+	var press: RigPose = p(slam, {
+		"hip": v(0, 0.37, 0.03), "hip_rot": v(20, 0, 0), "trunk": v(29, 0, 0), "look": v(-4, 0, 0),
+		"hand_l": v(-0.24, -0.42, 0.24), "hand_r": v(0.24, -0.42, 0.24), "aim_l": v(-0.3, 0, 1), "aim_r": v(0.3, 0, 1),
+		"face_l": v(0, -1, 0.1), "face_r": v(0, -1, 0.1), "elbow_l": v(-1, 0.4, -0.2), "elbow_r": v(1, 0.4, -0.2),
+		"grip_l": &"palm", "grip_r": &"palm", "expression": &"grit",
+	})
+	var scoop: RigPose = p(press, {
+		"hip": v(0, 0.35, 0.05), "hip_rot": v(24, 0, 0), "trunk": v(37, 0, 0), "look": v(-6, 0, 0),
+		"hand_l": v(-0.10, -0.46, 0.27), "hand_r": v(0.10, -0.46, 0.27), "aim_l": v(0.4, 0, 1), "aim_r": v(-0.4, 0, 1),
+		"face_l": v(0, 1, 0.2), "face_r": v(0, 1, 0.2),
+	})
+	var heave: RigPose = p(press, {
+		"hip": v(0, 0.60, -0.06), "hip_rot": v(-6, 0, 0), "trunk": v(-12, 0, 0), "look": v(-2, 0, 0),
+		"hand_l": v(-0.38, 0.20, 0.20), "hand_r": v(0.38, 0.20, 0.20), "aim_l": v(-0.7, 0.2, 0.7), "aim_r": v(0.7, 0.2, 0.7),
+		"face_l": v(0, 1, 0), "face_r": v(0, 1, 0), "elbow_l": v(-0.5, -1, 0), "elbow_r": v(0.5, -1, 0),
+		"expression": &"shout",
+	})
+	var let_down: RigPose = p(press, {
+		"hip": v(0, 0.50, 0), "hip_rot": v(4, 0, 0), "trunk": v(10, 0, 0), "look": v(2, 0, 0),
+		"hand_l": v(-0.06, -0.24, 0.30), "hand_r": v(0.06, -0.24, 0.30), "aim_l": v(0.8, -0.3, 0.7), "aim_r": v(-0.8, -0.3, 0.7),
+		"elbow_l": v(-1, 0, -0.3), "elbow_r": v(1, 0, -0.3), "expression": &"fierce",
+	})
 	c[&"earth_quarry_day"] = RigClip.move(&"earth_quarry_day").key(0, up).key(0.32, down, HIT).key(0.48, up_2, FLOW).key(0.64, down_2, HIT) \
-		.key(0.84, raise, FLOW).key(1, slam, HIT).key(1.3, slam, FLOW) \
-		.key(2, p(slam, {"look": v(-14, 0, 0), "hip": v(0, 0.40, 0.02), "trunk": v(33, 0, 0), "expression": &"grit"}), FLOW) \
-		.key(2.5, p(down, {"hip": v(0, 0.53, 0), "hand_l": v(-0.10, -0.26, 0.16), "hand_r": v(0.10, -0.26, 0.16), "expression": &"fierce"}), FLOW).home(r, 0.6) \
+		.key(0.84, raise, FLOW).key(1, slam, HIT).key(1.12, p(slam, {"hip": v(0, 0.38, 0.02)}), FLOW) \
+		.key(1.24, coil, FLOW).key(1.34, press, HIT).key(1.50, scoop, FLOW) \
+		.key(1.72, heave, HIT).key(2.05, p(heave, {"hip": v(0, 0.55, -0.03), "trunk": v(-7, 0, 0), "hand_l": v(-0.40, 0.13, 0.20), "hand_r": v(0.40, 0.13, 0.20), "expression": &"grit"}), FLOW) \
+		.key(2.5, let_down, FLOW).home(r, 0.6) \
 		.event(0.32, &"crack", {"bone": &"foot_r", "size": 1.0}).event(0.64, &"crack", {"bone": &"foot_l", "size": 1.5}) \
 		.event(1, &"crack", {"ahead": 0.35, "size": 2.4})
