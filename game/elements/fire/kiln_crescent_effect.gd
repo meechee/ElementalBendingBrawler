@@ -25,9 +25,9 @@ func _build() -> void:
 		_teeth.append(flat_part(null, element.main))
 
 
-func _show(age: int) -> void:
-	var height: float = [1.05, 1.4, 1.15][age]
-	_wall.mesh = Shapes.arc_wall(_radius, height, data.arc_degrees, [0.3, 0.45, 0.28][age])
+func _show(age: float) -> void:
+	var height: float = Stepped.along([1.05, 1.4, 1.15], age)
+	_wall.mesh = Shapes.arc_wall(_radius, height, data.arc_degrees, Stepped.along([0.3, 0.45, 0.28], age))
 	_core.mesh = Shapes.arc_wall(_radius * 0.97, height * 0.34, data.arc_degrees * 0.8, 0.1)
 	_core.visible = age < 2
 	var half: float = deg_to_rad(data.arc_degrees) * 0.5
@@ -41,4 +41,4 @@ func _show(age: int) -> void:
 		var crest: float = height * (0.35 + 0.65 * sin(u * PI)) - 0.18
 		tooth.position = Vector3(sin(a) * _radius, crest, -cos(a) * _radius)
 		tooth.rotation = Vector3(PI * 0.5, -a, 0)
-		tooth.visible = (i + age) % 4 != 0
+		tooth.visible = (i + int(age)) % 4 != 0

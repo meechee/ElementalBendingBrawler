@@ -45,11 +45,11 @@ func _build() -> void:
 		var u: float = lerpf(0.78, 0.04, i / 11.0)
 		path.append(offset(u, side) + Vector3(0, -0.02, -u * reach))
 	_stroke = Paint.node(Paint.through(path, 0.22, Vector3(0.6, 1.0, 0.3)),
-		Paint.stroke([EarthFx.DUST_TONES[0], EarthFx.DUST_TONES[1], EarthFx.DUST_TONES[2].lerp(EarthFx.moss(element)[0], 0.45)] as Array[Color], seed_value,
+		Paint.stroke([EarthFx.DUST_TONES[0], EarthFx.DUST_TONES[1], EarthFx.DUST_TONES[2].lerp(EarthFx.grit()[0], 0.45)] as Array[Color], seed_value,
 			{&"dry_from": 0.10, &"ragged": 0.6, &"bristles": 5.0, &"drag": 5.0}))
 	add_child(_stroke)
 
 
-func _draw_age(age: int) -> void:
+func _draw_age(age: float) -> void:
 	_stroke.position.y = 0.02 * age
-	(_stroke.material_override as ShaderMaterial).set_shader_parameter(&"wear", [0.02, 0.10, 0.26, 0.45, 0.65, 0.85][age])
+	(_stroke.material_override as ShaderMaterial).set_shader_parameter(&"wear", Stepped.along([0.02, 0.10, 0.26, 0.45, 0.65, 0.85], age))

@@ -68,7 +68,7 @@ func _draw() -> void:
 		return
 	var late: float = [0.0, 500.0, 60.0, -10.0, 0.0][age] * side
 	var slip: float = middle + late + side * (inner - trade_wide) * 0.5
-	UiKit.torn_strip(self, Vector2(slip, 162), trade_wide * 0.5 + 44.0, 30.0, who.element.main.darkened(0.25), hash(trade), false)
+	UiKit.torn_strip(self, Vector2(slip, 162), trade_wide * 0.5 + 44.0, 30.0, who.element.badge.darkened(0.25), hash(trade), false)
 	draw_string(display, Vector2(slip - trade_wide * 0.5, 162 + 12), trade, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, UiKit.PAPER)
 	if age < 3:
 		return

@@ -33,14 +33,14 @@ static func make(at: Vector3, colour: Color, size: float) -> BlastLight:
 	l.omni_attenuation = 0.8
 	l.light_specular = 0.0
 	l.shadow_enabled = false
-	l._start = Stepped.drawing()
+	l._start = Stepped.tick()
 	_lit.append(l)
 	return l
 
 
 func _process(_delta: float) -> void:
-	var age: int = Stepped.drawing() - _start
+	var age: float = Stepped.age(_start)
 	if age >= DRAWINGS:
 		queue_free()
 		return
-	light_energy = _full * STEPS[maxi(age, 0)]
+	light_energy = _full * Stepped.along(STEPS, age)

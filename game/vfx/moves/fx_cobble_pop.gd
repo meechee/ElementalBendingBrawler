@@ -27,10 +27,10 @@ func _build() -> void:
 	add_child(FxCrack.make(0.42, seed_value, element))
 
 
-func _draw_age(age: int) -> void:
+func _draw_age(age: float) -> void:
 	# One drawing in the air; the thrown cobble takes over on the next.
-	_stone.visible = age == 0
+	_stone.visible = age < 1.0
 	_stone.position = Vector3(0, 1.02, 0)
 	_stone.rotation = Vector3(0.6, 0.3, 0.2)
 	_streak.visible = age < 3
-	(_streak.material_override as ShaderMaterial).set_shader_parameter(&"wear", [0.0, 0.35, 0.70, 1.0, 1.0, 1.0][age])
+	(_streak.material_override as ShaderMaterial).set_shader_parameter(&"wear", Stepped.along([0.0, 0.35, 0.70, 1.0, 1.0, 1.0], age))

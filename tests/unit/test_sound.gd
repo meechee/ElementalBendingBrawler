@@ -75,6 +75,24 @@ func test_feet_are_heard_faster_at_a_run() -> void:
 	check(count[1] in [4, 5], "a run is as quick but longer in the leg, got %d" % count[1])
 
 
+func test_a_body_with_feet_says_when_they_land() -> void:
+	var m: BrawlMatch = make_match(bot_config([&"earth", &"earth"], 1))
+	var f: Fighter = m.world.fighters[0]
+	var rig := FighterRig.new()
+	rig.fighter = f
+	f.add_child(rig)
+	var s := ArenaSound.new()
+	add_child(s)
+	s.attach(m, f)
+	f.vel = Vector3(7.5, 0, 0)
+	for i: int in 60:
+		s.world.tick += 1
+		s._feet()
+	eq(s.played.count(&"step"), 0, "distance is not counted for it")
+	rig.stepped.emit(f.pos, 1.0)
+	eq(s.played.count(&"step"), 1, "its own foot is heard")
+
+
 func test_the_music_rises_when_it_matters() -> void:
 	var cfg: MatchConfig = bot_config([&"earth", &"earth"], 1)
 	cfg.rounds_to_win = 3

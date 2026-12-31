@@ -5,7 +5,7 @@ extends DrawnFx
 ## up in points, and splinters fly and fall. The stones and splinters stay
 ## where they came down for a few seconds before the floor takes them back.
 
-const EARTH := Color("7d614a")
+const EARTH := Color("8f6f47")
 ## Metres a splinter falls in a second, each second: heavier than life.
 const FALL: float = 13.0
 const TICK: float = 5.0 / 60.0
@@ -66,21 +66,23 @@ func _build() -> void:
 		_bits.append(bit)
 
 
-func _draw_age(age: int) -> void:
-	var left: int = drawings - 1 - age
+func _draw_age(age: float) -> void:
+	var left: float = drawings - 1 - age
 	var sinking: float = clampf(left / 6.0, 0.0, 1.0)
-	_cracks.mesh = FxShapes.crack(seed_value, 1.15 * size, [0.55, 1.0][mini(age, 1)], 6 + int(size * 2.0), 0.080 * size * sinking)
-	_edge.visible = age > 0 and left > 5
+	# Only while it runs out and while it closes: in between nothing changes.
+	if _cracks.mesh == null or age <= 1.6 or sinking < 1.0:
+		_cracks.mesh = FxShapes.crack(seed_value, 1.15 * size, Stepped.along([0.55, 1.0], age), 6 + int(size * 2.0), 0.080 * size * sinking)
+	_edge.visible = age > 0.0 and left > 5
 	for hole: MeshInstance3D in [_earth, _pit]:
-		hole.scale = Vector3.ONE * maxf(sinking * [0.7, 1.0][mini(age, 1)], 0.01)
+		hole.scale = Vector3.ONE * maxf(sinking * Stepped.along([0.7, 1.0], age), 0.01)
 	for i: int in _flags.size():
-		var up: float = [0.35, 1.22, 0.94, 1.0][mini(age, 3)] * lerpf(-1.6, 1.0, sinking)
+		var up: float = Stepped.along([0.35, 1.22, 0.94, 1.0], age) * lerpf(-1.6, 1.0, sinking)
 		_flags[i].position.y = (up - 1.0) * 0.16 * size
-		_flags[i].scale = Vector3.ONE * [0.8, 1.05, 1.0, 1.0][mini(age, 3)]
+		_flags[i].scale = Vector3.ONE * Stepped.along([0.8, 1.05, 1.0, 1.0], age)
 	_splash.visible = age < 4
 	if age < 4:
-		_splash.scale = Vector3.ONE * [0.70, 1.05, 1.22, 1.30][age]
-		(_splash.material_override as ShaderMaterial).set_shader_parameter(&"wear", [0.0, 0.10, 0.42, 0.75][age])
+		_splash.scale = Vector3.ONE * Stepped.along([0.70, 1.05, 1.22, 1.30], age)
+		(_splash.material_override as ShaderMaterial).set_shader_parameter(&"wear", Stepped.along([0.0, 0.10, 0.42, 0.75], age))
 	var t: float = (age + 1) * TICK
 	for i: int in _bits.size():
 		var go: Vector3 = _throws[i]

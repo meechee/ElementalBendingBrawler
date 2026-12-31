@@ -13,7 +13,7 @@ var data: MoveData
 var drawings: int = 3
 
 var _born: int = 0
-var _shown: int = -1
+var _shown: float = -1.0
 
 
 func setup(def: ElementDef, move_data: MoveData) -> void:
@@ -26,19 +26,19 @@ func _build() -> void:
 	pass
 
 
-func _show(_age: int) -> void:
+func _show(_age: float) -> void:
 	pass
 
 
 func _ready() -> void:
-	_born = Stepped.drawing()
+	_born = Stepped.tick()
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_shown = 0
 	_show(0)
 
 
 func _process(_delta: float) -> void:
-	var age: int = Stepped.drawing() - _born
+	var age: float = Stepped.age(_born)
 	if age >= drawings:
 		queue_free()
 		return

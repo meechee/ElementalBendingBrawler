@@ -26,6 +26,10 @@ const MISTAKES: Array[float] = [0.35, 0.14, 0.04]
 const DEFENDS: Array[float] = [0.35, 0.65, 0.88]
 const PERFECT: Array[float] = [0.05, 0.25, 0.55]
 const USES_COVER: Array[float] = [0.1, 0.4, 0.75]
+## How often it follows a blow that landed with the best thing that can come
+## after it, and how often it rolls up when it has been thrown.
+const FOLLOWS: Array[float] = [0.25, 0.6, 0.85]
+const ROLLS_UP: Array[float] = [0.1, 0.35, 0.65]
 ## Breathing space after an attack, in ticks, shortest and longest. Without
 ## it two bots trade blows without a pause and nobody watching can follow.
 const REST_LEAST: Array[int] = [90, 60, 42]
@@ -100,6 +104,13 @@ var _answered: Dictionary[int, int] = {}
 var _first_seen: Dictionary[int, int] = {}
 var _stuck_from: Vector2 = Vector2.INF
 var _stuck_since: int = 0
+## A dodge it has decided on: when to press, and which way.
+var _dodge_at: int = -1
+var _dodge_way: Vector2 = Vector2.ZERO
+## The move already followed up, and the fall already decided about, so that
+## it makes up its mind once: the ticks they began.
+var _followed: int = -1
+var _fell: int = -1
 
 
 func _init(seed_value: int = 1, difficulty: Level = Level.NORMAL) -> void:
@@ -132,6 +143,9 @@ func reset() -> void:
 	_answered.clear()
 	_first_seen.clear()
 	_stuck_from = Vector2.INF
+	_dodge_at = -1
+	_followed = -1
+	_fell = -1
 
 
 func sample(f: Fighter, w: SimWorld) -> InputRecord:
@@ -153,6 +167,10 @@ func sample(f: Fighter, w: SimWorld) -> InputRecord:
 	var at: Vector2 = _where_now(g, lag)
 	_turn_to(f, at)
 	_watch_for_attacks(f, target, w, g, lag, at)
+	if f.status == Fighter.Status.MOVE and f.landed:
+		_follow_up(f, w, at)
+	elif f.fallen:
+		_mind_the_landing(f, w, at)
 	if w.tick >= _next_think and f.status == Fighter.Status.FREE and w.tick > _guard_until:
 		_next_think = w.tick + THINK[level] + rng.randi_range(0, 4)
 		_aim_off = deg_to_rad(rng.randfn(0.0, AIM_ERROR[level] * 0.6))
@@ -164,6 +182,14 @@ func sample(f: Fighter, w: SimWorld) -> InputRecord:
 	# has somewhere to be, it runs the way it is going like anybody would.
 	out.squared = f.pos2().distance_to(at) < SQUARES_WITHIN and out.move.length() < 0.95 \
 		or out.move.length() < 0.2
+	if _dodge_at >= 0 and w.tick >= _dodge_at:
+		_dodge_at = -1
+		out.move = _dodge_way
+		out.buttons = InputRecord.MOBILITY
+		_plan.move = _dodge_way
+		_next_think = w.tick + 14
+		_tap = 0
+		return out
 	out.buttons = _tap
 	_tap = 0
 	if _guard_from >= 0 and w.tick >= _guard_from and w.tick <= _guard_until:
@@ -291,9 +317,12 @@ func _answer(f: Fighter, w: SimWorld, eta: int, breaks: bool, aside: Vector2, da
 	var can_dash: bool = f.breath >= _cost_of(f, Sim.SLOT_MOBILITY) and aside != Vector2.ZERO
 	if breaks or (can_dash and damage > 15.0 and eta > 6 and rng.randf() < 0.45):
 		if can_dash:
-			_plan.move = aside if rng.randf() < 0.5 or breaks else -aside
-			_tap = InputRecord.MOBILITY
-			_next_think = w.tick + 16
+			# In time for the blow to go through the middle of the dodge.
+			var slips: Vector2i = f.moves[Sim.SLOT_MOBILITY].data.slips
+			var early: int = rng.randi_range(slips.x + 1, maxi(slips.y - 2, slips.x + 1))
+			_dodge_at = w.tick + maxi(0, eta - early)
+			_dodge_way = aside if rng.randf() < 0.5 or breaks else -aside
+			_next_think = _dodge_at + 1
 		elif aside != Vector2.ZERO:
 			_plan.move = aside
 			_next_think = w.tick + 12
@@ -306,6 +335,44 @@ func _answer(f: Fighter, w: SimWorld, eta: int, breaks: bool, aside: Vector2, da
 		_guard_from = w.tick + maxi(0, eta - rng.randi_range(8, 14))
 	_guard_until = w.tick + eta + rng.randi_range(4, 10)
 	_next_think = maxi(_next_think, _guard_until)
+
+
+## Thrown: roll up on landing, away from whoever threw it, or lie there.
+func _mind_the_landing(f: Fighter, w: SimWorld, at: Vector2) -> void:
+	if f.vel.y >= 0.0 or f.pos.y > 0.5 or _fell == f.last_hit_tick:
+		return
+	_fell = f.last_hit_tick
+	if rng.randf() < ROLLS_UP[level] and f.breath >= _cost_of(f, Sim.SLOT_MOBILITY):
+		var away: Vector2 = (f.pos2() - at).normalized()
+		_dodge_way = (away + away.orthogonal() * rng.randf_range(-1.2, 1.2)).normalized()
+		_dodge_at = w.tick
+
+
+## A blow has landed: what comes next, while they are still reeling.
+func _follow_up(f: Fighter, w: SimWorld, at: Vector2) -> void:
+	var began: int = w.tick - f.current.t
+	if _followed == began or f.current_slot == Sim.SLOT_MOBILITY or f.current_slot == Sim.SLOT_SIGNATURE:
+		return
+	_followed = began
+	if rng.randf() > FOLLOWS[level]:
+		return
+	var d: float = at.distance_to(f.pos2())
+	var special: bool = f.moves.has(Sim.SLOT_RANGED) and _affords(f, w, Sim.SLOT_RANGED)
+	if f.moves.has(Sim.SLOT_SIGNATURE) and f.focus >= f.moves[Sim.SLOT_SIGNATURE].data.focus_cost \
+			and d < 3.0 and f.current_slot != Sim.SLOT_LIGHT and rng.randf() < 0.5:
+		_tap = InputRecord.SIGNATURE
+	elif f.current_slot == Sim.SLOT_LIGHT:
+		if f.string_step + 1 < f.current.blows() and d < _light_range(f):
+			_tap = InputRecord.LIGHT
+			_string_left = maxi(0, _string_left - 1)
+		elif special and _special_is_free(f):
+			_tap = InputRecord.RANGED
+		elif d < 3.0 and _heavy_lands(f, d) and rng.randf() < 0.35 and _affords(f, w, Sim.SLOT_HEAVY):
+			_tap = InputRecord.HEAVY
+	elif f.current_slot == Sim.SLOT_HEAVY and special:
+		_tap = InputRecord.RANGED
+	if _tap != 0:
+		_next_think = w.tick + 12
 
 
 ## Ticks until a shot reaches the fighter, or -1 when it will miss.
@@ -418,7 +485,7 @@ func _do(act: Act, f: Fighter, w: SimWorld, at: Vector2, d: float, clear: bool) 
 	match act:
 		Act.LIGHT:
 			_tap = InputRecord.LIGHT
-			_next_think = w.tick + f.moves[Sim.SLOT_LIGHT].data.total_ticks() - 4
+			_next_think = w.tick + f.moves[Sim.SLOT_LIGHT].settles_at() + MoveBehaviour.LINK_LEAST
 			_plan.move = (at - f.pos2()).normalized() if d > CLOSE else (at - f.pos2()).normalized() * 0.4
 		Act.HEAVY:
 			_tap = InputRecord.HEAVY

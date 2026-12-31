@@ -1,28 +1,28 @@
 class_name DrawnFx
 extends Node3D
-## Base for an effect drawn on the 12-a-second clock: it shows one drawing
-## at a time, then frees itself. Subclasses build in _build() and change
+## Base for an effect drawn on the effects' clock (see Stepped): it is as
+## long as `drawings`, twelve to the second, and then frees itself. Subclasses build in _build() and change
 ## what is visible in _draw_age(age). Flat, unlit, hard-edged shapes only;
 ## nothing here is a soft particle.
 
 var drawings: int = 4
 var _born: int = 0
-var _shown: int = -1
+var _shown: float = -1.0
 var _built: bool = false
 
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_born = Stepped.drawing()
+	_born = Stepped.tick()
 	if not _built:
 		_built = true
 		_build()
-	_shown = 0
-	_draw_age(0)
+	_shown = 0.0
+	_draw_age(0.0)
 
 
 func _process(_delta: float) -> void:
-	var age: int = Stepped.drawing() - _born
+	var age: float = Stepped.age(_born)
 	if age >= drawings or age < 0:
 		queue_free()
 		return
@@ -35,7 +35,7 @@ func _build() -> void:
 	pass
 
 
-func _draw_age(_age: int) -> void:
+func _draw_age(_age: float) -> void:
 	pass
 
 

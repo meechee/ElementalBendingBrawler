@@ -14,3 +14,4 @@ reach = 5.0
 breath_cost = 20.0
 move_scale = 0.0
 pose = &"dash"
+slips = Vector2i(2, 11)

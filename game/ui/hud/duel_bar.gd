@@ -62,7 +62,7 @@ func _physics_process(_delta: float) -> void:
 func _draw() -> void:
 	if fighter == null:
 		return
-	var main: Color = fighter.element.main if fighter.element != null else Color.GRAY
+	var main: Color = fighter.element.badge if fighter.element != null else Color.GRAY
 	var low: bool = _shown < 0.25
 	var struck: bool = Stepped.tick() - _hurt_at < 5
 	var back := Color(UiKit.INK, 0.86)

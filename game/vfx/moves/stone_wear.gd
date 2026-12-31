@@ -36,7 +36,7 @@ func _on_state(state: Cover.State) -> void:
 		EarthFx.crack(_body, 0.0)
 	if state != Cover.State.CRACKED:
 		return
-	_since = Stepped.drawing()
+	_since = Stepped.tick()
 	var seed_value: int = int(_stone.global_position.x * 97.0 + _stone.global_position.z * 53.0) if _stone.is_inside_tree() else 0
 	var shed: Node3D = EarthFx.chips(5, _size * 1.15, 0.07, seed_value, _def)
 	_stone.add_child(shed)
@@ -46,12 +46,11 @@ func _on_state(state: Cover.State) -> void:
 
 func _process(_delta: float) -> void:
 	if _since >= 0:
-		_step(Stepped.drawing() - _since)
+		_step(Stepped.age(_since))
 
 
-func _step(age: int) -> void:
-	var k: int = clampi(age, 0, OPEN.size() - 1)
-	EarthFx.crack(_body, OPEN[k])
-	_body.rotation.x = JOLT[k]
+func _step(age: float) -> void:
+	EarthFx.crack(_body, Stepped.along(OPEN, age))
+	_body.rotation.x = Stepped.along(JOLT, age)
 	if age >= OPEN.size() - 1:
 		_since = -1

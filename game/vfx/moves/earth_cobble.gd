@@ -52,7 +52,7 @@ func _add_flight(side: float, size: float) -> void:
 		var long: float = size * (6.4 - i * 1.2)
 		var stroke: ArrayMesh = Paint.through(PackedVector3Array([off + Vector3(0, 0, -size * 0.2), off * 1.1 + Vector3(0, 0, long * 0.4), off * 0.6 + Vector3(0, 0, long)]),
 			size * [0.85, 0.8, 0.55][i], Vector3(0.0, 1.0, 0.3))
-		var paints: Array[Color] = [EarthFx.DUST_TONES, EarthFx.DUST_TONES, EarthFx.malachite(_def)][i]
+		var paints: Array[Color] = [EarthFx.DUST_TONES, EarthFx.DUST_TONES, EarthFx.rock()][i]
 		var line: MeshInstance3D = Paint.node(stroke, Paint.stroke(paints, i * 5, {&"dry_from": 0.15, &"ragged": 0.55, &"bristles": 5.0, &"drag": 3.5}))
 		flight.add_child(line)
 		_lines.append(line)
@@ -79,9 +79,9 @@ func _process(_delta: float) -> void:
 	if _from == Vector3.INF:
 		_from = here
 	_place(Vector2(here.x - _from.x, here.z - _from.z).length() / _reach)
-	var d: int = Stepped.drawing()
+	var d: int = Stepped.picture()
 	for i: int in _stones.size():
-		_stones[i].rotation = Vector3(d * 1.1 + i, d * 0.5, 0)
+		_stones[i].rotation = Vector3(d * 0.66 + i, d * 0.3, 0)
 	for i: int in _lines.size():
 		_lines[i].scale.z = 1.0 if (d + i) % 2 == 0 else 0.78
 		((_lines[i] as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter(&"seed", float((d * 7 + i * 3) % 53))
