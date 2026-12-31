@@ -69,6 +69,14 @@ func clear() -> void:
 	queue_redraw()
 
 
+## Every letter and number it can need, for the frames behind the curtain.
+func show_all() -> void:
+	say("PERFECT GUARD BROKEN")
+	blows = 1234567890
+	_word_age = COMES
+	_count_age = COMES
+
+
 func _process(delta: float) -> void:
 	_word_age += delta
 	_count_age += delta

@@ -127,10 +127,14 @@ func _process(delta: float) -> void:
 		_lettering_frames -= 1
 		if _lettering_frames > 0:
 			announcer.say("FIGHT KNOCKOUT ROUND 12345", 0, "AaBbCc")
+			for call: SideCall in calls:
+				call.show_all()
 			card.present(mine if mine != null else brawl.world.fighters[0], false)
 		else:
 			announcer.hush(true)
 			card.hush()
+			for call: SideCall in calls:
+				call.clear()
 			if _face == null:
 				_announce_round()
 			else:

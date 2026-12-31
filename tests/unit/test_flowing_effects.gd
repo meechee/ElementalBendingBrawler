@@ -94,3 +94,37 @@ func test_a_trail_is_spread_evenly_however_it_was_walked() -> void:
 	near(out[0].distance_to(path[0]) + out[-1].distance_to(path[-1]), 0.0, 0.001, "the same ends")
 	for i: int in range(1, out.size()):
 		check(out[i].distance_to(out[i - 1]) > 0.35, "none bunched up (%.2f)" % out[i].distance_to(out[i - 1]))
+
+
+func test_the_limb_that_strikes_is_the_one_that_burns() -> void:
+	Stepped.tick_override = 200
+	# The button, the tick of the move that is looked at, and the limb.
+	for look: Array in [[InputRecord.HEAVY, &"foot_r"], [InputRecord.LIGHT, &"hand_l"]]:
+		var w: SimWorld = make_world()
+		var f: Fighter = add_fighter(w, &"fire", Vector2.ZERO, -1, Vector2(0, -1))
+		var rig := FighterRig.new()
+		rig.bind(f)
+		script_of(f).tap(look[0])
+		step(w)
+		var trail: FxHandTrail = FxHandTrail.behind(f)
+		if trail == null:
+			check(false, "an Emberwright's blow has a flame")
+			continue
+		add_child(trail)
+		var most: Dictionary[StringName, float] = {}
+		while f.current != null and f.current.phase() < 2:
+			step(w)
+			Stepped.tick_override += 1
+			rig.advance()
+			rig._process(0.0)
+			trail._process(0.0)
+			if f.current != null and f.current.phase() == 1:
+				for i: int in trail.bones.size():
+					most[trail.bones[i]] = maxf(most.get(trail.bones[i], 0.0), trail.burns(i))
+		for bone: StringName in most:
+			if bone == look[1]:
+				check(most[bone] > 0.8, "%s burns in full: %.2f" % [bone, most[bone]])
+			elif look[0] == InputRecord.HEAVY:
+				check(most[bone] <= FxHandTrail.PILOT + 0.01, "%s only keeps a pilot light: %.2f" % [bone, most[bone]])
+		trail.free()
+	Stepped.tick_override = -1
