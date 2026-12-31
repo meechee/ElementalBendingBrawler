@@ -12,17 +12,19 @@ extends Camera3D
 
 const MOUSE_SENSITIVITY: float = 0.0028
 const STICK_SPEED: float = 2.6
-const BASE_DISTANCE: float = 6.2
-const MAX_EXTRA: float = 4.5
+const BASE_DISTANCE: float = 4.8
+const MAX_EXTRA: float = 4.0
 const MIN_DISTANCE: float = 2.6
 ## The boom starts here above the fighter's feet, and the eye sits LIFT above
 ## the end of the boom.
 const PIVOT_HEIGHT: float = 1.5
-const LIFT: float = 0.8
-const SHOULDER: float = 0.7
+const LIFT: float = 0.65
+## To the right of the fighter, so they stand left of the middle and the
+## opponent is not behind their back.
+const SHOULDER: float = 1.25
 ## The view looks at a point this far ahead of the fighter, this high.
-const LOOK_AHEAD: float = 3.9
-const LOOK_HEIGHT: float = 0.65
+const LOOK_AHEAD: float = 4.4
+const LOOK_HEIGHT: float = 0.8
 ## An opponent this far ahead should stay on screen.
 const VIEW_AHEAD: float = 7.0
 ## Room kept between the eye and any stone.
@@ -37,22 +39,37 @@ const FRAME_MARGIN: float = 0.09
 ## Boom angles and lengths tried each frame.
 const ELEVATION_STEPS: int = 8
 const DISTANCE_STEPS: int = 7
+const FOV: float = 62.0
+## With the lock on, how fast the view turns to the opponent (share a second)
+## and the pitch it settles at.
+const LOCK_TURN: float = 7.0
+const LOCK_PITCH: float = -0.25
 
 var target: Fighter
 var world: SimWorld
 ## Gamepad index that turns the camera, or -1 for the mouse.
 var pad: int = -1
 var yaw: float = 0.0
-var pitch: float = -0.28
+var pitch: float = -0.25
+## Turn to the opponent by itself. A player switches it with Tab, the middle
+## mouse button or the right stick; a bot's camera always has it on.
+var lock: bool = false
+## A staged shot (see DuelDirector) takes over by this much, 0 to 1.
+var stage: float = 0.0
+var stage_eye: Vector3 = Vector3.ZERO
+var stage_look: Vector3 = Vector3.ZERO
+var stage_fov: float = FOV
 
 var _distance: float = BASE_DISTANCE
-var _elevation: float = 0.28
+var _elevation: float = 0.25
 var _room: float = 100.0
 var _shake: float = 0.0
+## A quick squeeze of the view on a heavy blow, in degrees.
+var _kick: float = 0.0
 
 
 func _ready() -> void:
-	fov = 62.0
+	fov = FOV
 	far = 400.0
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
@@ -78,9 +95,16 @@ func add_shake(amount: float) -> void:
 	_shake = minf(0.6, _shake + amount)
 
 
+func add_kick(degrees: float) -> void:
+	_kick = clampf(_kick + degrees, 0.0, 9.0)
+
+
 # _input, not _unhandled_input: with the mouse captured the pointer sits in
 # the middle of the screen, and a HUD control there must not eat the look.
 func _input(event: InputEvent) -> void:
+	if _wants_lock(event):
+		lock = not lock
+		return
 	if pad >= 0 or not (event is InputEventMouseMotion):
 		return
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -90,9 +114,34 @@ func _input(event: InputEvent) -> void:
 	pitch = clampf(pitch - motion.relative.y * MOUSE_SENSITIVITY, -0.9, 0.15)
 
 
+func _wants_lock(event: InputEvent) -> bool:
+	if not event.is_pressed() or event.is_echo():
+		return false
+	if pad >= 0:
+		return event is InputEventJoypadButton and event.device == pad and event.button_index == JOY_BUTTON_RIGHT_STICK
+	return (event is InputEventKey and event.keycode == KEY_TAB) \
+		or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_MIDDLE)
+
+
+## Turn towards whoever the fighter faces off with. Close in, small sideways
+## steps swing the bearing a lot, so the turn is gentler there.
+func _follow_opponent(delta: float) -> void:
+	var enemy: Fighter = world.nearest_enemy(target, true) if world != null else null
+	if enemy == null:
+		return
+	var off: Vector2 = enemy.pos2() - target.pos2()
+	if off.length() < 0.6:
+		return
+	var turn: float = LOCK_TURN * clampf(off.length() / 4.0, 0.35, 1.0)
+	yaw = lerp_angle(yaw, atan2(-off.x, -off.y), clampf(delta * turn, 0.0, 1.0))
+	pitch = lerpf(pitch, LOCK_PITCH, clampf(delta * 3.0, 0.0, 1.0))
+
+
 func _process(delta: float) -> void:
 	if target == null or not is_instance_valid(target):
 		return
+	if lock:
+		_follow_opponent(delta)
 	if pad >= 0:
 		var x: float = Input.get_joy_axis(pad, JOY_AXIS_RIGHT_X)
 		var y: float = Input.get_joy_axis(pad, JOY_AXIS_RIGHT_Y)
@@ -101,6 +150,7 @@ func _process(delta: float) -> void:
 		if absf(y) > 0.2:
 			pitch = clampf(pitch - y * STICK_SPEED * 0.6 * delta, -0.9, 0.15)
 	_shake = maxf(0.0, _shake - delta * 1.8)
+	_kick = lerpf(_kick, 0.0, clampf(delta * 9.0, 0.0, 1.0))
 	_place(clampf(delta * 8.0, 0.0, 1.0))
 
 
@@ -153,7 +203,7 @@ func _place(blend: float) -> void:
 	var forward: Vector3 = -back
 	var look: Vector3 = centre + forward * LOOK_AHEAD + Vector3.UP * LOOK_HEIGHT
 	var tilt: float = _tilt_to(eye, look, forward)
-	var half: float = deg_to_rad(fov) * 0.5
+	var half: float = deg_to_rad(FOV) * 0.5
 	var inside: float = atan(tan(half) * (1.0 - FRAME_MARGIN))
 	# The fighter is a body, not a line: from nearly overhead it is the back
 	# of the shoulders that leaves the bottom of the frame first, and the toes
@@ -171,8 +221,16 @@ func _place(blend: float) -> void:
 	if _shake > 0.0:
 		var d: int = Stepped.drawing()
 		eye += Vector3(float(hash([d, 1]) % 100) / 100.0 - 0.5, float(hash([d, 2]) % 100) / 100.0 - 0.5, 0) * _shake
+	var gaze: Vector3 = forward * cos(tilt) + Vector3.UP * sin(tilt)
+	var view: float = FOV - _kick
+	if stage > 0.0:
+		var share: float = smoothstep(0.0, 1.0, stage)
+		eye = eye.lerp(stage_eye, share)
+		gaze = gaze.slerp((stage_look - stage_eye).normalized(), share).normalized()
+		view = lerpf(view, stage_fov, share)
+	fov = view
 	global_position = eye
-	look_at(eye + forward * cos(tilt) + Vector3.UP * sin(tilt))
+	look_at(eye + gaze)
 
 
 ## Angle above the horizon from `eye` to `point`, measured in the upright
@@ -206,7 +264,7 @@ func _solve(centre: Vector3, back: Vector3, right: Vector3, wished: float, want:
 		wall_room = float(wall["t"]) * length
 	var best := Vector3(wished, want, wall_room)
 	var best_cost: float = INF
-	var half: float = deg_to_rad(fov) * 0.5
+	var half: float = deg_to_rad(FOV) * 0.5
 	var inside: float = atan(tan(half) * (1.0 - FRAME_MARGIN))
 	for ei: int in ELEVATION_STEPS:
 		var e: float = minf(MAX_ELEVATION, wished + (MAX_ELEVATION - wished) * float(ei) / float(ELEVATION_STEPS - 1))
