@@ -66,6 +66,11 @@ func home(ready: RigPose, share: float = 0.6, at: float = 3.0) -> RigClip:
 		back.set(f, last.get(f))
 	# A spin comes home the short way: on to the next whole circle.
 	back.turn = lerpf(last.turn, ready.turn + roundf((last.turn - ready.turn) / 360.0) * 360.0, share)
+	for f: StringName in [&"hip_rot", &"look"]:
+		var from: Vector3 = last.get(f)
+		var to: Vector3 = ready.get(f)
+		to.y += roundf((from.y - to.y) / 360.0) * 360.0
+		back.set(f, from.lerp(to, share))
 	back.expression = ready.expression
 	return key(at, back, Ease.FLOW)
 
