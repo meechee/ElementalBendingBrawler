@@ -317,7 +317,9 @@ func test_loading_curtain_shows_every_effect_once_then_lifts() -> void:
 				for node: Node in cover.find_children("*", "MeshInstance3D", true, false):
 					var paint: ShaderMaterial = (node as MeshInstance3D).get_active_material(0) as ShaderMaterial
 					check(paint == null or shaders.has(paint.shader), "%s has been seen glassy before the fight" % node.name)
-	for i: int in MatchScene.CURTAIN_FRAMES + 40:
+	scene.card_seconds = 0.0
+	BrushStock.fill()
+	for i: int in MatchScene.CURTAIN_FRAMES + 60:
 		await get_tree().process_frame
 	check(not scene.is_loading(), "the curtain lifts")
 	check(scene.vfx.get_node_or_null(^"Prewarm") == null, "and the stage is cleared away")

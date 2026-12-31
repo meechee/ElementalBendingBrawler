@@ -31,6 +31,10 @@ uniform float head = 0.05;
 uniform float forward = 0.0;
 // How much of its width is left. A clean stroke ages by getting thin.
 uniform float full = 1.0;
+// A stroke in the air gets thinner from this many metres before the eye on,
+// faster than it comes nearer. A line that is a hair on a fighter four metres
+// away would be a beam across the picture where it goes by the camera.
+uniform float whole_from = 3.6;
 
 varying float own;
 
@@ -56,7 +60,8 @@ void vertex() {
 	vec3 up = mat3(MODELVIEW_MATRIX) * vec3(0.0, 1.0, 0.0);
 	vec3 flat_across = normalize(cross(run, up) + vec3(0.00001));
 	float big = length((MODEL_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-	VERTEX = at + mix(across, flat_across, lie_flat) * UV2.x * big * full;
+	float clear = mix(pow(min(length(at) / whole_from, 1.0), 2.4), 1.0, lie_flat);
+	VERTEX = at + mix(across, flat_across, lie_flat) * UV2.x * big * full * clear;
 	VERTEX *= max(1.0 - forward / max(length(at), 0.1), 0.25);
 	NORMAL = vec3(0.0, 0.0, 1.0);
 	own = COLOR.r * 37.0 + seed;

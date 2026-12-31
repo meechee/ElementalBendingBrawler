@@ -14,12 +14,17 @@ static var _kept: Dictionary[String, ArrayMesh] = {}
 static var _inks: Dictionary[Color, ShaderMaterial] = {}
 
 
+static func kept() -> int:
+	return _kept.size()
+
+
 ## A jagged crack on the floor (XZ plane), a metre long: a few forked,
 ## straight-edged strokes from the centre. Show it with crack_node().
 static func crack(any_seed: int, arms: int = 6, width: float = 0.07) -> ArrayMesh:
 	var seed_value: int = posmod(any_seed, VARIANTS)
 	var key: String = "crack %d %d %.3f" % [seed_value, arms, width]
 	if not _kept.has(key):
+		BrushStock.note(&"crack", [arms, width])
 		var st: SurfaceTool = _crack_tool()
 		for a: int in arms:
 			var angle: float = TAU * (a + DrawnFx.rnd(seed_value, a) * 0.7) / arms
@@ -34,6 +39,7 @@ static func crack_ring(any_seed: int, radius: float, width: float) -> ArrayMesh:
 	var seed_value: int = posmod(any_seed, VARIANTS)
 	var key: String = "ring %d %.1f %.3f" % [seed_value, radius, width]
 	if not _kept.has(key):
+		BrushStock.note(&"ring", [radius, width])
 		var st: SurfaceTool = _crack_tool()
 		var count: int = clampi(int(radius * 5.0), 12, 44)
 		for i: int in count:
@@ -94,6 +100,7 @@ static func pit(any_seed: int, corners: int = 13) -> ArrayMesh:
 	var key: String = "pit %d %d" % [seed_value, corners]
 	if _kept.has(key):
 		return _kept[key]
+	BrushStock.note(&"pit", [corners])
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rim := PackedVector3Array()

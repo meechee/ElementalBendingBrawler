@@ -140,6 +140,23 @@ func test_high_water_falls_down_a_lane() -> void:
 	check(w.ground.marks.size() > 0, "and water stays where it fell")
 
 
+func test_high_water_lands_once() -> void:
+	# It lies in the lane for a while after it has come down. Every one of
+	# those ticks used to count as landing again, and took any stone apart.
+	var w: SimWorld = make_world()
+	var me: Fighter = add_fighter(w, &"water", Vector2(-9, 0), -1, EAST)
+	script_of(me).held.aim = EAST
+	var stone: Cover = Cover.spawn_raised(w, Vector2(-3, 0), 0.6, 1.5, 100.0, 9000, -1)
+	var landed: Array[int] = [0]
+	w.cue.connect(func(cue: StringName, _at: Vector3, _by: StringName, _info: Dictionary) -> void: landed[0] += int(cue == &"column_lands"))
+	me.focus = Fighter.MAX_FOCUS
+	script_of(me).tap(InputRecord.SIGNATURE)
+	step(w, 130)
+	eq(landed[0], 1, "it lands once")
+	check(is_instance_valid(stone) and stone.is_solid(), "a sound stone stands after one blow of it")
+	near(stone.durability, 100.0 - me.element.moves[&"signature"].damage, 0.01, "having taken that blow")
+
+
 func test_a_disc_glances_off_a_stone_once() -> void:
 	var w: SimWorld = make_world()
 	var me: Fighter = add_fighter(w, &"water", Vector2.ZERO, -1, EAST)

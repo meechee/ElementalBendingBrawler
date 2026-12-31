@@ -21,17 +21,23 @@ func _build() -> void:
 	drawings = 6
 	_stone = EarthFx.stone(FxCobbleTrail.COBBLE, seed_value, Vector3(1, 0.85, 1.1))
 	add_child(_stone)
-	# A few thin lines straight up under it: it came out of there fast.
-	var lines: Array[Dictionary] = []
-	for i: int in 5:
-		var a: float = TAU * (i + 0.6 * rnd(seed_value, i)) / 5.0
-		var foot: Vector3 = Vector3(cos(a), 0.0, sin(a)) * FxCobbleTrail.COBBLE * (0.45 + 0.5 * rnd(seed_value, i + 10))
-		var top: float = 0.62 + 0.30 * rnd(seed_value, i + 20)
-		var low: float = 0.04 + 0.30 * rnd(seed_value, i + 30)
-		lines.append({"points": PackedVector3Array([foot + Vector3(0, top, 0), foot + Vector3(0, low, 0)]), "width": 0.022 + 0.030 * rnd(seed_value, i + 40), "shape": Paint.LEAF})
-	_streak = Paint.node(Paint.many(lines), Paint.stroke(EarthFx.DUST_TONES, seed_value, Paint.CLEAN))
+	_streak = Paint.node(streak(seed_value), Paint.stroke(EarthFx.DUST_TONES, seed_value, Paint.CLEAN))
 	add_child(_streak)
 	add_child(FxCrack.make(0.42, seed_value, element))
+
+
+## A few thin lines straight up under it: it came out of there fast.
+static func streak(any_seed: int) -> ArrayMesh:
+	var v: int = posmod(any_seed, Paint.VARIANTS)
+	return Paint.once("cobble pop %d" % v, func() -> Array[Dictionary]:
+		var lines: Array[Dictionary] = []
+		for i: int in 5:
+			var a: float = TAU * (i + 0.6 * rnd(v, i)) / 5.0
+			var foot: Vector3 = Vector3(cos(a), 0.0, sin(a)) * FxCobbleTrail.COBBLE * (0.45 + 0.5 * rnd(v, i + 10))
+			var top: float = 0.62 + 0.30 * rnd(v, i + 20)
+			var low: float = 0.04 + 0.30 * rnd(v, i + 30)
+			lines.append({"points": PackedVector3Array([foot + Vector3(0, top, 0), foot + Vector3(0, low, 0)]), "width": 0.022 + 0.030 * rnd(v, i + 40), "shape": Paint.LEAF})
+		return lines)
 
 
 func _draw_age(age: float) -> void:

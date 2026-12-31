@@ -40,6 +40,7 @@ func _initialize() -> void:
 	scene.world.combat_event.connect(func(e: CombatEvent) -> void: _on.append(CombatEvent.Type.keys()[e.type].to_lower()))
 	# The same as the loading curtain does in a real match.
 	var stage: Node3D = scene.vfx.prewarm()
+	BrushStock.fill()
 	for i: int in 8:
 		await process_frame
 	stage.queue_free()
