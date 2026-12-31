@@ -114,7 +114,7 @@ func _on_event(e: CombatEvent) -> void:
 			if starter != null and e.element_id == &"air":
 				_wind_round(starter)
 			elif starter != null and e.element_id == &"water" and starter.current_slot in [Sim.SLOT_HEAVY, Sim.SLOT_RANGED]:
-				var drawn_up: FxCoil = FxCoil.round_of(starter, 0.24, 1.25, 1.25)
+				var drawn_up: FxCoil = FxCoil.round_of(starter, 0.24, 1.25, 0.78)
 				drawn_up.speed = 7.0
 				add_child(drawn_up)
 			if starter != null and starter.current_slot != Sim.SLOT_MOBILITY:
