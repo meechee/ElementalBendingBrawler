@@ -1,8 +1,7 @@
 class_name MoveStage
 extends Node3D
-## The move viewer's world: the real simulation, with one fighter and a
-## sparring partner on a dressed piece of the arena floor, on a clock that is
-## turned by hand. Play, slow down, step either way, loop. Tools and tests
+## The move viewer's world: the real simulation in the real arena, with one
+## fighter and a sparring partner, on a clock that is turned by hand. Play, slow down, step either way, loop. Tools and tests
 ## drive this class; MoveViewer puts buttons and a camera on it.
 ##
 ## Nothing here is a second copy of the rules. A take presses buttons, the
@@ -12,8 +11,9 @@ extends Node3D
 signal take_selected(take: MoveTake)
 signal moved(tick: int)
 
-## Where the two meet on the floor, and the way the fighter faces.
-const SPOT := Vector2(0.0, -7.0)
+## Where the two meet, and the way the fighter faces: in the open middle, on
+## the pale half of the disc, with a pillar and a boulder behind them.
+const SPOT := Vector2(0.0, -2.0)
 const AXIS := Vector2(1.0, 0.0)
 const SPEEDS: Array[float] = [1.0, 0.5, 0.25, 0.1]
 ## Quiet ticks kept after the last thing in a take has finished.
@@ -55,7 +55,7 @@ func build(trade: StringName, with_visuals: bool = true) -> Array[MoveTake]:
 	world = SimWorld.new()
 	world.name = "World"
 	add_child(world)
-	yard = ViewerYard.new()
+	yard = Quarrelstone.new()
 	add_child(yard)
 	yard.build(world, with_visuals)
 	if with_visuals:
@@ -161,7 +161,8 @@ func restart() -> void:
 		if holder != null:
 			for n: Node in holder.get_children():
 				n.free()
-	fighter.reset_for_round(SPOT - axis * (take.gap * 0.5 + take.lead), axis)
+	var front: Vector2 = -axis if take.turned else axis
+	fighter.reset_for_round(SPOT - axis * (take.gap * 0.5 + take.lead), front)
 	partner.reset_for_round(SPOT + axis * take.gap * 0.5, -axis)
 	fighter.health = take.health
 	fighter.focus = take.focus
@@ -169,7 +170,7 @@ func restart() -> void:
 	for i: int in _hands.size():
 		_hands[i].reset()
 		_hands[i].held = InputRecord.new()
-		_hands[i].held.aim = axis if i == 0 else -axis
+		_hands[i].held.aim = front if i == 0 else -axis
 	for rig: FighterRig in _rigs:
 		rig.reset()
 	tick = 0

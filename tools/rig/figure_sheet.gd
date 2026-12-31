@@ -3,7 +3,8 @@ extends SceneTree
 ##   godot --path . -s tools/rig/figure_sheet.gd -- --window=1920x1080 out.png key=value ...
 ## trade=earth      whose clips and colours
 ## model=trial      a model file to show instead of the trade's own
-## poses=rest,idle:0,earth_light_1:10   clip:tick; rest is how it was modelled
+## poses=rest,idle:0,earth_masons_three:3:1   clip:tick, or clip:beat for a
+##                  move; rest is how it was modelled
 ## yaw=30[,120]     one row for each; 0 is face on, 90 its left side
 ## size=2.1 x=0 y=0.92 tilt=5           what the picture covers, metres
 ## on=hand_r        centre on a bone instead of x and y
@@ -94,11 +95,13 @@ func _show(body: RigBody, trade: StringName, what: String, opt: Dictionary[Strin
 			body.skeleton.set_bone_pose_rotation(i, Quaternion.IDENTITY)
 			body.bones[i] = Transform3D(Basis.IDENTITY, body.model.bone_rests[i])
 		return
-	var clip: RigClip = RigLibrary.clip(trade, StringName(what.get_slice(":", 0)))
+	# The clip's own name may have a colon in it: earth_masons_three:3.
+	var which: String = what.substr(0, what.rfind(":"))
+	var clip: RigClip = RigLibrary.clip(trade, StringName(which))
 	if clip == null:
 		push_error("no clip %s" % what)
 		return
-	var pose: RigPose = clip.sample(float(what.get_slice(":", 1)), _timing(trade, what.get_slice(":", 0)))
+	var pose: RigPose = clip.sample(float(what.substr(what.rfind(":") + 1)), _timing(trade, which))
 	if opt["grip"] != "":
 		pose = RigPose.make({"grip_l": StringName(opt["grip"]), "grip_r": StringName(opt["grip"])}, pose)
 	if opt["face"] != "":

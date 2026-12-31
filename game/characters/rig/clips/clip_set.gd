@@ -82,6 +82,23 @@ static func reactions(ready: RigPose) -> Dictionary[StringName, RigClip]:
 	})
 	out[&"hit_heavy"] = RigClip.timed(&"hit_heavy", 44.0).key(0, fold).key(10, stagger, SNAP).key(26, reel, FLOW).key(44, ready, FLOW)
 
+	# Struck from behind: the chest is driven ahead of the head and the arms,
+	# then all of it goes forwards and a foot has to come after to catch it.
+	var arch: RigPose = p(ready, {
+		"hip": v(0, 0.80, 0.14), "hip_rot": v(-12, 6, 0), "trunk": v(-22, 8, 0), "look": v(-20, 10, 4),
+		"hand_l": v(-0.34, 0.04, -0.16), "hand_r": v(0.36, -0.02, -0.18), "elbow_l": v(-0.6, 0.2, -1), "elbow_r": v(0.6, 0.2, -1),
+		"foot_l": v(-0.20, 0, 0.10), "step_l": v(18, 8, 0), "foot_r": v(0.20, 0.08, -0.30), "step_r": v(48, -14, 0),
+		"aim_l": v(0, 0, 0), "aim_r": v(0, 0, 0), "face_l": v(0, 0, 0), "face_r": v(0, 0, 0),
+		"grip_l": &"loose", "grip_r": &"loose", "expression": &"pain",
+	})
+	var catch_up: RigPose = p(arch, {
+		"hip": v(0.03, 0.68, 0.22), "hip_rot": v(20, 14, 0), "trunk": v(26, 10, 0), "look": v(10, -6, 0),
+		"hand_l": v(-0.20, -0.16, 0.28), "hand_r": v(0.22, -0.26, 0.16), "elbow_l": v(-1, -0.2, -0.2), "elbow_r": v(1, -0.2, -0.3),
+		"foot_l": v(-0.20, 0.02, -0.10), "step_l": v(34, 10, 0), "foot_r": v(0.22, 0, 0.44), "step_r": v(0, -10, 0), "expression": &"grit",
+	})
+	out[&"hit_back"] = RigClip.timed(&"hit_back", 32.0).key(0, arch).key(11, catch_up, FLOW).key(32, ready, FLOW) \
+		.event(11, &"dust", {"bone": &"foot_r", "size": 0.5})
+
 	# Thrown off the ground: folded over the blow, then arched over the top
 	# with the limbs trailing, then the legs swing under and reach for the
 	# floor. FighterRig plays it by how fast the fighter is still rising.

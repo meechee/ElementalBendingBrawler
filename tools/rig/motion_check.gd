@@ -11,6 +11,8 @@ extends SceneTree
 ## else is a pop. `still` is the longest stretch in which nothing moved.
 
 const PARTS: Array[StringName] = [&"hips", &"head", &"hand_l", &"hand_r", &"foot_l", &"foot_r"]
+## Metres above the floor from which a foot no longer drags on it.
+const CLEAR: float = 0.012
 ## Metres a planted foot may creep in a tick before it counts as sliding.
 const CREEP: float = 0.004
 
@@ -63,7 +65,8 @@ func _measure(stage: MoveStage, rig: FighterRig, t: MoveTake) -> int:
 			finite = finite and v.is_finite()
 		for i: int in 2:
 			var f: RigFeet.Foot = rig.motion.feet.feet[i]
-			if f.planted and down_was[i] and not rig.motion.sliding:
+			# A foot that has just come up for a hop is off the floor already.
+			if f.planted and down_was[i] and f.at.y < CLEAR and not rig.motion.sliding and not rig.motion.catching_up():
 				var d: float = Vector2(f.at.x - foot_was[i].x, f.at.z - foot_was[i].z).length()
 				slides += 1 if d > CREEP else 0
 				if d > slid:

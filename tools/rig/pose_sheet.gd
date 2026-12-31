@@ -43,7 +43,8 @@ func _initialize() -> void:
 	cam.position = cam.basis.z * 9.0 + Vector3(0, 40, 0)
 	root.add_child(cam)
 	for row: int in shown.size():
-		var clip: RigClip = shown[row][0]
+		# A move is written on beats: laid on the clock it can be asked for a tick.
+		var track: RigTrack = RigTrack.lay(shown[row][0], shown[row][1])
 		for i: int in int(shown[row][2]):
 			var body := RigBody.new()
 			root.add_child(body)
@@ -54,7 +55,7 @@ func _initialize() -> void:
 			body.set_key_light(RigBody.key_light_for(cam))
 			for k: int in i + 1:
 				var at: float = k * 5.0
-				body.show_pose(clip.sample(at, shown[row][1]), k == 0)
+				body.show_pose(track.pose(at), k == 0)
 			if black:
 				var flat := StandardMaterial3D.new()
 				flat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

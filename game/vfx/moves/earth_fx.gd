@@ -9,8 +9,13 @@ const STONE_SHADER: Shader = preload("res://game/vfx/paint/stone.gdshader")
 const LINE_SHADER: Shader = preload("res://game/characters/rig/drawn_line.gdshader")
 const STONE: Color = EarthStone.STONE
 const STONE_TONES: Array[Color] = [STONE, Color("a8967a"), Color("594a38"), Color("3a2f24")]
-## The floor, torn up: packed sand, paler than the rock under it.
+## The floor, torn up: packed sand, paler than the rock under it, and the
+## white and the black plaster of the disc in the middle.
 const PAVING_TONES: Array[Color] = [Color("d6a76e"), Color("e6c08c"), Color("a5733f"), Color("63432a")]
+const WHITE_TONES: Array[Color] = [Color("cfbb96"), Color("e4d5b8"), Color("93795a"), Color("584636")]
+const BLACK_TONES: Array[Color] = [Color("3c352d"), Color("5a5147"), Color("241f1b"), Color("16120f")]
+## Radius of the disc, metres: `disc` in game/arena/paint/sand.gdshader.
+const DISC: float = 5.9
 ## A paler stratum through the rock.
 const BAND := Color("8c7a62")
 const BAND_SHADOW := Color("55473a")
@@ -57,11 +62,29 @@ static func material(seed_value: int, size: float, _def: ElementDef = null, band
 	return m
 
 
+## What the floor of the arena is made of at a place in the world. The disc
+## is painted by sand.gdshader, and its two halves are found the same way here.
+static func floor_at(place: Vector3) -> Array[Color]:
+	var q := Vector2(place.x, -place.z) / DISC
+	if q.length() > 1.0:
+		return PAVING_TONES
+	var up: float = q.distance_to(Vector2(0.0, 0.5))
+	var down: float = q.distance_to(Vector2(0.0, -0.5))
+	var side: float = maxf(minf(q.x, up - 0.5), 0.5 - down)
+	side = maxf(minf(side, down - 0.155), 0.155 - up)
+	return BLACK_TONES if side > 0.0 else WHITE_TONES
+
+
+## The floor under something, which may not be standing anywhere yet.
+static func floor_under(node: Node3D) -> Array[Color]:
+	return floor_at(node.global_position) if node.is_inside_tree() else PAVING_TONES
+
+
 ## The torn up floor. `size` as for material().
-static func paving(size: float) -> ShaderMaterial:
-	var key: String = "paving %.2f" % size
+static func paving(size: float, tones: Array[Color] = PAVING_TONES) -> ShaderMaterial:
+	var key: String = "paving %.2f %s" % [size, tones[0].to_html(false)]
 	if not _paints.has(key):
-		_paints[key] = _stone_paint(PAVING_TONES, size)
+		_paints[key] = _stone_paint(tones, size)
 	return _paints[key]
 
 
@@ -129,23 +152,24 @@ static func block(size: Vector3, seed_value: int, def: ElementDef = null, tint: 
 	return piece(made, material(seed_value, rough / (made[2] as Vector3).y, def, bands, true, tint), rough)
 
 
-## A splinter. With `banded` it has a streak of the trade's stone in it.
-static func shard(size: float, seed_value: int, def: ElementDef = null, banded: bool = false, floor_stone: bool = false) -> Node3D:
-	var paint: ShaderMaterial = paving(1.0) if floor_stone else material(seed_value, 1.0, def, 1.3 if banded else 0.0)
+## A splinter. With `banded` it has a streak of the trade's stone in it. With
+## `of_floor` it is a bit of the floor instead, in those tones.
+static func shard(size: float, seed_value: int, def: ElementDef = null, banded: bool = false, of_floor: Array[Color] = []) -> Node3D:
+	var paint: ShaderMaterial = paving(1.0, of_floor) if not of_floor.is_empty() else material(seed_value, 1.0, def, 1.3 if banded else 0.0)
 	return piece(Facets.shard(size, seed_value), paint, size)
 
 
-## A broken paving stone.
-static func flag(wide: float, thick: float, seed_value: int) -> Node3D:
-	return piece(Facets.flag(wide, thick, seed_value), paving(0.55), wide * 0.5)
+## A slab of the floor, broken off.
+static func flag(wide: float, thick: float, seed_value: int, of_floor: Array[Color] = PAVING_TONES) -> Node3D:
+	return piece(Facets.flag(wide, thick, seed_value), paving(0.55, of_floor), wide * 0.5)
 
 
 ## A few loose chips, for the foot of anything that has just come up.
-static func chips(count: int, spread: float, size: float, seed_value: int, def: ElementDef = null) -> Node3D:
+static func chips(count: int, spread: float, size: float, seed_value: int, def: ElementDef = null, of_floor: Array[Color] = PAVING_TONES) -> Node3D:
 	var node := Node3D.new()
 	for i: int in count:
 		var a: float = TAU * (i + DrawnFx.rnd(seed_value, i + 30)) / count
-		var chip: Node3D = shard(size * (0.9 + 1.0 * DrawnFx.rnd(seed_value, i + 31)), seed_value + i * 7, def, i % 3 == 0, i % 3 == 1)
+		var chip: Node3D = shard(size * (0.9 + 1.0 * DrawnFx.rnd(seed_value, i + 31)), seed_value + i * 7, def, i % 3 == 0, of_floor if i % 3 == 1 else ([] as Array[Color]))
 		chip.position = Vector3(cos(a), 0, sin(a)) * spread * (0.75 + 0.5 * DrawnFx.rnd(seed_value, i + 32)) + Vector3(0, size * 0.35, 0)
 		chip.rotation = Vector3(DrawnFx.rnd(seed_value, i + 33), DrawnFx.rnd(seed_value, i + 34), 0) * TAU
 		node.add_child(chip)

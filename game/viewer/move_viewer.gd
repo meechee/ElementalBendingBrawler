@@ -1,13 +1,13 @@
 class_name MoveViewer
 extends Node
 ## The move viewer. Pick a trade, play any of its moves on a sparring
-## partner, slow it down, step it a tick or a drawing at a time, loop it, and
+## partner, slow it down, step it a tick or five at a time, loop it, and
 ## look at it from anywhere. What it shows is the real simulation answering
 ## scripted presses (see MoveStage), so a move looks here as it does in a
 ## match.
 ##
-## Keys: Space play or pause. Left and Right step one tick, with Shift one
-## drawing. Up and Down change the move. 1 2 3 4 set the speed. L loops,
+## Keys: Space play or pause. Left and Right step one tick, with Shift five.
+## Up and Down change the move. 1 2 3 4 set the speed. L loops,
 ## R restarts, C changes the camera, Tab changes the trade, H hides the
 ## panels, Esc goes back. Drag to turn the camera, wheel to move in and out.
 
@@ -33,10 +33,13 @@ const WHAT_IT_SHOWS: Dictionary[StringName, String] = {
 	&"guard": "Guard held while the partner throws a light attack at it.",
 	&"hit": "A light attack landing on this fighter.",
 	&"hit_heavy": "A heavy attack landing on this fighter.",
+	&"hit_back": "A light attack landing from behind.",
 	&"knockdown": "The hit that ends a round.",
 }
 ## How much floor the picture keeps either side of the two fighters, metres.
 const MARGIN: float = 3.2
+## Ticks in a long step.
+const LEAP: int = 5
 
 var stage: MoveStage
 var camera: OrbitCamera
@@ -170,7 +173,7 @@ func set_loop(on: bool) -> void:
 	_loop.set_pressed_no_signal(on)
 
 
-## Step by ticks; a drawing is Sim.POSE_TICKS of them.
+## Step by ticks.
 func step(ticks: int) -> void:
 	stage.step(ticks)
 	_refresh()
@@ -222,9 +225,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				if not key.echo:
 					set_playing(not stage.playing)
 			KEY_LEFT:
-				step(-(Sim.POSE_TICKS if key.shift_pressed else 1))
+				step(-(LEAP if key.shift_pressed else 1))
 			KEY_RIGHT:
-				step(Sim.POSE_TICKS if key.shift_pressed else 1)
+				step(LEAP if key.shift_pressed else 1)
 			KEY_UP:
 				pick_take(-1)
 			KEY_DOWN:
@@ -278,7 +281,7 @@ func _refresh() -> void:
 	_timeline.show_tick(stage.tick)
 	_play.text = "Pause" if stage.playing else "Play"
 	var beat: int = stage.beat()
-	var line: String = "Tick %d of %d   ·   drawing %d" % [stage.tick, stage.take.length, stage.tick / Sim.POSE_TICKS + 1]
+	var line: String = "Tick %d of %d" % [stage.tick, stage.take.length]
 	if beat >= 0 and beat < BEAT_NAMES.size():
 		line += "   ·   " + BEAT_NAMES[beat]
 	_readout.text = line
@@ -290,7 +293,7 @@ func _describe(take: MoveTake) -> String:
 	if move != null and move.slot != Sim.SLOT_MOBILITY:
 		var total: int = move.total_ticks()
 		lines.append("Gather %d, strike %d, settle %d ticks." % [move.startup, move.active, move.recovery])
-		lines.append("%d ticks is %d drawings, %.2f seconds." % [total, ceili(float(total) / Sim.POSE_TICKS), total / 60.0])
+		lines.append("%d ticks is %.2f seconds." % [total, total / 60.0])
 		if move.damage > 0.0:
 			lines.append("Damage %d%s." % [roundi(move.damage), ", breaks a guard" if move.breaks_guard else ""])
 		var cost := PackedStringArray()
@@ -326,7 +329,7 @@ func _build_ui() -> void:
 	_ui.name = "Panels"
 	add_child(_ui)
 	# Everything sits inside a centred 16:9 area, like the match HUD, so a
-	# wider screen shows more yard and the panels stay where the eye expects.
+	# wider screen shows more arena and the panels stay where the eye expects.
 	var frame := Control.new()
 	frame.set_anchors_preset(Control.PRESET_CENTER)
 	frame.offset_left = -960
@@ -382,14 +385,14 @@ func _build_ui() -> void:
 	_card_body.name = "Body"
 	_card_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(_card_body)
-	card.add_child(_label("Space play · arrows step · Shift a drawing\n1 to 4 speed · L loop · R restart · C camera\nDrag to turn · wheel to zoom · H hide panels", 15))
+	card.add_child(_label("Space play · arrows step · Shift by five\n1 to 4 speed · L loop · R restart · C camera\nDrag to turn · wheel to zoom · H hide panels", 15))
 
 	# Bottom: the clock.
-	var bar: VBoxContainer = _panel(frame, Rect2(376, 1080 - 18 - 138, 1920 - 376 - 440, 138))
+	var bar: VBoxContainer = _panel(frame, Rect2(376, 1080 - 20 - 162, 1920 - 376 - 440, 162))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override(&"separation", 6)
 	bar.add_child(row)
-	for spec: Array in [["Restart", restart], ["< Drawing", step.bind(-Sim.POSE_TICKS)], ["< Tick", step.bind(-1)]]:
+	for spec: Array in [["Restart", restart], ["< 5 ticks", step.bind(-LEAP)], ["< Tick", step.bind(-1)]]:
 		var b: Button = _button(spec[0], 18)
 		b.pressed.connect(spec[1])
 		row.add_child(b)
@@ -398,7 +401,7 @@ func _build_ui() -> void:
 	_play.custom_minimum_size = Vector2(92, 40)
 	_play.pressed.connect(func() -> void: set_playing(not stage.playing))
 	row.add_child(_play)
-	for spec: Array in [["Tick >", step.bind(1)], ["Drawing >", step.bind(Sim.POSE_TICKS)]]:
+	for spec: Array in [["Tick >", step.bind(1)], ["5 ticks >", step.bind(LEAP)]]:
 		var b: Button = _button(spec[0], 18)
 		b.pressed.connect(spec[1])
 		row.add_child(b)
