@@ -1,20 +1,37 @@
 class_name FxHighWater
 extends Node3D
-## High Water: a braid of five ropes of water drawn up out of the floor in
-## front of the Tidewright while they circle, that stands a moment and then
-## topples, coming apart into five long tongues that crash down the length
-## and the width of the lane. It is drawn from the move itself, so it is always
-## exactly where the rules have it, and it falls apart if the move is broken.
+## High Water: a swell drawn up out of the floor in front of the Tidewright
+## until it stands three times their height, broad at the foot, narrow in the
+## waist and hooked over at the top, where it tears into claws of foam. It
+## stands a moment and then falls, opening out down the length and the width
+## of the lane. One broad body carries it; the strokes that sweep up its back
+## are what comes free as the claws. It is drawn from the move itself, so it is
+## always exactly where the rules have it, and falls apart if that is broken.
 
 const POINTS: int = 16
-const TALL: float = 5.0
+const TALL: float = 4.5
 ## Metres in front of the fighter it stands.
 const AHEAD: float = 1.7
 const COLLAPSE: float = 4.0
+## Low ridges that sweep round its foot, and points in each.
+const BREAKERS: int = 4
+const CURL: int = 12
+
+## The strokes on the body. Where round it each lies, turns from the right; how
+## far across the lane it falls, -1 to 1; how far along the body it lets go of
+## it, and how long the claw is from there, metres.
+const STROKES: Array[Vector4] = [
+	Vector4(0.62, -0.10, 0.84, 1.15), Vector4(0.86, 0.55, 0.74, 1.05), Vector4(0.36, -0.58, 0.78, 1.10),
+	Vector4(0.08, 0.98, 0.64, 0.85), Vector4(0.50, -0.98, 0.58, 0.80), Vector4(0.22, 0.26, 0.90, 0.95),
+	Vector4(0.74, 0.80, 0.90, 0.80),
+]
+## Half as thick as the body is, from the floor to the tip.
+const GIRTH: Array[float] = [1.30, 0.90, 0.68, 0.62, 0.70, 0.76, 0.62, 0.36, 0.04]
 
 var fighter: Fighter
 var move: MoveBehaviour
 var _ropes: Array[MeshInstance3D] = []
+var _breakers: Array[MeshInstance3D] = []
 var _whirl: MeshInstance3D
 var _picture: float = -1.0
 var _shown := Shown.new()
@@ -33,10 +50,26 @@ static func over(who: Fighter) -> FxHighWater:
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	for i: int in 5:
+	for i: int in STROKES.size() + 1:
 		var s: MeshInstance3D = WaterFx.body(11 + i * 9, 7.0 if i == 0 else 9.0)
+		var paint: ShaderMaterial = s.material_override
+		# White only as torn tips, never as rings of bubbles.
+		paint.set_shader_parameter(&"curling", 0.0)
+		paint.set_shader_parameter(&"dries", 0.0)
+		paint.set_shader_parameter(&"sided", 0.46)
+		paint.set_shader_parameter(&"wander", 0.18 if i == 0 else 0.14)
+		if i == 0:
+			paint.set_shader_parameter(&"lanes", 2.6)
+		elif i % 2 == 0:
+			# Laid on in a thinner wash, so that they show on the body.
+			paint.set_shader_parameter(&"main_color", WaterFx.MAIN.lerp(WaterFx.LIGHT, 0.45))
 		add_child(s)
 		_ropes.append(s)
+	for i: int in BREAKERS:
+		var b: MeshInstance3D = WaterFx.body(71 + i * 7, 6.0)
+		(b.material_override as ShaderMaterial).set_shader_parameter(&"curling", 0.0)
+		add_child(b)
+		_breakers.append(b)
 	var arcs: Array[Dictionary] = []
 	for i: int in 7:
 		arcs.append({"points": Paint.arc(0.9 + 0.24 * i, i * 137.0, 150.0 - i * 9.0), "width": 0.20 - 0.015 * i, "shape": Vector3(0.1, 1.0, 0.15)})
@@ -61,6 +94,8 @@ func _draw() -> void:
 			queue_free()
 			return
 		var gone: float = 0.12 + 0.88 * age / COLLAPSE
+		for mi: MeshInstance3D in _breakers:
+			WaterFx.wear(mi, maxf(gone, 0.3) if _whirl.visible else 1.0)
 		for mi: MeshInstance3D in _ropes:
 			WaterFx.wear(mi, gone)
 			mi.position = _way * 0.45 * age + Vector3(0, -0.07 * age * age, 0)
@@ -84,7 +119,7 @@ func _stand(grown: float, t: float) -> void:
 	_whirl.position = foot + Vector3(0, 0.04, 0)
 	_whirl.rotation.y = -t * 0.16
 	_whirl.scale = Vector3.ONE * lerpf(1.5, 0.95, grown)
-	for mi: MeshInstance3D in _ropes:
+	for mi: MeshInstance3D in _ropes + _breakers:
 		mi.visible = grown > 0.02
 	if grown <= 0.02:
 		return
@@ -92,25 +127,56 @@ func _stand(grown: float, t: float) -> void:
 	var axis := PackedVector3Array()
 	for i: int in POINTS:
 		axis.append(_column_at(foot, 1.0 - float(i) / (POINTS - 1), high, t))
-	_braid(axis, lerpf(1.35, 1.0, grown), 0.0, 0.0, t)
+	_paint_on(axis, lerpf(0.55, 1.0, grown), 0.0, 0.0, t)
+	_break_round(foot, lerpf(0.55, 1.0, grown), 0.0, t)
 
 
+## The ridges round the foot: each runs a third of the way round, close in at
+## its tail and rising outwards to its head. As the water leaves (`gone` 0 to 1)
+## they run out over the floor and tear.
+func _break_round(foot: Vector3, full: float, gone: float, t: float) -> void:
+	for b: int in BREAKERS:
+		var line := PackedVector3Array()
+		var big: float = 1.0 + 0.16 * sin(t * 0.17 + b * 2.1)
+		for i: int in CURL:
+			var u: float = 1.0 - float(i) / (CURL - 1)
+			var a: float = TAU * (b + 0.10 * sin(b * 2.4)) / BREAKERS - t * 0.09 - u * 2.3
+			var far: float = lerpf(1.05, 1.62, u * u) * full * big + 1.1 * gone
+			var tall: float = (0.10 + 0.42 * sin(PI * minf(u * 0.62, 1.0)) * big) * full * (1.0 - 0.7 * gone)
+			line.append(foot + Vector3(cos(a) * far, tall, sin(a) * far))
+		Bodies.along(_breakers[b], line, WaterFx.ribbon_radii(CURL, 0.50 * full, 0.36), WaterFx.tip_foam(CURL, 0.1, 0.0))
+		WaterFx.wear(_breakers[b], gone)
+		Bodies.keep_clear(_breakers[b], fighter, 1.05, 0.34)
+
+
+## Up from the floor leaning back, and over at the top: forwards, and to one
+## side as well, so that the hook shows from behind too.
 func _column_at(foot: Vector3, u: float, high: float, t: float) -> Vector3:
 	var side: Vector3 = _way.cross(Vector3.UP)
-	var sway: float = sin(u * 3.6 - t * 0.13) * 0.26 * u
-	return foot + Vector3(0, high * u, 0) + side * (sway + 0.35 * u * u) - _way * 0.55 * u * u
+	# The top third is the lip: most of the way round a circle.
+	var round_it: float = maxf(u - 0.66, 0.0) / 0.34 * 4.0
+	var lip: float = 0.27 * high
+	var tall: float = high * 0.73 * sin(minf(u / 0.66, 1.0) * PI * 0.5) + lip * sin(minf(round_it, PI * 0.5)) \
+		- lip * (1.0 - sin(maxf(round_it, PI * 0.5)))
+	var over: float = lip * (1.0 - cos(round_it)) * lerpf(1.0, 0.8, maxf(u - 0.66, 0.0) / 0.34)
+	var sway: float = sin(u * 3.0 - t * 0.10) * 0.12 * u
+	return foot + Vector3(0, tall, 0) + side * (sway - 0.35 * sin(PI * minf(u / 0.66, 1.0)) + 0.72 * over) \
+		+ _way * (-0.45 * sin(PI * minf(u / 0.66, 1.0)) + 0.70 * over)
 
 
 ## Falling: `gone` 0 to 1 along the lane.
 func _topple(gone: float, t: float) -> void:
 	_whirl.visible = false
 	var foot: Vector3 = MoveFx.seen_at(fighter) * Vector3(1, 0, 1)
+	var from: Vector3 = foot + _way * AHEAD
 	var axis := PackedVector3Array()
 	for i: int in POINTS:
 		# The back of it leaves the floor and comes along.
-		axis.append(_arch(foot, lerpf(1.0, 0.62 * gone * gone, float(i) / (POINTS - 1)), gone))
+		var u: float = 1.0 - float(i) / (POINTS - 1)
+		axis.append(_column_at(from, u, TALL, t).lerp(_arch(foot, lerpf(0.62 * gone * gone, 1.0, u), gone), smoothstep(0.0, 0.45, gone)))
 	var wide: float = float(move.data.params["width"]) * 0.5
-	_braid(axis, 1.0, smoothstep(0.0, 0.75, gone), wide, t)
+	_paint_on(axis, 1.0, smoothstep(0.0, 0.75, gone), wide, t)
+	_break_round(from, 1.0, clampf(gone * 2.2, 0.0, 1.0), t)
 
 
 ## Along the arch from the floor by the fighter (`u` 0) to its front.
@@ -121,32 +187,67 @@ func _arch(foot: Vector3, u: float, gone: float) -> Vector3:
 	return near.lerp(bend, u).lerp(bend.lerp(tip, u), u)
 
 
-## The ribbons, wound round `axis` (its front first) `loose` times as far out
-## as they go, or spread side by side across `wide` metres either way as `fan`
-## goes to 1.
-func _braid(axis: PackedVector3Array, loose: float, fan: float, wide: float, t: float) -> void:
+## The body along `axis` (its front first), `full` of its girth, and the strokes
+## on it; they lie side by side across `wide` metres either way as `fan` goes
+## to 1.
+func _paint_on(axis: PackedVector3Array, full: float, fan: float, wide: float, t: float) -> void:
 	var side: Vector3 = _way.cross(Vector3.UP)
-	for s: int in _ropes.size():
+	var girth := PackedFloat32Array()
+	for i: int in POINTS:
+		var u: float = 1.0 - float(i) / (POINTS - 1)
+		girth.append(Stepped.along(GIRTH, u * (GIRTH.size() - 1)) * full * (1.0 + 0.07 * sin(u * 9.0 - t * 0.20)) * lerpf(1.0, 1.15, fan) * _drawn_out(u, fan))
+	var flat: float = lerpf(1.0, 0.50, fan)
+	Bodies.along(_ropes[0], axis, girth, WaterFx.tip_foam(POINTS, 0.1, 0.0), flat, side.lerp(Vector3.UP, fan).normalized())
+	for s: int in STROKES.size():
+		var at: Vector4 = STROKES[s]
 		var line := PackedVector3Array()
-		# The middle one is straight and the rest go round it.
-		var middle: bool = s == 0
-		var seat: float = [0.0, -0.52, 0.50, -1.0, 1.0][s]
+		var radii := PackedFloat32Array()
+		# Where it comes free of the body, and which way it goes from there.
+		var free: float = lerpf(at.z, 0.90, fan)
+		var root: Vector3 = _on_body(axis, girth, free, at, fan, wide, t)
+		var before: Vector3 = _on_body(axis, girth, free - 0.08, at, fan, wide, t)
+		var way: Vector3 = (root - before).normalized()
+		var out: Vector3 = (root - _along(axis, free)).normalized().lerp(_way, 0.5).normalized()
+		var long: float = at.w * full * (1.0 + 0.12 * sin(t * 0.16 + s * 1.9))
 		for i: int in POINTS:
-			var u: float = 1.0 - float(i) / (POINTS - 1)
-			var run: Vector3 = (axis[maxi(i - 1, 0)] - axis[mini(i + 1, POINTS - 1)]).normalized()
-			var over: Vector3 = side.cross(run).normalized()
-			var a: float = u * TAU * 1.4 - t * 0.22 + s * TAU / 4.0
-			var out: float = 0.0 if middle else lerpf(1.35, 0.62, smoothstep(0.0, 0.5, u)) * loose
-			var wound: Vector3 = axis[i] + (side * cos(a) + over * sin(a)) * out
-			if fan > 0.0:
-				# Those at the sides fall a little short and a little lower.
-				var k: float = clampf(i + absf(seat) * 1.6, 0.0, POINTS - 1.0)
-				var low: Vector3 = axis[int(k)].lerp(axis[mini(int(k) + 1, POINTS - 1)], fposmod(k, 1.0))
-				low.y *= 1.0 - 0.28 * absf(seat)
-				var spread: Vector3 = low + side * (seat * wide * lerpf(0.35, 1.0, sqrt(u)) + sin(u * 6.0 - t * 0.30 + s * 1.9) * 0.26) \
-					+ Vector3(0, 0.16 * sin(u * 8.0 - t * 0.35 + s * 2.3), 0)
-				wound = wound.lerp(spread, fan)
-			wound.y = maxf(wound.y, 0.10)
-			line.append(wound)
-		var thick: float = lerpf(0.84, 1.50, fan) if middle else lerpf(0.44, [0.0, 1.25, 1.20, 0.85, 0.90][s], fan)
-		Bodies.along(_ropes[s], line, WaterFx.ribbon_radii(POINTS, thick, 0.30), WaterFx.tip_foam(POINTS, lerpf(0.20, 0.30, fan), 0.85), lerpf(1.0, 0.55, fan), side.lerp(Vector3.UP, fan).normalized())
+			var k: float = float(i) / (POINTS - 1)
+			# The first two fifths of it are the claw, tip first.
+			if k < 0.4:
+				var c: float = 1.0 - k / 0.4
+				var turn: float = c * c * 2.7
+				line.append(root + (way * sin(turn) / 1.7 + out * c * 0.45 * (1.0 - fan) - Vector3.UP * (1.0 - cos(turn)) / 2.7 * 1.2) * long + way * long * 0.5 * c * (1.0 - c))
+			else:
+				line.append(_on_body(axis, girth, lerpf(free, 0.02, (k - 0.4) / 0.6), at, fan, wide, t))
+			line[i].y = maxf(line[i].y, 0.08)
+			radii.append((1.0 if k < 0.4 else _drawn_out(1.0 - (k - 0.4) / 0.6, fan)) * (0.02 + 0.98 * pow(sin(PI * pow(k, 0.85)), 1.3)) * (0.40 + 0.05 * (s % 3)) * full * lerpf(1.0, 1.15, fan))
+		Bodies.along(_ropes[s + 1], line, radii, WaterFx.tip_foam(POINTS, 0.1, 0.0), lerpf(1.0, 0.6, fan), side.lerp(Vector3.UP, fan).normalized())
+	for mi: MeshInstance3D in _ropes:
+		(mi.material_override as ShaderMaterial).set_shader_parameter(&"dries", 0.62 * fan)
+		Bodies.keep_clear(mi, fighter, 1.05, 0.34)
+
+
+## Once it leaves the floor its foot is drawn out to a point behind it.
+func _drawn_out(u: float, fan: float) -> float:
+	return lerpf(1.0, 0.04 + 0.96 * smoothstep(0.0, 0.62, u), smoothstep(0.05, 0.6, fan))
+
+
+func _along(axis: PackedVector3Array, u: float) -> Vector3:
+	var at: float = clampf(1.0 - u, 0.0, 1.0) * (POINTS - 1)
+	return axis[int(at)].lerp(axis[mini(int(at) + 1, POINTS - 1)], at - floorf(at))
+
+
+## A spot `u` of the way up the body and half sunk in it, a little further
+## round the higher it is; or in its own strip of the lane once it falls.
+func _on_body(axis: PackedVector3Array, girth: PackedFloat32Array, u: float, at: Vector4, fan: float, wide: float, t: float) -> Vector3:
+	var side: Vector3 = _way.cross(Vector3.UP)
+	var middle: Vector3 = _along(axis, u)
+	var run: Vector3 = (_along(axis, u + 0.06) - _along(axis, u - 0.06)).normalized()
+	var over: Vector3 = side.cross(run).normalized()
+	var a: float = (at.x + 0.22 * u) * TAU
+	var thick: float = Stepped.along(Array(girth), (1.0 - u) * (POINTS - 1))
+	var on: Vector3 = middle + (run.cross(over).normalized() * cos(a) + over * sin(a)) * thick * 0.80
+	if fan <= 0.0:
+		return on
+	var low: Vector3 = _along(axis, u - 0.10 * absf(at.y))
+	low.y *= 1.0 - 0.28 * absf(at.y)
+	return on.lerp(low + side * (at.y * wide * lerpf(0.35, 1.0, sqrt(maxf(u, 0.0))) + sin(u * 6.0 - t * 0.30 + at.x * 9.0) * 0.16) + Vector3.UP * thick * 0.35, fan)

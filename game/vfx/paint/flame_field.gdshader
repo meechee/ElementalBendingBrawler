@@ -88,6 +88,8 @@ void fragment() {
 		float tongue = fract(side);
 		float big = 0.25 + 0.75 * hash(vec2(floor(side), floor(mark.z * 97.0)));
 		wide *= 1.0 + smoothstep(0.22, 0.5, r) * step(0.0, x) * (0.72 * big * pow(1.0 - tongue, 1.4) * smoothstep(0.0, 0.16, tongue) - 0.10);
+		// Coming at the lens it thins out: it may never fill the picture.
+		wide = min(wide, away * 0.095) * smoothstep(0.8, 3.0, away);
 		float k = wide > 0.001 ? 1.0 - abs(y) / wide : 0.0;
 		air += max(1.0 - near2 / (reach * reach * 0.8), 0.0) * tips[i].w * (1.0 - mark.y);
 		k -= mark.y * (0.15 + 1.05 * fine);
@@ -124,13 +126,13 @@ void fragment() {
 
 	float px = clamp(fwidth(deep), 0.004, 0.25);
 	float inside = smoothstep(0.10 - px * 0.5, 0.10 + px * 0.5, deep) * shown * step(0.0001, sum);
-	float v = deep * (0.30 + 0.62 * heat) + (grain - 0.55) * 0.42;
+	float v = deep * (0.30 + 0.62 * heat) + (grain - 0.55) * 0.62;
 	float soft = clamp(fwidth(v), 0.004, 0.08);
 	// The edge line swells where the flame is thick and is gone at the tips.
 	vec3 col = mix(dark_color, main_color, smoothstep(0.17 - px * 0.5, 0.17 + px * 0.5, deep + (grain - 0.5) * 0.08));
 	col = mix(col, warm_color, smoothstep(0.36 - soft, 0.36 + soft, v));
 	col = mix(col, core_color, smoothstep(0.55 - soft, 0.55 + soft, v));
-	col = mix(col, hot_color, smoothstep(0.86 - soft, 0.86 + soft, v));
+	col = mix(col, hot_color, smoothstep(0.93 - soft, 0.93 + soft, v));
 	float halo = min(air * 0.35, 1.0);
 	halo = halo * halo * glow * (1.0 - inside) * smoothstep(-1.0, 1.0, wall - length(at_world - eye) + 40.0);
 	ALBEDO = col * inside + main_color * halo;

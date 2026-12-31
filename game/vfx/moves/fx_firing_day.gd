@@ -83,7 +83,7 @@ func _pour(share: float) -> void:
 		var wide: float = 0.35 + 0.65 * along / float(move.data.reach)
 		var at: Vector3 = _from + way * maxf(along, 0.7) + Vector3(0, lerpf(1.15, 0.65, share) + 0.4 * (DrawnFx.rnd(n, 4) - 0.5), 0)
 		if front:
-			_fire.lick(at, way * 9.0 + Vector3(0, 0.8, 0), 1.75 * wide, 0.42, 1.2, 0.9, 4.0, 4.0)
+			_fire.lick(at, way * 9.0 + Vector3(0, 0.8, 0), 1.45 * wide, 0.40, 1.05, 1.0, 5.0, 2.0)
 		else:
 			_fire.lick(at, way * 3.5 + Vector3(0, lerpf(1.5, 4.5, DrawnFx.rnd(n, 5)), 0), lerpf(0.8, 1.3, DrawnFx.rnd(n, 6)) * wide,
-				lerpf(0.35, 0.65, DrawnFx.rnd(n, 7)), 0.85, 1.15, 3.0, 5.0)
+				lerpf(0.30, 0.55, DrawnFx.rnd(n, 7)), 0.8, 1.15, 3.0, 5.0)
