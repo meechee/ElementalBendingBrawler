@@ -41,6 +41,9 @@ func _initialize() -> void:
 	var wins: Array[int] = [0, 0]
 	var round_wins: Array[int] = [0, 0]
 	var gaps: float = 0.0
+	var on_foot: int = 0
+	var turned: int = 0
+	var running: int = 0
 	var closeness: float = 0.0
 	for i: int in matches:
 		var swap: bool = i % 2 == 1
@@ -76,6 +79,11 @@ func _initialize() -> void:
 			ticks += 1
 			if m.phase == BrawlMatch.Phase.FIGHT:
 				fought += 1
+				for f: Fighter in world.fighters:
+					if f.status == Fighter.Status.FREE and not f.guarding and Vector2(f.vel.x, f.vel.z).length() > 1.0:
+						on_foot += 1
+						running += int(f.is_running())
+						turned += int(absf(f.facing.angle_to(world.fighters[1 - f.slot].pos2() - f.pos2())) > PI / 4.0)
 				gaps += world.fighters[0].pos2().distance_to(world.fighters[1].pos2())
 			elif before == BrawlMatch.Phase.FIGHT:
 				lengths.append(Sim.seconds(fought))
@@ -104,6 +112,8 @@ func _initialize() -> void:
 		lengths.size(), draws, lengths[0], lengths[n / 4], lengths[n / 2], lengths[n * 3 / 4], lengths[-1]])
 	print("  %.0f%% last 40 to 60 s, %.0f%% reach the clock; the winner has %.0f health left; fighters stand %.1f m apart" % [
 		100.0 * in_target / n, 100.0 * timeouts / n, closeness / maxi(n - draws, 1), gaps / maxf(total * Sim.TICK_RATE, 1.0)])
+	print("  moving, they run %.0f%% of the time and face well away from the other fighter %.0f%% of it" % [
+		100.0 * running / maxi(on_foot, 1), 100.0 * turned / maxi(on_foot, 1)])
 	print("  round wins %d to %d, match wins %d to %d" % [round_wins[0], round_wins[1], wins[0], wins[1]])
 	for id: StringName in _moves:
 		var v: Array = _moves[id]

@@ -48,11 +48,13 @@ func test_the_same_seed_plays_the_same_match() -> void:
 
 func test_levels_are_worth_their_names() -> void:
 	var won: Array[int] = [0, 0]
-	for seed_value: int in 3:
+	# Enough rounds that one lucky one does not decide it: over 63 rounds in
+	# tools/duel_stats.gd hard won 58.
+	for seed_value: int in 4:
 		var cfg: MatchConfig = MatchConfig.duel(&"earth", &"earth")
 		cfg.warmup_ticks = 5
 		cfg.round_end_ticks = 5
-		cfg.rounds_to_win = 2
+		cfg.rounds_to_win = 3
 		cfg.combatants[0].input_source = DuelistBot.new(seed_value * 2 + 1, DuelistBot.Level.HARD)
 		cfg.combatants[1].input_source = DuelistBot.new(seed_value * 2 + 2, DuelistBot.Level.EASY)
 		var m: BrawlMatch = make_match(cfg)
@@ -62,7 +64,7 @@ func test_levels_are_worth_their_names() -> void:
 			ticks += 1
 		won[0] += m.wins[0]
 		won[1] += m.wins[1]
-	check(won[0] >= won[1] + 3, "hard won %d rounds, easy %d" % [won[0], won[1]])
+	check(won[0] >= 10 and won[0] >= won[1] * 2, "hard won %d rounds, easy %d" % [won[0], won[1]])
 
 
 func test_hard_deals_with_most_rocks_thrown_from_afar() -> void:

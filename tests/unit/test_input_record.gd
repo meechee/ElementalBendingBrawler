@@ -70,8 +70,11 @@ func test_quantizing_twice_changes_nothing() -> void:
 	r.move = Vector2(0.333, -0.777)
 	r.aim = Vector2(0.2, 0.9).normalized()
 	r.buttons = InputRecord.RANGED | InputRecord.GUARD
+	r.squared = true
 	var once: InputRecord = r.quantized()
 	eq(once.quantized().encode(), once.encode(), "second pass")
+	check(once.squared and once.copy().squared, "staying square survives")
+	check(not InputRecord.new().quantized().squared, "and is off unless asked for")
 
 
 func test_decode_of_short_data_is_neutral() -> void:

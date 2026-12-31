@@ -36,10 +36,26 @@ const BUFFER_TICKS: int = 8
 ## earn one, because the guard must have been down for a while first.
 const PERFECT_TICKS: int = 6
 const PERFECT_REST: int = 20
-## Heading forwards for this many ticks turns a walk into a run. A dash runs
-## straight on, an attack made on the move keeps the pace, and being hit or
-## planting the feet ends it. Backwards and sideways stay a walk, so whoever
-## gives chase catches up.
+## The body faces where it walks and comes round to a new direction in an
+## easy turn: this share of what is left each tick, between the least and the
+## most degrees. An about-turn takes about a third of a second.
+const TURN_SHARE: float = 0.22
+const TURN_LEAST: float = 4.0
+const TURN_MOST: float = 16.0
+## An attack and the guard go where the player aims at once. The drawing
+## swings round to it by this many degrees a tick.
+const DRAWN_TURN: float = 36.0
+## After an attack the body stays square to the aim for this long, so blows
+## that follow each other do not have it turning to and fro.
+const SQUARE_TICKS: int = 14
+## Getting up to a walk and stopping again, in metres a second each second:
+## 0.15 s and 0.1 s for a Stonewright.
+const SPEED_UP: float = 37.0
+const SLOW_DOWN: float = 55.0
+## Going the same way for this many ticks turns a walk into a run. A dash
+## runs straight on, an attack thrown forwards on the move keeps the pace, and
+## being hit, planting the feet or throwing over the shoulder ends it. With
+## the body held square to the aim, backwards and sideways stay a walk.
 const RUN_UP: int = 24
 const RUN_SCALE: float = 1.36
 ## A move that lets the feet go at least this fast does not break a run.
@@ -93,8 +109,12 @@ var fallen: bool = false
 var thrown_by: int = -1
 ## The attack in progress has hit someone: a dash may cut it short.
 var landed: bool = false
+## The move in progress was begun at a run and lets the feet go on.
+var in_stride: bool = false
 ## 0 walking, RUN_UP at a full run.
 var run_ticks: int = 0
+## Ticks left of staying square to the aim after an attack.
+var square_ticks: int = 0
 var stun_ticks: int = 0
 var hit_pause: int = 0
 var invulnerable_ticks: int = 0
@@ -175,6 +195,13 @@ func is_running() -> bool:
 	return run_ticks >= RUN_UP / 2
 
 
+## The body is held to the aim while the feet walk any way they like: the
+## lock is on, the guard is up, or an attack has only just ended.
+func is_squared() -> bool:
+	return guarding or status == Status.MOVE and current_slot != Sim.SLOT_MOBILITY \
+		or input.squared or square_ticks > 0
+
+
 func walk_speed() -> float:
 	return WALK_SPEED * (element.walk_speed_scale if element != null else 1.0) \
 		* (world.ground.walk_scale(self) if world != null else 1.0)
@@ -235,7 +262,7 @@ func sim_step() -> void:
 					invulnerable_ticks = GETUP_TICKS
 		Status.MOVE:
 			if current.tracks_aim():
-				_update_facing()
+				_square_up()
 			var still: bool = current.step(input, pressed)
 			control = current.control_velocity(input)
 			if not still:
@@ -246,9 +273,10 @@ func sim_step() -> void:
 				if _start_buffered():
 					control = Vector2.ZERO
 		Status.FREE:
-			_update_facing()
+			square_ticks = maxi(square_ticks - 1, 0)
 			if input.is_down(InputRecord.GUARD) and breath > 0.0 and is_grounded():
 				guarding = true
+				_square_up()
 				if not was_guarding:
 					guard_ticks = 0
 				guard_ticks = mini(guard_ticks + 1, 250)
@@ -257,6 +285,10 @@ func sim_step() -> void:
 				run_ticks = 0
 				control = input.move * walk_speed() * GUARD_MOVE_SCALE
 			elif not _start_buffered():
+				if input.squared or square_ticks > 0:
+					_square_up()
+				else:
+					_turn_to_walk()
 				_build_run()
 				control = input.move * walk_speed() * run_scale()
 	if not guarding:
@@ -267,7 +299,7 @@ func sim_step() -> void:
 
 func _build_run() -> void:
 	var push: float = input.move.length()
-	if push > 0.8 and input.move.dot(facing) > 0.4 * push:
+	if push > 0.8 and (not input.squared or input.move.dot(facing) > 0.4 * push):
 		run_ticks = mini(run_ticks + 1, RUN_UP)
 	else:
 		run_ticks = maxi(run_ticks - 4, 0)
@@ -284,17 +316,17 @@ func try_start(move_slot: StringName) -> bool:
 	if cooldowns.get(move_slot, 0) > 0:
 		return false
 	var b: MoveBehaviour = moves[move_slot]
-	if not b.can_start():
+	# A move looks for its rock, its target and its room where the player
+	# aims. If it cannot start after all, nobody turned.
+	var was_facing: Vector2 = facing
+	if move_slot != Sim.SLOT_MOBILITY:
+		_square_up()
+	elif not input.squared and input.move.length_squared() > 0.04:
+		facing = input.move.normalized()
+	if not _can_pay(b):
+		facing = was_facing
 		return false
 	var cost: float = b.breath_cost() * (world.ground.breath_scale(self) if world != null else 1.0)
-	if breath < cost:
-		if world != null:
-			world.fire_cue(&"no_breath", chest(), element.id if element != null else &"", {"slot": slot})
-		return false
-	if focus < b.data.focus_cost:
-		if world != null:
-			world.fire_cue(&"no_focus", chest(), element.id if element != null else &"", {"slot": slot})
-		return false
 	if cost > 0.0:
 		breath -= cost
 		_breath_delay = BREATH_DELAY
@@ -307,7 +339,8 @@ func try_start(move_slot: StringName) -> bool:
 	glide = glide.limit_length(walk_speed() * run_scale())
 	landed = false
 	b.begin(input)
-	if move_slot != Sim.SLOT_MOBILITY and b.move_scale() < RUN_KEPT:
+	in_stride = is_running() and move_slot != Sim.SLOT_MOBILITY and b.move_scale() >= RUN_KEPT
+	if move_slot != Sim.SLOT_MOBILITY and (b.move_scale() < RUN_KEPT or input.move.dot(facing) < -0.3):
 		run_ticks = 0
 	if move_slot != Sim.SLOT_MOBILITY:
 		invulnerable_ticks = 0
@@ -315,6 +348,21 @@ func try_start(move_slot: StringName) -> bool:
 	if world != null:
 		world.emit_event(CombatEvent.Type.MOVE_STARTED, slot, -1, 0.0, pos, b.data.id,
 			element.id if element != null else &"")
+	return true
+
+
+func _can_pay(b: MoveBehaviour) -> bool:
+	if not b.can_start():
+		return false
+	var cost: float = b.breath_cost() * (world.ground.breath_scale(self) if world != null else 1.0)
+	if breath < cost:
+		if world != null:
+			world.fire_cue(&"no_breath", chest(), element.id if element != null else &"", {"slot": slot})
+		return false
+	if focus < b.data.focus_cost:
+		if world != null:
+			world.fire_cue(&"no_focus", chest(), element.id if element != null else &"", {"slot": slot})
+		return false
 	return true
 
 
@@ -423,6 +471,8 @@ func reset_for_round(spawn: Vector2, face: Vector2) -> void:
 	fallen = false
 	thrown_by = -1
 	run_ticks = 0
+	square_ticks = 0
+	in_stride = false
 	landed = false
 	stun_ticks = 0
 	hit_pause = 0
@@ -439,7 +489,7 @@ func reset_for_round(spawn: Vector2, face: Vector2) -> void:
 		b.reset()
 	if input_source != null:
 		input_source.reset()
-	sync_node()
+	sync_node(false)
 	reset_physics_interpolation()
 
 
@@ -461,7 +511,9 @@ func capture_state() -> FighterState:
 	s.fallen = fallen
 	s.thrown_by = thrown_by
 	s.run_ticks = run_ticks
+	s.square_ticks = square_ticks
 	s.landed = landed
+	s.in_stride = in_stride
 	s.invulnerable_ticks = invulnerable_ticks
 	s.move_slot = Sim.slot_index(current_slot) if current != null else -1
 	s.move_tick = current.t if current != null else 0
@@ -471,10 +523,12 @@ func capture_state() -> FighterState:
 	return s
 
 
-## Copy the node transform from the simulation state.
-func sync_node() -> void:
+## Copy the node transform from the simulation state. The drawn body swings
+## round to where the rules already have it facing.
+func sync_node(swing: bool = true) -> void:
 	position = pos
-	rotation.y = atan2(-facing.x, -facing.y)
+	var way: float = atan2(-facing.x, -facing.y)
+	rotation.y = rotate_toward(rotation.y, way, deg_to_rad(DRAWN_TURN)) if swing else way
 
 
 func _default_behaviour(move_slot: StringName) -> Script:
@@ -512,21 +566,34 @@ func _start_buffered() -> bool:
 	return false
 
 
-func _update_facing() -> void:
+## Face the aim, now. Without one, the way the stick is pushed.
+func _square_up() -> void:
 	if input.aim.length_squared() > 0.0001:
 		facing = input.aim.normalized()
 	elif input.move.length_squared() > 0.04:
 		facing = input.move.normalized()
 
 
+## Come round to the way they are walking.
+func _turn_to_walk() -> void:
+	if input.move.length_squared() <= 0.04:
+		return
+	var left: float = facing.angle_to(input.move)
+	var most: float = deg_to_rad(clampf(rad_to_deg(absf(left)) * TURN_SHARE, TURN_LEAST, TURN_MOST))
+	facing = input.move.normalized() if absf(left) <= most else facing.rotated(signf(left) * most).normalized()
+
+
 func _end_move() -> void:
 	if current != null:
 		if current_slot == Sim.SLOT_MOBILITY:
 			run_ticks = RUN_UP
+		else:
+			square_ticks = SQUARE_TICKS
 		cooldowns[current_slot] = current.data.cooldown
 		current.active = false
 	current = null
 	current_slot = &""
+	in_stride = false
 	if status == Status.MOVE:
 		status = Status.FREE
 
@@ -605,20 +672,24 @@ func _passable() -> Array[CollisionWorld.Obstacle]:
 	return out
 
 
-## The walk this tick. On dry ground feet go where they are told. On wet
-## ground a fighter who slows down slides on: from a full walk, as far as
-## GroundRules.wet_slide.
+## The walk this tick. Feet take a moment to reach the speed they are told
+## and a shorter one to stop or turn about. On wet ground a fighter who slows
+## down slides on: from a full walk, as far as GroundRules.wet_slide.
 func _footing(control: Vector2) -> Vector2:
 	if status == Status.MOVE and current != null and current_slot != Sim.SLOT_MOBILITY \
 			and control.length_squared() < glide.length_squared():
 		glide = glide.move_toward(control, SKID * Sim.DT)
 		return glide
-	if status != Status.FREE or world == null or not world.ground.slides(self) \
-			or control.length_squared() >= glide.length_squared():
+	if status == Status.MOVE and current_slot == Sim.SLOT_MOBILITY:
 		glide = control
 		return control
-	var grip: float = walk_speed() * walk_speed() / (2.0 * world.ground.rules.wet_slide)
-	glide = glide.move_toward(control, grip * Sim.DT)
+	# Whatever a dash leaves over is not carried on into the walk.
+	glide = glide.limit_length(maxf(walk_speed() * run_scale(), control.length()))
+	var slower: bool = control.length_squared() < glide.length_squared()
+	var rate: float = SPEED_UP if not slower and control.dot(glide) >= 0.0 else SLOW_DOWN
+	if slower and status == Status.FREE and world != null and world.ground.slides(self):
+		rate = walk_speed() * walk_speed() / (2.0 * world.ground.rules.wet_slide)
+	glide = glide.move_toward(control, rate * Sim.DT)
 	return glide
 
 

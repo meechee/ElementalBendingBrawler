@@ -14,6 +14,7 @@ var bars: Array[DuelBar] = []
 var meters: DuelMeters
 var announcer: Announcer
 var card: NameCard
+var mark: AimMark
 ## Set by the scene: says when the camera is looking at somebody's face.
 var director: DuelDirector
 var tally := DuelTally.new()
@@ -81,6 +82,16 @@ func _build(hint_text: String) -> void:
 	tally.watch(brawl.world)
 	brawl.world.cue.connect(_on_cue)
 	brawl.round_started.connect(_on_round)
+
+
+## Show the player where they are aiming.
+func show_aim(hands: LocalInputSource, camera: Camera3D) -> void:
+	mark = AimMark.new()
+	mark.mine = mine
+	mark.hands = hands
+	mark.camera = camera
+	_root.add_child(mark)
+	_root.move_child(mark, 0)
 
 
 func show_controls(fighter: Fighter, gamepad: bool) -> void:
@@ -151,6 +162,8 @@ func _follow_stage(delta: float) -> void:
 	_band.position.y = home if _face != null else lerpf(_band.position.y, home, clampf(delta * 11.0, 0.0, 1.0))
 	if meters != null:
 		meters.visible = not _quiet and brawl.phase != BrawlMatch.Phase.ROUND_END
+	if mark != null:
+		mark.modulate.a = 1.0 if meters.visible and director.shot == DuelDirector.Shot.NONE else 0.0
 	_hint.visible = not _quiet
 	if _controls != null:
 		_controls.modulate.a = 0.0 if _quiet else 1.0

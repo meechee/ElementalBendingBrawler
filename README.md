@@ -110,7 +110,8 @@ Developer ID certificate and notarization.
 | Mobility (dash) | Space | A |
 | Hide or show the controls panel | F1 | |
 | Fullscreen or window | F11 | |
-| Back to menu | Esc | |
+| Turn to the opponent and stay on them (lock) | Tab or middle click | Press the right stick |
+| Pause: settings, start over, leave | Esc | Start |
 
 With one local player, a panel in the bottom right corner lists these buttons with the names of your own
 trade's moves and what each costs. A move you cannot afford right now is dimmed.

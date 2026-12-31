@@ -34,6 +34,8 @@ const REST_MOST: Array[int] = [200, 150, 115]
 const PATIENCE: int = 330
 ## Arm's length: where a string of lights is thrown from.
 const CLOSE: float = 2.9
+## Nearer than this it keeps its front to the other fighter.
+const SQUARES_WITHIN: float = 4.2
 
 
 ## What the other fighter looked like on one tick.
@@ -158,6 +160,10 @@ func sample(f: Fighter, w: SimWorld) -> InputRecord:
 	var out := InputRecord.new()
 	out.move = _plan.move
 	out.aim = _aim
+	# It squares up when it means to trade blows. Further off, and whenever it
+	# has somewhere to be, it runs the way it is going like anybody would.
+	out.squared = f.pos2().distance_to(at) < SQUARES_WITHIN and out.move.length() < 0.95 \
+		or out.move.length() < 0.2
 	out.buttons = _tap
 	_tap = 0
 	if _guard_from >= 0 and w.tick >= _guard_from and w.tick <= _guard_until:
@@ -571,7 +577,7 @@ func _affords(f: Fighter, w: SimWorld, slot: StringName) -> bool:
 ## A clear way from the loose rock to the other fighter. Raised stone in the
 ## way does not matter, the rock breaks it; a pillar or a wall does.
 func _line_for_rock(f: Fighter, w: SimWorld, at: Vector2) -> bool:
-	if f.facing.angle_to(at - f.pos2()) > deg_to_rad(14.0):
+	if absf(_aim.angle_to(at - f.pos2())) > deg_to_rad(14.0):
 		return false
 	var met: Dictionary = w.collision.sweep_circle(f.pos2() + _aim * 1.6, at, 0.4, Fighter.CHEST)
 	if met.is_empty() or met.get("obstacle") == null:

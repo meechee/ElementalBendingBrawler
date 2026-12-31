@@ -173,7 +173,7 @@ func show_controls(fighter: Fighter, gamepad: bool) -> void:
 		grid.add_child(cost)
 		_control_rows.append({"slot": slot, "labels": [key, what, cost]})
 	var foot := Label.new()
-	foot.text = ("Left stick move  ·  right stick look" if gamepad else "WASD move  ·  mouse look") \
+	foot.text = ("Press right stick to lock on" if gamepad else "WASD move  ·  Tab lock on") \
 		+ "  ·  F1 hides this"
 	foot.add_theme_font_size_override(&"font_size", 15)
 	foot.add_theme_color_override(&"font_color", Color(INK, 0.7))

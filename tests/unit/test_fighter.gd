@@ -15,13 +15,81 @@ func test_walks_at_walk_speed() -> void:
 	var f: Fighter = add_fighter(w, &"water", Vector2.ZERO)
 	script_of(f).held.move = Vector2(1, 0)
 	script_of(f).held.aim = Vector2(0, -1)
+	script_of(f).held.squared = true
+	step(w, 12)
+	var from: float = f.pos.x
+	check(from > 0.6 and from < 1.0, "a moment to get going, %.2f m in the first fifth of a second" % from)
 	step(w, 60)
-	near(f.pos.x, Fighter.WALK_SPEED, 0.15, "one second of walking sideways")
+	near(f.pos.x - from, Fighter.WALK_SPEED, 0.05, "one second of walking sideways")
 	near(f.pos.z, 0.0, 0.001, "straight line")
-	eq(f.run_ticks, 0, "sideways is never a run")
-	script_of(f).held.aim = Vector2.ZERO
+	eq(f.run_ticks, 0, "square to the aim, sideways is never a run")
+	check(f.facing.distance_to(Vector2(0, -1)) < 0.01, "and it stays square")
+	script_of(f).held.move = Vector2.ZERO
+	from = f.pos.x
+	step(w, 30)
+	check(f.pos.x - from < 0.4, "it stops short, %.2f m" % (f.pos.x - from))
+
+
+func test_the_body_faces_where_it_walks() -> void:
+	var w: SimWorld = make_world()
+	var f: Fighter = add_fighter(w, &"earth", Vector2.ZERO)
+	var hands: ScriptedInputSource = script_of(f)
+	hands.held.aim = Vector2(0, -1)
+	for way: Vector2 in [Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0), Vector2(0, -1), Vector2(1, 1).normalized()]:
+		hands.held.move = way
+		step(w, 30)
+		check(f.facing.distance_to(way) < 0.02, "walking %s it faces %s" % [way, f.facing])
+		check(Vector2(f.vel.x, f.vel.z).normalized().distance_to(way) < 0.02, "and goes there")
+	check(f.is_running(), "a run may bend")
+	# An about-turn is an easy one, not a flip.
+	hands.held.move = Vector2(-1, -1).normalized()
+	hands.held.move = -f.facing
+	var before: Vector2 = f.facing
 	step(w, 1)
-	check(f.facing.distance_to(Vector2(1, 0)) < 0.01, "with no aim it faces where it walks")
+	check(absf(before.angle_to(f.facing)) <= deg_to_rad(Fighter.TURN_MOST) + 0.001, "it comes round a bit at a time")
+	step(w, 22)
+	check(f.facing.distance_to(-before) < 0.02, "and is round in a third of a second")
+	hands.held.move = Vector2.ZERO
+	step(w, 60)
+	check(f.facing.distance_to(-before) < 0.02, "standing still it stays as it was, whatever the aim")
+
+
+func test_attacks_and_guard_go_where_it_aims_from_any_side() -> void:
+	for button: int in [InputRecord.LIGHT, InputRecord.HEAVY, InputRecord.GUARD]:
+		var w: SimWorld = make_world()
+		var f: Fighter = add_fighter(w, &"earth", Vector2.ZERO)
+		var hands: ScriptedInputSource = script_of(f)
+		hands.held.aim = Vector2(0, -1)
+		hands.held.move = Vector2(0, 1)
+		step(w, 40)
+		check(f.facing.distance_to(Vector2(0, 1)) < 0.01, "running with its back to the aim")
+		if button == InputRecord.GUARD:
+			hands.held.buttons = button
+		else:
+			hands.tap(button)
+		step(w, 2)
+		check(f.facing.distance_to(Vector2(0, -1)) < 0.01, "button %d turns it to the aim at once" % button)
+		if button != InputRecord.LIGHT:
+			continue
+		check(f.current_slot == Sim.SLOT_LIGHT and f.run_ticks == 0, "over the shoulder costs the run")
+		step(w, f.moves[Sim.SLOT_LIGHT].total_ticks())
+		check(f.status == Fighter.Status.FREE and f.facing.distance_to(Vector2(0, -1)) < 0.01,
+			"it stays square a moment in case another blow follows")
+		step(w, Fighter.SQUARE_TICKS + 24)
+		check(f.facing.distance_to(Vector2(0, 1)) < 0.02, "then turns back to where it was going")
+
+
+func test_a_dash_goes_and_faces_any_way() -> void:
+	for way: Vector2 in [Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)]:
+		var w: SimWorld = make_world()
+		var f: Fighter = add_fighter(w, &"earth", Vector2.ZERO)
+		var hands: ScriptedInputSource = script_of(f)
+		hands.held.aim = Vector2(0, -1)
+		hands.held.move = way
+		hands.tap(InputRecord.MOBILITY)
+		step(w, 12)
+		check(f.pos2().normalized().distance_to(way) < 0.01 and f.pos2().length() > 1.5, "dashed %s" % way)
+		check(f.facing.distance_to(way) < 0.01, "facing that way")
 
 
 func test_heading_forwards_becomes_a_run() -> void:
@@ -40,8 +108,9 @@ func test_heading_forwards_becomes_a_run() -> void:
 	check(-f.vel.z > f.walk_speed(), "still faster than a walk, %.1f" % -f.vel.z)
 	step(w, 40)
 	check(f.is_running(), "and running on afterwards")
-	# Backwards is a walk.
+	# Square to the aim, backwards is a walk.
 	hands.held.move = Vector2(0, 1)
+	hands.held.squared = true
 	step(w, 30)
 	near(f.vel.z, f.walk_speed(), 0.01, "backing off is a walk")
 
@@ -129,8 +198,9 @@ func test_diagonal_input_is_no_faster() -> void:
 	var f: Fighter = add_fighter(w, &"water", Vector2.ZERO)
 	script_of(f).held.move = Vector2(1, 1)
 	script_of(f).held.aim = Vector2(1, -1)
-	step(w, 60)
-	near(f.pos2().length(), Fighter.WALK_SPEED, 0.15, "a full diagonal stick still walks at walk speed")
+	script_of(f).held.squared = true
+	step(w, 20)
+	near(Vector2(f.vel.x, f.vel.z).length(), Fighter.WALK_SPEED, 0.01, "a full diagonal stick still walks at walk speed")
 
 
 func test_trades_walk_at_different_speeds() -> void:
@@ -160,12 +230,13 @@ func test_stays_inside_the_arena() -> void:
 	near(f.pos2().length(), 18.0 - Fighter.RADIUS, 0.01, "held at the edge")
 
 
-func test_aim_sets_facing_independently_of_movement() -> void:
+func test_squared_up_it_faces_the_aim_and_walks_the_stick() -> void:
 	var w: SimWorld = make_world()
 	var f: Fighter = add_fighter(w, &"water", Vector2.ZERO)
 	script_of(f).held.move = Vector2(1, 0)
 	script_of(f).held.aim = Vector2(0, 1)
-	step(w, 10)
+	script_of(f).held.squared = true
+	step(w, 15)
 	check(f.facing.distance_to(Vector2(0, 1)) < 0.01, "faces the aim")
 	check(f.pos.x > 0.5, "still walks the stick")
 
@@ -303,7 +374,8 @@ func test_dash_covers_its_distance() -> void:
 	var dash: MoveData = f.element.moves[Sim.SLOT_MOBILITY]
 	script_of(f).held.move = Vector2(1, 0)
 	script_of(f).tap(InputRecord.MOBILITY)
-	step(w, dash.total_ticks() + 2)
+	# Up to where it stops being a dash: with the stick held it runs on.
+	step(w, dash.startup + dash.active + 1)
 	check(f.pos.x > dash.reach - 0.3 and f.pos.x < dash.reach + 0.6, "dashed about %s m, got %f" % [dash.reach, f.pos.x])
 
 

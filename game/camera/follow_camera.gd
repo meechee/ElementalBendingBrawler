@@ -97,7 +97,7 @@ func new_round() -> void:
 
 
 func add_shake(amount: float) -> void:
-	_shake = minf(0.6, _shake + amount)
+	_shake = minf(0.6, _shake + amount * PlayerSettings.value(&"shake"))
 
 
 func add_kick(degrees: float) -> void:
@@ -115,8 +115,14 @@ func _input(event: InputEvent) -> void:
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
 	var motion := event as InputEventMouseMotion
-	yaw -= motion.relative.x * MOUSE_SENSITIVITY
-	pitch = clampf(pitch - motion.relative.y * MOUSE_SENSITIVITY, -0.9, 0.15)
+	var fast: float = MOUSE_SENSITIVITY * PlayerSettings.value(&"look_speed")
+	yaw -= motion.relative.x * fast
+	pitch = clampf(pitch - motion.relative.y * fast * _upright(), -0.9, 0.15)
+
+
+## 1, or -1 for a player who likes up and down the other way round.
+func _upright() -> float:
+	return -1.0 if PlayerSettings.value(&"invert") > 0.5 else 1.0
 
 
 func _wants_lock(event: InputEvent) -> bool:
@@ -126,6 +132,13 @@ func _wants_lock(event: InputEvent) -> bool:
 		return event is InputEventJoypadButton and event.device == pad and event.button_index == JOY_BUTTON_RIGHT_STICK
 	return (event is InputEventKey and event.keycode == KEY_TAB) \
 		or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_MIDDLE)
+
+
+## Whoever the lock is on, or null when the player looks about freely.
+func locked_on() -> Fighter:
+	if not lock or world == null or target == null or not is_instance_valid(target):
+		return null
+	return world.nearest_enemy(target, true)
 
 
 ## Turn towards whoever the fighter faces off with. Close in, small sideways
@@ -151,9 +164,9 @@ func _process(delta: float) -> void:
 		var x: float = Input.get_joy_axis(pad, JOY_AXIS_RIGHT_X)
 		var y: float = Input.get_joy_axis(pad, JOY_AXIS_RIGHT_Y)
 		if absf(x) > 0.2:
-			yaw -= x * STICK_SPEED * delta
+			yaw -= x * STICK_SPEED * PlayerSettings.value(&"look_speed") * delta
 		if absf(y) > 0.2:
-			pitch = clampf(pitch - y * STICK_SPEED * 0.6 * delta, -0.9, 0.15)
+			pitch = clampf(pitch - y * STICK_SPEED * PlayerSettings.value(&"look_speed") * 0.6 * _upright() * delta, -0.9, 0.15)
 	_shake = maxf(0.0, _shake - delta * 1.8)
 	_kick = lerpf(_kick, 0.0, clampf(delta * 9.0, 0.0, 1.0))
 	_place(clampf(delta * 8.0, 0.0, 1.0))

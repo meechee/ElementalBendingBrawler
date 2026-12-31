@@ -132,11 +132,13 @@ func start(match_config: MatchConfig, tier: GraphicsTier = null, with_hud: bool 
 		else:
 			hud = Hud.new()
 		add_child(hud)
-		hud.attach(brawl, "Esc: back to the menu")
+		hud.attach(brawl, "Esc: pause")
 		if human_seats.size() == 1:
 			# One player at this machine: their own buttons stay on screen.
 			hud.show_controls(world.fighters[human_seats[0]],
 				_locals[0].device == LocalInputSource.Device.GAMEPAD)
+			if hud is DuelHud:
+				(hud as DuelHud).show_aim(_locals[0], camera)
 	brawl.match_ended.connect(func(_team: int) -> void: finished.emit())
 	if curtain and DisplayServer.get_name() != "headless":
 		raise_curtain()

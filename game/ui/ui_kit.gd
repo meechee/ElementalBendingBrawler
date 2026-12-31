@@ -9,8 +9,16 @@ const PAPER := Color(0.97, 0.94, 0.86)
 const DIM := Color(0.36, 0.31, 0.36)
 const HURT := Color(0.93, 0.42, 0.27)
 
+## Set by whoever plays sounds: called with &"move", &"tick", &"pick" or
+## &"back" when something happens in a menu.
+static var on_sound: Callable
 static var _display: Font
 static var _body: Font
+
+
+static func heard(what: StringName) -> void:
+	if on_sound.is_valid():
+		on_sound.call(what)
 
 
 ## Headings, the clock, the announcer. Dela Gothic One (OFL).

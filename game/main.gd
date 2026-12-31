@@ -1,7 +1,8 @@
 extends Node
-## Entry point. Shows the setup menu, runs a match, comes back.
+## Entry point: title screen, matches, results, and the ways between them.
 ##
 ## Command line (after `--`):
+##   --duel[=easy|normal|hard]  skip the title and start a duel
 ##   --demo           skip the menu and run a six-bot brawl
 ##   --viewer[=trade] skip the menu and open the move viewer (earth, water,
 ##                    air or fire; earth when no trade is named)
@@ -18,10 +19,15 @@ extends Node
 ##                    CI runs this against the exported build to prove the
 ##                    packed game finds its data and plays.
 
+var _title: TitleScreen
 var _menu: SetupMenu
 var _scene: MatchScene
 var _viewer: MoveViewer
+var _pause: PauseMenu
+var _result: DuelResult
 var _over: bool = false
+## The bot level of the duel being played, or -1 for a custom match.
+var _duel_level: int = -1
 var _selfcheck: bool = false
 
 
@@ -31,6 +37,7 @@ func _ready() -> void:
 	# The whole screen at its own resolution unless the player chose
 	# otherwise, in the menu or on the command line.
 	DisplaySettings.apply_at_startup(get_window(), args)
+	PlayerSettings.apply()
 	if args.has("--demo") or _selfcheck:
 		var cfg: MatchConfig = MatchConfig.free_for_all(
 			[&"earth", &"water", &"air", &"fire", &"earth", &"fire"], &"bot")
@@ -38,10 +45,12 @@ func _ready() -> void:
 			cfg.combatants[i].display_name = "Bot %d" % (i + 1)
 		SeatLooks.dress(cfg)
 		_start(cfg)
+	elif _duel_from_args() >= 0:
+		start_duel(_duel_from_args())
 	elif _viewer_trade_from_args() != &"":
 		_open_viewer(_viewer_trade_from_args())
 	else:
-		_show_menu()
+		show_title()
 
 
 func _physics_process(_delta: float) -> void:
@@ -77,50 +86,146 @@ func _viewer_trade_from_args() -> StringName:
 	return &""
 
 
-func _show_menu() -> void:
-	if _scene != null:
-		_scene.queue_free()
-		_scene = null
-	if _viewer != null:
-		_viewer.queue_free()
-		_viewer = null
+func _duel_from_args() -> int:
+	for arg: String in OS.get_cmdline_user_args():
+		if arg == "--duel":
+			return DuelistBot.Level.NORMAL
+		if arg.begins_with("--duel="):
+			return maxi(0, ["easy", "normal", "hard"].find(arg.trim_prefix("--duel=").to_lower()))
+	return -1
+
+
+## Take down whatever is up.
+func _clear() -> void:
+	for up: Node in [_title, _menu, _scene, _viewer, _pause, _result]:
+		if up != null and is_instance_valid(up):
+			up.queue_free()
+	_title = null
+	_menu = null
+	_scene = null
+	_viewer = null
+	_pause = null
+	_result = null
 	_over = false
+
+
+func show_title(page: StringName = &"main") -> void:
+	_clear()
+	_title = TitleScreen.new()
+	add_child(_title)
+	_title.duel_requested.connect(start_duel)
+	_title.custom_requested.connect(show_custom)
+	_title.viewer_requested.connect(_open_viewer)
+	_title.quit_requested.connect(func() -> void: get_tree().quit())
+	if page != &"main":
+		_title.show_page(page)
+
+
+## Six seats to fill as you like.
+func show_custom() -> void:
+	_clear()
 	_menu = SetupMenu.new()
 	add_child(_menu)
-	_menu.start_requested.connect(_start)
+	_menu.start_requested.connect(_start_custom)
 	_menu.viewer_requested.connect(_open_viewer)
+	_menu.back_requested.connect(show_title)
+
+
+## You against the bot at `level` (DuelistBot.Level), Stonewright against
+## Stonewright.
+static func duel_config(level: int) -> MatchConfig:
+	var cfg: MatchConfig = MatchConfig.duel(&"earth", &"earth")
+	cfg.first_warmup_ticks = DuelDirector.INTRO_TICKS
+	cfg.seed_value = int(Time.get_ticks_usec() % 100000) + 1
+	cfg.combatants[0].controller = &"keyboard"
+	cfg.combatants[0].display_name = "You"
+	cfg.combatants[1].controller = &"bot"
+	cfg.combatants[1].device = clampi(level, 0, 2) + 1
+	cfg.combatants[1].display_name = TitleScreen.RIVALS[clampi(level, 0, 2)]
+	SeatLooks.dress(cfg)
+	return cfg
+
+
+func start_duel(level: int) -> void:
+	var cfg: MatchConfig = duel_config(level)
+	if _last_input_was_pad():
+		cfg.combatants[0].controller = &"gamepad"
+		cfg.combatants[0].device = _pad
+	_start(cfg)
+	_duel_level = level
+
+
+func _start_custom(cfg: MatchConfig) -> void:
+	_duel_level = -1
+	_start(cfg)
 
 
 ## The move viewer (game/viewer) in place of the menu.
 func _open_viewer(trade: StringName = &"earth") -> void:
 	var tier: GraphicsTier = _tier_from_args()
-	if tier == null and _menu != null:
-		tier = _menu.selected_tier()
-	if _menu != null:
-		_menu.queue_free()
-		_menu = null
+	_clear()
 	_viewer = MoveViewer.new()
 	_viewer.name = "MoveViewer"
 	add_child(_viewer)
 	_viewer.open(trade if ElementRegistry.get_element(trade) != null else &"earth", tier)
-	_viewer.closed.connect(_show_menu)
+	_viewer.closed.connect(show_title)
 
 
 func _start(cfg: MatchConfig) -> void:
-	var tier: GraphicsTier = _tier_from_args()
-	if tier == null and _menu != null:
-		tier = _menu.selected_tier()
-	if _menu != null:
-		_menu.queue_free()
-		_menu = null
+	_clear()
 	_scene = MatchScene.new()
 	add_child(_scene)
-	var problems: PackedStringArray = _scene.start(cfg, tier)
+	var problems: PackedStringArray = _scene.start(cfg, _tier_from_args())
 	if not problems.is_empty():
 		push_error("Match could not start: %s" % ", ".join(problems))
-		_show_menu()
+		show_title()
 		return
-	_scene.finished.connect(func() -> void: _over = true)
+	_scene.finished.connect(_on_finished)
+
+
+func _on_finished() -> void:
+	_over = true
+	if _duel_level < 0 or not (_scene.hud is DuelHud):
+		return
+	_result = DuelResult.new()
+	add_child(_result)
+	_result.rematch.connect(func() -> void: start_duel(_duel_level))
+	_result.other_level.connect(func() -> void: show_title(&"level"))
+	_result.left.connect(show_title)
+	var hud: DuelHud = _scene.hud
+	_result.show_result(_scene.brawl, hud.tally, hud.mine)
+
+
+func _open_pause() -> void:
+	_pause = PauseMenu.new()
+	_pause.left.connect(show_title)
+	_pause.restarted.connect(func() -> void:
+		if _duel_level >= 0:
+			start_duel(_duel_level)
+		else:
+			show_custom())
+	add_child(_pause)
+
+
+# Which device the menu was worked with decides which one the duel is
+# played with.
+var _pad: int = -1
+
+
+func _last_input_was_pad() -> bool:
+	return _pad >= 0
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton:
+		_pad = event.device
+	elif event is InputEventKey or event is InputEventMouseButton:
+		_pad = -1
+	# Any button gets you out of the introduction.
+	if _scene != null and _scene.director != null and event.is_pressed() and not event.is_echo() \
+			and (event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton) \
+			and not event.is_action_pressed(&"ui_cancel"):
+		_scene.director.skip_intro()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -131,12 +236,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		DisplaySettings.apply(now, get_window())
 		get_viewport().set_input_as_handled()
 		return
-	if _scene == null:
+	if _scene == null or _result != null or (_pause != null and is_instance_valid(_pause)):
 		return
-	var leave: bool = event.is_action_pressed(&"ui_cancel")
-	if _over and (event.is_action_pressed(&"ui_accept")
-			or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_START)):
-		leave = true
-	if leave:
+	var start: bool = event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_START
+	if _over:
+		if event.is_action_pressed(&"ui_accept") or event.is_action_pressed(&"ui_cancel") or start:
+			get_viewport().set_input_as_handled()
+			show_title()
+	elif event.is_action_pressed(&"ui_cancel") and not (event is InputEventJoypadButton) or start:
+		# On a gamepad the button for "cancel" is also the signature.
 		get_viewport().set_input_as_handled()
-		_show_menu()
+		_open_pause()
