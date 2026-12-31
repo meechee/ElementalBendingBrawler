@@ -75,8 +75,9 @@ void light() {
 		if (awning < 0.5) {
 			DIFFUSE_LIGHT += hung;
 		} else if (UV.y < 0.0) {
-			// The hem hangs: sunlit if it faces the sun, glowing if not.
-			DIFFUSE_LIGHT += mix(through, vec3(0.97), sun * smoothstep(0.1, 0.14, dot(NORMAL, LIGHT)));
+			// The hem hangs: sunlit if it faces the sun, glowing if not. Its own
+			// ripples are too fine for the shadow map, so shadows are left out.
+			DIFFUSE_LIGHT += mix(through, vec3(0.97), smoothstep(0.1, 0.14, dot(NORMAL, LIGHT)));
 		} else {
 			DIFFUSE_LIGHT += mix(through, top, upper);
 		}

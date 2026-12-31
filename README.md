@@ -18,6 +18,7 @@ This is the **foundation**, not the game. It is the part every later piece of wo
 - One arena, the Quarrelstone: a 36 m cistern with an open middle around a brazier. Every fighter starts
   behind a low wall of their own; between neighbours stands a pillar or a boulder, by turns, so every
   start mirrors the next. Cover blocks movement and shots. Walls and boulders crack and break.
+  Its stonework, running water, canvas and crowd are modelled and painted by scripts in `art/arena/`.
 - Fighters with movement, health, breath, guard, knockback, hit pause and knockouts.
 - An element interface. Every attack button is the trade's own element, and damage climbs light, heavy,
   special, signature:
@@ -35,9 +36,7 @@ This is the **foundation**, not the game. It is the part every later piece of wo
   shape has a lavender edge; fire burns coral with peach-white cores.
 - Rounds and matches for 2 to 6 fighters, with a placeholder practice bot.
 - The first pass of the look: two-tone cel shading, inverted-hull outlines, poses held at 12 drawings a
-  second, and four graphics tiers.
-- The Quarrelstone painted: modelled stonework, running water, canvas, a crowd that answers the fight, and
-  the Basin beyond the rim. All of it is made by scripts in `art/arena/`.
+  second, a painted backdrop without lines, and four graphics tiers.
 - 213 automated tests, a 200-match bot soak, a render check, a launch of the real game in every
   display choice, and Windows and macOS builds on every pull request.
 

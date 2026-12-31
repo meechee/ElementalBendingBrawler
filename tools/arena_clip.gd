@@ -3,7 +3,7 @@ extends SceneTree
 ## on their own clock. Saves one numbered picture for each frame, so the clip
 ## is smooth however slowly the machine draws. Join them with ffmpeg.
 ##
-##   godot --path . --fixed-fps 24 -s tools/arena_clip.gd -- <out_dir> shot=<name> [tier=<id>] [--window=<W>x<H>]
+##   godot --path . --fixed-fps 24 -s tools/arena_clip.gd -- <out_dir> shot=<name> [frames=<first few>] [tier=<id>] [--window=<W>x<H>]
 
 const ToolWindow := preload("res://tools/tool_window.gd")
 
@@ -21,11 +21,14 @@ func _initialize() -> void:
 	await ToolWindow.open(self, args)
 	var tier: GraphicsTier = GraphicsSettings.tier(&"ultra")
 	var shot: String = "push"
+	var few: int = 0
 	for a: String in args:
 		if a.begins_with("tier="):
 			tier = GraphicsSettings.tier(StringName(a.trim_prefix("tier=")))
 		elif a.begins_with("shot="):
 			shot = a.trim_prefix("shot=")
+		elif a.begins_with("frames="):
+			few = int(a.trim_prefix("frames="))
 	DirAccess.make_dir_recursive_absolute(args[0])
 	GraphicsSettings.apply(tier, root)
 	var world := SimWorld.new()
@@ -40,10 +43,11 @@ func _initialize() -> void:
 	cam.current = true
 	var s: Array = SHOTS[shot]
 	cam.fov = s[5]
-	var frames: int = int(s[0] * 24.0)
+	var whole: int = int(s[0] * 24.0)
+	var frames: int = whole if few == 0 else mini(few, whole)
 	var saved: int = 0
 	for i: int in frames:
-		var t: float = smoothstep(0.0, 1.0, float(i) / frames)
+		var t: float = smoothstep(0.0, 1.0, float(i) / whole)
 		cam.look_at_from_position((s[1] as Vector3).lerp(s[2], t), (s[3] as Vector3).lerp(s[4], t))
 		if shot == "crowd" and i == 26:
 			# What a knockout does to the stands.

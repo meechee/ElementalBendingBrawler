@@ -533,13 +533,14 @@ def awning():
     round_ = np.linspace(a0, a1, cols + 1)
     inward = np.stack([-np.sin(round_), np.zeros(cols + 1), -np.cos(round_)], -1)
     N = np.concatenate([np.repeat(inward[None], hem, 0), N])
-    tris, nor, uv, uv2 = [], [], [], []
+    tris, nor, uv, uv2, facing = [], [], [], [], []
     for i in range(total):
         for j in range(cols):
             for tri in (((i, j), (i, j + 1), (i + 1, j + 1)), ((i, j), (i + 1, j + 1), (i + 1, j))):
+                facing.append(inward[j] if i < hem else (0.0, 1.0, 0.0))
                 tris.append([P[c] for c in tri]); nor.append([inward[c[1]] if i < hem else N[c] for c in tri]); uv.append([UV[c] for c in tri])
                 uv2.append([(W[c], c[0] / total) for c in tri])
-    k.tri(np.array(tris), np.array([0.0, 1.0, 0.0]), np.array([0.5, 0.5, 1.0, 0.0]), np.array(uv), np.array(uv2), normals=np.array(nor))
+    k.tri(np.array(tris), np.array(facing), np.array([0.5, 0.5, 1.0, 0.0]), np.array(uv), np.array(uv2), normals=np.array(nor))
     return k
 
 
