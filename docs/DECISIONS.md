@@ -63,6 +63,7 @@ starting values unless noted, and every one is there to be tuned.
 | 53 | Give in the camera | `CameraFeel` adds a trail behind a fighter who sets off, a wider lens at speed, a knock along a blow for the two in it, and a closer lens while a signature gathers. It comes to rest by itself and Screen shake in the settings scales it. | Force has to be felt as well as seen. The old shake jumped from one place to the next. |
 | 54 | Locked on, sideways goes round them | With the lock on, the stick is read from the line between the fighters, and close in the view swings 23 degrees aside. | At arm's length the player's own back hid the opponent. |
 | 55 | Colours of the trades | Brown rock without ochre, sand dust, deep blue water, pale wind with a slate edge, orange fire with yellow cores. `ElementDef.badge` is the colour on bars and cards. Replaces 27. | They follow the reference pictures for the fighters. Fire and earth, and water and air, are told apart by lightness and shape, so rock stays dark and only fire glows. |
+| 56 | Meshes for effects are made before the fight | Stones are cut once per kind and variant, a metre big, and shown at the scale wanted. Cracks grow and close in a shader, paints are shared, and `VfxDirector.prewarm()` makes one of each. CI times every frame of a duel and fails on one over 50 ms. | Cutting a stone to size took up to 9 ms, and a ring of pillars held the picture for 150 ms. |
 
 ## Calls made for the arena's look
 

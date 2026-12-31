@@ -81,6 +81,11 @@ places the effect. For a thrown thing (`ProjectileMove`), the effect is the body
 `Node3D` with `setup(element, data)`, centred at chest height. `VfxDirector.prewarm()` shows one of
 every move's effect behind the loading curtain, so a new effect needs no registration there either.
 
+Build no mesh while the fight runs if it can be helped: cutting one in script takes milliseconds, and a
+dozen on one frame is a stutter. Keep a few variants in a static dictionary, a metre big, and scale the
+node (`Facets`, `FxShapes`, `Paint.splash`). `tools/frame_times.gd` prints the slowest frames of a duel
+with what was put into the scene on each.
+
 Cues in use: `swing`, `launch`, `impact`, `impact_cover`, `fade`, `stomp`, `rock_raised`, `dash`,
 `no_breath`, `no_focus`, `cover_cracked`, `cover_rubble`, `cover_sent` (a stone thrown whole). From the
 floor: `splash`, `fire_laid`, `steam`, `steam_cleared`, `fire_fed`, `burned`, `stone_muddied`,

@@ -60,6 +60,14 @@ jobs:
           godot --headless --path . -s tools/soak.gd -- matches=200 fighters=6 seed=1 2>&1 | tee soak.log
           grep -qE "^SOAK_RESULT matches=200 finished=200 failed=0 " soak.log
           ! grep -nE "SCRIPT ERROR|^ERROR:" soak.log
+      # A shared machine hiccups now and then, but never on the same tick
+      # twice. A frame that is slow both times is slow because of the game.
+      - name: Look for frames that would be seen as a stutter
+        run: |
+          for try in 1 2; do
+            godot --headless --path . --fixed-fps 60 -s tools/frame_times.gd -- seed=3 ticks=3600 most=50 && exit 0
+          done
+          exit 1
 
   screenshots:
     name: Render check and screenshots (software renderer)

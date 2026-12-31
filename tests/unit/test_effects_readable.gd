@@ -113,6 +113,25 @@ func test_stone_is_matte_brown_rock_without_ochre() -> void:
 		effect.free()
 
 
+func test_no_stone_is_cut_during_a_fight() -> void:
+	# Cutting one takes milliseconds: a dozen at once was a visible stutter.
+	Facets.stock()
+	for v: int in FxShapes.VARIANTS:
+		FxShapes.crack(v, 8, 0.07)
+	var cut: int = Facets.cut_so_far()
+	check(cut > 0, "%d stones are cut beforehand" % cut)
+	for i: int in 40:
+		var size: float = 0.07 + i * 0.043
+		for made: Node3D in [EarthFx.stone(size, i, Vector3(1.0, 0.8, 1.1)), EarthFx.shard(size * 0.3, i), EarthFx.flag(size, 0.1, i),
+				EarthFx.block(Vector3(0.4 + size, 0.2 + size * 0.7, 1.4 - size * 0.5), i), EarthFx.chips(5, 1.0, size * 0.1, i)]:
+			made.free()
+	eq(Facets.cut_so_far(), cut, "and none for stones of forty other sizes")
+	var wide: MeshInstance3D = EarthFx.block(Vector3(1.3, 0.5, 0.9), 4).get_child(0)
+	var box: Vector3 = wide.scale * wide.mesh.get_aabb().size
+	check(box.x > 1.1 and box.x < 1.45 and box.y > 0.4 and box.y < 0.6 and box.z > 0.75 and box.z < 1.0, "a block is as big as asked: %s" % box)
+	wide.get_parent().free()
+
+
 func test_every_air_shape_carries_a_slate_edge() -> void:
 	var air: ElementDef = _def(&"air")
 	for slot: StringName in [&"light", &"heavy", &"ranged"]:

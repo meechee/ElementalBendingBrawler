@@ -5,11 +5,22 @@ extends RefCounted
 ## be painted as one: a worn, lighter border, a drawn line where two faces
 ## meet, and one flat tone in between.
 ##
-## Shapes are made once per size and variant and kept, so a signature that
-## raises thirty pillars builds nothing twice. Each is [stone, line]: the
-## painted mesh, and the hull its ink outline is drawn from.
+## Cutting one takes milliseconds, which in a fight is a stutter. So stones
+## are cut once per kind and variant, one metre big, and the size wanted is
+## the scale they are shown at. stock() cuts them all before a match. Each is
+## [stone, line, scale]: the painted mesh, the hull its ink outline is drawn
+## from, and that scale.
 
 const VARIANTS: int = 6
+## Cuts in a small stone; more than this is a boulder.
+const PEBBLE: int = 13
+## How thick a paving stone a metre wide is cut.
+const FLAG: float = 0.35
+## The proportions blocks are cut in: height and depth against the width.
+const BLOCKS: Array[Vector2] = [
+	Vector2(1.0, 1.0), Vector2(1.0, 0.7), Vector2(1.0, 0.5), Vector2(0.7, 1.0), Vector2(0.7, 0.7), Vector2(0.7, 0.5),
+	Vector2(0.5, 1.0), Vector2(0.5, 0.7), Vector2(0.35, 0.35), Vector2(0.27, 1.0),
+]
 
 static var _kept: Dictionary[String, Array] = {}
 
@@ -21,27 +32,35 @@ var normals: Array[Vector3] = []
 ## A boulder: a ball cut flat on every side, in faces big enough to see.
 static func boulder(radius: float, seed_value: int, squash: Vector3 = Vector3.ONE, cuts: int = 26) -> Array:
 	var variant: int = posmod(seed_value, VARIANTS)
-	var key: String = "b%d,%d,%d,%d,%d" % [roundi(radius * 100.0), variant, roundi(squash.y * 50.0), roundi(squash.z * 50.0), cuts]
+	var key: String = "b%d,%d" % [variant, cuts]
 	if not _kept.has(key):
-		var f: Facets = box(Vector3.ONE * radius * 2.6)
+		var f: Facets = box(Vector3.ONE * 2.6)
 		for i: int in cuts:
 			var y: float = 1.0 - (i + 0.5) * 2.0 / cuts
 			var a: float = i * 2.39996 + variant
 			var way := Vector3(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y))
 			way += Vector3(_rnd(variant, i * 3) - 0.5, _rnd(variant, i * 3 + 1) - 0.5, _rnd(variant, i * 3 + 2) - 0.5) * 0.75
-			f.cut(way.normalized(), radius * (0.80 + 0.17 * _rnd(variant, i + 90)))
-		if radius >= 0.2:
-			f.chip(radius * 0.055, 0.45, variant)
-		f.stretch(squash)
-		_kept[key] = f.build(radius * 0.075, radius * 0.013, variant)
-	return _kept[key]
+			f.cut(way.normalized(), (0.80 + 0.17 * _rnd(variant, i + 90)))
+		if cuts > PEBBLE:
+			f.chip(0.055, 0.45, variant)
+		_kept[key] = f.build(0.075, 0.013, variant)
+	return [_kept[key][0], _kept[key][1], squash * radius]
 
 
 ## A quarried block, a little out of true, with corners split off and one
 ## long edge gone.
-static func block(size: Vector3, seed_value: int, cuts: int = 3) -> Array:
+static func block(wanted: Vector3, seed_value: int) -> Array:
 	var variant: int = posmod(seed_value, VARIANTS)
-	var key: String = "k%d,%d,%d,%d,%d" % [roundi(size.x * 25.0), roundi(size.y * 25.0), roundi(size.z * 25.0), variant, cuts]
+	# The nearest proportions there are, stretched the rest of the way.
+	var pick_shape: int = 0
+	var nearest: float = INF
+	for i: int in BLOCKS.size():
+		var off: float = absf(log(wanted.y / wanted.x / BLOCKS[i].x)) + absf(log(wanted.z / wanted.x / BLOCKS[i].y))
+		if off < nearest:
+			nearest = off
+			pick_shape = i
+	var size := Vector3(1.0, BLOCKS[pick_shape].x, BLOCKS[pick_shape].y)
+	var key: String = "k%d,%d" % [pick_shape, variant]
 	if not _kept.has(key):
 		var least: float = minf(size.x, minf(size.y, size.z))
 		var f: Facets = box(size)
@@ -52,7 +71,7 @@ static func block(size: Vector3, seed_value: int, cuts: int = 3) -> Array:
 			way[i % 3] = 1.0 if i < 3 else -1.0
 			var lean := Vector3(_rnd(variant, i * 3 + 5) - 0.5, _rnd(variant, i * 3 + 6) - 0.5, _rnd(variant, i * 3 + 7) - 0.5) * 0.14
 			f.cut((way + lean).normalized(), half[i % 3] * (0.95 + 0.05 * _rnd(variant, i + 60)))
-		for c: int in cuts + 2:
+		for c: int in 5:
 			var pick: int = int(_rnd(variant, 40 + c) * 8.0) % 8
 			if _rnd(variant, 50 + c) < 0.7:
 				pick |= 2
@@ -63,39 +82,55 @@ static func block(size: Vector3, seed_value: int, cuts: int = 3) -> Array:
 		var along_x: bool = size.x >= size.z
 		var edge: Vector3 = (Vector3(0.0, 1.0, side * 0.8) if along_x else Vector3(side * 0.8, 1.0, 0.0)).normalized()
 		f.cut(edge, edge.dot(Vector3(0.0, half.y, side * half.z) if along_x else Vector3(side * half.x, half.y, 0.0)) - least * (0.10 + 0.08 * _rnd(variant, 101)))
-		if least >= 0.2:
-			f.chip(least * 0.06, 0.5, variant)
-		_kept[key] = f.build(clampf(least * 0.085, 0.006, 0.05), clampf(least * 0.022, 0.003, 0.012), variant)
-	return _kept[key]
+		f.chip(least * 0.06, 0.5, variant)
+		_kept[key] = f.build(least * 0.085, least * 0.022, variant)
+	return [_kept[key][0], _kept[key][1], wanted / size]
 
 
 ## A broken piece of paving: a flat many-sided slab, thinner at one edge.
 static func flag(wide: float, thick: float, seed_value: int) -> Array:
 	var variant: int = posmod(seed_value, VARIANTS)
-	var key: String = "f%d,%d,%d" % [roundi(wide * 50.0), roundi(thick * 100.0), variant]
+	var key: String = "f%d" % variant
 	if not _kept.has(key):
-		var f: Facets = box(Vector3(wide * 1.5, thick, wide * 1.2))
+		var f: Facets = box(Vector3(1.5, FLAG, 1.2))
 		var sides: int = 5 + variant % 3
 		for i: int in sides:
 			var a: float = TAU * (i + 0.7 * _rnd(variant, i)) / sides
 			var way := Vector3(cos(a), (_rnd(variant, i + 10) - 0.5) * 0.5, sin(a) ).normalized()
-			f.cut(way, wide * (0.36 + 0.20 * _rnd(variant, i + 20)))
-		f.cut(Vector3((_rnd(variant, 31) - 0.5) * 0.3, 1.0, (_rnd(variant, 32) - 0.5) * 0.3).normalized(), thick * 0.40)
-		_kept[key] = f.build(thick * 0.12, thick * 0.042, variant)
-	return _kept[key]
+			f.cut(way, (0.36 + 0.20 * _rnd(variant, i + 20)))
+		f.cut(Vector3((_rnd(variant, 31) - 0.5) * 0.3, 1.0, (_rnd(variant, 32) - 0.5) * 0.3).normalized(), FLAG * 0.40)
+		_kept[key] = f.build(FLAG * 0.12, FLAG * 0.042, variant)
+	return [_kept[key][0], _kept[key][1], Vector3(wide, thick / FLAG, wide)]
 
 
 ## A flake or splinter knocked off something bigger.
 static func shard(size: float, seed_value: int) -> Array:
 	var variant: int = posmod(seed_value, VARIANTS)
-	var key: String = "s%d,%d" % [roundi(size * 200.0), variant]
+	var key: String = "s%d" % variant
 	if not _kept.has(key):
-		var f: Facets = box(Vector3(1.6, 1.0, 0.8) * size)
+		var f: Facets = box(Vector3(1.6, 1.0, 0.8))
 		for i: int in 9:
 			var way := Vector3(_rnd(variant, i * 3) - 0.5, _rnd(variant, i * 3 + 1) - 0.5, _rnd(variant, i * 3 + 2) - 0.5).normalized()
-			f.cut(way, size * (0.30 + 0.26 * absf(way.x) + 0.12 * _rnd(variant, i + 50)))
-		_kept[key] = f.build(size * 0.06, size * 0.045, variant)
-	return _kept[key]
+			f.cut(way, (0.30 + 0.26 * absf(way.x) + 0.12 * _rnd(variant, i + 50)))
+		_kept[key] = f.build(0.06, 0.045, variant)
+	return [_kept[key][0], _kept[key][1], Vector3.ONE * size]
+
+
+## Cut every stone the moves use, all variants of it. A quarter of a second
+## the first time, and nothing after that.
+static func stock() -> void:
+	for v: int in VARIANTS:
+		shard(1.0, v)
+		flag(1.0, FLAG, v)
+		boulder(1.0, v, Vector3.ONE, PEBBLE)
+		boulder(1.0, v, Vector3.ONE, 30)
+		for shape: Vector2 in BLOCKS:
+			block(Vector3(1.0, shape.x, shape.y), v)
+
+
+## How many stones have been cut so far. For the check that a fight cuts none.
+static func cut_so_far() -> int:
+	return _kept.size()
 
 
 static func box(size: Vector3) -> Facets:
@@ -173,17 +208,6 @@ func chip(deep: float, share: float, seed_value: int) -> void:
 			continue
 		var way: Vector3 = (looks[at] + Vector3(_rnd(seed_value, nth + 820), _rnd(seed_value, nth + 840), _rnd(seed_value, nth + 860)) - Vector3.ONE * 0.5).normalized()
 		cut(way, way.dot(corners[at]) - deep * (0.5 + 1.1 * _rnd(seed_value, nth + 880)))
-
-
-func stretch(by: Vector3) -> void:
-	if by == Vector3.ONE:
-		return
-	for i: int in faces.size():
-		var loop: PackedVector3Array = faces[i]
-		for k: int in loop.size():
-			loop[k] = loop[k] * by
-		faces[i] = loop
-		normals[i] = (normals[i] / by).normalized()
 
 
 static func _tidy(loop: PackedVector3Array) -> PackedVector3Array:

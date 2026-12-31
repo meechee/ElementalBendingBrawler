@@ -145,6 +145,7 @@ tools/export.sh               # build Windows, macOS and Linux, self-check the p
 xvfb-run -a -s "-screen 0 2560x1080x24" tools/capture.sh    # screenshots, needs a Vulkan driver
 godot --headless --path . -s tools/soak.gd -- matches=200   # long bot soak
 godot --headless --path . -s tools/soak.gd -- pair=earth,fire matches=100 moves   # one pairing, and what each attack did
+godot --headless --path . --fixed-fps 60 -s tools/frame_times.gd -- seed=3 ticks=3600   # the slowest frames of a duel, and what was built on them
 godot --path . --fixed-fps 60 -s tools/move_shots.gd -- out --window=1920x1080       # every attack, from the player's camera
 godot --path . --fixed-fps 60 -s tools/ground_shots.gd -- out --window=1920x1080     # what a fight leaves on the floor
 godot --path . -s tools/closeups.gd -- out tier=ultra --window=2560x1440             # close views of shadow edges and outlines
@@ -179,7 +180,7 @@ number of tests that ran to equal the number that exist, and scans the logs for 
 
 Verified in a Linux cloud container with Godot 4.8 stable:
 
-- All 313 tests pass. 48 six-bot matches and 600 duels, 100 of each pairing, finished
+- All 350 tests pass. 48 six-bot matches and 600 duels, 100 of each pairing, finished
   cleanly on the foundation; the 200-match soak runs in CI on every push.
 - In 128 rounds between two Hard Stonewrights the middle round took 46 to 47 s, 63% took 40 to 60 s and
   none reached the clock. Hard beat Easy in 16 matches of 16.
