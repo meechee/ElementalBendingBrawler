@@ -365,7 +365,7 @@ class Figure:
         mine[inner], other[inner] = trim, np.where(far[inner] < half, by, on)
         far[inner] = np.minimum(far[inner], 2 * half - far[inner])
         other[outer], far[outer] = trim, far[outer] - 2 * half
-        seam = plan["where"](lines.p / 1000.0) & (lines.long > 60.0) & (np.abs(lines.way[:, 1]) > 0.5)
+        seam = plan["where"](lines.p / 1000.0) & (lines.long > 60.0) & (np.abs(lines.way[:, 1]) > 0.66)
         seam &= (np.bincount(lines.piece[seam], minlength=lines.piece.max() + 1) > 60)[lines.piece]
         off = lines.only(seam).far(spots[here], n[here], half * 1000.0 + REACH, True) / 1000.0 - half
         at = np.nonzero(here)[0]
@@ -426,7 +426,7 @@ class Figure:
             blob.extend(a.tobytes())
             return [at, int(a.size)]
         s = self.bones
-        head = {"name": self.name, "chains": s.chains, "bones": [], "parts": [], "regions": self.regions, "sizes": self.sizes(), "face": self.face_box,
+        head = {"name": self.name, "chains": s.chains, "bones": [], "regions": self.regions, "sizes": self.sizes(), "face": self.face_box,
                 "shines": [r.get("shines", 9.0) for r in self.plan["regions"]], "helpers": s.helpers, "fingers": [], "turns": {k: [round(float(x), 6) for x in v.reshape(-1)] for k, v in s.turn.items()}}
         for f in s.fingers:
             e = dict(f)
@@ -435,13 +435,11 @@ class Figure:
         for n, p in zip(s.names, s.parent):
             head["bones"].append({"name": n, "parent": p, "at": [round(float(x), 5) for x in s.at[n]]})
         m = self.vmap
-        c = np.ones((len(m), 3))
-        c[:, 1] = np.clip(0.5 + 0.5 * self.bias[m], 0, 1)
-        head["parts"].append({"mat": "body", "node": "", "group": "", "line": 3.0, "painted": True,
-                              "v": put(self.v[m], "<f4"), "n": put(self.hull[m], "<f4"), "s": put(self.calm[m], "<f4"), "c": put(c, "<f4"), "up": put(self.lift[m], "<f4"),
-                              "uv": put(self.uv, "<f4"), "bi": put(self.bone_of[m], "<i4"), "bw": put(self.weight[m], "<f4"),
-                              # Godot's fronts go clockwise.
-                              "t": put(self.uv_tri[:, ::-1], "<i4")})
+        head["mesh"] = {"v": put(self.v[m], "<f4"), "n": put(self.hull[m], "<f4"), "s": put(self.calm[m], "<f4"),
+                        "dark": put(np.clip(0.5 + 0.5 * self.bias[m], 0, 1), "<f4"), "up": put(self.lift[m], "<f4"),
+                        "uv": put(self.uv, "<f4"), "bi": put(self.bone_of[m], "<i4"), "bw": put(self.weight[m], "<f4"),
+                        # Godot's fronts go clockwise.
+                        "t": put(self.uv_tri[:, ::-1], "<i4")}
         js = json.dumps(head).encode()
         with open(os.path.join(OUT, self.name + ".bin"), "wb") as fh:
             fh.write(struct.pack("<I", len(js)) + js + bytes(blob))

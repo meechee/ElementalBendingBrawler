@@ -5,10 +5,6 @@ extends RefCounted
 ## pass overrides to RigBody.build(), or call RigBody.set_colour() later, with
 ## a part's name and a colour. Every fill gets a shadow tone of its own.
 
-const FIXED: Dictionary[StringName, Color] = {
-	&"eye": Color("f7f3ea"), &"pupil": Color("1d1620"), &"glint": Color("ffffff"),
-	&"line": Color("2a1814"), &"ink": Color("2a1814"), &"mouth": Color("5e1f26"), &"teeth": Color("fbf6ea"), &"tongue": Color("c4605c"),
-}
 ## The colour every ink line leans towards. A warm near-black, never black.
 const INK := Color("241411")
 ## The parts of each body and their colours, sampled from the four pictures
@@ -44,96 +40,47 @@ const DEFAULT_HAIR: Dictionary[StringName, int] = {&"earth": 0, &"water": 0, &"a
 const DEFAULT_EYES: Dictionary[StringName, int] = {&"earth": 0, &"water": 9, &"air": 1, &"fire": 9}
 
 
-## The colour of one named material for a fighter of `trade` with `look`.
-## `overrides` (material name -> Color) wins over everything.
-static func colour(mat: StringName, trade: StringName, look: LookRecord, overrides: Dictionary = {}) -> Color:
-	if overrides.has(mat):
-		return overrides[mat]
-	if String(mat).ends_with("~") or String(mat).ends_with("^"):
-		var of := StringName(String(mat).left(-1))
-		var whole: Color = colour(of, trade, look, overrides)
-		return shadow(of, whole) if String(mat).ends_with("~") else light(of, whole)
-	var skin: Color = overrides.get(&"skin", LookPalette.skin(look))
-	var hair: Color = overrides.get(&"hair", LookPalette.hair(look))
-	match mat:
+## The colour of one named part of a fighter of `trade` with `look`.
+## `overrides` (part -> Color) wins over everything.
+static func colour(part: StringName, trade: StringName, look: LookRecord, overrides: Dictionary = {}) -> Color:
+	if overrides.has(part):
+		return overrides[part]
+	match part:
 		&"skin":
-			return skin
+			return LookPalette.skin(look)
 		&"hair":
-			return hair
-		&"hair_dark":
-			return cropped(hair)
-		&"brow":
-			return brow(hair)
-		&"crease":
-			return crease(skin)
+			return LookPalette.hair(look)
 		&"iris":
 			return LookPalette.eyes(look)
-	if FIXED.has(mat):
-		return FIXED[mat]
-	return (OUTFITS.get(trade, {}) as Dictionary).get(mat, Color.MAGENTA)
+	return (OUTFITS.get(trade, {}) as Dictionary).get(part, Color.MAGENTA)
 
 
-## The shadow tone of a material. Cloth and leather take the project's cool
-## shadow; skin takes a warm one that stays close to the lit tone, the way
-## cel animation paints it, or every face in shadow turns to mud.
-static func shadow(mat: StringName, base: Color) -> Color:
-	if mat == &"skin":
-		return Color.from_hsv(fposmod(base.h - 0.012, 1.0), minf(1.0, base.s * 1.22 + 0.06), base.v * 0.80)
-	return Toon.shadow_of(base)
-
-
-## The shadow tone on a generated body: the same colour with less light on it,
-## as in the pictures the fighters come from. Pale cloth loses less than dark.
-static func shade(mat: StringName, base: Color) -> Color:
-	if mat == &"skin":
+## The shadow tone of a part: the same colour with less light on it, as in the
+## pictures the fighters come from. Pale cloth loses less than dark.
+static func shade(part: StringName, base: Color) -> Color:
+	if part == &"skin":
 		return Color.from_hsv(fposmod(base.h - 0.010, 1.0), minf(1.0, base.s * 1.10 + 0.06), base.v * 0.78)
 	var pale: float = clampf(base.get_luminance() * 1.3, 0.0, 1.0)
 	var c := Color.from_hsv(base.h, minf(1.0, base.s * 1.05 + 0.02), base.v * lerpf(0.58, 0.80, pale))
 	return c.lerp(Color(c.v * 0.80, c.v * 0.88, c.v), 0.10 + 0.25 * pale * (1.0 - base.s))
 
 
-## The line drawn inside a part of a generated body: near black, with a touch
-## of the part's own colour.
+## The line drawn on a part: near black, with a touch of the part's own
+## colour.
 static func pen(base: Color) -> Color:
 	return Color.from_hsv(base.h, minf(1.0, base.s * 0.8 + 0.2), minf(base.v * 0.30, 0.16)).lerp(INK, 0.35)
 
 
-## The third tone, where a form faces the light squarely.
-static func light(mat: StringName, base: Color) -> Color:
-	var up: float = {&"hair": 0.16, &"metal": 0.45, &"glaze": 0.35, &"glass": 0.5}.get(mat, 0.12)
-	var c := Color.from_hsv(fposmod(base.h + (0.008 if mat == &"skin" else 0.0), 1.0), base.s * 0.86, minf(1.0, base.v + (1.0 - base.v) * up + 0.05))
-	return c
+## The light on hair.
+static func gloss(hair: Color) -> Color:
+	return Color.from_hsv(hair.h, hair.s * 0.86, minf(1.0, hair.v + (1.0 - hair.v) * 0.16 + 0.05))
 
 
-## The edge of light from behind: the late sun, over whatever it touches.
-## Dark cloth drinks most of it, or its edge would shine like a wire.
-static func rim(base: Color) -> Color:
-	return base.lightened(0.35).lerp(Color("ffe6b0"), lerpf(0.18, 0.60, clampf(base.get_luminance() * 1.6, 0.0, 1.0)))
-
-
-## Ink over a fill: nearly the same dark brown everywhere, leaning towards
-## the fill by `own`, so inside lines belong to the cloth they are drawn on.
-static func ink(base: Color, own: float) -> Color:
-	return INK.lerp(Color.from_hsv(base.h, minf(1.0, base.s * 0.9 + 0.15), base.v * 0.34), own)
-
-
-static func cropped(hair: Color) -> Color:
-	return hair.darkened(0.20)
-
-
-static func brow(hair: Color) -> Color:
-	return hair.darkened(0.45).lerp(INK, 0.25)
-
-
-static func crease(skin: Color) -> Color:
-	return shadow(&"skin", skin).darkened(0.18)
-
-
-## Every material name a fighter of this trade can be recoloured by.
+## Every part a fighter of this trade can be recoloured by.
 static func settings(trade: StringName) -> Array[StringName]:
 	var out: Array[StringName] = [&"skin", &"hair", &"iris"]
-	for mat: StringName in (OUTFITS.get(trade, {}) as Dictionary):
-		out.append(mat)
+	for part: StringName in (OUTFITS.get(trade, {}) as Dictionary):
+		out.append(part)
 	return out
 
 

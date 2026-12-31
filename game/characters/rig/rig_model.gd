@@ -1,6 +1,7 @@
 class_name RigModel
 extends Resource
-## One fighter's meshes and skeleton, as packed by tools/rig/pack_models.gd.
+## One fighter's body, skeleton and paint, as built by tools/rig/figure.py and
+## packed by tools/rig/pack_models.gd.
 ## Every bone's rest rotation is identity, so a rest is only a point.
 
 @export var trade: StringName
@@ -10,13 +11,7 @@ extends Resource
 ## Swinging strands: {name, first (bone index), count, tip, radius, stiff,
 ## beside (the first bone of the strand of the same cloth next to it, or -1)}.
 @export var chains: Array[Dictionary] = []
-## Drawable pieces: {mesh, node, group, mats: PackedStringArray, lines: PackedFloat32Array}.
-## `node` is "" for skinned pieces, or head, hand_l, hand_r for rigid ones.
-## `group` is "" for always visible, or a swappable drawing such as
-## face_shout or hand_r_fist.
-@export var pieces: Array[Dictionary] = []
-
-# Only a generated body has these (tools/rig/figure.py).
+@export var mesh: ArrayMesh
 ## The parts its paint tells apart, in the order the sheet numbers them.
 @export var regions: PackedStringArray
 ## How light a mark has to be to be drawn on each part: a glint on hair, a

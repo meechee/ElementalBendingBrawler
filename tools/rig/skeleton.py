@@ -84,15 +84,27 @@ class Skeleton:
         self.helpers.append({"bone": name, "a": a, "b": b, "kind": kind, "share": share})
         self.w[name] = np.zeros(len(next(iter(self.w.values()))))
 
-    def _halve(self, name, above, below):
-        """Move what two bones share half and half to the helper between."""
+    def _halve(self, name, above, below, at=None, inside=None):
+        """Move what two bones share half and half to the helper between.
+        `inside` is the way the hollow of a hinge faces: there the skin is
+        meant to fold in, and a helper would push it out."""
         w = self.w
         up = sum(w[n] for n in above)
         m = np.minimum(up, w[below])
+        if inside is not None:
+            along = unit(self.at[self._next(below)] - self.at[above[0]])
+            off = at - self.at[name]
+            off = unit(off - along * (off @ along)[:, None])
+            m = m * (1.0 - 0.9 * np.clip(off @ np.asarray(inside, float) * 1.5 - 0.1, 0, 1))
         for n in above:
             w[n] -= m * w[n] / np.maximum(up, 1e-9)
         w[below] -= m
         w[name] += 2 * m
+
+    @staticmethod
+    def _next(bone):
+        """The joint at the far end of a forearm or a shin."""
+        return bone.replace("fore_", "hand_").replace("shin_", "foot_")
 
     def _limb_helpers(self, s, at):
         a, w = self.at, self.w
@@ -100,9 +112,9 @@ class Skeleton:
         thigh, shin = a["thigh_" + s], a["shin_" + s]
         # Elbow and knee fold; shoulder, hip and wrist swing and twist.
         self._helper("elbow_" + s, "arm_" + s, "fore_" + s, "half", 0.5, fore)
-        self._halve("elbow_" + s, ["arm_" + s], "fore_" + s)
+        self._halve("elbow_" + s, ["arm_" + s], "fore_" + s, at, [0, 0, -1])
         self._helper("knee_" + s, "thigh_" + s, "shin_" + s, "half", 0.5, shin)
-        self._halve("knee_" + s, ["thigh_" + s], "shin_" + s)
+        self._halve("knee_" + s, ["thigh_" + s], "shin_" + s, at, [0, 0, 1])
         self._helper("shoulder_" + s, "clav_" + s, "arm_" + s, "swing", 0.5, arm)
         self._halve("shoulder_" + s, ["clav_" + s, "chest"], "arm_" + s)
         self._helper("groin_" + s, "hips", "thigh_" + s, "swing", 0.5, thigh)
