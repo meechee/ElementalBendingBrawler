@@ -18,6 +18,7 @@ This is the **foundation**, not the game. It is the part every later piece of wo
 - One arena, the Quarrelstone: a 36 m cistern with an open middle around a brazier. Every fighter starts
   behind a low wall of their own; between neighbours stands a pillar or a boulder, by turns, so every
   start mirrors the next. Cover blocks movement and shots. Walls and boulders crack and break.
+  Its stonework, running water, canvas and crowd are modelled and painted by scripts in `art/arena/`.
 - Fighters with movement, health, breath, guard, knockback, hit pause and knockouts.
 - An element interface. Every attack button is the trade's own element, and damage climbs light, heavy,
   special, signature:

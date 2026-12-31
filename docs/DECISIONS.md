@@ -23,7 +23,7 @@ starting values unless noted, and every one is there to be tuned.
 | 13 | Graphics tiers | One `GraphicsTier` resource, four presets in `game/vfx/tiers/`. No tier sets a frame cap. Default is High, or Medium on a Mac. | Later effects read `GraphicsSettings.current`. |
 | 14 | Title | "Elemental Combat" lives in `GameInfo.TITLE`. `project.godot` and `export_presets.cfg` repeat it and must be changed by hand. | A public release may need a subtitle. |
 | 15 | `main` branch | Started with a short README and `.gitignore` so pull requests have a base. | The repo was empty. |
-| 16 | Git LFS | Set up for binaries under `game/`. Nothing uses it yet. | The first binary asset will need `git lfs install`. |
+| 16 | Git LFS | Set up for binaries under `game/`. Nothing uses it yet; the arena's models stay out of it, see A2. | The first binary asset that does will need `git lfs install`. |
 | 17 | Arena layout | 13 pieces of cover: the brazier, six low walls 3 m in front of the starts, and a ring at 7.5 m with three pillars and three boulders by turns. Nothing else within 6.5 m of the centre. | The first layout (19 pieces, two rings near the middle) left no open floor. Fairness is by mirror: a third of a turn and the mirror between neighbours both leave the arena unchanged, and a test checks it. |
 | 18 | Follow camera | It tries a handful of boom angles and lengths each frame and keeps the cheapest: low cover is looked over, cover it cannot see over stops the eye in front of it, and the view always tilts to keep the whole fighter in frame. | The first camera pulled in and rose for any cover at chest height, and lost the fighter off the bottom of the screen. Tested at about 2,000 places on the floor in 16:9 and 21:9. |
 | 19 | Shared camera and HUD | The clock and round line sit in the band of cards along the top. The shared camera fits everyone standing below that band. | They used to sit over the fighters. |
@@ -45,6 +45,19 @@ starting values unless noted, and every one is there to be tuned.
 | 35 | Steam and the player | Steam is opaque. A cloud the player stands in, or that comes between them and their camera, thins to a painted ring of mist on the floor. | The player must always see their own fighter and where the cloud ends. |
 | 36 | A sent rock flies at whoever is faced | Stomp and Send aims from where the rock stands to the enemy within 15 degrees of the way the Stonewright faces, not along the facing. A fighter hidden by steam is not picked. | One of the two has nearly always moved since the rock came up, so a rock sent along the facing flew past. In 10 bot duels against fire, 5 of 85 presses landed and earth won none; after the fix, and with the bot no longer waiting to send a rock that costs nothing, earth won 10 of 30. |
 | 37 | Raised stone is at least 1.3 m tall | The rules file sets a least height, and the slab uses it over its own number when that is lower. | At 1.1 m the top was exactly as high as a shot flies, so a slab stopped nothing. |
+
+## Calls made for the arena's look
+
+| # | Area | Call | Why |
+|---|---|---|---|
+| A1 | Models from code | The stonework is modelled by Python in `art/arena/` and painted by shaders. No image generator, no downloaded models, no paid tools. | Every stone can be changed and rebuilt in a minute, and there is no question about who owns it. |
+| A2 | No Git LFS for the models | The packed meshes (about 6 MB) are a plain file in git. | A computer without git-lfs checks out a text pointer, and the arena would be empty. Revisit if the file starts changing every week. |
+| A3 | Sun | From the side of the first start, 38 degrees up, so the rim's hard shadow lies over about a third of the floor and stops short of the brazier. | The bible's big floor shadow, kept off the middle where most of a fight happens. |
+| A4 | One shade tint, and it is cool | `SHADE_TINT` in `game/arena/paint/shade.gdshaderinc`, the same in `game/vfx/painted.gdshader`. | Warm stone against cool shade is what makes the sun feel hot. The first warm-grey tint looked like red brick. |
+| A5 | Nothing solid without cover | Rubble, tufts and scatter stay outside the water channel. The floor's only relief is painted. | Players would hide behind it. A test checks every corner of every mesh. |
+| A6 | Crowd | Flat figures in the wall's own colours, drawn in one go per figure type, on the 12-a-second clock. They jump for a big hit and roar at a knockout. | The bible asks for people as shapes, never details. |
+| A7 | What the tiers change | Only how full the stands are, whether they move, and the dust. | Two players on different settings must see the same fight. |
+| A8 | No light shafts, fog volumes or water reflections | Left out on purpose. | They would lay soft gradients over a look made of hard-edged paint, and cost the most on weak machines. |
 
 ## Built in part
 
@@ -68,7 +81,8 @@ starting values unless noted, and every one is there to be tuned.
 - **Spark Volley:** four darts on one press. The fourth does not burst.
 - **Cover:** durability and three drawn states. Boulders do not roll or get pushed. Broken boulders
   return after 30 seconds, and wait if a fighter stands on the spot.
-- **Brazier and channel:** drawn. The brazier is unbreakable cover. Neither gives a bonus.
+- **Brazier and channel:** drawn. The brazier is unbreakable cover, and feet in the water leave rings.
+  Neither gives a bonus.
 - **Network:** only the path is proven. Two copies of the simulation stay identical trading inputs with
   a fixed input delay. Host authority, prediction, snapshots and correction are the lobby lane's work,
   and one test is written to fail on purpose once snapshots exist, as a reminder.
