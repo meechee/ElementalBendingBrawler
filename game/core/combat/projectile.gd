@@ -61,6 +61,12 @@ static func launch(owner: Fighter, data: MoveData, origin: Vector2, direction: V
 	return p
 
 
+## This shot still reacts with the marks it meets, but leaves none itself.
+func leave_no_mark() -> void:
+	_touch = _touch.duplicate()
+	_touch.erase("leaves")
+
+
 func sim_step() -> void:
 	if curve != 0.0:
 		dir = dir.rotated(curve)

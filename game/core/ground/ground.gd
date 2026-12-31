@@ -103,22 +103,30 @@ func slides(f: Fighter) -> bool:
 	return _trade(f) not in [rules.wet_trade, rules.wet_never_slides] and _on_wet(f)
 
 
-## True when `viewer` cannot make out `target` for the steam it stands in.
-## Being in the same cloud, coming close, or the target attacking or being
-## hit gives it away. Teammates always know where each other are.
+## True when `viewer` cannot make out `target` for steam: the target stands
+## in a cloud, or one lies across the line between them. Whoever stands in a
+## cloud sees out of it. Being in the same cloud, coming close, or the target
+## attacking or being hit gives it away. Teammates always know where each
+## other are.
 func hides(target: Fighter, viewer: Fighter) -> bool:
 	if marks.is_empty() or target == viewer or target.team == viewer.team \
-			or target.status != Fighter.Status.FREE:
+			or target.shown_ticks > 0 or target.is_knocked_out():
 		return false
-	if target.pos2().distance_to(viewer.pos2()) <= rules.steam_reveal:
+	var from: Vector2 = viewer.pos2()
+	var to: Vector2 = target.pos2()
+	if from.distance_to(to) <= rules.steam_reveal:
 		return false
-	var inside := false
+	var hidden := false
 	for m: Mark in marks:
-		if m.kind == Kind.STEAM and m.holds(target.pos2()):
-			if m.holds(viewer.pos2()):
+		if m.kind != Kind.STEAM:
+			continue
+		if m.holds(from):
+			if m.holds(to):
 				return false
-			inside = true
-	return inside
+		elif m.holds(to) or Geometry2D.get_closest_point_to_segment(m.at, from, to) \
+				.distance_to(m.at) < m.radius * rules.steam_blocks:
+			hidden = true
+	return hidden
 
 
 func _burn() -> void:

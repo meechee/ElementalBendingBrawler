@@ -7,6 +7,7 @@ func test_fighter_state_round_trip() -> void:
 	s.position = Vector3(1.5, 0.25, -7.0)
 	s.velocity = Vector3(-2, 3, 4)
 	s.knock = Vector2(5, -6)
+	s.glide = Vector2(-1, 2)
 	s.facing = Vector2(0.6, 0.8)
 	s.health = 41.5
 	s.breath = 12.0
@@ -17,6 +18,7 @@ func test_fighter_state_round_trip() -> void:
 	s.move_tick = 17
 	s.stun_ticks = 9
 	s.hit_pause = 3
+	s.shown_ticks = 44
 	var back: FighterState = FighterState.decode(s.encode())
 	eq(back.encode(), s.encode(), "bytes")
 	eq(back.slot, 4, "slot")
@@ -24,6 +26,8 @@ func test_fighter_state_round_trip() -> void:
 	eq(back.guarding, true, "guarding")
 	eq(back.move_slot, 2, "move slot")
 	eq(back.stun_ticks, 9, "stun")
+	eq(back.glide, s.glide, "glide")
+	eq(back.shown_ticks, 44, "shown")
 
 
 func test_fighter_state_no_move_is_minus_one() -> void:

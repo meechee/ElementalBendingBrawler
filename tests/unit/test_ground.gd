@@ -89,9 +89,21 @@ func test_the_fire_heavy_leaves_burning_ground() -> void:
 	near(w.ground.marks[0].at.distance_to(Vector2(0, -1.6)), 0.0, 0.3, "in front")
 
 
-func test_light_attacks_and_specials_leave_no_mark() -> void:
+func test_a_water_special_leaves_one_wet_patch_where_the_last_disc_lands() -> void:
+	var w: SimWorld = make_world()
+	var f: Fighter = add_fighter(w, &"water", Vector2(0, 8))
+	add_fighter(w, &"earth", Vector2(0, -2))
+	var splashes: Array[int] = _count_cues(w, &"splash")
+	_use(w, f, InputRecord.RANGED, 90)
+	eq(splashes[0], 1, "one patch for three discs")
+	eq(_count(w, Ground.Kind.WET), 1, "one patch")
+
+
+func test_other_attacks_leave_no_mark() -> void:
 	for id: StringName in ElementRegistry.ids():
 		for button: int in [InputRecord.LIGHT, InputRecord.RANGED]:
+			if id == &"water" and button == InputRecord.RANGED:
+				continue
 			var w: SimWorld = make_world()
 			var f: Fighter = add_fighter(w, id, Vector2.ZERO)
 			_use(w, f, button, 150)
@@ -273,8 +285,24 @@ func test_steam_hides_a_fighter_until_something_gives_them_away() -> void:
 	script_of(hidden).tap(InputRecord.LIGHT)
 	step(w, 3)
 	check(not w.ground.hides(hidden, foe), "attacking gives them away")
-	step(w, 60)
+	step(w, 50)
+	check(not w.ground.hides(hidden, foe), "for a second")
+	step(w, 15)
 	check(w.ground.hides(hidden, foe), "and then they are gone again")
+
+
+func test_steam_blocks_the_line_of_sight_through_it() -> void:
+	var w: SimWorld = make_world()
+	var a: Fighter = add_fighter(w, &"earth", Vector2(0, 7))
+	var b: Fighter = add_fighter(w, &"fire", Vector2(0, -7))
+	_mark(w, Ground.Kind.STEAM, Vector2.ZERO)
+	check(w.ground.hides(a, b) and w.ground.hides(b, a), "neither sees the other through the middle")
+	a.set_pos2(Vector2(5.4, 7))
+	b.set_pos2(Vector2(5.4, -7))
+	check(not w.ground.hides(a, b), "past the side they do")
+	a.set_pos2(Vector2(2.7, 7))
+	b.set_pos2(Vector2(2.7, -7))
+	check(not w.ground.hides(a, b), "and through the thin edge")
 
 
 func test_wind_clears_steam_at_once() -> void:

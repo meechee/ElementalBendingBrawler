@@ -45,6 +45,11 @@ extends Resource
 @export var steam_in_arena: int = 3
 ## Closer than this a fighter in steam is made out all the same.
 @export var steam_reveal: float = 1.5
+## Attacking or being hit shows a fighter in steam for this long.
+@export var steam_shown_ticks: int = 60
+## How much of the cloud, out from its middle, blocks a line of sight that
+## only passes through. The edge is thin.
+@export var steam_blocks: float = 0.75
 
 @export_group("Glowing stone")
 @export var glow_ticks: int = 360

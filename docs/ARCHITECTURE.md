@@ -74,7 +74,9 @@ places the effect. For a thrown thing (`ProjectileMove`), the effect is the body
 every move's effect behind the loading curtain, so a new effect needs no registration there either.
 
 Cues in use: `swing`, `launch`, `impact`, `impact_cover`, `fade`, `stomp`, `rock_raised`, `dash`,
-`no_breath`, `no_focus`, `cover_cracked`, `cover_rubble`, `cover_sent` (a stone thrown whole).
+`no_breath`, `no_focus`, `cover_cracked`, `cover_rubble`, `cover_sent` (a stone thrown whole). From the
+floor: `splash`, `fire_laid`, `steam`, `steam_cleared`, `fire_fed`, `burned`, `stone_muddied`,
+`stone_glows`, `stone_burst`.
 
 ### A character rig
 
@@ -107,6 +109,23 @@ height). `move_circle` slides a fighter, `sweep_circle` finds what a shot meets 
 answers "can A see B". A shot that starts out overlapping cover (its caster is standing beside it)
 hands `sweep_circle` that cover as `grazed`, and only its thin core can hit it until the shot is clear. An obstacle only blocks things lower than its height, so a shot above a low wall
 would pass.
+
+## The floor
+
+`SimWorld.ground` (`Ground`) is a short list of marks: circles with a kind (wet, burning, steam), an
+owner and the ticks they have left. Raised stone is `Cover`, which also knows whether it is muddy or
+glowing. `GroundRules` (`game/core/ground/rules.tres`) holds every number, and its `touches` table says
+what each attack does to the floor, by `<element>/<slot>`. A new attack needs a line there and no code.
+
+- Attacks reach the floor in four places: `strike()` as a close attack goes active, `dash()`,
+  `shot_moved()` and `shot_ended()`. Each leads to `_touch()`, where the elements react.
+- Limits are enforced as a mark is added: the fighter's own oldest goes first, then the arena's oldest.
+- `hides(target, viewer)` is the one rule for steam. Bots, the soft lock, the follow camera and
+  `GroundView` all ask it, so nobody is told where a hidden fighter is.
+- `encode()` and `decode()` carry the whole list, 5 bytes and 19 more for each mark. It is part of the state hash, so
+  replays cover it, and it is ready to go into a network snapshot.
+- `GroundView` (`game/vfx/ground/`) draws it all and changes nothing. In an online match the host must
+  not send the position of a hidden fighter at all; hiding the drawing is enough only on one machine.
 
 ## Rendering
 

@@ -58,6 +58,8 @@ var guarding: bool = false
 var stun_ticks: int = 0
 var hit_pause: int = 0
 var invulnerable_ticks: int = 0
+## Ticks for which steam does not hide this fighter: they attacked or were hit.
+var shown_ticks: int = 0
 
 var moves: Dictionary[StringName, MoveBehaviour] = {}
 var cooldowns: Dictionary[StringName, int] = {}
@@ -156,6 +158,8 @@ func sim_step() -> void:
 		return
 	if invulnerable_ticks > 0:
 		invulnerable_ticks -= 1
+	if shown_ticks > 0:
+		shown_ticks -= 1
 	for s: StringName in cooldowns:
 		if cooldowns[s] > 0:
 			cooldowns[s] -= 1
@@ -218,6 +222,8 @@ func try_start(move_slot: StringName) -> bool:
 	current = b
 	current_slot = move_slot
 	b.begin(input)
+	if move_slot != Sim.SLOT_MOBILITY:
+		shown_ticks = Ground.RULES.steam_shown_ticks
 	if world != null:
 		world.emit_event(CombatEvent.Type.MOVE_STARTED, slot, -1, 0.0, pos, b.data.id,
 			element.id if element != null else &"")
@@ -247,6 +253,7 @@ func receive_hit(hit: HitInfo) -> HitInfo.Result:
 	focus = minf(MAX_FOCUS, focus + dmg * FOCUS_PER_TAKEN)
 	last_hit_tick = world.tick if world != null else 0
 	last_hit_element = hit.element_id
+	shown_ticks = Ground.RULES.steam_shown_ticks
 	var attacker: Fighter = world.fighter_in_slot(hit.source) if world != null else null
 	if attacker != null and attacker != self:
 		attacker.focus = minf(MAX_FOCUS, attacker.focus + dmg * FOCUS_PER_DEALT)
@@ -308,6 +315,7 @@ func reset_for_round(spawn: Vector2, face: Vector2) -> void:
 	stun_ticks = 0
 	hit_pause = 0
 	invulnerable_ticks = 0
+	shown_ticks = 0
 	_prev_buttons = 0
 	_buffer_ticks = 0
 	_breath_delay = 0
@@ -340,6 +348,7 @@ func capture_state() -> FighterState:
 	s.move_tick = current.t if current != null else 0
 	s.stun_ticks = stun_ticks
 	s.hit_pause = hit_pause
+	s.shown_ticks = shown_ticks
 	return s
 
 

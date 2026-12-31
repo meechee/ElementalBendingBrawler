@@ -24,7 +24,7 @@ This is the **foundation**, not the game. It is the part every later piece of wo
 
   | Trade | Light (free) | Heavy (15 breath) | Special (30 breath) |
   |---|---|---|---|
-  | Stonewright | **Mason's Three:** a cobble sent 2.5 m, 4 | **Heave the Lintel:** a slab erupts 2 m ahead, launches, and stays 4 s as cover, 14 | **Stomp and Send:** press to raise a rock (real cover), press again to send it, 22 |
+  | Stonewright | **Mason's Three:** a cobble sent 2.5 m, 4 | **Heave the Lintel:** a slab erupts 2 m ahead, launches, and stays 12 s as cover, 14 | **Stomp and Send:** press to raise a rock (real cover), press again to send it, 22 |
   | Tidewright | **Running Line:** a 3.5 m ribbon whip, 3 | **Sluice Gate:** a wave that rolls 6 m and pushes, 12 | **Skipping Stones:** three discs, 6 each |
   | Galewright | **Threading Palms:** a puff that steps you 30 degrees round the target, 3 | **Mill Turn:** a 3 m ring of wind all round, 10 | **Bent Reed:** a crescent that bends with the stick, 16 |
   | Emberwright | **Bellows Combo:** a 2 m flame jet, 5 | **Kiln Door:** a wide flame crescent that hangs for three drawings, 16 | **Spark Volley:** four darts, 6 each |
@@ -33,10 +33,23 @@ This is the **foundation**, not the game. It is the part every later piece of wo
   These are simple first versions: effects are plain drawn shapes, built upright so they read from
   behind the fighter, and each light press is one hit. Rock is warm grey with a green band; every air
   shape has a lavender edge; fire burns coral with peach-white cores.
+- **The fight changes the arena.** What the elements do to the floor stays there and reacts:
+
+  | Mark | Left by | What it does |
+  |---|---|---|
+  | Raised stone, 12 s | Stonewright heavy and special | Cover anyone can break, 30 durability |
+  | Wet ground, 2 m, 8 s | Tidewright heavy, special and dash | Tidewrights are 15% faster and pay 25% less breath; Stonewrights and Emberwrights slide a metre when they stop |
+  | Burning ground, 1.5 m, 5 s | Emberwright heavy | 3 damage a second to anyone but its owner |
+  | Steam, 3 m, 4 s | Fire meeting water, either way round | Uses both up. Hides whoever stands in it and blocks the view through it, until they attack or are hit |
+
+  Any wind clears steam. Mill Turn and Bent Reed feed a fire once: it grows, lasts longer and becomes the
+  Galewright's. Water turns raised stone to mud, half as tough with half its time left. Fire makes stone
+  glow for 6 s, and the next hit bursts it for 8 damage within 2 m. Every number is in
+  `game/core/ground/rules.tres`.
 - Rounds and matches for 2 to 6 fighters, with a placeholder practice bot.
 - The first pass of the look: two-tone cel shading, inverted-hull outlines, poses held at 12 drawings a
   second, a painted backdrop without lines, and four graphics tiers.
-- 213 automated tests, a 200-match bot soak, a render check, a launch of the real game in every
+- 254 automated tests, a 200-match bot soak, a render check, a launch of the real game in every
   display choice, and Windows and macOS builds on every pull request.
 
 What it is **not** yet: no real character art or animation, no sound, no character creator, no lobbies
@@ -113,7 +126,9 @@ tools/run_tests.sh fighter    # only tests with "fighter" in the name
 tools/export.sh               # build Windows, macOS and Linux, self-check the packed build
 xvfb-run -a -s "-screen 0 2560x1080x24" tools/capture.sh    # screenshots, needs a Vulkan driver
 godot --headless --path . -s tools/soak.gd -- matches=200   # long bot soak
+godot --headless --path . -s tools/soak.gd -- pair=earth,fire matches=100 moves   # one pairing, and what each attack did
 godot --path . --fixed-fps 60 -s tools/move_shots.gd -- out --window=1920x1080       # every attack, from the player's camera
+godot --path . --fixed-fps 60 -s tools/ground_shots.gd -- out --window=1920x1080     # what a fight leaves on the floor
 godot --path . -s tools/closeups.gd -- out tier=ultra --window=2560x1440             # close views of shadow edges and outlines
 xvfb-run -a -s "-screen 0 1920x1080x24" tools/check_display.sh                       # launch the game in every display choice
 ```

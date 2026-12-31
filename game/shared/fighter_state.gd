@@ -19,6 +19,7 @@ var move_slot: int = -1
 var move_tick: int = 0
 var stun_ticks: int = 0
 var hit_pause: int = 0
+var shown_ticks: int = 0
 
 
 func encode() -> PackedByteArray:
@@ -33,6 +34,7 @@ func encode() -> PackedByteArray:
 	s.put_u16(move_tick)
 	s.put_u16(stun_ticks)
 	s.put_u8(hit_pause)
+	s.put_u8(shown_ticks)
 	return s.data_array
 
 
@@ -55,4 +57,5 @@ static func decode(bytes: PackedByteArray) -> FighterState:
 	f.move_tick = s.get_u16()
 	f.stun_ticks = s.get_u16()
 	f.hit_pause = s.get_u8()
+	f.shown_ticks = s.get_u8()
 	return f

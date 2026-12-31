@@ -142,6 +142,26 @@ static func tongue(length: float, width: float, lean: float = 0.0, segments: int
 	return st.commit()
 
 
+## A drawn flame standing in the XY plane, a metre tall from y = 0: a full
+## belly, then a tip that hooks over. `hook` is how far the tip swings.
+static func flame(width: float, hook: float, segments: int = 9) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var left := Vector3(-width * 0.28, 0, 0)
+	var right := Vector3(width * 0.28, 0, 0)
+	for i: int in range(1, segments + 1):
+		var u: float = float(i) / segments
+		var half: float = width * 0.5 * pow(1.0 - u, 0.8) * (0.56 + 2.3 * u * (1.0 - u) + 0.9 * u)
+		var mid: float = hook * (sin(u * PI * 1.25 - 0.35) * 0.55 + u * u * 0.75)
+		var l := Vector3(mid - half, u, 0)
+		var r := Vector3(mid + half, u, 0)
+		for v: Vector3 in [left, right, r, left, r, l]:
+			st.add_vertex(v)
+		left = l
+		right = r
+	return st.commit()
+
+
 ## A flat ribbon in the XZ plane from z = 0 to -Z, swaying side to side and
 ## tapering to a point. `phase` shifts the sway, for a new drawing.
 static func ribbon(length: float, width: float, sway: float, phase: float = 0.0,

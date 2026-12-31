@@ -30,6 +30,8 @@ steam_radius = 3.0
 steam_ticks = 240
 steam_in_arena = 3
 steam_reveal = 1.5
+steam_shown_ticks = 60
+steam_blocks = 0.75
 glow_ticks = 360
 glow_arm_ticks = 30
 burst_radius = 2.0
@@ -50,7 +52,8 @@ touches = Dictionary[StringName, Dictionary]({
 },
 &"water/ranged": {
 "where": "end",
-"radius": 0.8
+"radius": 0.8,
+"leaves": true
 },
 &"water/mobility": {
 "where": "start",

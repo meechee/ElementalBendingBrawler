@@ -78,6 +78,9 @@ func sample(fighter: Fighter, world: SimWorld) -> InputRecord:
 			and dist < _reach(fighter, Sim.SLOT_HEAVY) + Fighter.RADIUS:
 		# Some heavies reach well past the light: a wave runs six metres.
 		_tap = InputRecord.HEAVY
+	elif clear and dist < 20.0 and _special_is_free(fighter):
+		# A rock already up costs nothing to send. Do not stand about.
+		_tap = InputRecord.RANGED
 	elif clear and dist < 20.0 and fighter.breath > 30.0:
 		if roll < 0.5:
 			_tap = InputRecord.RANGED
@@ -136,6 +139,11 @@ func _mind_the_floor(fighter: Fighter, world: SimWorld, enemy_off: Vector2) -> v
 			if to.length() < 5.0:
 				_plan.move = (_plan.move * 0.5 + to.normalized()).normalized()
 				return
+
+
+static func _special_is_free(fighter: Fighter) -> bool:
+	var b: MoveBehaviour = fighter.moves.get(Sim.SLOT_RANGED)
+	return b != null and b.breath_cost() <= 0.0
 
 
 static func _reach(fighter: Fighter, move_slot: StringName) -> float:

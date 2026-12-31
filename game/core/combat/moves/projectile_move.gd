@@ -26,7 +26,10 @@ func on_tick() -> void:
 		var side: float = fighter.facing.orthogonal().dot(fighter.input.move)
 		if absf(side) > 0.3:
 			curve = deg_to_rad(bend) * Sim.DT * -signf(side)
-	Projectile.launch(fighter, data, fighter.pos2(), fighter.facing, curve)
+	var shot: Projectile = Projectile.launch(fighter, data, fighter.pos2(), fighter.facing, curve)
+	if since / _interval() < _count() - 1:
+		# One mark on the floor for a whole volley: the last shot leaves it.
+		shot.leave_no_mark()
 
 
 func phase() -> int:
