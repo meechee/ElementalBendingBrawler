@@ -7,8 +7,8 @@ Galewright (air) and Emberwright (fire). Its world, names and art are its own.
 ![Third-person view](docs/screenshots/follow.png)
 ![Shared view of the whole arena](docs/screenshots/overview.png)
 
-*Screenshots are from a software renderer in CI, not a real graphics card. Fighters are placeholder
-mannequins.*
+*Screenshots are from a software renderer in CI, not a real graphics card. The Stonewright is drawn; the
+other three fighters are still placeholder mannequins.*
 
 ## What this is today
 
