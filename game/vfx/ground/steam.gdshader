@@ -61,12 +61,13 @@ void fragment() {
 		discard;
 	}
 	float lift = dir.y + brush;
-	vec3 col = mix(mid_color, light_color, cut(0.12, lift));
-	col = mix(deep_color, col, cut(-0.42, lift));
+	vec3 col = mix(mid_color, light_color, cut(0.30, lift));
+	col = mix(deep_color, col, cut(-0.24, lift));
 	// The foot of the cloud sits in its own shade.
 	col = mix(deep_color, col, cut(0.28, high + brush * 0.5));
-	// Bright where it is about to let go.
-	ALBEDO = mix(light_color, col, wear > 0.0 ? cut(0.045, left) : 1.0);
+	// Bright where it is about to let go. Little is left of a thin wisp, so
+	// its rim is finer, or all of it would be rim: a flat white patch.
+	ALBEDO = mix(light_color, col, wear > 0.0 ? cut(0.045 * (1.0 - wear), left) : 1.0);
 }
 
 void light() {

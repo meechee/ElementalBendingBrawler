@@ -82,7 +82,7 @@ const EASE: float = 8.0
 const OFF_RIM: float = 0.85
 
 ## How glassy a stone in the way gets (0 to 1), and how fast (a second).
-const GLASS: float = 0.80
+const GLASS: float = 0.87
 ## The nearer a stone is to the eye the more of the picture it fills, so from
 ## this many metres in it fades the rest of the way.
 const FILLS_VIEW: float = 2.2
@@ -116,6 +116,8 @@ var stage_look: Vector3 = Vector3.ZERO
 var stage_fov: float = FOV
 ## The two a staged shot is of, if it is of two: stone in front of them fades.
 var stage_pair: Array[Fighter] = []
+## The view has just jumped: what is in front is glassy at once, not soon.
+var _jumped: bool = false
 
 ## Where the camera takes the fighter to be: them, a moment ago.
 var _centre: Vector3 = Vector3.INF
@@ -144,8 +146,15 @@ func follow(fighter: Fighter, sim_world: SimWorld) -> void:
 	yaw = atan2(-fighter.facing.x, -fighter.facing.y)
 	_room = 100.0
 	_turning = 0.0
+	_jumped = true
 	feel.rest()
 	_place(1.0)
+
+
+## Straight to the staged shot, as a cut and not a swing.
+func cut_in() -> void:
+	stage = 1.0
+	_jumped = true
 
 
 ## A new round: the fighter is back at its start. Look the way it faces and
@@ -277,12 +286,14 @@ func _see_through(delta: float) -> void:
 	for id: int in in_way:
 		if not _glass.has(id):
 			_glass[id] = 0.0
+	var most: float = 1.0 if _jumped else delta * GLASS_SPEED
+	_jumped = false
 	for id: int in _glass.keys():
 		var stone := instance_from_id(id) as Node3D
 		if stone == null:
 			_glass.erase(id)
 			continue
-		var amount: float = move_toward(_glass[id], in_way.get(id, 0.0), delta * GLASS_SPEED)
+		var amount: float = move_toward(_glass[id], in_way.get(id, 0.0), most)
 		_glass[id] = amount
 		for part: Node in stone.find_children("*", "GeometryInstance3D", true, false):
 			(part as GeometryInstance3D).transparency = amount if part.name != &"Line" else minf(1.0, amount * INK_FIRST)

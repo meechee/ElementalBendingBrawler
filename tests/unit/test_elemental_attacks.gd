@@ -271,7 +271,7 @@ func test_signature_needs_full_focus() -> void:
 		script_of(a).tap(InputRecord.SIGNATURE)
 		step(w, 60)
 		eq(b.health, Fighter.MAX_HEALTH, "%s: nothing without focus" % id)
-		check(_cues.has(&"no_focus"), "%s: the empty press still shows a fizzle" % id)
+		eq(_cues.count(&"no_focus"), 1, "%s: the empty press shows one fizzle, though it is tried for several ticks" % id)
 		a.focus = Fighter.MAX_FOCUS
 		script_of(a).tap(InputRecord.SIGNATURE)
 		step(w, signature.startup + signature.active + 4)

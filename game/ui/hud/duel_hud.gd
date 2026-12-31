@@ -92,19 +92,24 @@ func show_aim(hands: LocalInputSource, camera: Camera3D) -> void:
 
 
 func show_controls(fighter: Fighter, gamepad: bool) -> void:
-	super(fighter, gamepad)
+	if _controls != null:
+		_controls.queue_free()
+	var list := MoveList.new()
+	list.name = "Controls"
+	list.fill(fighter, control_entries(fighter, gamepad), gamepad)
+	list.position = Vector2(1920 - 96 - MoveList.WIDE, 1066 - list.size.y)
+	_root.add_child(list)
+	_controls = list
 	if meters != null:
 		meters.key_name = "B" if gamepad else "Q"
-	_restyle(_controls)
 
 
-func _restyle(node: Node) -> void:
-	for child: Node in node.get_children():
-		if child is Label:
-			(child as Label).add_theme_font_override(&"font", UiKit.body_font())
-			(child as Label).add_theme_font_size_override(&"font_size",
-				(child as Label).get_theme_font_size(&"font_size") + 3)
-		_restyle(child)
+func controls_text() -> Array[PackedStringArray]:
+	var out: Array[PackedStringArray] = []
+	if _controls != null:
+		for row: Array in (_controls as MoveList).rows:
+			out.append(PackedStringArray(row.slice(1)))
+	return out
 
 
 func _process(delta: float) -> void:
@@ -117,7 +122,6 @@ func _process(delta: float) -> void:
 			_call_round()
 	for bar: DuelBar in bars:
 		bar.rounds_won = brawl.wins.get(bar.fighter.team, 0)
-	_dim_controls()
 	var left: int = brawl.seconds_left()
 	_clock.text = str(left)
 	_clock.add_theme_color_override(&"font_color",

@@ -85,7 +85,8 @@ func test_a_win_waits_for_the_last_blow() -> void:
 		check(not broken, "%s: the blow is seen to its end" % trade)
 		check(began > 0, "%s: and the win comes after it" % trade)
 		rig.perform(&"")
-		script_of(rig.fighter).held.move = Vector2(0, -1)
+		# Away from the stone a Stonewright has just raised in front.
+		script_of(rig.fighter).held.move = Vector2(0, 1)
 		for i: int in 20:
 			_tick(rig)
 		rig.perform(&"win")

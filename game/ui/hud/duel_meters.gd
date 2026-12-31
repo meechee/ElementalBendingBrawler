@@ -13,6 +13,9 @@ const LEAN: float = 0.62
 ## Seconds the row shakes and burns red after a move was refused.
 const REFUSED: float = 0.34
 const STEAM := Color(0.89, 0.86, 0.82)
+const EMPTY := Color(0.24, 0.20, 0.25)
+## How much of a plate's height breath fills that is not a whole special yet.
+const FILLING: float = 0.5
 
 var fighter: Fighter
 ## What the signature button is called on this player's device.
@@ -85,21 +88,24 @@ func _draw() -> void:
 		var end: float = minf(at + each, 1.0)
 		var from: float = at * WIDE + (2.0 if at > 0.0 else 0.0)
 		var to: float = end * WIDE - (2.0 if end < 1.0 else 0.0)
-		_plate(top + Vector2(from, 0), to - from, TALL, Color(0.30, 0.25, 0.30))
-		# A plate that is not full yet is paler than one that can be spent.
+		_plate(top + Vector2(from, 0), to - from, TALL, EMPTY)
+		# A plate that is not full yet stands half as high as one that can be
+		# spent. Only a duller blue was hard to tell from the empty part.
 		var full: bool = _breath >= end - 0.004
 		var fill: float = clampf(_breath * WIDE, from, to) - from
-		var tone: Color = cool if full else cool.darkened(0.32)
-		_plate(top + Vector2(from, 0), fill, TALL, tone)
 		if full:
-			_plate(top + Vector2(from, 0), fill, TALL * 0.34, tone.lightened(0.35))
+			_plate(top + Vector2(from, 0), fill, TALL, cool)
+			_plate(top + Vector2(from, 0), fill, TALL * 0.34, cool.lightened(0.35))
+		else:
+			var down: float = TALL * (1.0 - FILLING)
+			_plate(top + Vector2(from - down * LEAN, down), fill, TALL * FILLING, cool.darkened(0.12))
 		at = end
 	var low := Vector2(-TALL * LEAN - 6.0 + sin(_refused * 62.0) * 8.0 * focus_no, 52 + TALL + 11)
 	var accent: Color = fighter.element.badge.lightened(0.3) if fighter.element != null else Color.YELLOW
 	if _ready_for >= 0.0:
 		accent = accent.lightened(0.28 + 0.22 * sin(_ready_for * 7.0))
 	_plate(low + Vector2(-4, -4), WIDE * 0.8 + 8.0, THIN + 8.0, UiKit.INK)
-	_plate(low, WIDE * 0.8, THIN, Color(0.30, 0.25, 0.30).lerp(UiKit.HURT, focus_no))
+	_plate(low, WIDE * 0.8, THIN, EMPTY.lerp(UiKit.HURT, focus_no))
 	_plate(low, WIDE * 0.8 * _focus, THIN, accent)
 	if _ready_for >= 0.0 and fighter.moves.has(Sim.SLOT_SIGNATURE):
 		_draw_ready(fighter.moves[Sim.SLOT_SIGNATURE].data.display_name.to_upper(), accent)

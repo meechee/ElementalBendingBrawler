@@ -94,3 +94,23 @@ func test_only_the_two_in_it_feel_a_blow_in_the_camera() -> void:
 		eq(cam.feel.push.length() > 0.01, seat < 2, "seat %d" % seat)
 		vfx.free()
 		cam.free()
+
+
+func test_running_into_a_wall_stops_the_run_and_the_legs() -> void:
+	for way: Vector2 in [Vector2(0, -1), Vector2(0.6, -0.8)]:
+		var w: SimWorld = make_world()
+		var f: Fighter = add_fighter(w, &"earth", Vector2.ZERO)
+		w.collision.add_box(Vector2(0, -3.0), Vector2(20.0, 0.4), 0.0, 1.2)
+		script_of(f).held.move = way
+		step(w, 40)
+		near(f.vel.z, 0.0, 0.2, "%s: no speed left into the wall" % way)
+		var along: float = absf(way.x) * f.walk_speed()
+		check(absf(f.vel.x) >= along * 0.9, "%s: along it they still get on, at %.1f" % [way, absf(f.vel.x)])
+		if way.x == 0.0:
+			check(not f.is_running(), "nobody runs on the spot")
+		var stood: float = f.pos.x
+		script_of(f).held.move = Vector2(0, 1)
+		step(w, 12)
+		check(f.pos.z > -2.15 + 0.4, "%s: and away from it they are off at once (%.2f)" % [way, f.pos.z])
+		near(f.pos.x, stood, 1.2, "without a slide")
+		w.free()

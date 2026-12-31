@@ -187,6 +187,8 @@ var blow_power: float = 0.0
 var _prev_buttons: int = 0
 var _buffer_slot: StringName = &""
 var _buffer_ticks: int = 0
+## The press being tried has already been answered with a no.
+var _said_no: bool = false
 var _breath_delay: int = 0
 var _pause_tick: int = -1
 
@@ -527,14 +529,19 @@ func _can_pay(b: MoveBehaviour) -> bool:
 	if not b.can_start():
 		return false
 	if breath < _breath_for(b):
-		if world != null:
-			world.fire_cue(&"no_breath", chest(), element.id if element != null else &"", {"slot": slot})
+		_say_no(&"no_breath")
 		return false
 	if focus < b.data.focus_cost:
-		if world != null:
-			world.fire_cue(&"no_focus", chest(), element.id if element != null else &"", {"slot": slot})
+		_say_no(&"no_focus")
 		return false
 	return true
+
+
+## Once for each press. The press itself is tried again on every tick while it is kept.
+func _say_no(why: StringName) -> void:
+	if world != null and not _said_no:
+		world.fire_cue(why, chest(), element.id if element != null else &"", {"slot": slot})
+	_said_no = _buffer_ticks > 0
 
 
 func receive_hit(hit: HitInfo) -> HitInfo.Result:
@@ -785,6 +792,7 @@ func _note_presses(pressed: int, count_down: bool = true) -> void:
 		if s != Sim.SLOT_GUARD and (pressed & InputRecord.button_for_slot(s)) != 0:
 			_buffer_slot = s
 			_buffer_ticks = BUFFER_TICKS
+			_said_no = false
 
 
 ## The move in progress has used the last press itself.
@@ -889,7 +897,20 @@ func _integrate(control: Vector2) -> void:
 			set_pos2(p)
 			_slam(knock.normalized())
 			return
+		if k <= 0.0 and status != Status.HITSTUN and p.distance_squared_to(pos2() + way) > 0.000001:
+			_held_up((p - pos2()) / Sim.DT)
 	set_pos2(p)
+
+
+## Up against stone they are as fast as they get on, not as fast as they push,
+## or the legs go on running and stride into the wall.
+func _held_up(speed: Vector2) -> void:
+	vel.x = speed.x
+	vel.z = speed.y
+	if round_ticks <= 0:
+		glide = speed.limit_length(glide.length())
+	if speed.length() < walk_speed() * 0.6:
+		run_ticks = 0
 
 
 ## Thrown into something that does not give way.

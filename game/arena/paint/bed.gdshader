@@ -33,11 +33,11 @@ vec3 paving(vec2 at, vec3 b) {
 	float round_ = (atan(at.x, at.y) / 6.2832 + 0.5) * stones + fract(sin(row * 12.99) * 43758.5);
 	vec2 id = vec2(floor(round_), row);
 	vec2 in_stone = min(fract(vec2(round_, ring)), 1.0 - fract(vec2(round_, ring))) * vec2(2.3, 1.55);
-	float edge = min(in_stone.x, in_stone.y) + (b.r - 0.5) * 0.10;
+	float edge = min(in_stone.x, in_stone.y) + (b.r - 0.5) * 0.028;
 	float own = fract(sin(dot(id, vec2(127.1, 311.7))) * 43758.5);
 	vec3 col = mix(vec3(0.200, 0.190, 0.085), vec3(0.330, 0.300, 0.135), own);
 	col *= 0.86 + 0.24 * smoothstep(0.42, 0.52, b.g) + 0.22 * smoothstep(0.52, 0.60, texture(brush, at * 0.13).b);
-	col = mix(joint * 0.42, col, smoothstep(0.012, 0.040, edge));
+	col = mix(col * 0.34, col, smoothstep(0.012, 0.034, edge));
 	return mix(col, UNDER_SEATS * 2.6, smoothstep(22.0, 27.0, out_ + (b.g - 0.5) * 1.6));
 }
 

@@ -18,6 +18,12 @@ const SLOW_SECONDS: float = 0.85
 const RECOVER_SECONDS: float = 0.45
 ## The knockout is looked at this long before the camera goes to the winner.
 const KNOCKOUT_SECONDS: float = 2.0
+## The last blow is seen land from the player's own place for this long (real
+## seconds). Then it is a cut to the side. A swing there is a third of a turn
+## or more, and in the time there is for it nothing in the picture can be made out.
+const BLOW_SECONDS: float = 0.15
+## How many places for the camera are tried in one frame.
+const PLACES_A_FRAME: int = 5
 const WINNER_ASIDE: float = -0.95
 ## At a knockout the higher of the two heads stays this far down the picture,
 ## under the strip that calls it, and the feet above the other line, as shares
@@ -38,6 +44,14 @@ var _winner_turn: float = 0.5
 var _subject: Fighter
 var _other: Fighter
 var _asked: Dictionary[StringName, bool] = {}
+## Places still to look from: x, height, z, and how much worse than the best
+## spot each is before anything stands in the way.
+var _places: Array[Vector4] = []
+var _their_spots: Array[Vector2] = []
+var _best_cost: float = INF
+var _best_eye := Vector3.ZERO
+## Looking for a better place while the last one is still shown.
+var _looking: bool = false
 
 
 func attach(match_node: BrawlMatch, view: FollowCamera, player: Fighter) -> void:
@@ -113,9 +127,10 @@ func _begin(next: Shot) -> void:
 	if next == Shot.WINNER:
 		_frame_winner()
 	camera.stage_pair.clear()
+	_looking = false
 	if next == Shot.KNOCKOUT:
-		camera.stage_pair.append_array([_subject, _other])
-		_frame_knockout()
+		_framed_at = INF
+		_start_looking()
 		if slow_motion:
 			_run_at(SLOW)
 
@@ -172,12 +187,25 @@ func _play_knockout() -> void:
 	if _elapsed > KNOCKOUT_SECONDS and brawl.phase == BrawlMatch.Phase.ROUND_END and _other != null \
 			and not _other.is_knocked_out():
 		_ask(_other, &"win")
+	_look_from(PLACES_A_FRAME)
+	if _elapsed < BLOW_SECONDS:
+		return
 	# From the side, both of them in the picture. If stone gets in the way of
 	# whoever is going down, cut to the best angle there is now.
-	if _elapsed - _framed_at > 0.5 and not _sees(camera.stage_eye, _subject.pos2(), 0.7 if _subject.pos.y > 0.4 else 0.35):
-		_frame_knockout()
+	if _framed_at == INF:
+		_look_from(_places.size())
+		camera.stage_pair.assign([_subject, _other])
+		_take_the_place()
+		camera.cut_in()
+	elif _looking:
+		if _places.is_empty():
+			_looking = false
+			_take_the_place()
+			camera.cut_in()
+	elif _elapsed - _framed_at > 0.5 and not _sees(camera.stage_eye, _subject.pos2(), 0.7 if _subject.pos.y > 0.4 else 0.35):
+		_looking = true
+		_start_looking()
 	_hold_both(0.1)
-	camera.stage = minf(1.0, _elapsed / 0.16)
 
 
 ## Turn and zoom so both fighters stand inside the picture with room to
@@ -213,8 +241,9 @@ func _hold_both(share: float) -> void:
 ## Pick the camera's place for the knockout: from a ring of angles and
 ## heights, the lowest and most side-on one with nothing in front of either
 ## fighter. Whoever is falling counts for more.
-func _frame_knockout() -> void:
-	_framed_at = _elapsed
+## Seeing past every stone from every place takes 17 ms, so it is spread over
+## the frames in which the blow lands.
+func _start_looking() -> void:
 	var a: Vector2 = _other.pos2()
 	# They are still flying: frame where they are about to land.
 	var b: Vector2 = _subject.pos2() + Vector2(_subject.vel.x, _subject.vel.z).limit_length(6.0) * 0.18
@@ -223,8 +252,8 @@ func _frame_knockout() -> void:
 	var rises: float = _subject.pos.y + maxf(_subject.vel.y, 0.0) ** 2 / (2.0 * Fighter.GRAVITY)
 	var away: float = 3.4 + maxf(clampf(line.length(), 1.0, 9.0) * 0.62, rises * 1.1)
 	var middle: Vector2 = a.lerp(b, 0.55)
-	var best_cost: float = INF
 	var col: CollisionWorld = brawl.world.collision
+	_places.clear()
 	for step: int in 16:
 		var turn: float = TAU * step / 16.0
 		var out: Vector2 = line.normalized().rotated(turn)
@@ -232,22 +261,53 @@ func _frame_knockout() -> void:
 			for scale: float in [1.0, 0.75]:
 				var eye: Vector2 = middle + out * away * scale
 				eye = col.resolve_circle(eye.limit_length(col.arena_radius - 0.6), 0.35, high)
-				var at := Vector3(eye.x, high, eye.y)
 				# Side-on is what shows the blow; end-on hides one behind the other.
 				var cost: float = absf(cos(turn)) * 3.0 + (high - 1.05) * 0.9 + (1.0 - scale) * 2.0
 				cost += maxf(0.0, away * 0.7 - eye.distance_to(middle)) * 2.0
-				for height: float in [0.35, 1.3]:
-					if not _sees(at, b, height):
-						cost += 8.0
-					if not _sees(at, a, height):
-						cost += 4.0
-				# A stone in front of the gap between them spoils the picture too.
-				for along: float in [0.3, 0.6]:
-					if not _sees(at, a.lerp(b, along), 1.0):
-						cost += 1.5
-				if cost < best_cost:
-					best_cost = cost
-					camera.stage_eye = at
+				_places.append(Vector4(eye.x, high, eye.y, cost))
+	_places.sort_custom(func(p: Vector4, q: Vector4) -> bool: return p.w < q.w)
+	_best_cost = INF
+	_their_spots = [a, b]
+
+
+## Look from the next `many` places. The best placed come first, and it stops at
+## one whose place alone is worse than the best view so far.
+func _look_from(many: int) -> void:
+	var a: Vector2 = _their_spots[0]
+	var b: Vector2 = _their_spots[1]
+	for i: int in many:
+		if _places.is_empty():
+			return
+		var place: Vector4 = _places.pop_front()
+		if place.w >= _best_cost:
+			_places.clear()
+			return
+		var at := Vector3(place.x, place.y, place.z)
+		var cost: float = place.w
+		for height: float in [0.35, 1.3]:
+			if not _sees(at, b, height):
+				cost += 8.0
+			if not _sees(at, a, height):
+				cost += 4.0
+		# A stone in front of the gap between them spoils the picture too.
+		for along: float in [0.3, 0.6]:
+			if not _sees(at, a.lerp(b, along), 1.0):
+				cost += 1.5
+		if cost < _best_cost:
+			_best_cost = cost
+			_best_eye = at
+
+
+## The camera's place for the knockout, at once.
+func _frame_knockout() -> void:
+	_start_looking()
+	_look_from(_places.size())
+	_take_the_place()
+
+
+func _take_the_place() -> void:
+	_framed_at = _elapsed
+	camera.stage_eye = _best_eye
 	_hold_both(1.0)
 
 

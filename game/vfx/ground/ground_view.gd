@@ -300,7 +300,8 @@ class SteamNode extends MarkNode:
 		add_child(_floor)
 
 	func show_mark(m: Ground.Mark, drawing: int, low: bool) -> void:
-		_thin = move_toward(_thin, 1.0 if low else 0.0, 0.34)
+		# Around the player it starts as the mist it would thin to.
+		_thin = move_toward(_thin, 1.0 if low else 0.0, 1.0 if drawing <= born else 0.34)
 		_paint.set_shader_parameter(&"drawing", float(drawing))
 		(_floor.mesh as PlaneMesh).size = Vector2.ONE * m.radius * 2.7
 		_mist.set_shader_parameter(&"radius", m.radius)
@@ -308,13 +309,14 @@ class SteamNode extends MarkNode:
 		_mist.set_shader_parameter(&"worn", worn(m))
 		_mist.set_shader_parameter(&"drawing", float(drawing))
 		var dice := RandomNumberGenerator.new()
-		# It comes and goes as wisps; its puffs swell and sink but stay puffs.
-		var here: float = minf(spread(drawing), 1.0) * (1.0 - _thin)
-		var gone: float = clampf(maxf(1.0 - here, worn(m)), 0.0, 1.0)
-		_paint.set_shader_parameter(&"wear", gone)
-		_cloud.visible = gone < 0.99
-		var size: float = 1.0 - 0.22 * gone
-		var sunk: float = 1.0 - 0.45 * gone
+		# It wells up off the floor from small puffs, and goes as wisps: there
+		# its puffs swell and sink but stay puffs.
+		var here: float = clampf(spread(drawing), 0.0, 1.0)
+		var gone: float = clampf(maxf(_thin, worn(m)), 0.0, 1.0)
+		_paint.set_shader_parameter(&"wear", maxf(gone, 0.5 * (1.0 - here)))
+		_cloud.visible = gone < 0.99 and here > 0.0
+		var size: float = (1.0 - 0.22 * gone) * lerpf(0.35, 1.0, here)
+		var sunk: float = (1.0 - 0.45 * gone) * lerpf(0.25, 1.0, here)
 		for i: int in PUFFS:
 			dice.seed = _id * 131 + i
 			# Twelve round the edge, six over them, two on top.
