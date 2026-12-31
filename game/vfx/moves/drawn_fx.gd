@@ -9,6 +9,8 @@ extends Node3D
 var drawings: int = 4
 ## A mark of the blow itself, which passes quickly in slow motion too.
 var flash: bool = false
+## Not to be seen before the blow that caused it is (see Stepped.landing()).
+var waits: bool = false
 var _gained: float = 0.0
 var _born: int = 0
 var _shown: float = -1.0
@@ -17,12 +19,14 @@ var _built: bool = false
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_born = Stepped.tick()
+	_born = Stepped.landing() if waits else Stepped.tick()
 	if not _built:
 		_built = true
 		_build()
 	_shown = 0.0
 	_draw_age(0.0)
+	if waits:
+		visible = Stepped.has_come(_born)
 
 
 func _process(delta: float) -> void:
@@ -32,6 +36,9 @@ func _process(delta: float) -> void:
 	if age >= drawings or age < 0:
 		queue_free()
 		return
+	if waits and Stepped.has_come(_born):
+		waits = false
+		visible = true
 	if age != _shown:
 		_shown = age
 		_draw_age(age)

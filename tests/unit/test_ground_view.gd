@@ -44,6 +44,32 @@ func test_one_drawing_for_each_mark() -> void:
 	eq(view._marks.size(), 0, "gone with the marks")
 
 
+## Water that boils off at once is not gone from one frame to the next.
+func test_a_mark_taken_away_breaks_up() -> void:
+	var s: Dictionary = _scene()
+	var w: SimWorld = s["w"]
+	var view: GroundView = s["view"]
+	_add(w, Ground.Kind.WET, Vector2(5, 0))
+	Stepped.tick_override = 100
+	_draw(view)
+	var pool: GroundView.FloorNode = view._marks.values()[0]
+	Stepped.tick_override = 160
+	w.ground.clear()
+	var before: float = -1.0
+	var frames: int = 0
+	while frames < 40:
+		_draw(view)
+		if pool.is_queued_for_deletion():
+			break
+		var worn: float = pool._paint.get_shader_parameter(&"worn")
+		check(worn >= before and worn - before < 0.12, "worn %.2f, then %.2f" % [before, worn]) if frames > 0 else eq(worn, 0.0, "whole at first")
+		before = worn
+		frames += 1
+		Stepped.tick_override += 1
+	check(frames > 8 and frames < 20, "it took %d ticks" % frames)
+	Stepped.tick_override = -1
+
+
 func test_a_fighter_steam_hides_is_not_drawn() -> void:
 	var s: Dictionary = _scene()
 	var w: SimWorld = s["w"]

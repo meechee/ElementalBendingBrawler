@@ -119,7 +119,9 @@ static func on_hit(rig: FighterRig, e: CombatEvent) -> void:
 			var size: float = FxCobbleTrail.COBBLE if slot == Sim.SLOT_LIGHT else move.radius
 			# On the body, with the stone's own size in front of it.
 			var at: Vector3 = VfxDirector.landed_at(e, rig.fighter.world.fighter_in_slot(e.target), rig.fighter)
-			_add(root, FxShatter.make(def, _seed(rig), size, way), at - way.normalized() * size * 0.5)
+			var broken: FxShatter = FxShatter.make(def, _seed(rig), size, way)
+			broken.waits = true
+			_add(root, broken, at - way.normalized() * size * 0.5)
 
 
 ## The drawn body of a fighter, or null while they are a mannequin.

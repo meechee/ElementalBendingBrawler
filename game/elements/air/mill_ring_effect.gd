@@ -6,7 +6,7 @@ extends SwingEffect
 
 const ARCS: int = 4
 const OUT: Array[float] = [0.42, 0.82, 1.0, 1.06, 1.09]
-const WEAR: Array[float] = [0.0, 0.0, 0.18, 0.50, 0.85]
+const WEAR: Array[float] = [0.0, 0.0, 0.18, 0.46, 0.78, 1.0]
 ## How far round each piece runs, of the 90 degrees it has.
 const SWEEP: float = 68.0
 const POINTS: int = 14

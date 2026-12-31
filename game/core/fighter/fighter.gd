@@ -158,10 +158,11 @@ var invulnerable_ticks: int = 0
 var shown_ticks: int = 0
 ## Ticks left of walking at SLOWED pace.
 var slow_ticks: int = 0
-## Being carried round somebody (see go_round): their slot, the ticks and the
-## turn left, and how far from them it ends.
+## Being carried round somebody (see go_round): their slot, the ticks left and
+## in all, the turn left, and how far from them it ends.
 var round_slot: int = -1
 var round_ticks: int = 0
+var round_count: int = 0
 var round_turn: float = 0.0
 var round_far: float = 0.0
 
@@ -301,6 +302,7 @@ func go_round(about: Fighter, turn: float, ticks: int, far: float) -> void:
 	round_slot = about.slot
 	round_turn = turn
 	round_ticks = ticks
+	round_count = ticks
 	round_far = far
 
 
@@ -742,6 +744,7 @@ func capture_state() -> FighterState:
 	s.slow_ticks = slow_ticks
 	s.round_slot = round_slot
 	s.round_ticks = round_ticks
+	s.round_count = round_count
 	s.round_turn = round_turn
 	s.round_far = round_far
 	s.in_stride = in_stride
@@ -945,6 +948,12 @@ func _passable() -> Array[CollisionWorld.Obstacle]:
 	return out
 
 
+## How much faster than it averages it is early on, and the furthest it takes
+## them nearer or further off in a tick, metres.
+const ROUND_BURST: float = 0.5
+const ROUND_PULLS: float = 0.30
+
+
 ## The speed that takes them one tick further round (see go_round). Most of
 ## it comes early, so it bursts away and settles.
 func _carried_round() -> Vector2:
@@ -955,9 +964,11 @@ func _carried_round() -> Vector2:
 	var off: Vector2 = pos2() - about.pos2()
 	if off.length() < 0.05:
 		off = -facing * 0.05
-	var share: float = minf(1.0, 1.5 / (round_ticks + 0.5))
+	var share: float = Stride.of_the_rest(round_count - round_ticks, round_count, ROUND_BURST)
 	var turn: float = round_turn * share
-	var want: Vector2 = about.pos2() + off.normalized().rotated(turn) * lerpf(off.length(), round_far, share)
+	# If they have run off meanwhile they are not flown after.
+	var away: float = move_toward(off.length(), lerpf(off.length(), round_far, share), ROUND_PULLS)
+	var want: Vector2 = about.pos2() + off.normalized().rotated(turn) * away
 	round_turn -= turn
 	round_ticks -= 1
 	if status == Status.MOVE and current.phase() > 0 or status == Status.FREE:

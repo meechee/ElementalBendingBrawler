@@ -44,10 +44,30 @@ static func since(born: float) -> float:
 	return gone if gone < 0.0 else maxf(gone - 1.0 + part(), 0.0)
 
 
+## The tick at which what the rules do right now is seen. Bodies and thrown
+## things are drawn on their way to where this step has put them, so what marks
+## a blow starts when they get there: one tick on, or the blow would be marked
+## before it has landed.
+static func landing() -> int:
+	return tick() if tick_override >= 0 or not Engine.is_in_physics_frame() else tick() + 1
+
+
+## Whether the frame on show has got as far as `born`.
+static func has_come(born: float) -> bool:
+	return moment() >= born
+
+
 ## Drawings since `born` (a tick), as shown now. Negative when the clock was
 ## turned back past it.
 static func age(born: float) -> float:
 	return since(born) / Sim.POSE_TICKS
+
+
+## 0 to 1 over the first `ticks` of a thing. Something large that is simply
+## there from one frame to the next looks like a fault, however fast the move
+## is.
+static func opens(born: float, ticks: float = 4.0) -> float:
+	return smoothstep(0.0, ticks, since(born))
 
 
 ## Beats of twenty a second gone by, and how far it is into this one: for

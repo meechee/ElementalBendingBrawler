@@ -44,7 +44,7 @@ func _draw_age(age: float) -> void:
 	# One drawing in the air; the thrown cobble takes over on the next.
 	_stone.visible = age <= 0.8
 	_streak.visible = age < 3
-	(_streak.material_override as ShaderMaterial).set_shader_parameter(&"full", Stepped.along([1.0, 0.7, 0.35, 0.1], age))
+	(_streak.material_override as ShaderMaterial).set_shader_parameter(&"full", Stepped.along([1.0, 0.7, 0.35, 0.0], age))
 	# Up out of the hole in two ticks, and it hangs there turning.
 	_stone.position.y = Stepped.along([0.45, 1.07, 1.03, 1.02], age * 3.0)
 	_stone.rotation = Vector3(0.6 + age * 0.5, 0.3 + age * 0.35, 0.2)

@@ -83,6 +83,8 @@ static func pen(size: float) -> ShaderMaterial:
 	if not _pens.has(millimetres):
 		var line := ShaderMaterial.new()
 		line.shader = LINE_SHADER
+		# Under its stone while that is glass (see Toon.outline()).
+		line.render_priority = -1
 		line.set_shader_parameter(&"line_color", LINE)
 		line.set_shader_parameter(&"width_m", millimetres * 0.001)
 		line.set_shader_parameter(&"min_px", 1.3)
