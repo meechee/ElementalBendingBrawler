@@ -163,8 +163,64 @@ func _process(_delta: float) -> void:
 	if fighter == null or body == null or body.model == null:
 		return
 	_light()
+	advance()
+	_draw()
+
+
+## Follow the simulation: notice a change of state and set off the clip
+## events that have come due. A match calls this once a frame. The move
+## viewer calls it after every tick it steps, so that stepping many ticks at
+## once still sets each effect off at its own moment.
+func advance() -> void:
+	if fighter == null or body == null or body.model == null:
+		return
 	_watch_state()
+	if _state == &"move" and clip != null and _move != null:
+		_fire_events(clip, RigClip.beat_at(float(_move.t), timing) if clip.beats else float(_move.t))
+	else:
+		var playing: Array = _reaction()
+		var c: RigClip = playing[0]
+		if c != null and not c.loop:
+			_fire_events(c, float(playing[1]))
+
+
+## Back to the stance, with nothing remembered. For a new round or a new take.
+func reset() -> void:
+	_move = null
+	clip = null
+	_string = 0
+	_light_tick = -1000
+	_light_length = 0
+	_stun_total = 0
+	if _state_fx != null and is_instance_valid(_state_fx):
+		_state_fx.free()
+	_state_fx = null
+	_state = &""
+	_enter(&"idle")
+
+
+## The clip a fighter who is not attacking shows, where it is in that clip
+## (ticks), and the clip's name.
+func _reaction() -> Array:
 	var now: int = fighter.world.tick if fighter.world != null else 0
+	var name_now: StringName = _state
+	var airborne: bool = fighter.pos.y > 0.12 and (_state == &"hit" or _state == &"hit_heavy")
+	if airborne:
+		name_now = &"flung"
+	var c: RigClip = RigLibrary.clip(_trade, name_now)
+	if c == null:
+		c = RigLibrary.clip(_trade, &"idle")
+	var at: float = float(now - _state_tick)
+	if (_state == &"hit" or _state == &"hit_heavy") and not airborne:
+		# Stretch the reaction over the stun, and hold through the hit pause.
+		var spent: float = float(_stun_total - fighter.stun_ticks)
+		at = spent * c.length / maxf(float(_stun_total), 1.0)
+	if c.loop:
+		at = float(Stepped.tick())
+	return [c, at, name_now]
+
+
+func _draw() -> void:
 	var pose: RigPose
 	var key: String
 	var cut: bool = false
@@ -175,25 +231,11 @@ func _process(_delta: float) -> void:
 		key = "%s/%d/%d" % [clip.name, _state_tick, int(clip_tick)]
 		if key != _shown:
 			pose = clip.sample(RigClip.beat_at(clip_tick, timing) if clip.beats else clip_tick)
-		_fire_events(clip, RigClip.beat_at(float(_move.t), timing) if clip.beats else float(_move.t))
 	else:
-		var name_now: StringName = _state
-		var airborne: bool = fighter.pos.y > 0.12 and (_state == &"hit" or _state == &"hit_heavy")
-		if airborne:
-			name_now = &"flung"
-		var c: RigClip = RigLibrary.clip(_trade, name_now)
-		if c == null:
-			c = RigLibrary.clip(_trade, &"idle")
-		var at: float = float(now - _state_tick)
-		if (_state == &"hit" or _state == &"hit_heavy") and not airborne:
-			# Stretch the reaction over the stun, and hold through the hit pause.
-			var spent: float = float(_stun_total - fighter.stun_ticks)
-			at = spent * c.length / maxf(float(_stun_total), 1.0)
-		if c.loop:
-			at = float(Stepped.tick())
-		else:
-			_fire_events(c, at)
-		at = floorf(at / Sim.POSE_TICKS) * Sim.POSE_TICKS
+		var playing: Array = _reaction()
+		var c: RigClip = playing[0]
+		var name_now: StringName = playing[2]
+		var at: float = floorf(float(playing[1]) / Sim.POSE_TICKS) * Sim.POSE_TICKS
 		key = "%s/%d/%d" % [name_now, _state_tick, int(at)]
 		if key != _shown:
 			pose = c.sample(at)

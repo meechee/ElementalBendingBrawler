@@ -17,11 +17,15 @@ var skeleton: Skeleton3D
 ## Model-space transform of every bone on the current drawing.
 var bones: Array[Transform3D] = []
 var materials: Array[ShaderMaterial] = []
+## The colour of every named material on this body. Change one with
+## set_colour(); RigPalette.settings() lists the names.
+var colours: Dictionary[StringName, Color] = {}
 
 var _index: Dictionary[StringName, int] = {}
 var _rest: PackedVector3Array
 var _rigid: Dictionary[StringName, Node3D] = {}
 var _swaps: Dictionary[StringName, MeshInstance3D] = {}
+var _by_colour: Dictionary[StringName, Array] = {}
 var _cloth_now: Array[PackedVector3Array] = []
 var _cloth_old: Array[PackedVector3Array] = []
 var _cloth_ready: bool = false
@@ -32,7 +36,9 @@ var _thigh: float
 var _shin: float
 
 
-func build(trade: StringName, look: LookRecord) -> void:
+## `overrides` recolours named materials (name -> Color): skin, hair, iris,
+## or any part of the outfit.
+func build(trade: StringName, look: LookRecord, overrides: Dictionary = {}) -> void:
 	model = RigModel.load_trade(trade)
 	if model == null:
 		push_error("RigBody: no model for %s" % trade)
@@ -62,8 +68,6 @@ func build(trade: StringName, look: LookRecord) -> void:
 	_shin = _rest[_i(&"shin_r")].distance_to(_rest[_i(&"foot_r")])
 	_arm = _upper + _fore
 
-	var skin_tone: Color = LookPalette.skin(look)
-	var hair: Color = LookPalette.hair(look)
 	for piece: Dictionary in model.pieces:
 		var mi := MeshInstance3D.new()
 		mi.mesh = piece["mesh"]
@@ -83,17 +87,45 @@ func build(trade: StringName, look: LookRecord) -> void:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for s: int in mi.mesh.get_surface_count():
 			var mat_name: StringName = StringName(piece["mats"][s])
-			var c: Color = RigPalette.colour(mat_name, trade, skin_tone, hair)
+			var c: Color = RigPalette.colour(mat_name, trade, look, overrides)
+			colours[mat_name] = c
+			if not _by_colour.has(mat_name):
+				_by_colour[mat_name] = []
 			if DECALS.has(mat_name):
-				mi.set_surface_override_material(s, Toon.flat(c))
+				var drawn: StandardMaterial3D = Toon.flat(c)
+				_by_colour[mat_name].append(drawn)
+				mi.set_surface_override_material(s, drawn)
 				continue
-			var m: ShaderMaterial = Toon.material(c, Color(0, 0, 0, 0), piece["lines"][s])
+			var m: ShaderMaterial = Toon.material(c, RigPalette.shadow(mat_name, c), piece["lines"][s])
 			m.set_shader_parameter(&"key_dir", KEY_LIGHT.normalized())
-			m.set_shader_parameter(&"rim_width", 0.0 if mat_name in [&"rope", &"wrap", &"pad"] else 0.22)
+			m.set_shader_parameter(&"rim_width", 0.0 if mat_name in [&"rope", &"wrap", &"pad", &"hem"] else 0.22)
 			m.set_shader_parameter(&"rim_color", c.lightened(0.5))
 			materials.append(m)
+			_by_colour[mat_name].append(m)
 			mi.set_surface_override_material(s, m)
 	show_pose(RigPose.new(), true)
+
+
+## Recolour one named material: skin, hair, iris, or a part of the outfit.
+## The shadow tone, the rim and the line follow by themselves, and so do the
+## colours that are mixed from skin and hair (brows, the cropped sides).
+func set_colour(material: StringName, colour: Color) -> void:
+	colours[material] = colour
+	for m: Material in _by_colour.get(material, []):
+		if m is StandardMaterial3D:
+			(m as StandardMaterial3D).albedo_color = colour
+			continue
+		var toon: ShaderMaterial = m as ShaderMaterial
+		toon.set_shader_parameter(&"base_color", colour)
+		toon.set_shader_parameter(&"shadow_color", RigPalette.shadow(material, colour))
+		toon.set_shader_parameter(&"rim_color", colour.lightened(0.5))
+		if toon.next_pass is ShaderMaterial:
+			(toon.next_pass as ShaderMaterial).set_shader_parameter(&"line_color", Toon.line_of(colour))
+	if material == &"hair":
+		set_colour(&"hair_dark", colour.darkened(0.22))
+		set_colour(&"brow", colour.darkened(0.35))
+	elif material == &"skin":
+		set_colour(&"crease", RigPalette.shadow(&"skin", colour).darkened(0.16))
 
 
 func _i(bone_name: StringName) -> int:
@@ -327,6 +359,7 @@ func _swing(settle: bool, wind: Vector3) -> void:
 		var count: int = chain["count"]
 		var parent: Transform3D = bones[model.bone_parents[first]]
 		var parent_rest: Vector3 = _rest[model.bone_parents[first]]
+		var is_hair: bool = model.bone_names[model.bone_parents[first]] == "head"
 		var rest_pts := PackedVector3Array()
 		for k: int in count:
 			rest_pts.append(_rest[first + k])
@@ -350,7 +383,7 @@ func _swing(settle: bool, wind: Vector3) -> void:
 				var length: float = rest_pts[k].distance_to(rest_pts[k - 1])
 				var p: Vector3 = now[k] + v + pull * dt * dt
 				p = p.lerp(now[k - 1] + (hang[k] - hang[k - 1]), float(chain["stiff"]) * 0.35)
-				p = _push_out(p, float(chain["radius"]))
+				p = _push_out(p, float(chain["radius"]), is_hair)
 				now[k] = now[k - 1] + (p - now[k - 1]).normalized() * length
 		_cloth_now[c] = now
 		_cloth_old[c] = old
@@ -364,9 +397,14 @@ func _swing(settle: bool, wind: Vector3) -> void:
 			bones[first + k] = Transform3D(Basis(q) * basis, now[k])
 
 
-## Keep cloth outside the legs and hips.
-func _push_out(p: Vector3, radius: float) -> Vector3:
-	for limb: Array in [[&"thigh_l", &"shin_l", 0.115], [&"thigh_r", &"shin_r", 0.115], [&"shin_l", &"foot_l", 0.10], [&"shin_r", &"foot_r", 0.10]]:
+## Keep cloth outside the legs and hips, and long hair outside the trunk,
+## the shoulders and the head it grows from.
+const _LEGS: Array[Array] = [[&"thigh_l", &"shin_l", 0.115], [&"thigh_r", &"shin_r", 0.115], [&"shin_l", &"foot_l", 0.10], [&"shin_r", &"foot_r", 0.10]]
+const _TRUNK: Array[Array] = [[&"spine", &"neck", 0.125], [&"arm_l", &"arm_r", 0.085], [&"neck", &"head", 0.075]]
+
+
+func _push_out(p: Vector3, radius: float, hair: bool = false) -> Vector3:
+	for limb: Array in (_TRUNK if hair else _LEGS):
 		var a: Vector3 = bones[_i(limb[0])].origin
 		var b: Vector3 = bones[_i(limb[1])].origin
 		var ab: Vector3 = b - a
@@ -375,6 +413,12 @@ func _push_out(p: Vector3, radius: float) -> Vector3:
 		var need: float = float(limb[2]) + radius
 		if off.length() < need and off.length() > 0.0001:
 			p += off.normalized() * (need - off.length())
+	if hair:
+		var head: Transform3D = bones[_i(&"head")]
+		var skull: Vector3 = head * Vector3(0, 0.12, 0.0)
+		var from_skull: Vector3 = p - skull
+		if from_skull.length() < 0.105 + radius and from_skull.length() > 0.0001:
+			p = skull + from_skull.normalized() * (0.105 + radius)
 	if p.y < 0.03:
 		p.y = 0.03
 	return p

@@ -14,8 +14,12 @@ UPPER, FORE = 0.265, 0.245
 class Body:
     """Joint positions plus the thicknesses that give a trade its silhouette."""
 
-    def __init__(self, shoulder=1.0, hip=1.0, limb=1.0, chest=1.0, belly=1.0, tall=0.0):
+    def __init__(self, shoulder=1.0, hip=1.0, limb=1.0, chest=1.0, belly=1.0, tall=0.0, arm=None, neck=None, trap=0.0):
         self.shoulder, self.hip, self.limb, self.chest, self.belly = shoulder, hip, limb, chest, belly
+        # Arms and neck follow the legs unless a trade asks for its own.
+        self.arm_scale = limb if arm is None else arm
+        self.neck_scale = (0.7 + 0.3 * limb) if neck is None else neck
+        self.trap = trap
         t = tall
         j = {
             "hips": V(0, 0.93, 0), "spine": V(0, 1.03, 0), "chest": V(0, 1.18 + t * 0.5, 0),
@@ -44,6 +48,7 @@ class Body:
         self.seg = {
             "hips": (V(0, 0.84, 0), V(0, 1.00, 0)), "spine": (V(0, 1.05, 0), V(0, 1.16 + t * .5, 0)),
             "chest": (V(0, 1.21 + t * .5, 0), V(0, 1.40 + t, 0)), "neck": (V(0, 1.45 + t, 0.01), V(0, 1.50 + t, 0)),
+            "head": (V(0, 1.53 + t, 0.06), V(0, 1.70 + t, 0.06)),
         }
         for s in "lr":
             self.seg["clav_" + s] = (j["clav_" + s] * V(2.2, 1, 1), j["arm_" + s] * V(0.80, 1, 1))
@@ -87,7 +92,7 @@ class Body:
     def torso(self):
         s, h, c, b = self.shoulder, self.hip, self.chest, self.belly
         t = self.j["neck"][1] - 1.435
-        return union([
+        parts = [
             ellipsoid((0, 0.915, 0.012), (0.158 * h, 0.115, 0.118 * (0.6 + 0.4 * b))),
             ellipsoid((0, 1.045, -0.004), (0.128 * b, 0.125, 0.098 * b)),
             ellipsoid((0, 1.235 + t, 0.0), (0.162 * c, 0.155, 0.112 * c)),
@@ -95,14 +100,19 @@ class Body:
             ellipsoid((-0.075 * c, 1.275 + t, -0.055), (0.085, 0.065, 0.058 * c)),
             cone((-0.155 * s, 1.375 + t, 0.0), (0.155 * s, 1.375 + t, 0.0), 0.058 * self.limb, 0.058 * self.limb),
             cone((0.0, 1.40 + t, 0.012), (0, 1.45 + t, 0.012), 0.085, 0.056),
-        ], 0.075)
+        ]
+        if self.trap > 0:
+            # The slope from the neck to the shoulder that a lifter has.
+            for sx in (-1, 1):
+                parts.append(cone((sx * 0.035, 1.468 + t, 0.022), (sx * 0.165 * s, 1.405 + t, 0.012), 0.046 * self.trap, 0.050 * self.trap))
+        return union(parts, 0.075)
 
     def neck(self):
         t = self.j["neck"][1] - 1.435
-        return cone((0, 1.40 + t, 0.016), (0, 1.555 + t, 0.004), 0.056 * (0.7 + 0.3 * self.limb), 0.050 * (0.7 + 0.3 * self.limb))
+        return cone((0, 1.40 + t, 0.016), (0, 1.555 + t, 0.004), 0.056 * self.neck_scale, 0.050 * self.neck_scale)
 
     def arm(self, s, extra=0.0):
-        j, l = self.j, self.limb
+        j, l = self.j, self.arm_scale
         a, e, w = j["arm_" + s], j["fore_" + s], j["hand_" + s]
         d = (w - e) / np.linalg.norm(w - e)
         up = (e - a)
@@ -173,7 +183,7 @@ def hand(shape, size=1.0):
 
 # ---- head ----------------------------------------------------------------
 # Head space: origin at the head joint (base of the skull), chin near y = 0.
-def head(jaw=1.0, cheek=1.0, nose=1.0, narrow=1.0):
+def head(jaw=1.0, cheek=1.0, nose=1.0, narrow=1.0, ears=True):
     skull = union([
         ellipsoid((0, 0.148, 0.010), (0.089 * narrow, 0.100, 0.104)),
         ellipsoid((0, 0.070, -0.020), (0.076 * jaw * narrow, 0.076, 0.078)),
@@ -185,8 +195,23 @@ def head(jaw=1.0, cheek=1.0, nose=1.0, narrow=1.0):
     skull = cut(skull, ellipsoid((0, 0.106, -0.118), (0.085, 0.019, 0.026)), 0.03)
     n = union([cone((0, 0.112, -0.090), (0, 0.078, -0.1110 - 0.004 * nose), 0.0060, 0.0100 * nose),
                ellipsoid((0, 0.073, -0.103), (0.0150 * nose, 0.0085, 0.0110))], 0.012)
-    ears = [ellipsoid((sx * 0.087 * narrow, 0.098, 0.018), (0.011, 0.030, 0.019), euler(-12, sx * 18, 0)) for sx in (-1, 1)]
-    return union([union([skull, n], 0.016)] + ears, 0.010)
+    if not ears:
+        return union([skull, n], 0.016)
+    side = [ellipsoid((sx * 0.087 * narrow, 0.098, 0.018), (0.011, 0.030, 0.019), euler(-12, sx * 18, 0)) for sx in (-1, 1)]
+    return union([union([skull, n], 0.016)] + side, 0.010)
+
+
+def egg_normals(v, n, keep=0.35):
+    """Light a face as one smooth egg. A real face has a dozen small planes
+    and each one would make its own sliver of shadow; cel animation paints
+    one clean shadow shape instead. `keep` is how much of the modelled
+    surface still shows through."""
+    # Wider than the head, so the front of the face is one plane of light and
+    # shadow only takes the far cheek and under the jaw.
+    e = (v - V(0, 0.118, 0.004)) / (V(0.150, 0.135, 0.104) ** 2)
+    e /= np.linalg.norm(e, axis=1, keepdims=True)
+    out = n * keep + e * (1.0 - keep)
+    return out / np.linalg.norm(out, axis=1, keepdims=True)
 
 
 def project(f, xy, lift=0.0014):

@@ -30,7 +30,7 @@ func _initialize() -> void:
 	for trade: StringName in trades:
 		var body := RigBody.new()
 		root.add_child(body)
-		body.build(trade, RigPalette.default_look(trade))
+		body.build(trade, RigPalette.default_look(trade), RigPalette.default_tints(trade))
 		body.position.x = (i - (trades.size() - 1) * 0.5) * size * 0.42
 		body.rotation_degrees.y = 180 + yaw
 		body.set_key_light(Vector3(0.5, 0.75, 0.5).normalized())

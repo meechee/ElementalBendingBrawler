@@ -40,7 +40,8 @@ class Fighter:
         self.parts.append(p)
 
     def head(self, f, **face):
-        self.add("skin", f, (-0.13, -0.04, -0.15), (0.13, 0.27, 0.14), node="head", voxel=0.0045, keep=0.35, line=2.4)
+        v, n, t = mesh(f, (-0.13, -0.04, -0.15), (0.13, 0.27, 0.14), 0.0045, 0.35)
+        self.raw("skin", v, egg_normals(v, n), t, node="head", line=2.4)
         for expr, parts in faces(f, **face).items():
             for mat, v, n, t in parts:
                 self.raw(mat, v, n, t, node="head", group="face_" + expr)
@@ -125,7 +126,10 @@ def mirror(p):
 
 # ---- the four trades --------------------------------------------------------
 def stonewright():
-    b = Body(shoulder=1.26, hip=1.18, limb=1.24, chest=1.18, belly=1.32)
+    # A lifter's frame: shoulders four heads wide, arms thicker than the
+    # neck of anybody else in the yard.
+    b = Body(shoulder=1.40, hip=1.18, limb=1.24, chest=1.30, belly=1.32, arm=1.62, neck=1.36, trap=1.0)
+    al = b.arm_scale
     zf = ramp(0.36, 0.205, 1.0, 0.168)
     for s, sx in (("l", -1), ("r", 1)):
         b.add_chain("apron_" + s, "hips", [(sx * 0.085, 0.90, -0.165), (sx * 0.092, 0.64, -0.185), (sx * 0.098, 0.38, -0.20)], 0.012, 0.45)
@@ -133,19 +137,22 @@ def stonewright():
     m = Fighter("earth", b)
     torso = b.torso()
     m.add("skin", b.neck(), (-.1, 1.36, -.1), (.1, 1.58, .1), ["chest", "neck"], voxel=0.006)
-    # Undyed canvas work shirt, sleeves cut off above the elbow.
+    # Undyed canvas work shirt, the sleeves rolled up over the biceps.
     sleeves = []
     for s in "lr":
         a, e = b.j["arm_" + s], b.j["fore_" + s]
-        end = a + (e - a) * 0.74
-        sl = clip(chain([a, end + (e - a) * .1], [0.092, 0.090], 0.02), plane(end, e - a), 0.012)
-        sleeves.append(folds(sl, a + (e - a) * .45, (e - a) / UPPER, 0.0045, 85, 0.09))
-        m.add("skin", b.arm(s), (-.75, .85, -.12) if s == "l" else (.1, .85, -.12), (-.1, 1.5, .12) if s == "l" else (.75, 1.5, .12),
+        d = (e - a) / UPPER
+        end = a + (e - a) * 0.56
+        wide = 0.0545 * al + 0.010
+        sl = clip(chain([a + (e - a) * 0.06, a + (e - a) * 0.30, end + (e - a) * .1], [0.064 * al + 0.014, wide + 0.006, wide], 0.02), plane(end, e - a), 0.010)
+        roll = clip(clip(chain([a, e], [wide + 0.011, wide + 0.011], 0.02), plane(end + d * 0.004, d), 0.008), plane(end - d * 0.040, -d), 0.008)
+        sleeves.append(union([folds(sl, a + (e - a) * .34, d, 0.0045, 85, 0.07), roll], 0.006))
+        m.add("skin", b.arm(s), (-.84, .80, -.15) if s == "l" else (.1, .80, -.15), (-.1, 1.56, .15) if s == "l" else (.84, 1.56, .15),
               ["clav_" + s, "arm_" + s, "fore_" + s], keep=0.25)
-    shirt = union([between(offset(torso, 0.014), 0.955, 1.47)] + sleeves, 0.035)
-    collar = lambda p: np.hypot(p[:, 0], (p[:, 2] + 0.060) * 0.9) - 0.074 - np.clip(p[:, 1] - 1.40, 0, 1) * 0.30
+    shirt = union([between(offset(torso, 0.014), 0.955, 1.50)] + sleeves, 0.035)
+    collar = lambda p: np.hypot(p[:, 0], (p[:, 2] + 0.060) * 0.9) - 0.088 - np.clip(p[:, 1] - 1.40, 0, 1) * 0.30
     shirt = cut(shirt, lambda p: smax(collar(p), 1.375 - p[:, 1], 0.02), 0.012)
-    m.add("cloth_a", shirt, (-.46, .83, -.24), (.46, 1.52, .22), CORE_ARMS, keep=0.22)
+    m.add("cloth_a", shirt, (-.56, .83, -.26), (.56, 1.56, .24), CORE_ARMS, keep=0.22)
     # Canvas trousers, bloused over the shin.
     legs = []
     for s in "lr":
@@ -154,7 +161,10 @@ def stonewright():
         g = clip(chain([h, lerp(h, k, .5), k, lerp(k, f, .36), low], [0.120, 0.118, 0.094, 0.098, 0.066], 0.04), plane(low + V(0, -.02, 0), (0, -1, 0)), 0.02)
         legs.append(folds(g, lerp(k, f, .34), (0, 1, 0), 0.006, 70, 0.10))
     seat = between(offset(torso, 0.020), 0.80, 0.98)
-    m.add("cloth_b", union([seat] + legs, 0.03), (-.30, .20, -.22), (.30, 1.0, .22), LEGS, keep=0.22)
+    # The rise is filled in, or the hollow between the legs draws itself as
+    # a hard dark shape, front and back.
+    rise = ellipsoid((0, 0.845, 0.002), (0.108, 0.130, 0.124))
+    m.add("cloth_b", union([seat, rise] + legs, 0.03), (-.30, .20, -.22), (.30, 1.0, .22), LEGS, keep=0.22)
     for s, sx in (("l", -1), ("r", 1)):
         k, f = b.j["shin_" + s], b.j["foot_" + s]
         m.add("skin", union([clip(b.leg(s), plane((0, .32, 0), (0, 1, 0))), b.foot(s)], 0.02), (sx * .14 - .12, -.01, -.27), (sx * .14 + .12, .33, .12), ["shin_" + s, "foot_" + s, "toe_" + s], keep=0.3)
@@ -181,17 +191,17 @@ def stonewright():
         e, w = b.j["fore_" + s], b.j["hand_" + s]
         d = (w - e) / FORE
         rope = lambda p, e=e, d=d, arm=b.arm(s, 0.009): smax(arm(p) - 0.006 * np.abs(np.sin(((p - e) @ d) * np.pi / 0.0235)), np.maximum(0.082 - (p - e) @ d, (p - e) @ d - 0.246), 0.008)
-        m.add("wrap", rope, np.minimum(e, w) - .08, np.maximum(e, w) + .08, ["arm_" + s, "fore_" + s], voxel=0.0045, keep=0.35, line=1.8)
+        m.add("wrap", rope, np.minimum(e, w) - .11, np.maximum(e, w) + .11, ["arm_" + s, "fore_" + s], voxel=0.0045, keep=0.35, line=1.8)
     # Mason's apron: bib, straps and a split skirt weighted with stone-block hems.
     front = lambda p: p[:, 2] + 0.035
-    bib = clip(clip(between(offset(torso, 0.030), 0.90, 1.330), front, 0.01), lambda p: np.abs(p[:, 0]) - (0.128 + 0.10 * np.clip(1.16 - p[:, 1], 0, .3)), 0.012)
-    st = [clip(clip(offset(torso, 0.026), lambda p, sx=sx: np.abs(p[:, 0] - sx * (0.098 + 0.05 * np.clip(p[:, 1] - 1.30, 0, 1))) - 0.021, 0.006), lambda p: 1.28 - p[:, 1]) for sx in (-1, 1)]
-    m.add("apron", union([bib] + st, 0.008), (-.26, .88, -.25), (.26, 1.50, .20), CORE, keep=0.22)
+    bib = clip(clip(between(offset(torso, 0.030), 0.90, 1.330), front, 0.01), lambda p: np.abs(p[:, 0]) - (0.140 + 0.10 * np.clip(1.16 - p[:, 1], 0, .3)), 0.012)
+    st = [clip(clip(offset(torso, 0.026), lambda p, sx=sx: np.abs(p[:, 0] - sx * (0.108 + 0.07 * np.clip(p[:, 1] - 1.30, 0, 1))) - 0.023, 0.006), lambda p: 1.28 - p[:, 1]) for sx in (-1, 1)]
+    m.add("apron", union([bib] + st, 0.008), (-.30, .88, -.27), (.30, 1.54, .22), CORE, keep=0.22)
     # A darker facing along the top of the bib, and a chalk pocket below it.
-    wide = lambda p: np.abs(p[:, 0]) - (0.128 + 0.10 * np.clip(1.16 - p[:, 1], 0, .3))
+    wide = lambda p: np.abs(p[:, 0]) - (0.140 + 0.10 * np.clip(1.16 - p[:, 1], 0, .3))
     facing = clip(clip(between(offset(torso, 0.034), 1.286, 1.334, 0.004), front, 0.01), wide, 0.012)
     pocket = clip(clip(between(offset(torso, 0.036), 1.075, 1.185, 0.006), front, 0.01), lambda p: np.abs(p[:, 0]) - 0.066, 0.008)
-    m.add("trim", union([facing, pocket]), (-.2, 1.04, -.25), (.2, 1.36, .0), CORE, voxel=0.005, keep=0.3, line=1.3)
+    m.add("trim", union([facing, pocket]), (-.22, 1.04, -.28), (.22, 1.36, .0), CORE, voxel=0.005, keep=0.3, line=1.3)
     for s, sx in (("l", -1), ("r", 1)):
         bn = ["hips", "apron_%s0" % s, "apron_%s1" % s]
         half = ramp(0.36, 0.099, 0.95, 0.086)
@@ -215,22 +225,41 @@ def stonewright():
     m.add("rope", union(bob), (-.26, .75, -.09), (-.18, .94, -.03), ["bob0"], voxel=0.0035, line=1.2)
     m.add("metal", union([cone((-0.232, 0.765, -0.062), (-0.233, 0.745, -0.062), 0.014, 0.027), cone((-0.233, 0.745, -0.062), (-0.234, 0.665, -0.062), 0.028, 0.004)], 0.004),
           (-.29, .64, -.11), (-.18, .80, -.01), ["bob1"], voxel=0.004, line=1.8)
-    # Head: square jaw, cropped sides, thick swept top and a trimmed square beard.
+    # Head: square jaw, short hair pushed up off the forehead and left where
+    # it fell, and a full beard kept square.
     hf = head(jaw=1.16, cheek=1.05, nose=1.18, narrow=1.02)
     m.head(hf, brow=1.45, wide=0.94, lid=0.10)
-    sides = clip(offset(hf, 0.0045), lambda p: smax(0.098 - p[:, 1] - 0.45 * np.clip(p[:, 2] - 0.03, 0, 1), -(p[:, 2] + 0.040 - 0.20 * np.clip(p[:, 1] - .13, 0, 1)), 0.01), 0.004)
-    sides = cut(sides, union([ellipsoid((sx * 0.090, 0.098, 0.018), (0.030, 0.036, 0.026)) for sx in (-1, 1)]), 0.004)
-    m.add("hair_dark", sides, (-.13, .02, -.12), (.13, .27, .15), node="head", voxel=0.0045, line=1.6)
-    top = [ellipsoid((0, 0.215, 0.012), (0.078, 0.042, 0.095))]
-    for i, x in enumerate((-0.060, -0.030, 0.0, 0.030, 0.060)):
-        lift = 0.262 - 0.30 * abs(x) + 0.006 * (i % 2)
-        top.append(lock((x, 0.205, -0.080 + abs(x) * .3), (x * 1.05, lift, -0.066 + abs(x) * .3), (x * 1.0, lift + .006, 0.02), (x * 0.8, 0.225, 0.105), r=0.031, tip=0.008))
-    m.add("hair", union(top, 0.010), (-.13, .13, -.14), (.13, .32, .16), node="head", voxel=0.0045, line=2.0)
-    beard = clip(offset(union([hf, ellipsoid((0, 0.004, -0.066), (0.050, 0.036, 0.034))], 0.02), 0.0085), lambda p: smax(p[:, 1] - 0.060 - 0.55 * np.clip(np.abs(p[:, 0]) - 0.030, 0, 1), p[:, 2] - 0.004, 0.01), 0.008)
-    beard = cut(beard, ellipsoid((0, 0.0425, -0.115), (0.0285, 0.0135, 0.040)), 0.006)
-    beard = cut(beard, lambda p: -(0.012 - p[:, 1]) * 0 + (np.hypot(p[:, 0] / 1.0, (p[:, 1] - 0.073)) - 0.018), 0.004)
-    m.add("hair", beard, (-.12, -.06, -.15), (.12, .16, .03), node="head", voxel=0.004, keep=0.35, line=1.6)
-    m.hands(1.22)
+    ear_holes = union([ellipsoid((sx * 0.090, 0.098, 0.018), (0.030, 0.036, 0.026)) for sx in (-1, 1)])
+    sides = clip(offset(hf, 0.0060), lambda p: smax(0.092 - p[:, 1] - 0.45 * np.clip(p[:, 2] - 0.03, 0, 1), -(p[:, 2] + 0.046 - 0.20 * np.clip(p[:, 1] - .13, 0, 1)), 0.01), 0.004)
+    m.add("hair_dark", cut(sides, ear_holes, 0.004), (-.13, .02, -.12), (.13, .27, .15), node="head", voxel=0.0045, line=1.6)
+    top = [ellipsoid((0, 0.206, 0.014), (0.082, 0.038, 0.098))]
+    # Short tufts in four uneven rows, front to back. All of them lean up and
+    # towards his left, where a hand pushed them, and none by the same amount.
+    rows = ((-0.076, 0.200, (-0.058, -0.030, 0.000, 0.030, 0.056)), (-0.040, 0.228, (-0.066, -0.036, -0.004, 0.028, 0.060)),
+            (0.004, 0.240, (-0.062, -0.030, 0.004, 0.036, 0.062)), (0.048, 0.232, (-0.052, -0.018, 0.018, 0.050)), (0.086, 0.200, (-0.034, 0.0, 0.034)))
+    for r, (z, y, xs) in enumerate(rows):
+        for c, x in enumerate(xs):
+            wob = np.sin(r * 2.3 + c * 1.7)
+            y0 = y - 0.20 * abs(x) ** 1.5 * 6.0
+            lean = V(-0.026 - 0.010 * wob, 0.050 + 0.012 * np.cos(r + c * 2.1), (-0.030 if r == 0 else -0.004 + 0.012 * r) + 0.008 * wob)
+            root = V(x, y0, z)
+            top.append(lock(root, root + lean * V(0.35, 0.60, 0.50), root + lean, r=0.0235, tip=0.0015))
+    m.add("hair", union(top, 0.005), (-.15, .13, -.16), (.14, .34, .17), node="head", voxel=0.004, line=2.0)
+    chin = union([hf, ellipsoid((0, 0.000, -0.062), (0.058, 0.042, 0.040))], 0.02)
+    # The cheek line drops from the sideburn in a curve to the corner of the
+    # mouth; a straight one reads as a mask. The beard thins to nothing as it
+    # nears that line, which leaves a clean edge where a cut left a ragged one.
+    def beard(p):
+        ax = np.abs(p[:, 0])
+        line = 0.038 + 7.5 * np.clip(ax - 0.026, 0, 1) ** 2 + 2.2 * np.clip(ax - 0.074, 0, 1)
+        grow = np.clip((line - p[:, 1]) / 0.016, -0.25, 1.0)
+        return smax(chin(p) - 0.0115 * grow, p[:, 2] - 0.012, 0.008)
+    # The mouth shows through, and the lower lip keeps a bare patch below it.
+    beard = cut(beard, ellipsoid((0, 0.0385, -0.115), (0.0270, 0.0165, 0.040)), 0.006)
+    whiskers = [ellipsoid((sx * 0.0170, 0.0570, -0.1010), (0.0205, 0.0082, 0.0125), euler(0, 0, sx * 18)) for sx in (-1, 1)]
+    whiskers += [lock((sx * 0.029, 0.055, -0.098), (sx * 0.0385, 0.040, -0.093), (sx * 0.036, 0.022, -0.092), r=0.0100, tip=0.0085) for sx in (-1, 1)]
+    m.add("hair", union([beard] + whiskers, 0.006), (-.13, -.08, -.16), (.13, .16, .04), node="head", voxel=0.004, keep=0.35, line=1.6)
+    m.hands(1.42)
     return m
 
 
@@ -240,6 +269,11 @@ def tidewright():
     for s, sx in (("l", -1), ("c", 0), ("r", 1)):
         b.add_chain("cape_" + s, "chest", [(sx * 0.15, 1.36 + t, 0.125 - abs(sx) * .04), (sx * 0.185, 1.20 + t, 0.165 - abs(sx) * .05), (sx * 0.21, 1.02 + t - (0.05 if s == "l" else 0), 0.19 - abs(sx) * .05)], 0.012, 0.4)
     b.add_chain("flask", "hips", [(0.165, 0.955, 0.02), (0.205, 0.80, 0.03), (0.215, 0.665, 0.03)], 0.05, 0.2)
+    # Long loose hair: three strands of it swing, the rest rides on them.
+    H = b.j["head"]
+    for s, sx in (("l", -1), ("c", 0), ("r", 1)):
+        b.add_chain("mane_" + s, "head", [H + V(sx * 0.058, 0.020, 0.104 - abs(sx) * .012), H + V(sx * 0.084, -0.140, 0.172 - abs(sx) * .020),
+                                           H + V(sx * 0.100, -0.315, 0.222 - abs(sx) * .026)], 0.03, 0.30)
     m = Fighter("water", b)
     torso = b.torso()
     m.add("skin", b.neck(), (-.1, 1.38, -.1), (.1, 1.64, .1), ["chest", "neck"], voxel=0.006)
@@ -267,7 +301,10 @@ def tidewright():
         m.add("leather", shoe, f + V(-.12, -.11, -.28), f + V(.12, .10, .11), ["shin_" + s, "foot_" + s, "toe_" + s], voxel=0.006)
         sole = lambda p, q=b.foot(s): smax(q(p * V(1, 0, 1) + V(0, .03, 0)) - 0.013, np.abs(p[:, 1] - 0.002) - 0.015, 0.006)
         m.add("cork", sole, f + V(-.12, -.11, -.29), f + V(.12, -.05, .12), ["foot_" + s, "toe_" + s], voxel=0.006, line=1.6)
-    m.add("cloth_b", union([between(offset(torso, 0.014), 0.80, 0.985)] + legs, 0.03), (-.26, .36, -.2), (.26, 1.0, .2), LEGS, keep=0.24)
+    # The rise is filled in, or the hollow between the legs draws itself as
+    # a hard black shape.
+    rise = ellipsoid((0, 0.845, -0.004), (0.086, 0.130, 0.097))
+    m.add("cloth_b", union([between(offset(torso, 0.014), 0.80, 0.985), rise] + legs, 0.03), (-.26, .36, -.2), (.26, 1.0, .2), LEGS, keep=0.24)
     belt = between(offset(torso, 0.022), 0.962, 1.000, 0.008)
     m.add("strap", belt, (-.24, .94, -.2), (.24, 1.02, .2), ["hips", "spine"], voxel=0.006, line=1.8)
     # Diagonal sling from the left shoulder to the flask on the right hip.
@@ -311,22 +348,52 @@ def tidewright():
     m.add("metal", flask, c - .13, c + .13, ["flask1"], voxel=0.005, line=2.2)
     m.add("cork", cone(c + V(0, .078, 0), c + V(0, .092, 0), 0.018, 0.016), c + V(-.04, .05, -.04), c + V(.04, .13, .04), ["flask1"], voxel=0.004, line=1.4)
     m.add("cape_trim", wheel(c + V(0.050, -.035, 0), 0.034, euler(0, 90, 0), 0.0055, 6), c + V(.02, -.10, -.06), c + V(.08, .03, .06), ["flask1"], voxel=0.0035, line=1.3)
-    # Head: long face, blunt chin-length crop pushed behind one ear.
-    hf = head(jaw=0.92, cheek=0.95, nose=0.92, narrow=0.97)
+    # Head: long face. Long loose hair parted off-centre, pushed back off the
+    # face and left to fall in waves over the cape.
+    hf = head(jaw=0.92, cheek=0.95, nose=0.92, narrow=0.97, ears=False)
     m.head(hf, brow=0.95, wide=1.02, lash=1.35)
-    shell = offset(hf, 0.020)
-    cap = clip(shell, lambda p: smax(0.150 + 0.30 * np.clip(-p[:, 2] - 0.060, 0, 1) - p[:, 1] - 1.6 * np.clip(p[:, 2] + 0.035, 0, .12), -0.2 - p[:, 1], 0.01), 0.010)
-    bob = [cap]
-    for i in range(9):
-        a = np.radians(-112 + i * 28)
-        r = V(np.sin(a), 0, np.cos(a))
-        long = 0.040 if i < 5 else 0.018
-        base = V(0, .16, .008) + r * V(.090, 0, .102)
-        bob.append(lock(base, V(0, .095, .012) + r * V(.108, 0, .118), V(0, long - .012, .010) + r * V(.100, 0, .108), V(0, long - .050, .004) + r * V(.082, 0, .090), r=0.031, tip=0.009))
-    bob.append(lock((-0.028, 0.232, -0.055), (-0.070, 0.196, -0.098), (-0.094, 0.130, -0.082), (-0.096, 0.060, -0.052), r=0.026, tip=0.005))
-    bob.append(lock((-0.020, 0.236, -0.055), (0.040, 0.214, -0.092), (0.082, 0.170, -0.066), (0.100, 0.130, -0.014), r=0.024, tip=0.006))
-    m.add("hair", union(bob, 0.007), (-.16, -.06, -.16), (.16, .29, .17), node="head", voxel=0.0045, keep=0.3, line=2.0)
-    m.add("cork", cone((0.098, 0.180, -0.042), (0.118, 0.140, 0.030), 0.0085, 0.0065), (.06, .11, -.08), (.15, .22, .06), node="head", voxel=0.0035, line=1.3)
+    scalp = clip(offset(hf, 0.0110), lambda p: smax(0.166 + 0.30 * np.clip(-p[:, 2] - .055, 0, 1) - p[:, 1] - 1.5 * np.clip(p[:, 2] + 0.03, 0, .11), 0.020 - p[:, 1], 0.01), 0.008)
+    crown = lambda z: 0.152 + 0.100 * np.sqrt(max(0.0, 1 - ((z - 0.010) / 0.104) ** 2))
+    part = 0.020
+    hair = [scalp, ellipsoid((0, 0.118, 0.058), (0.098, 0.108, 0.074))]
+    for sx in (-1, 1):
+        # Three broad bands a side. Each leaves the parting, crosses the
+        # crown, and falls past the jaw in one slow wave.
+        for i, z in enumerate((-0.052, -0.012, 0.040)):
+            y = crown(z)
+            w = 0.013 * (1 if i % 2 else -1)
+            hair.append(lock((part, y - 0.010, z), (part + sx * 0.056, y + 0.012 - 0.004 * i, z + 0.008),
+                             (sx * 0.104, 0.172 - 0.006 * i, z * 0.60 + 0.026),
+                             (sx * (0.119 + w), 0.100, z * 0.50 + 0.044),
+                             (sx * (0.111 - w), 0.030, z * 0.40 + 0.068),
+                             (sx * (0.100 + w * 0.5), -0.046 - 0.012 * i, z * 0.30 + 0.092), r=0.035, tip=0.017))
+        # Thin strands lying on top, so the side of the head has drawn lines.
+        for j, (z0, y1, z1) in enumerate(((-0.030, 0.060, 0.030), (0.010, 0.020, 0.062), (0.052, -0.010, 0.094))):
+            y = crown(z0)
+            hair.append(lock((part + sx * 0.030, y + 0.026, z0), (sx * 0.100, 0.196 - 0.010 * j, z0 + 0.016),
+                             (sx * (0.140 - 0.004 * j), 0.126, lerp(z0, z1, 0.55)), (sx * (0.134 + 0.006 * j), y1, z1), r=0.013, tip=0.005))
+    # Two strands that will not stay back, one each side of the face.
+    hair.append(lock((part - 0.018, 0.228, -0.086), (-0.058, 0.206, -0.106), (-0.088, 0.150, -0.094), (-0.086, 0.090, -0.086), (-0.076, 0.036, -0.080), r=0.016, tip=0.003))
+    hair.append(lock((part + 0.014, 0.226, -0.088), (0.060, 0.208, -0.104), (0.090, 0.160, -0.088), (0.094, 0.110, -0.074), r=0.015, tip=0.004))
+    m.add("hair", union(hair, 0.010), (-.17, -.10, -.15), (.17, .31, .18), node="head", voxel=0.0045, keep=0.32, line=2.0)
+    # The length of it, below the nape: one mass lying on the cape, breaking
+    # into five waved locks at the ends, hung on the three swinging strands.
+    mane = [ellipsoid(H + V(0, -0.070, 0.146), (0.114, 0.180, 0.046), euler(-18.5, 0, 0))]
+    for i, x in enumerate(np.linspace(-0.088, 0.088, 5)):
+        pts, rs = [], []
+        side = abs(x) / 0.088
+        length = 0.355 - 0.060 * side ** 2 - (0.030 if i % 2 else 0.0)
+        for k in range(9):
+            u = k / 8.0
+            y = 0.100 - (0.100 + length) * u
+            z = (0.100 + 0.20 * (0.100 - y)) if y > 0 else (0.120 + 0.335 * -y)
+            z -= 0.030 * side ** 2 * (1.0 - 0.4 * u)
+            sway = 0.024 * np.sin(u * 6.6 + i * 2.1) * min(1.0, u * 1.8)
+            pts.append(H + V(x * (0.82 + 0.66 * u) + sway, y, z + 0.010 * np.cos(u * 5.6 + i * 1.3) * u))
+            rs.append(lerp(0.042, 0.004, u ** 1.7))
+        mane.append(chain(pts, rs, 0.004))
+    mane_bones = ["head"] + ["mane_%s%d" % (c, k) for c in "lcr" for k in (0, 1)]
+    m.add("hair", union(mane, 0.012), H + V(-.22, -.42, .02), H + V(.22, .14, .32), mane_bones, voxel=0.0055, keep=0.30, line=2.0, soft=0.045)
     m.hands(1.06)
     return m
 
@@ -383,7 +450,8 @@ def galewright():
         m.add("wrap", clip(clip(offset(b.leg(s), 0.007), plane((0, .235, 0), (0, 1, 0)), .004), plane((0, .085, 0), (0, -1, 0)), .004), f + V(-.08, -.03, -.08), f + V(.08, .19, .08), ["shin_" + s], voxel=0.0055, line=1.8)
         shoe = clip(offset(union([b.foot(s), b.leg(s)], 0.02), 0.012), lambda p: p[:, 1] - 0.100, 0.008)
         m.add("leather", shoe, f + V(-.12, -.11, -.28), f + V(.12, .08, .11), ["shin_" + s, "foot_" + s, "toe_" + s], voxel=0.006)
-    m.add("cloth_b", union([between(offset(torso, 0.014), 0.83, 0.985)] + legs, 0.012), (-.28, .18, -.2), (.28, 1.0, .2), LEGS, keep=0.22)
+    rise = ellipsoid((0, 0.840, -0.002), (0.090, 0.135, 0.100))
+    m.add("cloth_b", union([union([between(offset(torso, 0.014), 0.83, 0.985)] + legs, 0.012), rise], 0.03), (-.28, .18, -.2), (.28, 1.0, .2), LEGS, keep=0.22)
     # One bright patch, square-stitched.
     k = b.j["shin_r"]
     m.add("trade", clip(offset(legs[1], 0.004), lambda p: np.maximum(np.abs(p[:, 0] - k[0] - .012) - 0.040, np.abs(p[:, 1] - 0.640) - 0.045), 0.006), k + V(-.10, .04, -.17), k + V(.12, .24, -.02), ["thigh_r"], voxel=0.005, line=1.3)
@@ -397,23 +465,32 @@ def galewright():
             notch = 0.415 + 0.9 * (0.021 - np.abs(p[:, 0] - cx))
             return smax(d, np.maximum(p[:, 1] - 0.985, notch - p[:, 1]), 0.004)
         m.add("trade", ribbon, (sx * .05 - .06, .39, .10), (sx * .05 + .06, 1.0, .19), ["streamer_%s%d" % (s, i) for i in range(3)], voxel=0.0045, line=1.6, soft=0.03)
-    # Head: narrow and light, a wind-tangled mop of curls tied back off the face.
+    # Head: narrow and light. Medium-short hair parted on the right and blown
+    # across to the left, the tips lifting where the wind gets under them.
     hf = head(jaw=0.90, cheek=1.05, nose=0.95, narrow=0.98)
     m.head(hf, brow=1.0, wide=1.08, lash=1.1)
-    rng = np.random.default_rng(5)
-    curls = [clip(offset(hf, 0.013), lambda p: 0.165 + 0.35 * np.clip(-p[:, 2] - .05, 0, 1) - p[:, 1] - 1.4 * np.clip(p[:, 2] + 0.02, 0, .1), 0.01)]
-    for i in range(46):
-        u, v = rng.uniform(0, 2 * np.pi), rng.uniform(0.05, 1.0)
-        th = np.arccos(1 - v * 1.05)
-        d = V(np.sin(th) * np.sin(u), np.cos(th), np.sin(th) * np.cos(u))
-        if d[2] < -0.45 and d[1] < 0.62:
-            continue
-        c = V(0, 0.172, 0.024) + d * V(0.108, 0.105, 0.122)
-        curls.append(ball(c, rng.uniform(0.021, 0.034)))
-    for x, y in ((-0.045, 0.206), (-0.012, 0.218), (0.026, 0.210), (0.056, 0.196)):
-        curls.append(ball((x, y, -0.088 + abs(x) * .25), 0.023))
-    m.add("hair", union(curls, 0.006), (-.18, .02, -.17), (.18, .34, .20), node="head", voxel=0.0048, keep=0.28, line=2.0)
-    m.add("trade", clip(offset(hf, 0.021), lambda p: np.abs(p[:, 1] - 0.166 - 0.10 * p[:, 2]) - 0.0105, 0.005), (-.14, .10, -.15), (.14, .21, .16), node="head", voxel=0.0042, line=1.4)
+    ears = union([ellipsoid((sx * 0.090, 0.098, 0.018), (0.030, 0.036, 0.026)) for sx in (-1, 1)])
+    crop = clip(offset(hf, 0.0070), lambda p: smax(0.160 + 0.30 * np.clip(-p[:, 2] - .055, 0, 1) - p[:, 1] - 1.5 * np.clip(p[:, 2] + 0.03, 0, .11), 0.015 - p[:, 1], 0.01), 0.008)
+    m.add("hair_dark", cut(crop, ears, 0.004), (-.13, .0, -.14), (.13, .27, .15), node="head", voxel=0.0045, line=1.6)
+    crown = lambda z: 0.148 + 0.100 * np.sqrt(max(0.0, 1 - ((z - 0.010) / 0.104) ** 2))
+    part = 0.040
+    sweep = [ellipsoid((-0.006, 0.214, 0.012), (0.078, 0.038, 0.094))]
+    for i, z in enumerate(np.linspace(-0.066, 0.086, 7)):
+        y = crown(z)
+        flick = (0.030, -0.012, 0.040, 0.004, 0.034, -0.016, 0.022)[i]
+        out = (0.124, 0.112, 0.130, 0.116, 0.126, 0.110, 0.118)[i]
+        sweep.append(lock((part, y - 0.014, z), (part - 0.052, y + 0.024, z - 0.004), (-0.072, y + 0.004, z - 0.008),
+                          (-out, y - 0.034 + flick, z + 0.012), r=0.030, tip=0.007))
+    # The fringe goes the same way, across the forehead and clear of the eye.
+    sweep.append(lock((part, 0.206, -0.078), (0.002, 0.216, -0.110), (-0.050, 0.198, -0.110), (-0.094, 0.170, -0.082), r=0.027, tip=0.006))
+    sweep.append(lock((part - 0.004, 0.214, -0.070), (-0.012, 0.236, -0.094), (-0.058, 0.224, -0.092), (-0.098, 0.212, -0.058), r=0.024, tip=0.006))
+    # Short on the parting side, down to the ear.
+    sweep.append(lock((part + 0.008, 0.212, -0.050), (0.078, 0.194, -0.050), (0.093, 0.158, -0.040), (0.091, 0.128, -0.036), r=0.022, tip=0.006))
+    sweep.append(lock((part + 0.010, 0.218, 0.010), (0.082, 0.196, 0.030), (0.094, 0.160, 0.046), (0.088, 0.128, 0.056), r=0.024, tip=0.007))
+    # The back is cut short; the top ends in two flicks over the crown.
+    sweep.append(lock((0.030, 0.196, 0.100), (-0.010, 0.186, 0.118), (-0.052, 0.170, 0.112), (-0.086, 0.170, 0.092), r=0.024, tip=0.006))
+    sweep.append(lock((0.046, 0.176, 0.100), (0.020, 0.150, 0.116), (-0.016, 0.132, 0.116), (-0.046, 0.128, 0.106), r=0.020, tip=0.006))
+    m.add("hair", union(sweep, 0.0045), (-.18, .02, -.17), (.16, .32, .18), node="head", voxel=0.0045, keep=0.3, line=2.0)
     m.hands(1.06)
     return m
 
@@ -459,7 +536,8 @@ def emberwright():
         m.add("wrap", wrap, f + V(-.10, -.03, -.10), f + V(.10, .34, .12), ["shin_" + s], voxel=0.005, keep=0.3, line=1.8)
         shoe = clip(offset(union([b.foot(s), b.leg(s)], .02), 0.013), lambda p: p[:, 1] - 0.128, 0.008)
         m.add("leather", shoe, f + V(-.12, -.11, -.29), f + V(.12, .08, .11), ["shin_" + s, "foot_" + s, "toe_" + s], voxel=0.006)
-    m.add("cloth_b", union([between(offset(torso, 0.013), 0.80, 0.985)] + legs, 0.03), (-.26, .30, -.2), (.26, 1.0, .2), LEGS, keep=0.24)
+    rise = ellipsoid((0, 0.845, -0.002), (0.086, 0.130, 0.097))
+    m.add("cloth_b", union([between(offset(torso, 0.013), 0.80, 0.985), rise] + legs, 0.03), (-.26, .30, -.2), (.26, 1.0, .2), LEGS, keep=0.24)
     # Split leather apron: two tails cut like a kiln mouth.
     zf = ramp(0.50, 0.185, 0.98, 0.142)
     for s, sx in (("l", -1), ("r", 1)):
