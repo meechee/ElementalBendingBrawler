@@ -1,45 +1,50 @@
 class_name SeatLooks
 extends RefCounted
 ## What a seat wears until the character creator exists: its trade's own
-## fighter from the approved line-up. When several seats share a trade, the
-## second and later ones get other hair, skin and eyes, and another outfit
-## where the trade has one modelled (the Stonewright's is the porter) or
-## their kit in another of the trade's own three colours where it has not.
-## Two Stonewrights in one match are never twins, and neither stops reading
-## as a Stonewright.
+## fighter. When several seats share a trade, the second and later ones get
+## other hair, skin and eyes, and the second and fourth wear the outfit with
+## its light and dark parts changed about. Two of a trade in one match are
+## told apart by light and dark alone, by anyone's eyes and from any side,
+## and neither stops reading as that trade.
 
 ## [skin, hair colour, eyes] for the first, second, third... seat of a trade.
 ## The first row of each is RigPalette's default look.
 const PEOPLE: Dictionary[StringName, Array] = {
-	&"earth": [[2, 3, 1], [4, 0, 0], [0, 7, 7], [4, 12, 4], [8, 1, 0], [3, 10, 6]],
-	&"water": [[3, 20, 6], [7, 1, 1], [1, 13, 5], [5, 4, 2], [9, 0, 0], [2, 11, 7]],
-	&"air": [[1, 5, 1], [5, 0, 0], [8, 2, 1], [0, 8, 8], [3, 13, 4], [6, 10, 6]],
-	&"fire": [[3, 12, 3], [8, 0, 0], [1, 6, 7], [5, 2, 1], [0, 14, 5], [6, 11, 2]],
+	&"earth": [[2, 0, 0], [5, 2, 1], [0, 4, 7], [7, 0, 0], [4, 12, 4], [3, 10, 6]],
+	&"water": [[3, 0, 9], [1, 3, 7], [7, 0, 1], [5, 1, 2], [0, 20, 6], [9, 0, 0]],
+	&"air": [[3, 1, 1], [1, 5, 8], [8, 0, 1], [5, 0, 0], [0, 7, 5], [6, 10, 6]],
+	&"fire": [[2, 0, 9], [7, 0, 1], [1, 12, 3], [5, 2, 1], [0, 13, 5], [8, 11, 2]],
 }
-## Kit colours for the second and third seat of a trade (the fourth wears
-## the first kit again, with its own hair and skin). Only the trade's own
-## main, accent and shadow colours are moved about.
+## Kit colours by seat of a trade, over and over. Only the trade's own
+## colours are moved about.
 const KITS: Dictionary[StringName, Array] = {
 	&"earth": [
 		{},
-		{},
-		{&"apron": Color("9bbf4a"), &"hem": Color("1e4d3b")},
-		{&"cloth_a": Color("9bbf4a"), &"tail": Color("9bbf4a"), &"apron": Color("1e4d3b")},
+		{
+			&"tunic": Color("49321f"), &"trousers": Color("49321f"), &"trim": Color("b98d3e"), &"sash": Color("9a7430"),
+			&"boots": Color("2f231a"), &"soles": Color("1b1511"), &"seam": Color("b98d3e"), &"tie": Color("c9b99f"),
+		},
 	],
 	&"water": [
 		{},
-		{&"cape": Color("143f6e"), &"cape_trim": Color("e6fbf7")},
-		{&"cape": Color("e6fbf7"), &"cape_trim": Color("2590d9"), &"cuff": Color("2590d9")},
+		{
+			&"tunic": Color("8da3b0"), &"sleeves": Color("d5dfe4"), &"trim": Color("1b3152"), &"cuffs": Color("1b3152"),
+			&"sash": Color("1b3152"), &"trousers": Color("2c4163"), &"band": Color("8da3b0"), &"tie": Color("d5dfe4"),
+		},
 	],
 	&"air": [
 		{},
-		{&"cloth_a": Color("fff3c9"), &"shirt": Color("ffd23f")},
-		{&"cloth_a": Color("9c8fd0"), &"cloth_b": Color("ffd23f")},
+		{
+			&"tunic": Color("8fbcd2"), &"trim": Color("f1f3ee"), &"cuffs": Color("f1f3ee"), &"trousers": Color("eef0ec"),
+			&"boots": Color("47677f"), &"soles": Color("2f4a60"), &"tie": Color("f1f3ee"),
+		},
 	],
 	&"fire": [
 		{},
-		{&"cloth_a": Color("ff6a3d"), &"glaze": Color("ffe2c4")},
-		{&"cloth_a": Color("4a2a36"), &"apron": Color("7a1f3d")},
+		{
+			&"tunic": Color("2a201f"), &"trousers": Color("2a201f"), &"trim": Color("a5392b"), &"sash": Color("a5392b"),
+			&"wraps": Color("6b1f1f"), &"band": Color("a5392b"), &"shoes": Color("1a1410"), &"tie": Color("d98a3a"),
+		},
 	],
 }
 ## Cloth swatches for the placeholder body, which is dressed from the look

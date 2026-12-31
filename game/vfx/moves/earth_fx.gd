@@ -1,7 +1,7 @@
 ## The Stonewright's drawn effects: cut stone, broken paving, dust put down
 ## with a dry brush. The rock is matte, darker than the floor and inked, with
 ## pale chipped edges; the dust and what is torn up are the arena's own sand
-## and flagstone.
+## in clods.
 class_name EarthFx
 extends RefCounted
 
@@ -9,8 +9,8 @@ const STONE_SHADER: Shader = preload("res://game/vfx/paint/stone.gdshader")
 const LINE_SHADER: Shader = preload("res://game/characters/rig/drawn_line.gdshader")
 const STONE: Color = EarthStone.STONE
 const STONE_TONES: Array[Color] = [STONE, Color("a8967a"), Color("594a38"), Color("3a2f24")]
-## The floor, torn up: grey-green flagstone, paler than the rock under it.
-const PAVING_TONES: Array[Color] = [Color("8f937c"), Color("b4b69c"), Color("676c5b"), Color("474b40")]
+## The floor, torn up: packed sand, paler than the rock under it.
+const PAVING_TONES: Array[Color] = [Color("d6a76e"), Color("e6c08c"), Color("a5733f"), Color("63432a")]
 ## A paler stratum through the rock.
 const BAND := Color("8c7a62")
 const BAND_SHADOW := Color("55473a")

@@ -137,15 +137,72 @@ def sort_regions(at, tri, rgb, n, regions, area_least=2.5e-4):
     return label
 
 
-def soften(label, count, tri, points, rounds):
+def soften(label, hold, at, n, tri, rounds=5, step=0.004):
     """How much each point belongs to every region once its borders have been
-    drawn with a steady hand: small wiggles are gone."""
-    m = spread(tri, points)
-    u = np.zeros((points, count))
-    u[np.arange(points), label] = 1.0
+    drawn with a steady hand: small wiggles are gone. A point takes the mean of
+    what lies around it, `rounds` times within `step` metres; by length and
+    not from point to point, or the border would follow the triangles. `hold`
+    is one number a region: more than 1 for a narrow one, which would
+    otherwise shrink."""
+    u = np.zeros((len(at), len(hold)))
+    u[np.arange(len(at)), label] = 1.0
+    e = np.concatenate([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]])
+    rim = np.unique(e[label[e[:, 0]] != label[e[:, 1]]])
+    far, _ = cKDTree(at[rim]).query(at, distance_upper_bound=step * (2.0 * np.sqrt(rounds) + 2.5), workers=-1)
+    near = np.nonzero(np.isfinite(far))[0]
+    share = np.zeros(len(at))
+    for k in range(3):
+        np.add.at(share, tri[:, k], np.linalg.norm(face_normals(at, tri), axis=1))
+    tree = cKDTree(at[near])
+    i, j = tree.query_pairs(step * 2.0, output_type="ndarray").T
+    same = (n[near[i]] * n[near[j]]).sum(1) > 0.2
+    i, j = i[same], j[same]
+    w = np.exp(-((at[near[i]] - at[near[j]]) ** 2).sum(1) / (2 * step * step))
+    own = share[near]
+    m = sp.coo_matrix((np.concatenate([w * own[j], w * own[i], own]), (np.concatenate([i, j, np.arange(len(near))]), np.concatenate([j, i, np.arange(len(near))]))),
+                      shape=(len(near),) * 2).tocsr()
+    m = sp.diags(1.0 / np.maximum(np.asarray(m.sum(1)).reshape(-1), 1e-20)) @ m
+    part = u[near]
     for _ in range(rounds):
-        u = m @ u
-    return u
+        part = m @ part
+    u[near] = part
+    return u * np.asarray(hold)
+
+
+def no_crumbs(tri, count, least=150):
+    """The triangles without crumbs: pieces that hang on nothing."""
+    e = np.concatenate([tri[:, [0, 1]], tri[:, [1, 2]]])
+    _, piece = connected_components(sp.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(count, count)), directed=False)
+    return tri[np.bincount(piece[tri[:, 0]], minlength=piece.max() + 1)[piece[tri[:, 0]]] >= least]
+
+
+def light(rgb):
+    return rgb @ [0.299, 0.587, 0.114]
+
+
+def smooth_step(t):
+    t = np.clip(t, 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def even_tone(value, label, tri, rounds):
+    """The tone of each part without what is drawn on it: smoothed, but never
+    across a border. A line does not count towards the tone it is drawn on,
+    or the cloth beside a pale seam would pass for a dark one."""
+    e = np.concatenate([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]])
+    e = e[label[e[:, 0]] == label[e[:, 1]]]
+    n = len(value)
+    g = sp.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(n, n)).tocsr()
+    g = ((g + g.T) > 0).astype(np.float64) + sp.identity(n)
+    m = (sp.diags(1.0 / np.asarray(g.sum(1)).reshape(-1)) @ g).tocsr()
+    count = np.ones(n)
+    for _ in range(3):
+        both = np.stack([value * count, count], 1)
+        for _ in range(rounds):
+            both = m @ both
+        even = both[:, 0] / np.maximum(both[:, 1], 1e-6)
+        count = np.exp(-(np.log((value + 6.0) / (even + 6.0)) / 0.16) ** 2) + 1e-3
+    return even
 
 
 def borders(at, tri, u, step=0.0006):
