@@ -91,15 +91,16 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_born = Stepped.tick()
 	for i: int in bones.size():
+		_paths.append(PackedVector3Array())
+		if _trade == &"fire":
+			# All of a fighter's fire is one drawing: see FlameField.
+			continue
 		var mi: MeshInstance3D = Paint.node(null, _paint(i))
 		add_child(mi)
 		_drawn.append(mi)
-		_paths.append(PackedVector3Array())
 
 
 func _paint(i: int) -> ShaderMaterial:
-	if _trade == &"fire":
-		return FireFx.paint(i * 7 + _began, 5.0, 0.8, 1.7)
 	if _trade == &"air":
 		return WindFx.paint(i * 7 + _began, 5.0, 0.4)
 	return WaterFx.paint(i * 7 + _began, 3.0, 0.14)
@@ -139,14 +140,16 @@ func _draw_on(long: int) -> void:
 		_paths[i].append(rig.point(bones[i]))
 		while _paths[i].size() > long:
 			_paths[i].remove_at(0)
+	if _trade == &"fire":
+		if _over < 0:
+			for i: int in bones.size():
+				_burn(_paths[i], i)
+		return
 	if Stepped.picture() == _picture:
 		return
 	_picture = Stepped.picture()
 	for i: int in bones.size():
-		if _trade == &"fire":
-			_burn(_drawn[i], _paths[i], i)
-		else:
-			_ribbon(_drawn[i], _paths[i])
+		_ribbon(_drawn[i], _paths[i])
 
 
 ## The move it belongs to is done with it, or was broken off.
@@ -165,30 +168,29 @@ func burns(which: int) -> float:
 	return minf(out, PILOT) if bones.size() > BONES.size() else out
 
 
-## A flame held on the fist: it stands on it when the fist is still and
-## streams back along the way it came when it is not.
-func _burn(mi: MeshInstance3D, path: PackedVector3Array, which: int) -> void:
+## A flame held on a limb: every tick it lets one lick go, which keeps some of
+## the limb's own speed and climbs. Standing still it stands on the fist;
+## swung, it streams out behind it.
+func _burn(path: PackedVector3Array, which: int) -> void:
 	var big: float = burns(which) if not path.is_empty() else 0.0
-	var long: int = roundi(lerpf(PILOT_LONG, _long, inverse_lerp(PILOT, 1.0, maxf(big, PILOT))))
-	if path.size() > long:
-		path = path.slice(path.size() - long)
-	var n: int = path.size()
-	mi.visible = n >= 2 and big > 0.05
-	if not mi.visible:
+	if big < 0.05:
 		return
-	var points := PackedVector3Array()
-	for i: int in FireFx.POINTS:
-		# The tip first: the oldest of it, which has climbed the furthest.
-		var u: float = 1.0 - float(i) / (FireFx.POINTS - 1)
-		var at: float = (n - 1) * (1.0 - u)
-		var was: Vector3 = path[int(at)].lerp(path[mini(int(at) + 1, n - 1)], fposmod(at, 1.0))
-		var sway: float = sin(u * 5.0 - _picture * 1.1 + which * 2.0) * 0.10 * u * big
-		points.append(was + Vector3(sway, 0.55 * big * pow(u, 1.25), sway * 0.7))
-	var grown: float = clampf(0.5 + 0.5 * Stepped.age(_born), 0.0, 1.0) * big
+	var grown: float = clampf(0.6 + 0.4 * Stepped.age(_born), 0.0, 1.0) * big
 	if _move != null and _move.phase() == 2:
 		# It burns down as they draw back.
 		grown *= lerpf(1.0, 0.45, clampf(inverse_lerp(_move.settles_at() - 14.0, _move.settles_at(), _move.t), 0.0, 1.0))
-	Bodies.along(mi, points, FireFx.tongue(FireFx.POINTS, width * grown, 0.66, 0.62), FireFx.heat(FireFx.POINTS, 0.55), 0.85)
+	var n: int = path.size()
+	var goes: Vector3 = (path[n - 1] - path[n - 2]) * Sim.TICK_RATE if n > 1 else Vector3.ZERO
+	var fast: float = goes.length()
+	var fire: FlameField = FlameField.of(fighter)
+	var now: int = Stepped.tick()
+	# One for each hand's breadth it has gone, so a fast fist leaves no beads.
+	var many: int = clampi(ceili(fast * Sim.DT / 0.16), 1, 3) if (now + which) % 2 == 0 or fast > 4.0 else 0
+	for k: int in many:
+		var back: float = float(k) / many
+		var off := Vector3(DrawnFx.rnd(now, which * 7 + k) - 0.5, 0.3, DrawnFx.rnd(now, which * 7 + k + 40) - 0.5)
+		fire.lick(path[n - 1] - goes * Sim.DT * back + off * 0.10 * grown, goes * 0.16 + off * 1.1, width * 0.95 * grown,
+			lerpf(0.17, 0.30, big), 0.85, 1.0, 5.0, 7.0)
 
 
 ## A hand that hardly moves leaves nothing behind it.

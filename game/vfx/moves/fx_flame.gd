@@ -1,22 +1,17 @@
 class_name FxFlame
 extends DrawnFx
-## Tongues of flame thrown out from a point: a flash off a fist, a jet from
-## a heel, the six points of a dart going off, what comes off a blow. Each
-## runs out, lets go and is eaten away.
-
-const OUT: Array[float] = [0.65, 1.0, 1.12, 1.2]
-const LET_GO: Array[float] = [0.0, 0.08, 0.40, 0.70]
-const WEAR: Array[float] = [0.0, 0.12, 0.52, 0.92]
+## A flash of flame thrown out from a point: off a fist, off a blow, the six
+## points of a dart going off. Each way it goes is a heart and two or three
+## licks that leave a moment later and get less far.
 
 var ways := PackedVector3Array()
 var thick: float = 0.3
 var rise: float = 0.15
 var seed_value: int = 0
-## Follow this until it is let go, or stay where it was put.
+## Start at this point of a body, or where it was put.
 var bone: StringName = &""
 var rig: FighterRig
-var _bodies: Array[MeshInstance3D] = []
-var _halo: MeshInstance3D
+var _fire: FlameField
 
 
 ## One tongue each along `towards`, whose lengths are how far they go.
@@ -43,22 +38,21 @@ static func burst(way: Vector3, count: int, long: float, open: float, seed_numbe
 
 
 func _build() -> void:
-	drawings = 4
-	var longest: float = 0.0
+	drawings = 8
+	_fire = FlameField.new()
+	add_child(_fire)
+	var from: Vector3 = rig.point(bone) if rig != null and is_instance_valid(rig) and bone != &"" else global_position
+	const AIR: float = 10.0
 	for i: int in ways.size():
-		longest = maxf(longest, ways[i].length())
-		var b: MeshInstance3D = FireFx.body(seed_value + i * 5, 10.0, 0.6, clampf(1.2 / maxf(ways[i].length(), 0.3), 0.8, 2.2))
-		add_child(b)
-		_bodies.append(b)
-	_halo = FireFx.halo(longest * 1.5, 0.40)
-	add_child(_halo)
-
-
-func _draw_age(age: float) -> void:
-	if rig != null and is_instance_valid(rig) and age <= 1.0:
-		position = rig.point(bone)
-	for i: int in _bodies.size():
 		var way: Vector3 = ways[i]
-		FireFx.throw(_bodies[i], way * Stepped.along(LET_GO, age), way * Stepped.along(OUT, age), thick, rise * (0.4 + age))
-		FireFx.wear(_bodies[i], Stepped.along(WEAR, age) + 0.05 * (i % 2))
-	(_halo.material_override as ShaderMaterial).set_shader_parameter(&"strength", 0.40 * clampf(1.0 - age / 2.5, 0.0, 1.0))
+		for k: int in 3:
+			var n: int = seed_value + i * 5 + k * 31
+			var far: float = [1.0, 0.72, 0.5][k]
+			var off := Vector3(rnd(n, 1) - 0.5, rnd(n, 2) - 0.4, rnd(n, 3) - 0.5) * way.length() * 0.30 * k
+			_fire.lick(from + way * 0.1, (way * far + off) * AIR, thick * [1.0, 0.75, 0.6][k], lerpf(0.22, 0.40, rnd(n, 4)), [1.1, 0.8, 0.6][k], 1.1, AIR, 3.0 + rise * 14.0,
+				0.018 * k)
+	FireFx.sparks(_fire, from, ways[0] * 5.0, mini(ways.size() * 2, 8), seed_value)
+
+
+func _draw_age(_age: float) -> void:
+	pass
