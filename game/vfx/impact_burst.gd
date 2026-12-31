@@ -21,6 +21,7 @@ const LONG: float = 0.75
 const NEARER: float = 0.45
 
 var _born: int = 0
+var _gained: float = 0.0
 var _shown: float = -1.0
 var _size: float = 1.0
 var _nearer: float = NEARER
@@ -92,8 +93,9 @@ func _ready() -> void:
 	_show(0)
 
 
-func _process(_delta: float) -> void:
-	var age: float = Stepped.age(_born)
+func _process(delta: float) -> void:
+	_gained += Stepped.gained(delta)
+	var age: float = Stepped.age(_born - int(_gained))
 	if age >= GROW.size() or age < 0:
 		queue_free()
 		return

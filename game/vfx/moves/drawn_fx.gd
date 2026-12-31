@@ -6,6 +6,9 @@ extends Node3D
 ## nothing here is a soft particle.
 
 var drawings: int = 4
+## A mark of the blow itself, which passes quickly in slow motion too.
+var flash: bool = false
+var _gained: float = 0.0
 var _born: int = 0
 var _shown: float = -1.0
 var _built: bool = false
@@ -21,8 +24,10 @@ func _ready() -> void:
 	_draw_age(0.0)
 
 
-func _process(_delta: float) -> void:
-	var age: float = Stepped.age(_born)
+func _process(delta: float) -> void:
+	if flash:
+		_gained += Stepped.gained(delta)
+	var age: float = Stepped.age(_born - int(_gained))
 	if age >= drawings or age < 0:
 		queue_free()
 		return
