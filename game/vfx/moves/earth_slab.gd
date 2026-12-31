@@ -34,13 +34,14 @@ func setup(def: ElementDef, data: MoveData) -> void:
 
 func _ready() -> void:
 	StoneWear.watch(self, _body, _height * 0.7, _def)
+	if _born >= 0:
+		MoveFx.leave(FxCrack.make(1.45, 17 + randi() % 997, _def), self)
+		MoveFx.leave(FxDust.make(1.35, randi() % 997), self)
 
 
 ## Play the eruption: three drawings from under the floor to standing.
 func rise() -> void:
 	_born = Stepped.tick()
-	add_child(FxCrack.make(1.45, 17 + randi() % 997, _def))
-	add_child(FxDust.make(1.35, randi() % 997))
 	_step(0)
 
 

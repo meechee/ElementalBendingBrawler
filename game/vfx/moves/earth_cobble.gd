@@ -10,7 +10,7 @@ extends Node3D
 ## short flight hidden behind the thrower's own back.
 
 ## Radius of the drawn cobble, in metres.
-const SIZE: float = 0.19
+const SIZE: float = FxCobbleTrail.COBBLE
 
 var _def: ElementDef
 var _reach: float = 2.5
@@ -41,8 +41,8 @@ func _ready() -> void:
 		1:
 			_add_flight(1.0, SIZE)
 		2:
-			_add_flight(-1.0, SIZE * 0.86)
-			_add_flight(1.0, SIZE * 0.86)
+			_add_flight(-1.0, SIZE * FxCobbleTrail.PAIR)
+			_add_flight(1.0, SIZE * FxCobbleTrail.PAIR)
 		_:
 			_add_flight(-1.0, SIZE)
 	_place(0.0)
@@ -53,7 +53,12 @@ func _add_flight(side: float, size: float) -> void:
 	add_child(flight)
 	_flights.append(flight)
 	_sides.append(side)
-	var stone: Node3D = EarthFx.stone(size, randi(), Vector3(1, 0.82, 1.12))
+	# The stone the heel has just knocked out of the floor on this side.
+	var shot: Projectile = get_parent() as Projectile
+	var popped: FxCobblePop = FxCobblePop.last_of(MoveFx.root_near(self), shot.owner_slot, side) if shot != null else null
+	var stone: Node3D = FxCobblePop.cobble(size, popped.seed_value if popped != null else randi())
+	if popped != null:
+		popped.strike()
 	flight.add_child(stone)
 	_stones.append(stone)
 	var lines: Array[Dictionary] = []
@@ -103,7 +108,7 @@ func _process(_delta: float) -> void:
 		trail.come = come
 	var n: float = Stepped.age(_born) * Sim.POSE_TICKS / Stepped.FX_TICKS
 	for i: int in _stones.size():
-		_stones[i].rotation = Vector3(n * 0.66 + i, n * 0.3, 0)
+		_stones[i].rotation = FxCobblePop.turned(FxCobblePop.RISES) + Vector3(n * 0.66, n * 0.3, 0)
 	var d: float = Stepped.picture()
 	for i: int in _lines.size():
 		# Never longer than the way it has come: the thrower stands behind it.

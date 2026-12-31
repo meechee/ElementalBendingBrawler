@@ -8,6 +8,8 @@ extends Node3D
 const PEBBLES: int = 9
 ## It drags dust up off the floor every so many ticks.
 const DUST_EACH: int = 9
+## Ticks in which a rock that stood on the floor climbs to the line of the shot.
+const CLIMBS: float = 8.0
 
 var _born: int = -1
 var _rising: bool = false
@@ -24,6 +26,8 @@ var _seed: int = 0
 var _left: int = 0
 var _way := Traced.new()
 var _next_dust: int = 0
+## How far under the line of the shot it stood.
+var _stood_low: float = 0.0
 
 
 func setup(def: ElementDef, data: MoveData) -> void:
@@ -40,15 +44,45 @@ func rise() -> void:
 	_born = Stepped.tick()
 	_chips = EarthFx.chips(9, _radius * 1.25, 0.085, _seed, EarthFx.floor_under(self))
 	add_child(_chips)
-	var broken: FxCrack = FxCrack.make(1.15, _seed, _element)
-	add_child(broken)
-	add_child(FxDust.make(1.1, _seed + 2))
 	_step(0)
 
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	if _rising:
+		MoveFx.leave(FxCrack.make(1.15, _seed, _element), self)
+		MoveFx.leave(FxDust.make(1.1, _seed + 2), self)
+	elif get_parent() is Projectile:
+		_take_over(get_parent() as Projectile)
 	StoneWear.watch(self, _body, _radius, _element)
+
+
+## The rock that stood here until this moment is the one that flies: the same
+## stone, with its cracks and its heat. What lay round it stays where it is.
+func _take_over(shot: Projectile) -> void:
+	for other: Node in (shot.world.get_children() if shot.world != null else []):
+		var cover := other as Cover
+		if cover == null or cover.is_solid() or cover.is_queued_for_deletion() or not cover.obstacle.center.is_equal_approx(Vector2(shot.pos.x, shot.pos.z)):
+			continue
+		_stood_low = maxf(shot.pos.y - _radius, 0.0)
+		var stood: Node3D = cover.get_node_or_null(^"Whole")
+		if stood == null or stood.get_script() != get_script():
+			return
+		stood.process_mode = Node.PROCESS_MODE_DISABLED
+		var fresh: Node3D = _body
+		_body = stood.get("_body")
+		stood.set("_body", fresh)
+		remove_child(fresh)
+		stood.remove_child(_body)
+		stood.add_child(fresh)
+		add_child(_body)
+		_body.position = Vector3.ZERO
+		var lay: Node3D = stood.get("_chips")
+		if lay != null:
+			stood.set("_chips", null)
+			stood.remove_child(lay)
+			MoveFx.leave(FxLoose.make(lay), self)
+		return
 
 
 ## What goes with it: pebbles, near ones level with the rock and small ones
@@ -107,10 +141,10 @@ func _process(_delta: float) -> void:
 		var shot := get_parent() as Node3D
 		if shot != null and shot.is_inside_tree():
 			_way.put(shot.global_position)
-			global_position = _way.seen()
+			global_position = _way.seen() + Vector3.DOWN * _stood_low * (1.0 - smoothstep(0.0, CLIMBS, Stepped.since(_left)))
 		# Thrown: the stone and what flies with it tumble smoothly.
 		var n: float = Stepped.age(_left) * Sim.POSE_TICKS / Stepped.FX_TICKS
-		var way: float = global_position.distance_to(_from)
+		var way: float = Vector2(global_position.x - _from.x, global_position.z - _from.z).length()
 		_body.rotation = Vector3(n * 0.54, n * 0.22, 0)
 		for i: int in _pebbles.size():
 			_pebbles[i].position = _pebble_at(i, n, way)

@@ -26,8 +26,14 @@ static func spawn(rig: FighterRig, e: Dictionary) -> void:
 			_add(root, FloorFx.puff(rig.fighter.world, _floor_point(rig, e), size * 0.8, _seed(rig) + 3), _floor_point(rig, e))
 			_shake(rig, 0.05 * size)
 		&"cobble_pop":
-			var pop: FxCobblePop = FxCobblePop.make(def, _seed(rig))
-			_add(root, pop, rig.floor_ahead(0.5, float(e.get("side", 0.0)) * FxCobbleTrail.SIDE), facing)
+			var side: float = float(e.get("side", 0.0))
+			var pop: FxCobblePop = FxCobblePop.make(def, _seed(rig) + (13 if side > 0.0 else 0))
+			pop.slot = rig.fighter.slot
+			pop.side = side
+			pop.size = FxCobbleTrail.COBBLE * size
+			var out_of: Vector3 = rig.floor_ahead(FxCobbleTrail.LEAD, side * FxCobbleTrail.SIDE)
+			_add(root, pop, out_of, facing)
+			_add(root, FxCrack.make(0.42, pop.seed_value, def), out_of, facing)
 		&"palm_burst":
 			var at: Vector3 = rig.point(e.get("bone", &"hand_r"))
 			_add(root, FxPalmBurst.make(def, _seed(rig)), at, facing)
@@ -191,6 +197,16 @@ static func _floor_point(rig: FighterRig, e: Dictionary) -> Vector3:
 		return rig.floor_ahead(float(e["ahead"]), float(e.get("side", 0.0)))
 	var p: Vector3 = rig.point(e.get("bone", &"hips"))
 	return Vector3(p.x, 0.0, p.z)
+
+
+## Leave an effect on the floor under a thing that may be gone before it is: the
+## hole stays when the stone that came out of it has been sent off.
+static func leave(fx: Node3D, under: Node3D) -> void:
+	var root: Node3D = root_near(under)
+	if root == null or not under.is_inside_tree():
+		under.add_child(fx)
+	else:
+		_add(root, fx, under.global_position * Vector3(1.0, 0.0, 1.0), under.global_rotation.y)
 
 
 static func _add(root: Node3D, fx: Node3D, at: Vector3, yaw: float = 0.0) -> void:
