@@ -12,6 +12,8 @@ const WEAR: Array[float] = [0.0, 0.04, 0.18, 0.38, 0.58, 0.76, 0.92]
 var size: float = 1.0
 var seed_value: int = 0
 var tones: Array[Color] = EarthFx.DUST_TONES
+## In the air, off a pair of hands: no strokes along the floor.
+var airborne: bool = false
 var _billows: Array[MeshInstance3D] = []
 var _dirs: Array[Vector3] = []
 var _sweeps: MeshInstance3D
@@ -34,6 +36,8 @@ func _build() -> void:
 		var billow: MeshInstance3D = Paint.billow(1.0, 1.0, Paint.cloud(tones, seed_value + i * 13))
 		add_child(billow)
 		_billows.append(billow)
+	if airborne:
+		return
 	var strokes: Array[Dictionary] = []
 	for i: int in 3 + int(size * 2.0):
 		var from: float = 360.0 * rnd(seed_value, i + 60)
@@ -59,6 +63,8 @@ func _draw_age(age: int) -> void:
 		var m: ShaderMaterial = mi.material_override
 		m.set_shader_parameter(&"wear", clampf(WEAR[age] + 0.12 * (rnd(seed_value + i, 23) - 0.5), 0.0, 1.0))
 		m.set_shader_parameter(&"lean", -_dirs[i].dot(across) * 0.8)
+	if _sweeps == null:
+		return
 	_sweeps.scale = Vector3.ONE * size * (0.55 + 0.75 * OUT[age])
 	(_sweeps.material_override as ShaderMaterial).set_shader_parameter(&"wear", minf(WEAR[age] * 1.4, 1.0))
 	_sweeps.visible = age < 5

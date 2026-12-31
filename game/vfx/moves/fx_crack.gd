@@ -40,17 +40,17 @@ func _build() -> void:
 	# The ground under the paving, and the dark at the bottom of it.
 	_earth = flat(FxShapes.pit(seed_value, 0.60 * size), EARTH, Vector3(0, 0.022, 0))
 	_pit = flat(FxShapes.pit(seed_value + 8, 0.40 * size), EarthFx.CRACK, Vector3(0, 0.029, 0))
-	var count: int = clampi(5 + int(size * 3.0), 5, 12)
+	var count: int = clampi(6 + int(size * 3.5), 6, 14)
 	for i: int in count:
 		var a: float = TAU * (i + 0.55 * rnd(seed_value, i + 5)) / count
-		var wide: float = size * (0.24 + 0.20 * rnd(seed_value, i + 15))
+		var wide: float = size * (0.20 + 0.18 * rnd(seed_value, i + 15))
 		var holder := Node3D.new()
 		holder.rotation.y = -a
 		var stone: Node3D = EarthFx.flag(wide, 0.085 + 0.05 * rnd(seed_value, i + 25) * size, seed_value + i * 3)
 		# Lying outwards from the heel, its far edge thrown up.
-		stone.rotation = Vector3(0, 0, deg_to_rad(28.0 + 42.0 * rnd(seed_value, i + 35)))
+		stone.rotation = Vector3(0, 0, deg_to_rad(20.0 + 38.0 * rnd(seed_value, i + 35)))
 		stone.rotate_object_local(Vector3.UP, rnd(seed_value, i + 45) * TAU)
-		stone.position = Vector3(size * (0.30 + 0.20 * rnd(seed_value, i + 55)), wide * 0.20, 0)
+		stone.position = Vector3(size * (0.38 + 0.20 * rnd(seed_value, i + 55)), wide * 0.16, 0)
 		holder.add_child(stone)
 		add_child(holder)
 		_flags.append(holder)

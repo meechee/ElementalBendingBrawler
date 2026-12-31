@@ -19,8 +19,10 @@ static func make(def: ElementDef, seed_number: int) -> FxPalmBurst:
 
 func _build() -> void:
 	drawings = 3
-	_ring = Paint.node(Paint.splash(seed_value, 14, 0.74, 0.13, Vector3.FORWARD, 82.0, 0.40),
+	_ring = Paint.node(Paint.splash(seed_value, 13, 0.66, 0.085, Vector3.FORWARD, 74.0, 0.46),
 		Paint.stroke(EarthFx.DUST_TONES, seed_value, {&"dry_from": 0.45, &"bristles": 4.0, &"drag": 3.0}))
+	# Ahead of the hand, against the stone's face.
+	_ring.position.z = -0.20
 	add_child(_ring)
 	_ahead = Paint.node(Paint.splash(seed_value + 1, 5, 1.5, 0.08, Vector3.FORWARD, 24.0, 0.30),
 		Paint.stroke(EarthFx.moss(element), seed_value + 5, {&"dry_from": 0.30, &"bristles": 4.0, &"drag": 3.0}))

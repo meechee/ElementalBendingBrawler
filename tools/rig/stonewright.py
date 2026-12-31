@@ -349,16 +349,17 @@ def apron_skirt(m, rows=3, across=4, high=0.074, torn=0.040):
     """The front of the apron, with `rows` courses of stone along its hem,
     `across` stones to a course, and a tear `torn` metres deep."""
     b, j = m.b, m.b.j
-    # The skirt: one cloth, gathered at the belt, falling in flutes that open
-    # towards the hem, with a tear in one corner that nobody has mended.
+    # The skirt: one heavy cloth that hangs nearly flat, with a couple of wide
+    # soft folds opening towards the hem and a tear in one corner that nobody
+    # has mended.
     def skirt(q, cut_=True):
         u, v_ = q[:, 0], q[:, 1]
         x = (u - 0.5) * lerp(0.335, 0.405, v_) - 0.004 * np.sin(v_ * 3)
-        hem = 0.412 + 0.012 * np.sin(u * 9.0 + 0.8) - 0.010 * np.cos(u * 21)
+        hem = 0.468 + 0.009 * np.sin(u * 7.0 + 0.8) - 0.005 * np.cos(u * 15)
         hem = hem + torn * np.clip(1 - np.abs(u - 0.135) / 0.045, 0, 1)
         y = lerp(0.958, hem, v_)
         open_ = np.clip((v_ - 0.03) / 0.75, 0, 1) ** 0.85
-        flute = 0.0155 * np.cos(2 * np.pi * (u * 2.9 + 0.10)) + 0.0085 * np.cos(2 * np.pi * (u * 4.7 + 0.55))
+        flute = 0.0080 * np.cos(2 * np.pi * (u * 1.55 + 0.16)) + 0.0032 * np.cos(2 * np.pi * (u * 3.1 + 0.55))
         z = -(hang(y) + 0.010) + 0.95 * x * x - flute * open_
         return np.column_stack([x, y, z])
     sk = Sheet(skirt, 0.0045)
@@ -367,10 +368,10 @@ def apron_skirt(m, rows=3, across=4, high=0.074, torn=0.040):
     m.raw("apron", v, n, t, front_bones, line=3.0, soft=0.060, s=s_, rim=0.0)
     c = sk.chart()
     marks = []
-    for u, du, v1, w, side in ((0.165, -0.020, 0.80, 0.050, -1), (0.330, 0.010, 0.92, 0.055, 1), (0.500, -0.012, 0.70, 0.050, -1), (0.660, 0.014, 0.90, 0.055, 1), (0.840, 0.020, 0.74, 0.050, 1)):
-        marks += fold(c, [(u, 0.055), (u + du * 0.4, v1 * 0.45), (u + du, v1)], w, "apron", side, 0.0050)
-    for u, du in ((0.245, 0.012), (0.420, -0.008), (0.585, 0.010), (0.755, -0.012)):
-        marks.append(ink(c, [(u, 0.050), (u + du * 0.5, 0.14), (u + du, 0.26)], 0.0036))
+    for u, du, v0, v1, w, side in ((0.175, 0.030, 0.055, 0.60, 0.075, -1), (0.655, -0.045, 0.055, 0.66, 0.085, 1), (0.905, -0.020, 0.10, 0.52, 0.060, 1)):
+        marks += fold(c, [(u, v0), (u + du * 0.4, lerp(v0, v1, 0.45)), (u + du, v1)], w, "apron", side, 0.0048)
+    for u, du, v1 in ((0.300, 0.030, 0.20), (0.470, -0.012, 0.15), (0.790, -0.035, 0.24)):
+        marks.append(ink(c, [(u, 0.050), (u + du * 0.5, lerp(0.05, v1, 0.5)), (u + du, v1)], 0.0034))
     # Courses of stone along the hem, laid like a wall.
     top_v, long = 0.957 - rows * high, 0.85 / across
     for r in range(rows):
@@ -399,7 +400,7 @@ def apron_flap(m):
         hem = 0.470 + 0.012 * np.sin(u * 8.0) + 0.030 * u
         y = lerp(0.958, hem, v_)
         open_ = np.clip((v_ - 0.03) / 0.75, 0, 1) ** 0.85
-        flute = 0.0165 * np.cos(2 * np.pi * (u * 2.4 + 0.30)) + 0.0080 * np.cos(2 * np.pi * (u * 4.1 + 0.1))
+        flute = 0.0100 * np.cos(2 * np.pi * (u * 1.5 + 0.30)) + 0.0036 * np.cos(2 * np.pi * (u * 2.9 + 0.1))
         z = 0.158 + 0.105 * (0.958 - y) - 1.15 * x * x + flute * open_
         return np.column_stack([x, y, z])
     fl = Sheet(flap, 0.0045, (0, 0, 1))
@@ -408,7 +409,7 @@ def apron_flap(m):
     m.raw("apron", v, n, t, back_bones, line=3.0, soft=0.060, s=s_, rim=0.0)
     c = fl.chart()
     marks = []
-    for u, du, v1, side in ((0.18, -0.02, 0.86, -1), (0.40, 0.012, 0.74, 1), (0.60, -0.010, 0.90, -1), (0.82, 0.018, 0.78, 1)):
+    for u, du, v1, side in ((0.24, -0.02, 0.70, -1), (0.70, 0.016, 0.80, 1)):
         marks += fold(c, [(u, 0.055), (u + du * 0.4, v1 * 0.45), (u + du, v1)], 0.055, "apron", side, 0.0048)
     m.draw(marks, back_bones, soft=0.060)
 

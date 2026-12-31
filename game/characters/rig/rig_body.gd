@@ -44,6 +44,8 @@ var colours: Dictionary[StringName, Color] = {}
 
 var _index: Dictionary[StringName, int] = {}
 var _rest: PackedVector3Array
+## The axes each bone rests in, see _limb_axes().
+var _along: Array[Basis] = []
 var _rigid: Dictionary[StringName, Node3D] = {}
 var _swaps: Dictionary[StringName, MeshInstance3D] = {}
 var _by_colour: Dictionary[StringName, Array] = {}
@@ -74,11 +76,16 @@ func build(trade: StringName, look: LookRecord, overrides: Dictionary = {}) -> v
 		var bone_name: String = model.bone_names[i]
 		_index[StringName(bone_name)] = i
 		skeleton.add_bone(bone_name)
-		var parent: int = model.bone_parents[i]
-		skeleton.set_bone_parent(i, parent)
-		skeleton.set_bone_rest(i, Transform3D(Basis.IDENTITY, _rest[i] - (_rest[parent] if parent >= 0 else Vector3.ZERO)))
-		skin.add_bind(i, Transform3D(Basis.IDENTITY, -_rest[i]))
 		bones.append(Transform3D(Basis.IDENTITY, _rest[i]))
+	# The engine keeps a bone's pose as a turn and a scale along its own three
+	# axes, so a limb can only be drawn longer if one of those axes runs down
+	# it, and only if no stretched bone sits above it. Every bone therefore
+	# hangs straight from the root, and limbs have Y along the limb.
+	for i: int in model.bone_names.size():
+		_along.append(_limb_axes(StringName(model.bone_names[i])))
+		var rest := Transform3D(_along[i], _rest[i])
+		skeleton.set_bone_rest(i, rest)
+		skin.add_bind(i, rest.affine_inverse())
 	for node_name: StringName in [&"head", &"hand_l", &"hand_r"]:
 		var holder := Node3D.new()
 		holder.name = String(node_name).to_pascal_case()
@@ -205,6 +212,16 @@ func _i(bone_name: StringName) -> int:
 	return _index[bone_name]
 
 
+## The resting axes of a bone: Y down the limb for an upper or lower arm or
+## leg, the model's own axes for everything else.
+func _limb_axes(bone_name: StringName) -> Basis:
+	var joint: PackedStringArray = String(bone_name).split("_")
+	var next: String = {"arm": "fore", "fore": "hand", "thigh": "shin", "shin": "foot"}.get(joint[0], "")
+	if next == "" or joint.size() != 2 or not _index.has(StringName(next + "_" + joint[1])):
+		return Basis.IDENTITY
+	return _frame(_rest[_i(StringName(next + "_" + joint[1]))] - _rest[_i(bone_name)], Vector3.BACK)
+
+
 func set_key_light(direction: Vector3, flash: float = 0.0, flash_colour: Color = Color.WHITE) -> void:
 	for m: ShaderMaterial in materials:
 		m.set_shader_parameter(&"key_dir", direction)
@@ -230,9 +247,7 @@ func show_pose(p: RigPose, settle: bool = false, wind: Vector3 = Vector3.ZERO) -
 	_solve(p)
 	_swing(settle or not _cloth_ready, wind)
 	for i: int in bones.size():
-		var parent: int = model.bone_parents[i]
-		var local: Transform3D = bones[parent].affine_inverse() * bones[i] if parent >= 0 else bones[i]
-		skeleton.set_bone_pose(i, local)
+		skeleton.set_bone_pose(i, Transform3D(bones[i].basis * _along[i], bones[i].origin))
 	# Squash and stretch about the floor. The head and hands ride along but
 	# keep their shape; a hand may be drawn larger as it comes at the eye.
 	var press := Vector3(1.0 / sqrt(p.squash), p.squash, 1.0 / sqrt(p.squash))

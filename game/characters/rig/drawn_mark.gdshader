@@ -6,8 +6,6 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 
 uniform vec3 color : source_color = vec3(0.1);
 uniform float pull = 0.008;
-uniform vec3 flash_color : source_color = vec3(1.0);
-uniform float flash = 0.0;
 
 void vertex() {
 	vec4 at = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
@@ -17,5 +15,5 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = mix(color, flash_color, flash);
+	ALBEDO = color;
 }

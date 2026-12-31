@@ -55,6 +55,7 @@ static func build() -> Dictionary[StringName, RigClip]:
 	_heavy(c, r)
 	_special(c, r)
 	_signature(c, r)
+	EarthScenes.add(c, r)
 	return c
 
 
@@ -255,15 +256,15 @@ static func _special(c: Dictionary[StringName, RigClip], r: RigPose) -> void:
 		"hand_l": v(-0.10, -0.18, 0.02), "aim_l": v(0, 0.4, 1), "face_l": v(1, 0, 0), "elbow_l": v(-1, 0, -0.8), "grip_l": &"fist", "expression": &"grit", "squash": 0.95,
 	})
 	var drive: RigPose = p(r, {
-		"hip": v(0.0, 0.52, 0.30), "hip_rot": v(14, 34, 0), "trunk": v(16, 26, -4), "look": v(-2, 0, 0),
+		"hip": v(0.0, 0.53, 0.33), "hip_rot": v(18, 34, 0), "trunk": v(23, 26, -4), "look": v(-4, 0, 0),
 		"foot_r": v(0.24, 0, 0.72), "step_r": v(0, -8, 0), "knee_r": v(0.4, 0, 1), "foot_l": v(-0.30, 0, -0.52), "step_l": v(22, 34, 0), "knee_l": v(-0.4, -0.3, 1),
-		"hand_r": v(-0.06, 0.02, 0.52), "aim_r": v(0.1, 1, 0.25), "face_r": v(0, 0, 1), "elbow_r": v(0.8, -0.8, 0), "grip_r": &"palm",
+		"hand_r": v(-0.04, 0.03, 0.635), "aim_r": v(0.1, 1, 0.25), "face_r": v(0, 0, 1), "elbow_r": v(0.5, -1.0, 0), "grip_r": &"spread",
 		"hand_l": v(-0.34, 0.02, -0.34), "aim_l": v(-0.6, -0.2, -1), "face_l": v(0, -1, 0), "elbow_l": v(-0.6, 0.8, 0.2), "grip_l": &"fist",
 		"expression": &"shout", "stretch_r": 1.30, "size_r": 1.30,
 	})
-	var held: RigPose = p(drive, {"stretch_r": 1.08, "size_r": 1.16, "hip": v(0, 0.52, 0.33)})
+	var held: RigPose = p(drive, {"stretch_r": 1.08, "size_r": 1.16, "hip": v(0, 0.53, 0.35), "hand_r": v(-0.04, 0.02, 0.53)})
 	c[&"earth_stomp_and_send:send"] = RigClip.move(&"earth_stomp_and_send:send").key(0, coil).key(0.5, press, HOLD).key(1, drive, HOLD) \
-		.key(1.5, held, HOLD).key(2.8, p(held, {"stretch_r": 1.0, "size_r": 1.08, "hip": v(0, 0.54, 0.28), "expression": &"fierce"}), SLOW).event(1, &"palm_burst", {"bone": &"hand_r"})
+		.key(1.5, held, HOLD).key(2.8, p(held, {"stretch_r": 1.0, "size_r": 1.08, "hip": v(0, 0.54, 0.28), "hand_r": v(-0.05, 0.02, 0.48), "expression": &"fierce"}), SLOW).event(1, &"palm_burst", {"bone": &"hand_r"})
 
 
 ## Signature, Quarry Day. Three stamps, each deeper and wider, then both
