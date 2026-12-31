@@ -3,7 +3,7 @@ extends SceneTree
 ## profile, for judging the drawn faces.
 ##   godot --path . --windowed --resolution 1920x1080 -s tools/rig/face_sheet.gd -- out.png <trade> [yaw]
 
-const EXPRESSIONS: Array[StringName] = [&"calm", &"fierce", &"shout", &"pain", &"out"]
+const EXPRESSIONS: Array[StringName] = [&"calm", &"fierce", &"grit", &"shout", &"pain", &"out"]
 
 
 func _initialize() -> void:
@@ -25,7 +25,7 @@ func _initialize() -> void:
 	var gap: float = 0.40
 	var cam := Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	cam.size = gap * 5.0 * 1080.0 / 1920.0
+	cam.size = gap * 6.0 * 1080.0 / 1920.0
 	cam.position = Vector3(0, 0, 9)
 	root.add_child(cam)
 	# A card hides each body below the collar, so two rows of heads fit.
@@ -41,7 +41,7 @@ func _initialize() -> void:
 			body.position = cell - body.point(&"head") - Vector3(0, 0.10, 0)
 			var card := MeshInstance3D.new()
 			var quad := QuadMesh.new()
-			quad.size = Vector2(gap * 5.2, gap * 1.3)
+			quad.size = Vector2(gap * 6.2, gap * 1.3)
 			card.mesh = quad
 			card.material_override = Toon.flat(Color("d9ccb0"))
 			card.position = Vector3(0, cell.y - gap * 0.65 - 0.19, cell.z + 0.9)

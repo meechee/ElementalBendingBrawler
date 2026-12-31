@@ -7,7 +7,28 @@ extends Node3D
 ## Call show_pose() once per drawing. Nothing is blended between calls.
 
 const KEY_LIGHT := Vector3(0.45, 0.8, 0.4)
-const DECALS: Array[StringName] = [&"eye", &"iris", &"pupil", &"glint", &"line", &"crease", &"brow", &"mouth"]
+const PAINT: Shader = preload("res://game/characters/rig/drawn_body.gdshader")
+const LINE: Shader = preload("res://game/characters/rig/drawn_line.gdshader")
+const MARK: Shader = preload("res://game/characters/rig/drawn_mark.gdshader")
+## Marks drawn on the body, with how many millimetres each kind is brought
+## forward so that they stack in the right order. A name ending in ~ is the
+## shadow tone of a material (the dark side of a fold) and one ending in ^
+## its light tone.
+const MARKS: Dictionary[StringName, float] = {
+	&"eye": 3.0, &"iris": 4.0, &"pupil": 5.0, &"glint": 6.0, &"mouth": 4.0, &"teeth": 5.0, &"tongue": 5.0,
+	&"crease": 3.5, &"line": 6.5, &"brow": 8.0, &"ink": 7.0,
+}
+const TONE_PULL: float = 4.0
+## Patches that lie on another part and take the light like cloth.
+const PATCHES: Array[StringName] = [&"hem", &"patch"]
+## The two ink lines: metres wide, thinnest and thickest in pixels of a
+## 1080-line picture, and how far back in depth.
+const CONTOUR: Array[float] = [0.0090, 2.3, 11.0, 0.16]
+const INSIDE: Array[float] = [0.0030, 1.1, 4.5, 0.0]
+## How much of each part catches the light tone and the rim.
+const SHEEN: Dictionary[StringName, float] = {
+	&"skin": 0.90, &"hair": 0.93, &"metal": 0.72, &"glaze": 0.80, &"glass": 0.70, &"apron": 0.955, &"cape": 0.95, &"leather": 0.94,
+}
 ## Seconds one drawing lasts, and how finely the cloth is stepped inside it.
 const DRAWING: float = 1.0 / 12.0
 const CLOTH_STEPS: int = 4
@@ -91,19 +112,72 @@ func build(trade: StringName, look: LookRecord, overrides: Dictionary = {}) -> v
 			colours[mat_name] = c
 			if not _by_colour.has(mat_name):
 				_by_colour[mat_name] = []
-			if DECALS.has(mat_name):
-				var drawn: StandardMaterial3D = Toon.flat(c)
-				_by_colour[mat_name].append(drawn)
-				mi.set_surface_override_material(s, drawn)
-				continue
-			var m: ShaderMaterial = Toon.material(c, RigPalette.shadow(mat_name, c), piece["lines"][s])
-			m.set_shader_parameter(&"key_dir", KEY_LIGHT.normalized())
-			m.set_shader_parameter(&"rim_width", 0.0 if mat_name in [&"rope", &"wrap", &"pad", &"hem"] else 0.22)
-			m.set_shader_parameter(&"rim_color", c.lightened(0.5))
-			materials.append(m)
+			var m: ShaderMaterial = _mark(mat_name, c) if is_mark(mat_name) else _paint(mat_name, c, piece["lines"][s])
+			if is_mark(mat_name):
+				mi.cast_shadow = mi.cast_shadow if mi.mesh.get_surface_count() > 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_by_colour[mat_name].append(m)
 			mi.set_surface_override_material(s, m)
 	show_pose(RigPose.new(), true)
+
+
+static func is_mark(mat_name: StringName) -> bool:
+	return MARKS.has(mat_name) or String(mat_name).ends_with("~") or String(mat_name).ends_with("^")
+
+
+## A flat mark: ink, an eye, the dark side of a fold.
+func _mark(mat_name: StringName, c: Color) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = MARK
+	m.set_shader_parameter(&"color", c)
+	m.set_shader_parameter(&"pull", MARKS.get(mat_name, TONE_PULL) * 0.001)
+	materials.append(m)
+	return m
+
+
+## Two tones of paint with the ink line behind it. `line` is the part's own
+## weight, 0 for none and about 3 for a big outer shape.
+func _paint(mat_name: StringName, c: Color, line: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = PAINT
+	m.set_shader_parameter(&"key_dir", KEY_LIGHT.normalized())
+	m.set_shader_parameter(&"light_edge", SHEEN.get(mat_name, 2.0))
+	m.set_shader_parameter(&"rim_width", 0.0 if PATCHES.has(mat_name) or line <= 0.0 else 0.20)
+	m.set_shader_parameter(&"pull", 0.003 if PATCHES.has(mat_name) else 0.0)
+	materials.append(m)
+	if line > 0.0:
+		# Small parts get a finer line than big ones.
+		var fine: float = clampf(line / 3.0, 0.45, 1.0)
+		var inside: ShaderMaterial = _line(INSIDE, lerpf(0.75, 1.15, fine))
+		inside.next_pass = _line(CONTOUR, lerpf(0.60, 1.0, fine))
+		m.next_pass = inside
+	_tint(m, mat_name, c)
+	return m
+
+
+func _line(kind: Array[float], weight: float) -> ShaderMaterial:
+	var l := ShaderMaterial.new()
+	l.shader = LINE
+	l.set_shader_parameter(&"width_m", kind[0] * weight)
+	l.set_shader_parameter(&"min_px", kind[1])
+	l.set_shader_parameter(&"max_px", kind[2])
+	l.set_shader_parameter(&"push", kind[3])
+	materials.append(l)
+	return l
+
+
+## Give a material the tones that go with one colour.
+func _tint(m: ShaderMaterial, mat_name: StringName, c: Color) -> void:
+	if m.shader == MARK:
+		m.set_shader_parameter(&"color", c)
+		return
+	m.set_shader_parameter(&"base_color", c)
+	m.set_shader_parameter(&"shadow_color", RigPalette.shadow(mat_name, c))
+	m.set_shader_parameter(&"light_color", RigPalette.light(mat_name, c))
+	m.set_shader_parameter(&"rim_color", RigPalette.rim(c))
+	var inside: ShaderMaterial = m.next_pass as ShaderMaterial
+	if inside != null:
+		inside.set_shader_parameter(&"line_color", RigPalette.ink(c, 0.55))
+		(inside.next_pass as ShaderMaterial).set_shader_parameter(&"line_color", RigPalette.ink(c, 0.12))
 
 
 ## Recolour one named material: skin, hair, iris, or a part of the outfit.
@@ -111,21 +185,19 @@ func build(trade: StringName, look: LookRecord, overrides: Dictionary = {}) -> v
 ## colours that are mixed from skin and hair (brows, the cropped sides).
 func set_colour(material: StringName, colour: Color) -> void:
 	colours[material] = colour
-	for m: Material in _by_colour.get(material, []):
-		if m is StandardMaterial3D:
-			(m as StandardMaterial3D).albedo_color = colour
-			continue
-		var toon: ShaderMaterial = m as ShaderMaterial
-		toon.set_shader_parameter(&"base_color", colour)
-		toon.set_shader_parameter(&"shadow_color", RigPalette.shadow(material, colour))
-		toon.set_shader_parameter(&"rim_color", colour.lightened(0.5))
-		if toon.next_pass is ShaderMaterial:
-			(toon.next_pass as ShaderMaterial).set_shader_parameter(&"line_color", Toon.line_of(colour))
+	for m: ShaderMaterial in _by_colour.get(material, []):
+		_tint(m, material, colour)
+	if is_mark(material):
+		return
+	for tone: String in ["~", "^"]:
+		var name_of_tone := StringName(String(material) + tone)
+		if _by_colour.has(name_of_tone):
+			set_colour(name_of_tone, RigPalette.shadow(material, colour) if tone == "~" else RigPalette.light(material, colour))
 	if material == &"hair":
-		set_colour(&"hair_dark", colour.darkened(0.22))
-		set_colour(&"brow", colour.darkened(0.35))
+		set_colour(&"hair_dark", RigPalette.cropped(colour))
+		set_colour(&"brow", RigPalette.brow(colour))
 	elif material == &"skin":
-		set_colour(&"crease", RigPalette.shadow(&"skin", colour).darkened(0.16))
+		set_colour(&"crease", RigPalette.crease(colour))
 
 
 func _i(bone_name: StringName) -> int:
@@ -160,9 +232,14 @@ func show_pose(p: RigPose, settle: bool = false, wind: Vector3 = Vector3.ZERO) -
 		var parent: int = model.bone_parents[i]
 		var local: Transform3D = bones[parent].affine_inverse() * bones[i] if parent >= 0 else bones[i]
 		skeleton.set_bone_pose(i, local)
-	_rigid[&"head"].transform = bones[_i(&"head")]
-	_rigid[&"hand_l"].transform = bones[_i(&"hand_l")]
-	_rigid[&"hand_r"].transform = bones[_i(&"hand_r")]
+	# Squash and stretch about the floor. The head and hands ride along but
+	# keep their shape; a hand may be drawn larger as it comes at the eye.
+	var press := Vector3(1.0 / sqrt(p.squash), p.squash, 1.0 / sqrt(p.squash))
+	skeleton.scale = press
+	for part: StringName in _rigid:
+		var t: Transform3D = bones[_i(part)]
+		var size: float = p.size_l if part == &"hand_l" else p.size_r if part == &"hand_r" else 1.0
+		_rigid[part].transform = Transform3D(t.basis.scaled_local(Vector3.ONE * size), t.origin * press)
 	_show_drawing(&"face_", p.expression)
 	# A model with a jaw that opens has its beard or lower face twice.
 	_show_drawing(&"jaw_", &"open" if p.expression == &"shout" else &"closed")
@@ -173,6 +250,7 @@ func show_pose(p: RigPose, settle: bool = false, wind: Vector3 = Vector3.ZERO) -
 ## Model-space point on the body, for effects: hand_l, foot_r, chest ...
 func point(bone_name: StringName) -> Vector3:
 	var t: Transform3D = bones[_i(bone_name)]
+	t.origin *= skeleton.scale
 	if bone_name == &"hand_l" or bone_name == &"hand_r":
 		return t * Vector3(0, -0.09, -0.02)
 	if bone_name == &"foot_l" or bone_name == &"foot_r":
@@ -348,50 +426,117 @@ static func _bend(root: Vector3, tip: Vector3, side: Vector3, a: float, b: float
 
 
 # ---- cloth and hair ---------------------------------------------------------
+## Strands whose names differ only in their last part (apron_l, apron_c,
+## apron_r) are one piece of cloth, so neighbours keep their distance.
+const _SIDES: Array[String] = ["l", "c", "r"]
+## How far a cloth may gather between two strands, and how far it may give.
+const GATHER: float = 0.82
+const GIVE: float = 1.05
+## Speed kept from one step of the cloth to the next: lower hangs heavier.
+const DRAG: float = 0.90
+
+## Pairs of neighbouring strands: [chain, chain].
+var _seams: Array[Vector2i] = []
+
+
+func _find_seams() -> void:
+	var by_name: Dictionary[String, int] = {}
+	for c: int in model.chains.size():
+		by_name[String(model.bone_names[model.chains[c]["first"]]).rstrip("0123456789")] = c
+	for key: String in by_name:
+		var cut: int = key.rfind("_")
+		if cut < 0 or not _SIDES.has(key.substr(cut + 1)):
+			continue
+		for next: int in range(_SIDES.find(key.substr(cut + 1)) + 1, _SIDES.size()):
+			var other: String = key.substr(0, cut + 1) + _SIDES[next]
+			if by_name.has(other):
+				_seams.append(Vector2i(by_name[key], by_name[other]))
+				break
+
 
 func _swing(settle: bool, wind: Vector3) -> void:
-	if _cloth_now.size() != model.chains.size():
-		_cloth_now.resize(model.chains.size())
-		_cloth_old.resize(model.chains.size())
+	var total: int = model.chains.size()
+	if _cloth_now.size() != total:
+		_cloth_now.resize(total)
+		_cloth_old.resize(total)
+		_find_seams()
 		settle = true
 	_cloth_ready = true
-	for c: int in model.chains.size():
+	# Where each strand would hang if it were stiff, and the way it would
+	# rather slide off a leg: the front of the apron forwards, the back of it
+	# backwards.
+	var rests: Array[PackedVector3Array] = []
+	var hangs: Array[PackedVector3Array] = []
+	var lengths: Array[PackedFloat32Array] = []
+	var slides: Array[Vector3] = []
+	for c: int in total:
 		var chain: Dictionary = model.chains[c]
 		var first: int = chain["first"]
-		var count: int = chain["count"]
 		var parent: Transform3D = bones[model.bone_parents[first]]
 		var parent_rest: Vector3 = _rest[model.bone_parents[first]]
-		var is_hair: bool = model.bone_names[model.bone_parents[first]] == "head"
 		var rest_pts := PackedVector3Array()
-		for k: int in count:
+		for k: int in int(chain["count"]):
 			rest_pts.append(_rest[first + k])
 		rest_pts.append(chain["tip"])
-		# Where the strand would hang if it were stiff.
 		var hang := PackedVector3Array()
-		for r: Vector3 in rest_pts:
-			hang.append(parent * (r - parent_rest))
+		var length := PackedFloat32Array([0.0])
+		for k: int in rest_pts.size():
+			hang.append(parent * (rest_pts[k] - parent_rest))
+			if k > 0:
+				length.append(rest_pts[k].distance_to(rest_pts[k - 1]))
+		rests.append(rest_pts)
+		hangs.append(hang)
+		lengths.append(length)
+		var hair: bool = model.bone_names[model.bone_parents[first]] == "head"
+		slides.append(Vector3.ZERO if hair else parent.basis.z.normalized() * signf(rest_pts[1].z))
 		if settle:
 			_cloth_now[c] = hang.duplicate()
 			_cloth_old[c] = hang.duplicate()
-		var now: PackedVector3Array = _cloth_now[c]
-		var old: PackedVector3Array = _cloth_old[c]
-		var dt: float = DRAWING / CLOTH_STEPS
-		for step: int in (CLOTH_STEPS * 6 if settle else CLOTH_STEPS):
+	var dt: float = DRAWING / CLOTH_STEPS
+	var pull: Vector3 = (Vector3(0, -9.0, 0) + wind * 2.2) * dt * dt
+	for step: int in (CLOTH_STEPS * 6 if settle else CLOTH_STEPS):
+		for c: int in total:
+			var now: PackedVector3Array = _cloth_now[c]
+			var old: PackedVector3Array = _cloth_old[c]
+			var hang: PackedVector3Array = hangs[c]
+			var stiff: float = float(model.chains[c]["stiff"]) * 0.35
 			now[0] = hang[0]
 			for k: int in range(1, now.size()):
-				var v: Vector3 = (now[k] - old[k]) * 0.86
+				var moving: Vector3 = (now[k] - old[k]) * DRAG
 				old[k] = now[k]
-				var pull: Vector3 = Vector3(0, -9.0, 0) + wind * 2.2
-				var length: float = rest_pts[k].distance_to(rest_pts[k - 1])
-				var p: Vector3 = now[k] + v + pull * dt * dt
-				p = p.lerp(now[k - 1] + (hang[k] - hang[k - 1]), float(chain["stiff"]) * 0.35)
-				p = _push_out(p, float(chain["radius"]), is_hair)
-				now[k] = now[k - 1] + (p - now[k - 1]).normalized() * length
-		_cloth_now[c] = now
-		_cloth_old[c] = old
-		var basis: Basis = parent.basis.orthonormalized()
-		for k: int in count:
-			var was: Vector3 = (basis * (rest_pts[k + 1] - rest_pts[k])).normalized()
+				var p: Vector3 = now[k] + moving + pull
+				now[k] = p.lerp(now[k - 1] + (hang[k] - hang[k - 1]), stiff)
+			_cloth_now[c] = now
+			_cloth_old[c] = old
+		for pass_: int in 2:
+			for seam: Vector2i in _seams:
+				var a: PackedVector3Array = _cloth_now[seam.x]
+				var b: PackedVector3Array = _cloth_now[seam.y]
+				for k: int in range(1, mini(a.size(), b.size())):
+					var wide: float = rests[seam.x][k].distance_to(rests[seam.y][k])
+					var gap: Vector3 = b[k] - a[k]
+					var far: float = gap.length()
+					var want: float = clampf(far, wide * GATHER, wide * GIVE)
+					if far > 0.0001 and want != far:
+						var fix: Vector3 = gap * ((far - want) / far * 0.5)
+						a[k] += fix
+						b[k] -= fix
+				_cloth_now[seam.x] = a
+				_cloth_now[seam.y] = b
+			for c: int in total:
+				var now: PackedVector3Array = _cloth_now[c]
+				var radius: float = float(model.chains[c]["radius"])
+				for k: int in range(1, now.size()):
+					var p: Vector3 = _push_out(now[k], radius, slides[c])
+					now[k] = now[k - 1] + (p - now[k - 1]).normalized() * lengths[c][k]
+				_cloth_now[c] = now
+	for c: int in total:
+		var chain: Dictionary = model.chains[c]
+		var first: int = chain["first"]
+		var now: PackedVector3Array = _cloth_now[c]
+		var basis: Basis = bones[model.bone_parents[first]].basis.orthonormalized()
+		for k: int in int(chain["count"]):
+			var was: Vector3 = (basis * (rests[c][k + 1] - rests[c][k])).normalized()
 			var is_now: Vector3 = (now[k + 1] - now[k]).normalized()
 			var q := Quaternion.IDENTITY
 			if was.dot(is_now) > -0.999:
@@ -401,11 +546,14 @@ func _swing(settle: bool, wind: Vector3) -> void:
 
 ## Keep cloth outside the legs and hips, and long hair outside the trunk,
 ## the shoulders and the head it grows from.
-const _LEGS: Array[Array] = [[&"thigh_l", &"shin_l", 0.115], [&"thigh_r", &"shin_r", 0.115], [&"shin_l", &"foot_l", 0.10], [&"shin_r", &"foot_r", 0.10]]
+const _LEGS: Array[Array] = [[&"thigh_l", &"shin_l", 0.128], [&"thigh_r", &"shin_r", 0.128], [&"shin_l", &"foot_l", 0.105], [&"shin_r", &"foot_r", 0.105]]
 const _TRUNK: Array[Array] = [[&"spine", &"neck", 0.125], [&"arm_l", &"arm_r", 0.085], [&"neck", &"head", 0.075]]
 
 
-func _push_out(p: Vector3, radius: float, hair: bool = false) -> Vector3:
+## `slide` is the way cloth leaves a leg it lies on, or zero for hair, which
+## takes the shortest way out.
+func _push_out(p: Vector3, radius: float, slide: Vector3) -> Vector3:
+	var hair: bool = slide == Vector3.ZERO
 	for limb: Array in (_TRUNK if hair else _LEGS):
 		var a: Vector3 = bones[_i(limb[0])].origin
 		var b: Vector3 = bones[_i(limb[1])].origin
@@ -413,8 +561,11 @@ func _push_out(p: Vector3, radius: float, hair: bool = false) -> Vector3:
 		var t: float = clampf((p - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
 		var off: Vector3 = p - (a + ab * t)
 		var need: float = float(limb[2]) + radius
-		if off.length() < need and off.length() > 0.0001:
-			p += off.normalized() * (need - off.length())
+		var far: float = off.length()
+		if far < need and far > 0.0001:
+			var way: Vector3 = (off / far + slide * 1.3).normalized()
+			var along: float = off.dot(way)
+			p += way * (sqrt(maxf(along * along - far * far + need * need, 0.0)) - along)
 	if hair:
 		var head: Transform3D = bones[_i(&"head")]
 		var skull: Vector3 = head * Vector3(0, 0.12, 0.0)

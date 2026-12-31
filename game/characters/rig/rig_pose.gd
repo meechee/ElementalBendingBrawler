@@ -14,7 +14,7 @@ const VECTORS: Array[StringName] = [
 	&"hip", &"hip_rot", &"trunk", &"look", &"hand_l", &"hand_r", &"aim_l", &"aim_r", &"face_l", &"face_r",
 	&"elbow_l", &"elbow_r", &"foot_l", &"foot_r", &"step_l", &"step_r", &"knee_l", &"knee_r", &"travel",
 ]
-const FLOATS: Array[StringName] = [&"turn", &"stretch_l", &"stretch_r", &"stretch_leg_l", &"stretch_leg_r", &"squash"]
+const FLOATS: Array[StringName] = [&"turn", &"stretch_l", &"stretch_r", &"stretch_leg_l", &"stretch_leg_r", &"squash", &"size_l", &"size_r"]
 
 ## Hip centre, and its height above the floor.
 var hip := Vector3(0, 0.90, 0)
@@ -50,7 +50,11 @@ var stretch_l: float = 1.0
 var stretch_r: float = 1.0
 var stretch_leg_l: float = 1.0
 var stretch_leg_r: float = 1.0
+## Under 1 the whole body is pressed down and wide, over 1 drawn up tall.
 var squash: float = 1.0
+## How large each hand is drawn. A strike grows as it nears the eye.
+var size_l: float = 1.0
+var size_r: float = 1.0
 ## Drawing swaps.
 var grip_l: StringName = &"loose"
 var grip_r: StringName = &"loose"
@@ -98,6 +102,8 @@ func mirrored() -> RigPose:
 	p.stretch_r = stretch_l
 	p.stretch_leg_l = stretch_leg_r
 	p.stretch_leg_r = stretch_leg_l
+	p.size_l = size_r
+	p.size_r = size_l
 	p.grip_l = grip_r
 	p.grip_r = grip_l
 	return p

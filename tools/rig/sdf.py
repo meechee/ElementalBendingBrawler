@@ -151,6 +151,17 @@ def gradient(f, p, h=0.0015):
     return g / np.maximum(n, 1e-9)
 
 
+def drawing_normals(f, v, n, h):
+    """Normals of the same form with every bump smaller than about `h` taken
+    out: what the paint is shaded by, while the ink line keeps `n`. On a thin
+    sheet the wide step reaches out of the other side, so where the two
+    disagree the real normal is mixed back in."""
+    s = gradient(f, v, h)
+    agree = (s * n).sum(1, keepdims=True)
+    s = lerp(n, s, smoothstep(0.10, 0.45, agree))
+    return s / np.maximum(np.linalg.norm(s, axis=1, keepdims=True), 1e-9)
+
+
 def mesh(f, lo, hi, voxel=0.007, keep=0.3, normal_h=0.003):
     """Mesh the zero surface of f inside the box. Returns verts, normals, tris."""
     lo, hi = np.asarray(lo, float), np.asarray(hi, float)

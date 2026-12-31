@@ -35,6 +35,8 @@ var tick: int = 0
 var playing: bool = true
 var speed: float = 1.0
 var loop: bool = true
+## The way the fighter on show faces. Set before build() to switch sides.
+var axis: Vector2 = AXIS
 
 var _hands: Array[ScriptedInputSource] = []
 var _rigs: Array[FighterRig] = []
@@ -81,7 +83,7 @@ func _add(trade: StringName, look: LookRecord, tints: Dictionary, label: String)
 	_hands.append(hand)
 	f.set_element(ElementRegistry.get_element(trade))
 	world.add_fighter(f)
-	f.reset_for_round(SPOT, AXIS)
+	f.reset_for_round(SPOT, axis)
 	if _with_visuals:
 		var visual: FighterVisual = RigFactory.for_fighter(f)
 		if visual is FighterRig:
@@ -149,15 +151,15 @@ func restart() -> void:
 		if holder != null:
 			for n: Node in holder.get_children():
 				n.free()
-	fighter.reset_for_round(SPOT - AXIS * (take.gap * 0.5 + take.lead), AXIS)
-	partner.reset_for_round(SPOT + AXIS * take.gap * 0.5, -AXIS)
+	fighter.reset_for_round(SPOT - axis * (take.gap * 0.5 + take.lead), axis)
+	partner.reset_for_round(SPOT + axis * take.gap * 0.5, -axis)
 	fighter.health = take.health
 	fighter.focus = take.focus
 	partner.focus = 0.0
 	for i: int in _hands.size():
 		_hands[i].reset()
 		_hands[i].held = InputRecord.new()
-		_hands[i].held.aim = AXIS if i == 0 else -AXIS
+		_hands[i].held.aim = axis if i == 0 else -axis
 	for rig: FighterRig in _rigs:
 		rig.reset()
 	tick = 0
@@ -239,7 +241,7 @@ func _press(at: int) -> void:
 			else:
 				# x of the stick is towards the other fighter.
 				var stick: Vector2 = p["walk"]
-				var forward: Vector2 = AXIS if int(p["who"]) == 0 else -AXIS
+				var forward: Vector2 = axis if int(p["who"]) == 0 else -axis
 				hand.held.move = forward * stick.x + Vector2(-forward.y, forward.x) * stick.y
 
 

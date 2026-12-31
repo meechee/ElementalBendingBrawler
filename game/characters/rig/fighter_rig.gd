@@ -8,6 +8,9 @@ extends FighterVisual
 ## A light pressed within this many ticks of the last one continues the string.
 const STRING_WINDOW: int = 24
 const HIT_FLASH := Color(1.0, 0.97, 0.88)
+## Ticks a fighter takes to come back to its stance after a move or a blow.
+## Only the picture: they can already act.
+const RECOVER: int = 20
 
 var body: RigBody
 ## Colours that replace the look's own, by material name. Set before bind().
@@ -32,6 +35,9 @@ var _fired: Dictionary[int, bool] = {}
 var _stun_total: int = 0
 var _heavy_hit: bool = false
 var _state_fx: Node3D
+## The drawing on show, and the one the way back to the stance starts from.
+var _last_pose: RigPose
+var _recover_from: RigPose
 
 
 func bind(target: Fighter) -> void:
@@ -129,6 +135,7 @@ static func _timing_of(b: MoveBehaviour) -> Vector3i:
 
 
 func _enter(state: StringName) -> void:
+	_recover_from = _last_pose if state == &"idle" and _state != &"" and _state != &"run" else null
 	_state = state
 	_state_tick = fighter.world.tick if fighter.world != null else 0
 	_shown = ""
@@ -206,6 +213,7 @@ func reset() -> void:
 		_state_fx.free()
 	_state_fx = null
 	_state = &""
+	_last_pose = null
 	_enter(&"idle")
 
 
@@ -227,7 +235,25 @@ func _reaction() -> Array:
 		at = spent * c.length / maxf(float(_stun_total), 1.0)
 	if c.loop:
 		at = float(Stepped.tick())
-	return [c, at, name_now]
+	return [c, at, name_now, now - _state_tick]
+
+
+## A drawing on the way back to the stance. Feet that have somewhere to go
+## step there one after the other; they do not slide.
+static func _step_back(from: RigPose, to: RigPose, u: float) -> RigPose:
+	var eased: float = u * u * (3.0 - 2.0 * u)
+	var out: RigPose = RigPose.between(from, to, eased)
+	var far_l: float = from.foot_l.distance_to(to.foot_l)
+	var far_r: float = from.foot_r.distance_to(to.foot_r)
+	if maxf(far_l, far_r) < 0.22:
+		return out
+	var u_l: float = clampf(u * 2.0 - (0.0 if far_l >= far_r else 1.0), 0.0, 1.0)
+	var u_r: float = clampf(u * 2.0 - (1.0 if far_l >= far_r else 0.0), 0.0, 1.0)
+	out.foot_l = from.foot_l.lerp(to.foot_l, u_l) + Vector3(0, sin(u_l * PI) * minf(0.12, far_l * 0.25), 0)
+	out.foot_r = from.foot_r.lerp(to.foot_r, u_r) + Vector3(0, sin(u_r * PI) * minf(0.12, far_r * 0.25), 0)
+	out.step_l = from.step_l.lerp(to.step_l, u_l)
+	out.step_r = from.step_r.lerp(to.step_r, u_r)
+	return out
 
 
 func _draw() -> void:
@@ -247,12 +273,21 @@ func _draw() -> void:
 		var name_now: StringName = playing[2]
 		var at: float = floorf(float(playing[1]) / Sim.POSE_TICKS) * Sim.POSE_TICKS
 		key = "%s/%d/%d" % [name_now, _state_tick, int(at)]
-		if key != _shown:
+		if name_now == &"idle" and _recover_from != null:
+			var since: int = int(playing[2 + 1])
+			if since < RECOVER:
+				key += "/%d" % (since / Sim.POSE_TICKS)
+				if key != _shown:
+					pose = _step_back(_recover_from, c.sample(at), float((since / Sim.POSE_TICKS + 1) * Sim.POSE_TICKS) / RECOVER)
+			else:
+				_recover_from = null
+		if key != _shown and pose == null:
 			pose = c.sample(at)
 			cut = _shown.get_slice("/", 0) != String(name_now) and name_now == &"knockdown"
 	if pose == null:
 		return
 	_shown = key
+	_last_pose = pose
 	pose = _turned(pose)
 	var wind := Vector3.ZERO
 	if fighter.vel.length_squared() > 0.25:

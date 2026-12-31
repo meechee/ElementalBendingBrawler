@@ -8,15 +8,17 @@ extends RefCounted
 
 const FIXED: Dictionary[StringName, Color] = {
 	&"eye": Color("f7f3ea"), &"pupil": Color("1d1620"), &"glint": Color("ffffff"),
-	&"line": Color("2b1a22"), &"mouth": Color("7a2b32"),
+	&"line": Color("2a1814"), &"ink": Color("2a1814"), &"mouth": Color("5e1f26"), &"teeth": Color("fbf6ea"), &"tongue": Color("c4605c"),
 }
+## The colour every ink line leans towards. A warm near-black, never black.
+const INK := Color("241411")
 const OUTFITS: Dictionary[StringName, Dictionary] = {
-	# Malachite apron over undyed canvas, moss on the weighted hem, stone-grey
-	# moleskin trousers. Green is the Stonewright's and nobody else's.
+	# Malachite apron over an undyed canvas shirt, moss on the weighted hem,
+	# umber work trousers. Green is the Stonewright's and nobody else's.
 	&"earth": {
-		&"cloth_a": Color("e6d9ba"), &"cloth_b": Color("74685a"), &"apron": Color("2fa36b"), &"trim": Color("1e6048"),
-		&"hem": Color("9bbf4a"), &"pad": Color("1e5a44"), &"leather": Color("5a3b2e"), &"strap": Color("8a5a38"),
-		&"rope": Color("e2c98f"), &"wrap": Color("dcc592"), &"metal": Color("8b9097"),
+		&"cloth_a": Color("f0e6d0"), &"cloth_b": Color("7a5439"), &"apron": Color("2fa36b"), &"tail": Color("b7a685"),
+		&"hem": Color("9bbf4a"), &"leather": Color("6e4630"), &"strap": Color("8e5c3a"),
+		&"rope": Color("d9b478"), &"wrap": Color("c9b48a"),
 		&"trade": Color("9bbf4a"),
 	},
 	&"water": {
@@ -51,6 +53,10 @@ const DEFAULT_EYES: Dictionary[StringName, int] = {&"earth": 1, &"water": 6, &"a
 static func colour(mat: StringName, trade: StringName, look: LookRecord, overrides: Dictionary = {}) -> Color:
 	if overrides.has(mat):
 		return overrides[mat]
+	if String(mat).ends_with("~") or String(mat).ends_with("^"):
+		var of := StringName(String(mat).left(-1))
+		var whole: Color = colour(of, trade, look, overrides)
+		return shadow(of, whole) if String(mat).ends_with("~") else light(of, whole)
 	var skin: Color = overrides.get(&"skin", LookPalette.skin(look))
 	var hair: Color = overrides.get(&"hair", LookPalette.hair(look))
 	match mat:
@@ -59,11 +65,11 @@ static func colour(mat: StringName, trade: StringName, look: LookRecord, overrid
 		&"hair":
 			return hair
 		&"hair_dark":
-			return hair.darkened(0.22)
+			return cropped(hair)
 		&"brow":
-			return hair.darkened(0.35)
+			return brow(hair)
 		&"crease":
-			return shadow(&"skin", skin).darkened(0.16)
+			return crease(skin)
 		&"iris":
 			return LookPalette.eyes(look)
 	if FIXED.has(mat):
@@ -78,6 +84,36 @@ static func shadow(mat: StringName, base: Color) -> Color:
 	if mat == &"skin":
 		return Color.from_hsv(fposmod(base.h - 0.012, 1.0), minf(1.0, base.s * 1.22 + 0.06), base.v * 0.80)
 	return Toon.shadow_of(base)
+
+
+## The third tone, where a form faces the light squarely.
+static func light(mat: StringName, base: Color) -> Color:
+	var up: float = {&"hair": 0.16, &"metal": 0.45, &"glaze": 0.35, &"glass": 0.5}.get(mat, 0.12)
+	var c := Color.from_hsv(fposmod(base.h + (0.008 if mat == &"skin" else 0.0), 1.0), base.s * 0.86, minf(1.0, base.v + (1.0 - base.v) * up + 0.05))
+	return c
+
+
+## The edge of light from behind: the late sun, over whatever it touches.
+static func rim(base: Color) -> Color:
+	return base.lightened(0.35).lerp(Color("ffe6b0"), 0.55)
+
+
+## Ink over a fill: nearly the same dark brown everywhere, leaning towards
+## the fill by `own`, so inside lines belong to the cloth they are drawn on.
+static func ink(base: Color, own: float) -> Color:
+	return INK.lerp(Color.from_hsv(base.h, minf(1.0, base.s * 0.9 + 0.15), base.v * 0.34), own)
+
+
+static func cropped(hair: Color) -> Color:
+	return hair.darkened(0.20)
+
+
+static func brow(hair: Color) -> Color:
+	return hair.darkened(0.45).lerp(INK, 0.25)
+
+
+static func crease(skin: Color) -> Color:
+	return shadow(&"skin", skin).darkened(0.18)
 
 
 ## Every material name a fighter of this trade can be recoloured by.

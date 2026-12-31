@@ -29,10 +29,14 @@ func _initialize() -> void:
 			var surfaces: Dictionary = pieces.get_or_add(key, {})
 			var surface: Dictionary = surfaces.get_or_add("%s|%.1f" % [p["mat"], p["line"]],
 				{"mat": p["mat"], "line": p["line"], "v": PackedVector3Array(), "n": PackedVector3Array(),
+				"s": PackedVector3Array(), "c": PackedVector3Array(),
 				"t": PackedInt32Array(), "bi": PackedInt32Array(), "bw": PackedFloat32Array()})
 			var base: int = surface["v"].size()
 			surface["v"].append_array(_vectors(blob, p["v"]))
 			surface["n"].append_array(_vectors(blob, p["n"]))
+			if p.has("s"):
+				surface["s"].append_array(_vectors(blob, p["s"]))
+				surface["c"].append_array(_vectors(blob, p["c"]))
 			for i: int in _slice(blob, p["t"]).to_int32_array():
 				surface["t"].append(base + i)
 			if p.has("bi"):
@@ -50,10 +54,13 @@ func _initialize() -> void:
 				arrays[Mesh.ARRAY_VERTEX] = s["v"]
 				arrays[Mesh.ARRAY_NORMAL] = s["n"]
 				arrays[Mesh.ARRAY_INDEX] = s["t"]
+				var flags: int = 0
+				if not s["s"].is_empty():
+					flags = _drawing_channels(arrays, s)
 				if not s["bi"].is_empty():
 					arrays[Mesh.ARRAY_BONES] = s["bi"]
 					arrays[Mesh.ARRAY_WEIGHTS] = s["bw"]
-				mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+				mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
 				mats.append(s["mat"])
 				lines.append(s["line"])
 			if key.begins_with("|"):
@@ -65,6 +72,36 @@ func _initialize() -> void:
 		print("packed %s: %d pieces, %d triangles on screen, error %d" % [path, out.pieces.size(), triangles, err])
 		done += 1 if err == OK else 0
 	quit(0 if done > 0 else 1)
+
+
+## What drawn_body.gdshader and drawn_line.gdshader read beside the surface
+## itself: the drawing normals travel as tangents, which the bones turn; the
+## line weight and the shadow bias as vertex colour; the resting place as
+## the first custom channel.
+func _drawing_channels(arrays: Array, s: Dictionary) -> int:
+	var count: int = s["v"].size()
+	var tangents := PackedFloat32Array()
+	var colours := PackedColorArray()
+	var rest := PackedFloat32Array()
+	tangents.resize(count * 4)
+	colours.resize(count)
+	rest.resize(count * 3)
+	for i: int in count:
+		var d: Vector3 = s["s"][i]
+		var c: Vector3 = s["c"][i]
+		var v: Vector3 = s["v"][i]
+		tangents[i * 4] = d.x
+		tangents[i * 4 + 1] = d.y
+		tangents[i * 4 + 2] = d.z
+		tangents[i * 4 + 3] = 1.0
+		colours[i] = Color(c.x, c.y, c.z)
+		rest[i * 3] = v.x
+		rest[i * 3 + 1] = v.y
+		rest[i * 3 + 2] = v.z
+	arrays[Mesh.ARRAY_TANGENT] = tangents
+	arrays[Mesh.ARRAY_COLOR] = colours
+	arrays[Mesh.ARRAY_CUSTOM0] = rest
+	return Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 
 
 func _slice(blob: PackedByteArray, at: Array) -> PackedByteArray:

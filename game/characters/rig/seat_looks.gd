@@ -20,8 +20,8 @@ const PEOPLE: Dictionary[StringName, Array] = {
 const KITS: Dictionary[StringName, Array] = {
 	&"earth": [
 		{},
-		{&"apron": Color("1e4d3b"), &"trim": Color("2fa36b"), &"pad": Color("2fa36b")},
-		{&"apron": Color("9bbf4a"), &"hem": Color("2fa36b"), &"trim": Color("1e4d3b")},
+		{&"apron": Color("1e4d3b"), &"hem": Color("2fa36b")},
+		{&"apron": Color("9bbf4a"), &"hem": Color("1e4d3b")},
 	],
 	&"water": [
 		{},
