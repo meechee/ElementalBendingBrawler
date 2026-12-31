@@ -194,6 +194,10 @@ move, so it is put on with an event:
 Keep the element off the face, and let it be gone before the stance is taken.
 Both go by themselves when the scene is cut short.
 
+A scene is heard as well. The rig says what it shows (`FighterRig.showed`), and
+`ArenaSound.SHOWN` has the sound for each kind of event: a heel, a block that is
+set down, water on the floor. The element itself sounds by itself.
+
 ## Looking at it
 
 There is no substitute for looking at the frames, in this order:
@@ -221,6 +225,15 @@ xvfb-run -a godot --path . --fixed-fps 60 -s tools/rig/take_strip.gd -- --window
 # every second tick of a take, from the side, in the arena
 xvfb-run -a godot --path . --windowed --resolution 768x432 --fixed-fps 60 \
     -s tools/viewer_shots.gd -- build/shots/x trade=water take=light every=2 view=side
+```
+
+For a clip, the same tool gives a take its sound, tick for tick. It takes no
+pictures then; `SOUND` in its output says at which frame the take begins:
+
+```sh
+xvfb-run -a godot --path . --windowed --resolution 64x64 --fixed-fps 60 \
+    --write-movie build/m.avi -s tools/viewer_shots.gd -- build trade=water take=light sound=1
+ffmpeg -i build/m.avi -vn build/m.wav
 ```
 
 The picture tools need a graphics driver; lavapipe will do. On a machine
