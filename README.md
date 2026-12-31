@@ -68,9 +68,8 @@ gap and every call that was made.
 
 **Just want to play?** Download the newest Windows or Mac build from
 [Releases](https://github.com/meechee/ElementalBendingBrawler/releases); its notes say how to open it the first
-time. To publish a new one, push a tag: `git tag -a v0.2.0-preview.1 -m "What is new"`, then
-`git push origin v0.2.0-preview.1`. `.github/workflows/release.yml` tests it, builds it, starts it on real Windows
-and Mac machines and publishes it.
+time. To publish a new one, open **Actions**, **Release**, **Run workflow** on GitHub and pick the branch. It tests
+and builds the game, starts it on real Windows and Mac machines and then publishes it (`.github/workflows/release.yml`).
 
 ### On Windows (first target)
 

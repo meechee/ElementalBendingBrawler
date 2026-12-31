@@ -1,18 +1,25 @@
 # Makes a downloadable version of the game.
 #
-#   git tag -a v0.2.0-preview.1 -m "What is new, in a sentence or two"
-#   git push origin v0.2.0-preview.1
+# On GitHub: Actions, Release, Run workflow. Pick the branch and press the button.
+# It tests that branch, builds it, starts both downloads on real Windows and Mac
+# machines, and only then puts them on the Releases page. With no version typed
+# in, it is the version in project.godot plus -preview.<number of this run>.
+# A version with a dash in it is marked as a pre-release. The notes are
+# docs/release/notes.md, under whatever is typed in as new.
 #
-# builds that commit, tests it, starts both downloads on real Windows and Mac
-# machines, and only then publishes them on the Releases page. The tag's message
-# opens the notes; the rest is docs/release/notes.md. A tag with a dash in it
-# (v0.2.0-preview.1) is marked as a pre-release. A pull request that touches this
-# file or the notes does everything except publish.
+# A pull request that touches this file, the notes or the export does all of it
+# except publish.
 name: Release
 
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, like v0.2.0 or v0.2.0-preview.3 (empty: numbered for you)"
+        required: false
+      whats_new:
+        description: "What is new, in a sentence or two"
+        required: false
   pull_request:
     paths:
       - .github/workflows/release.yml
@@ -22,9 +29,6 @@ on:
 
 permissions:
   contents: read
-
-env:
-  TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0-test' }}
 
 jobs:
   test:
@@ -40,12 +44,19 @@ jobs:
     name: Build both downloads
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
       - run: tools/ci/install_godot.sh --templates
       - name: Write the version into the game
+        id: version
+        env:
+          ASKED: ${{ inputs.version }}
         run: |
-          [[ "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-[0-9A-Za-z.-]+)?$ ]] || { echo "Tag $TAG is not like v1.2.3 or v1.2.3-preview.1"; exit 1; }
+          TAG="${ASKED:-v$(sed -nE 's/^config\/version="(.*)"$/\1/p' project.godot)-preview.$GITHUB_RUN_NUMBER}"
+          [[ "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-[0-9A-Za-z.-]+)?$ ]] || { echo "Version $TAG is not like v1.2.3 or v1.2.3-preview.1"; exit 1; }
+          echo "tag=$TAG" | tee -a "$GITHUB_OUTPUT"
           v="${BASH_REMATCH[1]}"
           sed -i -E "s/^(config\/version=).*/\1\"$v\"/" project.godot
           sed -i -E "s/^(const VERSION: String = ).*/\1\"$v\"/" game/shared/game_info.gd
@@ -53,6 +64,8 @@ jobs:
           git diff --stat
       - run: tools/export.sh
       - name: Pack
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
           mkdir -p out
           sed -e "s|@TAG@|$TAG|g" -e "s|@REPO@|$GITHUB_REPOSITORY|g" docs/release/notes.md > "READ ME FIRST.txt"
@@ -155,8 +168,8 @@ jobs:
 
   publish:
     name: Publish
-    if: github.ref_type == 'tag'
-    needs: [test, mac, windows]
+    if: github.event_name == 'workflow_dispatch'
+    needs: [test, build, mac, windows]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -170,9 +183,9 @@ jobs:
       - name: Put the downloads on the Releases page
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+          WHATS_NEW: ${{ inputs.whats_new }}
         run: |
-          # checkout keeps only the commit a tag points at, so ask for the tag itself.
-          git fetch -q --force origin "refs/tags/$TAG:refs/tags/$TAG"
-          { git tag -l --format='%(contents)' "$TAG"; echo; sed -e "s|@TAG@|$TAG|g" -e "s|@REPO@|$GITHUB_REPOSITORY|g" docs/release/notes.md; } > notes.md
-          pre=""; [[ "$TAG" == *-* ]] && pre="--prerelease"
-          gh release create "$TAG" out/* --verify-tag $pre --title "Elemental Combat ${TAG#v}" --notes-file notes.md
+          { printf '%s\n\n' "$WHATS_NEW"; sed -e "s|@TAG@|$TAG|g" -e "s|@REPO@|$GITHUB_REPOSITORY|g" docs/release/notes.md; } > notes.md
+          pre=(); [[ "$TAG" == *-* ]] && pre=(--prerelease)
+          gh release create "$TAG" out/* --target "$GITHUB_SHA" "${pre[@]}" --title "Elemental Combat ${TAG#v}" --notes-file notes.md
