@@ -57,6 +57,13 @@ static func spawn(rig: FighterRig, e: Dictionary) -> void:
 			_shake(rig, 0.12)
 
 
+## A heavy foot coming down at a run knocks a little dust out of the paving.
+static func footfall(rig: FighterRig, at: Vector3, weight: float) -> void:
+	var root: Node3D = _root(rig)
+	if root != null:
+		_add(root, FxDust.make(0.30 * weight, _seed(rig) + int(at.x * 31.0)), Vector3(at.x, 0.0, at.z))
+
+
 ## A cue from the simulation that belongs to this rig's fighter.
 static func on_cue(rig: FighterRig, cue_name: StringName, at: Vector3, info: Dictionary) -> void:
 	var root: Node3D = _root(rig)

@@ -31,6 +31,8 @@ var partner_scene: StringName = &""
 var length: int = 0
 ## {who, at, tap} presses once. {who, at, until, hold} keeps buttons down.
 ## {who, at, until, walk} pushes the stick; x is towards the partner.
+## {who, at, until, walk, round} turns the stick through that many full
+## circles on the way.
 var presses: Array[Dictionary] = []
 ## Filled by the stage when it first plays the take: the beat the fighter's
 ## move is in on every tick (-1 none, 0 gather, 1 strike, 2 settle), and the
@@ -63,6 +65,12 @@ func walk(at: int, until: int, stick: Vector2, who: int = FIGHTER) -> MoveTake:
 	return self
 
 
+## Push the stick `way` and turn it steadily, `turns` times all the way round.
+func circle(at: int, until: int, way: Vector2, turns: float, who: int = FIGHTER) -> MoveTake:
+	presses.append({"who": who, "at": at, "until": until, "walk": way, "round": turns})
+	return self
+
+
 ## The tick after which nobody presses anything.
 func last_press() -> int:
 	var last: int = 0
@@ -85,6 +93,13 @@ static func all_for(def: ElementDef, partner: ElementDef) -> Array[MoveTake]:
 	run.lead = 2.0
 	run.solo = true
 	out.append(run)
+
+	# All the way round, eyes on the partner, then a throw off the run and a
+	# planted blow: how the feet, the turns and the moves join up.
+	var around: MoveTake = make(&"around", "All the way round, into an attack", "WASD, left click, right click", 6.4)
+	around.circle(first, first + 126, Vector2(0, 1), 1.0).walk(first + 126, first + 168, Vector2(1, 0))
+	around.tap(first + 104, InputRecord.LIGHT).tap(first + 132, InputRecord.LIGHT).tap(first + 164, InputRecord.HEAVY)
+	out.append(around)
 
 	var mobility: MoveData = def.moves.get(Sim.SLOT_MOBILITY)
 	if mobility != null:

@@ -25,7 +25,7 @@ def mason_arm(b, s, extra=0.0):
         ellipsoid(a + d * 0.150 - fwd * 0.030 * k + out * 0.010, V(0.058, 0.094, 0.050) * k + extra, turn),
         ball(e - fwd * 0.012, 0.054 * k + extra),
         ellipsoid(e + d * 0.062 + out * 0.012 + fwd * 0.010, V(0.066, 0.086, 0.062) * k + extra, turn),
-        cone(e + d * 0.06, w + d * 0.012, 0.058 * k + extra, 0.040 * k + extra),
+        cone(e + d * 0.06, w + d * 0.012, 0.055 * k + extra, 0.0325 * k + extra),
     ], 0.026)
 
 
@@ -186,9 +186,9 @@ def bare_arms(m):
         # Rope and rag bound round the forearm, elbow end first.
         d = (w - e) / FORE
         k = b.arm_scale / 1.6
-        wrap = clip(clip(chain([e + d * 0.080, e + d * 0.135, w + d * 0.004], [0.066 * k, 0.0665 * k, 0.050 * k], 0.02), plane(e + d * 0.092, -d), 0.006), plane(w - d * 0.002, d), 0.006)
+        wrap = clip(clip(chain([e + d * 0.080, e + d * 0.135, w + d * 0.004], [0.0625 * k, 0.0615 * k, 0.0400 * k], 0.02), plane(e + d * 0.092, -d), 0.006), plane(w - d * 0.002, d), 0.006)
         m.add("wrap", wrap, np.minimum(e, w) - .10, np.maximum(e, w) + .10, ["arm_" + s, "fore_" + s], voxel=0.0052, keep=0.3, line=2.4, calm=0.016)
-        for at_, r in ((0.095, 0.0655), (0.112, 0.0675)):
+        for at_, r in ((0.095, 0.0620), (0.112, 0.0635)):
             g = np.linspace(0, 2 * np.pi, 26, endpoint=False)
             x1 = V(0, 0, -1)
             y1 = np.cross(d, x1)
@@ -474,7 +474,7 @@ def stonewright():
     apron_flap(m)
     rope_belt(m, torso)
     mason_head(m)
-    m.hands(1.40)
+    m.hands(1.12)
     return m
 
 

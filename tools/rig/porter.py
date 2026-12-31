@@ -258,5 +258,5 @@ def porter():
     jerkin_tails(m)
     rope_belt(m, torso)
     porter_head(m)
-    m.hands(1.40)
+    m.hands(1.12)
     return m
