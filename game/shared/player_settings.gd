@@ -11,6 +11,7 @@ const KEYS: Dictionary[StringName, Array] = {
 	&"look_speed": [1.0, 0.3, 2.5],
 	&"invert": [0.0, 0.0, 1.0],
 	&"shake": [1.0, 0.0, 1.0],
+	&"rumble": [0.8, 0.0, 1.0],
 	# Who fights in a duel: a place in ElementRegistry.ids(), and for the
 	# rival one past the last of them for anyone.
 	&"duel_mine": [0.0, 0.0, 3.0],

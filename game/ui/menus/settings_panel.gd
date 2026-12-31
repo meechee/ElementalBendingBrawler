@@ -38,6 +38,7 @@ func _ready() -> void:
 	_amount("Music", &"music")
 	_amount("Camera speed", &"look_speed")
 	_amount("Camera shake", &"shake")
+	_amount("Gamepad vibration", &"rumble")
 	add_child(ChoiceRow.make("Look up and down", ["Normal", "Inverted"], int(PlayerSettings.value(&"invert")),
 		func(i: int) -> void: PlayerSettings.put(&"invert", i)))
 	var gap := Control.new()
