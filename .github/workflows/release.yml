@@ -30,6 +30,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test:
     name: Tests
@@ -86,7 +90,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, macos-15-intel]
+        os: [macos-26, macos-15, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -115,6 +119,11 @@ jobs:
           for t in 15 30 45; do sleep 15; screencapture -x "shots/$t.png" || true; done
           if kill -0 $pid; then echo "still running after 45 s"; kill $pid; else echo "::warning::The game's window closed by itself"; fi
           head -40 shots/window.log
+          system_profiler SPDisplaysDataType | head -30
+          for r in ~/Library/Logs/DiagnosticReports/*Elemental*.ips; do
+            [ -f "$r" ] && cp "$r" shots/ && tail -n +2 "$r" | python3 -c 'import json,sys; d=json.load(sys.stdin); n=[i.get("name","?") for i in d["usedImages"]]; print(d.get("exception"), d.get("asi")); [print("  ", n[f["imageIndex"]], f.get("symbol","?")) for f in d["threads"][d["faultingThread"]]["frames"][:30]]'
+          done
+          for t in 15 45; do sips -s format jpeg -s formatOptions 40 -Z 900 "shots/$t.png" --out "shots/$t.jpg" > /dev/null; echo "PICTURE $t"; base64 -b 180 -i "shots/$t.jpg"; echo "END"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -158,6 +167,10 @@ jobs:
           }
           if ($p.HasExited) { Write-Host "::warning::The game's window closed by itself" } else { Write-Host "still running after 45 s"; $p.Kill() }
           Get-Content shots/window.log -TotalCount 40
+          foreach ($t in 15, 45) {
+            [System.Drawing.Image]::FromFile("$PWD/shots/$t.png").Save("$PWD/shots/$t.jpg", [System.Drawing.Imaging.ImageFormat]::Jpeg)
+            "PICTURE $t"; [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD/shots/$t.jpg"), 'InsertLineBreaks'); "END"
+          }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
