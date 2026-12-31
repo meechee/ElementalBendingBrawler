@@ -32,6 +32,13 @@ static func body(seed_value: int, flow: float = 5.0) -> MeshInstance3D:
 	return Paint.node(null, paint(seed_value, flow))
 
 
+## For small ones: too little room for crests or more than a line or two.
+static func fine(mi: MeshInstance3D) -> void:
+	var m: ShaderMaterial = mi.material_override
+	m.set_shader_parameter(&"crests", 0.0)
+	m.set_shader_parameter(&"lanes", 0.7)
+
+
 static func wear(mi: MeshInstance3D, amount: float) -> void:
 	var worn: float = clampf(amount, 0.0, 1.0)
 	var m: ShaderMaterial = mi.material_override
