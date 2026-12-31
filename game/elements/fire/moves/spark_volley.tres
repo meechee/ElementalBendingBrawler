@@ -1,6 +1,7 @@
 [gd_resource type="Resource" script_class="MoveData" format=3]
 
 [ext_resource type="Script" path="res://game/shared/move_data.gd" id="1"]
+[ext_resource type="Script" path="res://game/elements/fire/spark_volley.gd" id="2"]
 [ext_resource type="Script" path="res://game/elements/fire/dart_effect.gd" id="3"]
 
 [resource]
@@ -8,6 +9,7 @@ script = ExtResource("1")
 id = &"fire_spark_volley"
 display_name = "Spark Volley"
 slot = &"ranged"
+behaviour = ExtResource("2")
 startup = 10
 active = 3
 recovery = 20
@@ -23,6 +25,8 @@ move_scale = 0.6
 pose = &"punch"
 effect = ExtResource("3")
 params = {
+"burst": 1.0,
+"burst_knockback": 8.0,
 "count": 4,
 "interval": 5
 }

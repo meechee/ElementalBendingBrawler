@@ -224,6 +224,11 @@ func is_grounded() -> bool:
 	return pos.y <= 0.0
 
 
+## Their feet are on the floor, so what lies there matters to them.
+func treads() -> bool:
+	return is_grounded() and not (status == Status.MOVE and current != null and current.flies())
+
+
 ## Which of the three effect looks this fighter's moves should use:
 ## 0 clean, 1 rough (under a quarter health), 2 bright core (full focus).
 func effect_state() -> int:
@@ -534,7 +539,7 @@ func receive_hit(hit: HitInfo) -> HitInfo.Result:
 		if hit.breaks_guard:
 			result = HitInfo.Result.GUARD_BROKEN
 		else:
-			var blocked: float = dmg * GUARD_REDUCTION
+			var blocked: float = dmg * (moves[Sim.SLOT_GUARD].takes_off(hit) if moves.has(Sim.SLOT_GUARD) else GUARD_REDUCTION)
 			dmg -= blocked
 			breath -= blocked * GUARD_BREATH_PER_BLOCKED
 			_breath_delay = BREATH_DELAY
@@ -765,6 +770,11 @@ func _note_presses(pressed: int, count_down: bool = true) -> void:
 		if s != Sim.SLOT_GUARD and (pressed & InputRecord.button_for_slot(s)) != 0:
 			_buffer_slot = s
 			_buffer_ticks = BUFFER_TICKS
+
+
+## The move in progress has used the last press itself.
+func spend_press() -> void:
+	_buffer_ticks = 0
 
 
 func _start_buffered() -> bool:

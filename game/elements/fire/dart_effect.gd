@@ -1,33 +1,51 @@
 extends Node3D
-## The Emberwright's spark: a pointed lick with a peach-white core.
+## Spark Volley: a dart of flame. A hard yellow point, a body no longer than
+## a forearm, and a metre of tail that frays out behind.
 
-var _body: Node3D
+const POINTS: int = 10
+
+var _body: MeshInstance3D
+var _tail: MeshInstance3D
+var _born: int = 0
+var _picture: int = -1
 
 
-func setup(def: ElementDef, data: MoveData) -> void:
-	_body = Node3D.new()
+func setup(_def: ElementDef, data: MoveData) -> void:
+	var thick: float = data.radius * 2.0
+	_tail = FireFx.body(3, 8.0, 0.75, 1.8)
+	add_child(_tail)
+	_body = FireFx.body(5, 5.0, 0.0, 1.5)
+	(_body.material_override as ShaderMaterial).set_shader_parameter(&"swell", 0.2)
 	add_child(_body)
-	for i: int in 2:
-		var cone := MeshInstance3D.new()
-		var mesh := CylinderMesh.new()
-		mesh.top_radius = 0.0
-		mesh.bottom_radius = data.radius * (1.3 - i * 0.6)
-		mesh.height = data.radius * (5.0 - i * 2.0)
-		mesh.radial_segments = 5
-		mesh.rings = 1
-		cone.mesh = mesh
-		cone.material_override = Toon.flat(def.main if i == 0 else def.accent)
-		cone.rotation.x = -PI * 0.5
-		cone.position.z = mesh.height * 0.25 - i * 0.2
-		_body.add_child(cone)
-	var light := OmniLight3D.new()
-	light.light_color = def.main
-	light.light_energy = 3.0
-	light.omni_range = 4.0
-	add_child(light)
+	add_child(FireFx.halo(1.5, 0.45))
+	var line := PackedVector3Array()
+	for i: int in POINTS:
+		line.append(Vector3(0, 0, -0.28 + 0.62 * i / (POINTS - 1)))
+	var hot := PackedFloat32Array()
+	hot.resize(POINTS)
+	hot.fill(1.4)
+	Bodies.along(_body, line, FireFx.tongue(POINTS, thick * 0.62, 0.38, 0.12), hot)
+
+
+func _ready() -> void:
+	_born = Stepped.tick()
+	_draw()
 
 
 func _process(_delta: float) -> void:
-	var s: float = 1.0 + 0.25 * float(Stepped.drawing() % 2)
-	_body.scale = Vector3(s, s, 1.0)
-	_body.rotation.z = Stepped.drawing() * 1.1
+	if Stepped.picture() != _picture:
+		_draw()
+
+
+func _draw() -> void:
+	_picture = Stepped.picture()
+	# The tail pays out behind it: there is none yet in the hand.
+	var long: float = 1.15 * clampf(0.25 + Stepped.age(_born) * 0.8, 0.0, 1.0)
+	var line := PackedVector3Array()
+	var radii := PackedFloat32Array()
+	for i: int in POINTS:
+		# The frayed end first.
+		var u: float = 1.0 - float(i) / (POINTS - 1)
+		line.append(Vector3(sin(u * 5.0 - _picture * 1.7) * 0.07 * u, cos(u * 4.0 - _picture * 1.3) * 0.06 * u + 0.05 * u, -0.18 + long * u))
+		radii.append(0.17 * minf(1.0, 0.4 + u * 4.0) * pow(1.0 - u, 0.6) + 0.004)
+	Bodies.along(_tail, line, radii, FireFx.heat(POINTS, 1.0))

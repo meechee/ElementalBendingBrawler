@@ -17,6 +17,7 @@ var rig: FighterRig
 var bones: Array[StringName] = BONES
 ## Metres across at its broadest.
 var width: float = 0.17
+var _long: int = LONG
 var _trade: StringName
 var _began: int = 0
 var _paths: Array[PackedVector3Array] = []
@@ -37,6 +38,10 @@ static func behind(who: Fighter) -> FxHandTrail:
 	out.rig = body
 	out._trade = who.element.id
 	out._began = who.world.tick
+	if out._trade == &"fire":
+		# Flame does not trail like a ribbon: it is short and comes to a point.
+		out._long = 9
+		out.width = 0.22
 	return out
 
 
@@ -50,6 +55,8 @@ func _ready() -> void:
 
 
 func _paint(i: int) -> ShaderMaterial:
+	if _trade == &"fire":
+		return FireFx.paint(i * 7 + _began, 6.0, 0.85, 1.7)
 	return WaterFx.paint(i * 7 + _began, 3.0, 0.14)
 
 
@@ -78,7 +85,7 @@ func _follow() -> void:
 		return
 	for i: int in bones.size():
 		_paths[i].append(rig.point(bones[i]))
-		if _paths[i].size() > LONG:
+		if _paths[i].size() > _long:
 			_paths[i].remove_at(0)
 	if Stepped.picture() == _picture:
 		return
@@ -109,5 +116,10 @@ func _ribbon(mi: MeshInstance3D, path: PackedVector3Array) -> void:
 		var speed: float = path[k].distance_to(path[maxi(k - 1, 0)]) / Sim.DT if k > 0 else 0.0
 		points.append(path[k])
 		radii.append(width * 0.5 * clampf(speed / FULL_AT, 0.25, 1.0) * sqrt(maxf(1.0 - u, 0.0)) * (0.55 + 0.45 * minf(u * 5.0, 1.0)))
-		foam.append(0.35 * (1.0 - u))
+		foam.append((0.9 if _trade == &"fire" else 0.35) * (1.0 - u))
+	if _trade == &"fire":
+		# A flame's tip is what the hand left behind.
+		points.reverse()
+		radii.reverse()
+		foam.reverse()
 	Bodies.along(mi, points, radii, foam)

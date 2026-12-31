@@ -92,10 +92,11 @@ floor: `splash`, `fire_laid`, `steam`, `steam_cleared`, `fire_fed`, `burned`, `s
 `stone_glows`, `stone_burst`. From the body: `skid`, `land`, `tech` (a roll-up), `near_miss` (a dodge
 that slipped a blow), `shrugged` (a planted move that took one), `slam`. From the Tidewright: `skip` (a
 disc off a stone), `slowed`, `turned` (a shot sent back), `led_past`, `column_rises`, `column_falls`,
-`column_lands`.
+`column_lands`. From the Emberwright: `flying_kick`, `dart_bursts`, `backdraft`, `breath_in`, `cone`.
 
 For anything that runs like a ribbon, take `Paint.node(null, paint)` with a shader that includes
-`flow.gdshaderinc`, and call `Bodies.along(node, points, radii, foam)` in `_show()`. `FxHandTrail` lays
+`flow.gdshaderinc`, and call `Bodies.along(node, points, radii, foam)` in `_show()`. `WaterFx` and `FireFx`
+hold each trade's paints and shapes; `FxFlame` is the ready-made flash, jet or burst. `FxHandTrail` lays
 one behind each hand during every attack of a trade that has a style for it.
 
 ### How a trade's moves join up

@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://game/shared/move_data.gd" id="1"]
+[ext_resource type="Script" path="res://game/elements/fire/firing_day.gd" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"fire_firing_day"
+display_name = "Firing Day"
+slot = &"signature"
+behaviour = ExtResource("2")
+startup = 40
+active = 25
+recovery = 45
+damage = 40.0
+knockback = 15.0
+lift = 10.0
+hitstun = 34
+hit_pause = 10
+breaks_guard = true
+reach = 10.0
+arc_degrees = 60.0
+focus_cost = 100.0
+move_scale = 0.3
+pose = &"kick"
+params = {
+"fires": [3.5, 7.5],
+"leaps": 3.0,
+"leaps_from": 22,
+"rolls": 12
+}
