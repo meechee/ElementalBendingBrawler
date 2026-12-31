@@ -49,7 +49,7 @@ func _build() -> void:
 	for mi: MeshInstance3D in [_back, _front]:
 		mi.basis = Basis.looking_at(Vector3(way.x, 0.0, way.z).normalized() if absf(way.y) < 0.95 else Vector3.FORWARD)
 		add_child(mi)
-	var dust: FxDust = FxDust.make(0.7 + size, seed_value + 4)
+	var dust: FxDust = FxDust.make(0.35 + size * 1.6, seed_value + 4)
 	dust.position = Vector3(0, -_high, 0)
 	add_child(dust)
 

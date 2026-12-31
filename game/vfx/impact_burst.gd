@@ -15,33 +15,38 @@ const SPARK := Color("fff3d2")
 ## How long a stroke is at size 1, so that the burst's reach on its biggest
 ## drawing is VfxDirector.STAR_REACH.
 const LONG: float = 0.75
+## It is drawn this far in front of the spot, towards the camera (metres), or the
+## body that was hit would hide it. Not further: whoever stands between it and
+## the camera has to hide it, or the hit seems to be on them.
+const NEARER: float = 0.45
 
 var _born: int = 0
 var _shown: float = -1.0
 var _size: float = 1.0
+var _nearer: float = NEARER
 var _layers: Array[MeshInstance3D] = []
 var _crumbs: MeshInstance3D
 var _spark: MeshInstance3D
 
 
-static func make(at: Vector3, size: float, first: Color, second: Color, points: int = 7) -> ImpactBurst:
+static func make(at: Vector3, size: float, first: Color, second: Color, points: int = 7, nearer: float = NEARER) -> ImpactBurst:
 	var b := ImpactBurst.new()
 	b.position = at
 	b._size = size
+	b._nearer = nearer
 	var own: int = int(absf(at.x) * 53.0 + absf(at.z) * 37.0 + size * 11.0)
 	var deep: Color = second.darkened(0.42)
 	var under: Array[Color] = [deep, deep.lerp(second, 0.35), deep.darkened(0.25)]
 	var body: Array[Color] = [second, second.lerp(first, 0.6), deep]
 	var over: Array[Color] = [SPARK.lerp(first, 0.10), SPARK, first]
-	b._layer(Paint.splash(own, points + 3, LONG * 1.06, 0.15, Vector3.BACK, 90.0, 0.34, 1.0, Paint.LEAF), under, own, 0.50)
-	b._layer(Paint.splash(own, points + 3, LONG, 0.10, Vector3.BACK, 90.0, 0.37, 1.0, Paint.LEAF), body, own + 5, 0.53)
-	b._layer(Paint.splash(own + 2, points + 4, LONG * 0.82, 0.08, Vector3.BACK, 90.0, 0.40, 1.0, Paint.LEAF), over, own + 9, 0.56)
-	b._crumbs = Paint.node(_crumb_ring(posmod(own, 3), points + 5), Paint.stroke(body, own + 2, Paint.CLEAN.merged({&"forward": 0.5})))
+	b._layer(Paint.splash(own, points + 3, LONG * 1.06, 0.15, Vector3.BACK, 90.0, 0.34, 1.0, Paint.LEAF), under, own, nearer)
+	b._layer(Paint.splash(own, points + 3, LONG, 0.10, Vector3.BACK, 90.0, 0.37, 1.0, Paint.LEAF), body, own + 5, nearer + 0.03)
+	b._layer(Paint.splash(own + 2, points + 4, LONG * 0.82, 0.08, Vector3.BACK, 90.0, 0.40, 1.0, Paint.LEAF), over, own + 9, nearer + 0.06)
+	b._crumbs = Paint.node(_crumb_ring(posmod(own, 3), points + 5), Paint.stroke(body, own + 2, Paint.CLEAN.merged({&"forward": nearer})))
 	b.add_child(b._crumbs)
 	b._spark = MeshInstance3D.new()
-	b._spark.mesh = Shapes.star(points, 0.10, 0.30)
+	b._spark.mesh = Shapes.star(points, 0.07, 0.26)
 	var pale: StandardMaterial3D = Toon.flat(SPARK)
-	pale.no_depth_test = true
 	pale.render_priority = 1
 	b._spark.material_override = pale
 	b._spark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -92,8 +97,15 @@ func _process(_delta: float) -> void:
 
 func _face() -> void:
 	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
-	if cam != null:
-		global_basis = cam.global_basis
+	if cam == null:
+		return
+	global_basis = cam.global_basis
+	# Brought nearer like the strokes, and made smaller by as much, so that it
+	# takes up the same room in the picture.
+	var off: float = maxf(cam.global_position.distance_to(global_position), 0.5)
+	var share: float = maxf(1.0 - (_nearer + 0.08) / off, 0.25)
+	_spark.position = to_local(cam.global_position) * (1.0 - share)
+	_spark.scale = Vector3.ONE * _size * share
 
 
 func _show(age: float) -> void:
@@ -107,4 +119,3 @@ func _show(age: float) -> void:
 	_crumbs.scale = Vector3.ONE * _size * Stepped.along(THROW, age)
 	(_crumbs.material_override as ShaderMaterial).set_shader_parameter(&"full", lerpf(0.4, 1.0, Stepped.along(FULL, age)))
 	_spark.visible = age < 1.0
-	_spark.scale = Vector3.ONE * _size

@@ -106,6 +106,10 @@ func _prewarm_earth(stage: Node3D) -> void:
 
 func _on_event(e: CombatEvent) -> void:
 	var def: ElementDef = ElementRegistry.get_element(e.element_id)
+	var by: Fighter = world.fighter_in_slot(e.source)
+	var hurt: Fighter = world.fighter_in_slot(e.target)
+	var at: Vector3 = landed_at(e, hurt, by)
+	var nearer: float = _nearer(at, hurt, by)
 	var first: Color = def.accent if def != null else Color(1.0, 0.95, 0.8)
 	var second: Color = def.main if def != null else Color(0.9, 0.8, 0.6)
 	match e.type:
@@ -124,22 +128,22 @@ func _on_event(e: CombatEvent) -> void:
 		CombatEvent.Type.HIT:
 			# Sized by the hit, but never so big that it hides the fight from
 			# the third-person camera.
-			_star(e.position, hit_size(e.amount), first, second)
+			_star(at, hit_size(e.amount), first, second, 7, nearer)
 			_shake(0.05 + e.amount * 0.012)
-			_felt(e, def)
+			_felt(e, at, def)
 			if e.amount >= BLAST_FROM:
-				_light(e.position, second, e.amount / 35.0)
+				_light(at, second, e.amount / 35.0)
 		CombatEvent.Type.GUARD:
-			_star(e.position, 0.6, Color(0.9, 0.95, 1.0), Color(0.7, 0.8, 0.95), 4)
+			_star(at, 0.6, Color(0.9, 0.95, 1.0), Color(0.7, 0.8, 0.95), 4, nearer)
 			_knock_camera(e, 0.05)
 		CombatEvent.Type.PERFECT_GUARD:
-			_star(e.position, 1.0, Color.WHITE, Color(0.75, 0.92, 1.0), 8)
+			_star(at, 1.0, Color.WHITE, Color(0.75, 0.92, 1.0), 8, nearer)
 			_shake(0.12)
 			_knock_camera(e, 0.10)
 		CombatEvent.Type.GUARD_BREAK:
-			_star(e.position, 1.5, first, Color.WHITE, 9)
+			_star(at, 1.5, first, Color.WHITE, 9, nearer)
 			_shake(0.3)
-			_light(e.position, second, 0.4)
+			_light(at, second, 0.4)
 		CombatEvent.Type.KNOCKOUT:
 			_star(e.position + Vector3(0, 1.2, 0), 1.7, first, second, 11)
 			add_child(DustRing.make(e.position, 2.4, EarthFx.DUST))
@@ -147,10 +151,39 @@ func _on_event(e: CombatEvent) -> void:
 			_light(e.position, second, 1.0)
 
 
+## How far from the middle of the chest a blow is drawn: on the body, or on the
+## arms that stopped it.
+const SKIN: float = 0.22
+const ARMS: float = 0.42
+## Half a body from front to back, clothes and hair included, with a little over.
+const BACK: float = 0.45
+
+
+## Where a blow is drawn. The event of a thrown thing is where its round edge
+## met the round edge of the fighter, up to a metre in front of them, and at
+## arm's length that is in the thrower's own hands: the hit would seem to be on
+## the wrong body. A close attack only says who was hit, not on which side.
+static func landed_at(e: CombatEvent, hurt: Fighter, by: Fighter) -> Vector3:
+	if hurt == null or e.move_id == &"slam":
+		return e.position
+	var off: Vector3 = e.position - hurt.chest()
+	var side := Vector3(off.x, 0.0, off.z)
+	if side.length() < 0.1 and by != null:
+		side = (by.pos - hurt.pos) * Vector3(1.0, 0.0, 1.0)
+	# Between where the rules have the chest and where a low stance has it: a
+	# stone flies at the one height and has to break on the other.
+	var rig: FighterRig = MoveFx.rig_of(hurt)
+	var chest: Vector3 = hurt.chest()
+	if rig != null and rig.is_inside_tree():
+		var drawn: Vector3 = rig.point(&"chest")
+		chest = Vector3(drawn.x, lerpf(drawn.y, chest.y, 0.6), drawn.z)
+	return chest + side.normalized() * (SKIN if e.type == CombatEvent.Type.HIT else ARMS) + Vector3(0.0, clampf(off.y, -0.7, 0.5), 0.0)
+
+
 ## A landed blow shows and is felt in the direction it went: strokes out of
 ## the far side, dust off the heels when it throws somebody, and a knock of
 ## the camera for the two it happened to.
-func _felt(e: CombatEvent, def: ElementDef) -> void:
+func _felt(e: CombatEvent, at: Vector3, def: ElementDef) -> void:
 	var hurt: Fighter = world.fighter_in_slot(e.target)
 	if hurt == null or hurt.blow_dir == Vector2.ZERO:
 		return
@@ -158,15 +191,15 @@ func _felt(e: CombatEvent, def: ElementDef) -> void:
 	var strength: float = clampf(e.amount / 22.0, 0.0, 1.0)
 	# Paint flying at the camera would fill the picture, so there is less of
 	# it the closer it would come.
-	var size: float = lerpf(0.55, 1.35, strength) * _room_for(e.position, e.position + way * 2.4)
+	var size: float = lerpf(0.55, 1.35, strength) * _room_for(at, at + way * 2.4)
 	if def != null and def.id == &"water" and size > 0.3:
-		add_at(FxSplash.make(size * 0.85, world.tick * 13 + e.target, way, false), e.position - Vector3(0, 0.15, 0))
+		add_at(FxSplash.make(size * 0.85, world.tick * 13 + e.target, way, false), at - Vector3(0, 0.15, 0))
 	elif def != null and def.id == &"fire" and size > 0.3:
-		add_at(FxFlame.burst(way, 3 + int(strength * 3.0), size * 0.95, 34.0, world.tick * 13 + e.target), e.position)
+		add_at(FxFlame.burst(way, 3 + int(strength * 3.0), size * 0.95, 34.0, world.tick * 13 + e.target), at)
 	elif def != null and def.id == &"air" and size > 0.3:
-		add_at(FxWindBurst.make(way, 2 + int(strength * 3.0), size * 0.95, world.tick * 13 + e.target), e.position)
+		add_at(FxWindBurst.make(way, 2 + int(strength * 3.0), size * 0.95, world.tick * 13 + e.target), at)
 	elif size > 0.3:
-		add_at(FxStreaks.make(way, size, paints_of(def), world.tick * 13 + e.target), e.position)
+		add_at(FxStreaks.make(way, size, paints_of(def), world.tick * 13 + e.target), at)
 	if e.amount >= HEAVY_FROM:
 		add_at(FxDust.blown(way, lerpf(0.6, 1.1, strength), world.tick * 7 + e.target), Vector3(hurt.pos.x, 0.0, hurt.pos.z))
 	_knock_camera(e, lerpf(0.05, 0.30, strength))
@@ -351,9 +384,12 @@ func _on_cue(cue_name: StringName, at: Vector3, element_id: StringName, _data: D
 		&"rock_raised":
 			add_child(DustRing.make(at, 1.0, EarthFx.DUST))
 		&"launch":
-			# A thrown stone leaves a kick of dust where it left the floor.
+			# A thrown stone leaves a kick of dust where it left the floor. The
+			# small ones of a light attack are off the floor already.
 			if element_id == &"earth":
-				add_child(DustRing.make(at, 0.7, EarthFx.DUST))
+				var thrower: Fighter = world.fighter_in_slot(int(_data.get("slot", -1)))
+				if thrower == null or thrower.current_slot != Sim.SLOT_LIGHT:
+					add_child(DustRing.make(at, 0.7, EarthFx.DUST))
 			elif element_id == &"air":
 				_let_off(world.fighter_in_slot(int(_data.get("slot", -1))))
 		&"impact_cover" when element_id == &"water":
@@ -446,11 +482,26 @@ static func screen_cap(distance: float, fov_degrees: float) -> float:
 
 
 ## An impact star, held small enough for the camera in use.
-func _star(at: Vector3, size: float, first: Color, second: Color, points: int = 7) -> void:
+func _star(at: Vector3, size: float, first: Color, second: Color, points: int = 7, nearer: float = ImpactBurst.NEARER) -> void:
 	var view: Camera3D = camera if is_instance_valid(camera) else null
 	if view != null and view.is_inside_tree():
 		size = minf(size, screen_cap(view.global_position.distance_to(at), view.fov))
-	add_child(ImpactBurst.make(at, size, first, second, points))
+	add_child(ImpactBurst.make(at, size, first, second, points, nearer))
+
+
+## How far towards the camera a burst has to be drawn (metres) to show on the
+## one who was hit, also when their back is to us, and to stay behind the one
+## who struck: in front of their back it would look like a hit on them.
+func _nearer(at: Vector3, hurt: Fighter, by: Fighter) -> float:
+	var view: Camera3D = camera if is_instance_valid(camera) else null
+	var out: float = ImpactBurst.NEARER
+	if view == null or not view.is_inside_tree():
+		return out
+	var away: Vector3 = -view.global_basis.z
+	if hurt != null:
+		out = maxf(out, (at - hurt.chest()).dot(away) + BACK)
+	var past: float = (at - by.chest()).dot(away) if by != null and by != hurt else 0.0
+	return clampf(past - BACK, 0.0, out) if past > 0.0 else out
 
 
 ## How big the star on a hit is drawn. A light hit gets a small one, so the
