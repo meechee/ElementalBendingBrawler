@@ -59,11 +59,11 @@ func _build() -> void:
 		holder.add_child(stone)
 		add_child(holder)
 		_flags.append(holder)
-	_splash = Paint.node(Paint.splash(seed_value, 11 + int(size * 5.0), 0.95 * size, 0.17 * size, Vector3.UP, 72.0, 0.22),
-		Paint.stroke(EarthFx.DUST_TONES, seed_value, {&"dry_from": 0.55, &"ragged": 0.35, &"bristles": 4.0, &"drag": 3.0}))
+	_splash = Paint.node(Paint.splash(seed_value, 10 + int(size * 4.0), 1.10 * size, 0.09 * size, Vector3.UP, 70.0, 0.16, 0.0, Paint.LEAF),
+		Paint.stroke(EarthFx.DUST_TONES, seed_value, Paint.CLEAN))
 	add_child(_splash)
 	for i: int in 5 + int(size * 6.0):
-		var bit: Node3D = EarthFx.shard(size * (0.035 + 0.065 * pow(rnd(seed_value, i + 65), 2.0)), seed_value + i * 5, element, i % 4 == 0, ground if i % 4 != 0 else ([] as Array[Color]))
+		var bit: Node3D = EarthFx.shard(size * (0.035 + 0.065 * pow(rnd(seed_value, i + 65), 2.0)), seed_value + i * 5, ground if i % 4 != 0 else ([] as Array[Color]))
 		var a: float = TAU * rnd(seed_value, i + 75)
 		var out: float = (0.7 + 1.5 * rnd(seed_value, i + 85)) * sqrt(size)
 		_throws.append(Vector3(cos(a) * out, (2.2 + 2.6 * rnd(seed_value, i + 95)) * sqrt(size), sin(a) * out))
@@ -91,10 +91,10 @@ func _draw_age(age: float) -> void:
 		var up: float = Stepped.along([0.35, 1.22, 0.94, 1.0], age) * lerpf(-1.6, 1.0, sinking)
 		_flags[i].position.y = (up - 1.0) * 0.16 * size
 		_flags[i].scale = Vector3.ONE * Stepped.along([0.8, 1.05, 1.0, 1.0], age)
-	_splash.visible = age < 4
-	if age < 4:
+	_splash.visible = age < 3
+	if age < 3:
 		_splash.scale = Vector3.ONE * Stepped.along([0.70, 1.05, 1.22, 1.30], age)
-		(_splash.material_override as ShaderMaterial).set_shader_parameter(&"wear", Stepped.along([0.0, 0.10, 0.42, 0.75], age))
+		(_splash.material_override as ShaderMaterial).set_shader_parameter(&"full", Stepped.along([1.0, 0.85, 0.42, 0.10], age))
 	var t: float = (age + 1) * TICK
 	for i: int in _bits.size():
 		var go: Vector3 = _throws[i]

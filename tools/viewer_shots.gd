@@ -5,12 +5,13 @@ extends SceneTree
 ##
 ##   godot --path . --windowed --resolution 1920x1080 --fixed-fps 60 -s tools/viewer_shots.gd -- \
 ##       <out_dir> [trade=earth] [take=heavy] [every=5] [view=side] [from=0] [to=-1] [tier=medium]
-##       [turn=] [tilt=] [distance=] [solo=1] [seat=0] [partner=1]
+##       [turn=] [tilt=] [distance=] [solo=1] [seat=0] [partner=1] [drawings=0]
 ##
 ## view=game is the player's own camera, behind the fighter's shoulder; try
 ## other places for it with behind= shoulder= pitch= lift= look_ahead=
 ## look_height= and fov=.
 ## partner=1 dresses the partner as a mirror match would, seat=1 the fighter.
+## drawings=12 holds each pose as a drawn film does; 0 moves smoothly.
 ## take=all renders every take, each into its own folder. Files are
 ## <take>_<tick>.png, so ffmpeg can turn a folder into a clip.
 
@@ -21,12 +22,13 @@ func _initialize() -> void:
 	var out_dir: String = args[0] if args.size() > 0 else "build/shots/viewer"
 	var opt: Dictionary[String, String] = {"trade": "earth", "take": "heavy", "every": "5", "view": "side",
 		"from": "0", "to": "-1", "tier": "medium", "turn": "", "tilt": "", "distance": "", "solo": "",
-		"seat": "0", "partner": "-1"}
+		"seat": "0", "partner": "-1", "drawings": str(FighterRig.drawings)}
 	for a: String in args:
 		var eq: int = a.find("=")
 		if eq > 0:
 			opt[a.substr(0, eq)] = a.substr(eq + 1)
 	GraphicsSettings.apply(GraphicsSettings.tier(StringName(opt["tier"])), root)
+	FighterRig.drawings = int(opt["drawings"])
 	var stage := MoveStage.new()
 	stage.seat = int(opt["seat"])
 	stage.partner_seat = int(opt["partner"])
@@ -85,10 +87,13 @@ func _initialize() -> void:
 			else:
 				cam.distance = lerpf(cam.distance, wanted_distance, clampf(every / 60.0 * 5.0, 0.0, 1.0))
 				cam.advance(every / 60.0)
-			await process_frame
+			# One engine frame for each tick, so that the crowd, the banners and
+			# the fires move at their own speed too.
+			for i: int in every - 1:
+				await process_frame
 			RenderingServer.render_loop_enabled = true
 			# The first picture waits for shaders and shadows to be ready.
-			for i: int in (3 if saved == 0 else 1):
+			for i: int in (4 if saved == 0 else 0):
 				await process_frame
 			await RenderingServer.frame_post_draw
 			var image: Image = root.get_texture().get_image()

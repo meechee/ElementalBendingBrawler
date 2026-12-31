@@ -19,10 +19,17 @@ static func make(def: ElementDef, seed_number: int) -> FxCobblePop:
 
 func _build() -> void:
 	drawings = 6
-	_stone = EarthFx.stone(FxCobbleTrail.COBBLE, seed_value, Vector3(1, 0.85, 1.1), element)
+	_stone = EarthFx.stone(FxCobbleTrail.COBBLE, seed_value, Vector3(1, 0.85, 1.1))
 	add_child(_stone)
-	_streak = Paint.node(Paint.through(PackedVector3Array([Vector3(0, 1.02, 0), Vector3(0.04, 0.55, 0), Vector3(0, 0.02, 0)]), 0.17, Vector3(0.7, 1.0, 1.0)),
-		Paint.stroke(EarthFx.DUST_TONES, seed_value, {&"dry_from": 0.25, &"bristles": 5.0, &"drag": 3.0}))
+	# A few thin lines straight up under it: it came out of there fast.
+	var lines: Array[Dictionary] = []
+	for i: int in 5:
+		var a: float = TAU * (i + 0.6 * rnd(seed_value, i)) / 5.0
+		var foot: Vector3 = Vector3(cos(a), 0.0, sin(a)) * FxCobbleTrail.COBBLE * (0.45 + 0.5 * rnd(seed_value, i + 10))
+		var top: float = 0.62 + 0.30 * rnd(seed_value, i + 20)
+		var low: float = 0.04 + 0.30 * rnd(seed_value, i + 30)
+		lines.append({"points": PackedVector3Array([foot + Vector3(0, top, 0), foot + Vector3(0, low, 0)]), "width": 0.022 + 0.030 * rnd(seed_value, i + 40), "shape": Paint.LEAF})
+	_streak = Paint.node(Paint.many(lines), Paint.stroke(EarthFx.DUST_TONES, seed_value, Paint.CLEAN))
 	add_child(_streak)
 	add_child(FxCrack.make(0.42, seed_value, element))
 
@@ -33,4 +40,4 @@ func _draw_age(age: float) -> void:
 	_stone.position = Vector3(0, 1.02, 0)
 	_stone.rotation = Vector3(0.6, 0.3, 0.2)
 	_streak.visible = age < 3
-	(_streak.material_override as ShaderMaterial).set_shader_parameter(&"wear", Stepped.along([0.0, 0.35, 0.70, 1.0, 1.0, 1.0], age))
+	(_streak.material_override as ShaderMaterial).set_shader_parameter(&"full", Stepped.along([1.0, 0.7, 0.35, 0.1], age))

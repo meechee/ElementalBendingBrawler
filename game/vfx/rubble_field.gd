@@ -55,7 +55,7 @@ func shatter(at: Vector3) -> void:
 		if spot.length() > world.collision.arena_radius - 0.3:
 			continue
 		var size: float = lerpf(0.11, LARGEST, DrawnFx.rnd(seed_value, i + 30))
-		var piece: Node3D = EarthFx.stone(size, (seed_value + i) % 12, Vector3(1, 0.7, 1), earth, 1.0 if i == 0 else 0.0)
+		var piece: Node3D = EarthFx.stone(size, (seed_value + i) % 12, Vector3(1, 0.7, 1))
 		piece.position = Vector3(spot.x, size * 0.32, spot.y)
 		piece.rotation = Vector3(0.2, angle * 2.0, 0.1)
 		add_child(piece)

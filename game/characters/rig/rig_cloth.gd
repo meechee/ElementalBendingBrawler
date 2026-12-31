@@ -24,7 +24,7 @@ const BEND_TIE := Vector2(0.77, 0.638)
 ## knee. And how far hair may point to the front: it stays out of the face.
 const RISE_TAIL: float = 0.12
 const RISE_LOCK: float = -0.25
-const RISE_FRONT: float = 0.60
+const RISE_FRONT: float = 0.30
 const RISE_BACK := Vector2(-0.55, -0.05)
 const FRONT_TAIL: float = 0.22
 const FRONT_LOCK: float = 0.50

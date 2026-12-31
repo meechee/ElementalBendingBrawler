@@ -80,6 +80,31 @@ func test_a_strike_that_starts_early_does_not_jump() -> void:
 			check(first <= maxf(before, after) + 0.05, "%s: %.2f m in tick %d, after %.2f and before %.2f" % [trade, first, i, before, after])
 
 
+## A blow pressed in time follows a tick after the one before it. In between
+## the body does not set off for the stance.
+func test_nothing_comes_between_two_blows() -> void:
+	for trade: StringName in TRADES:
+		var p: Array = _duel(trade, 6.0)
+		var rig: FighterRig = p[3][0]
+		var free_for: int = 0
+		var gaps: int = 0
+		var moves: int = 0
+		for i: int in 140:
+			script_of(p[1]).held.move = Vector2(0, -1)
+			if i % 7 == 0:
+				script_of(p[1]).tap(InputRecord.LIGHT)
+			step(p[0])
+			rig.advance()
+			if rig._state == &"free":
+				free_for += 1
+			else:
+				gaps += 1 if free_for == 1 and moves > 0 else 0
+				moves += 1 if rig._state == &"move" and rig._since == 1 else 0
+				free_for = 0
+		check(moves >= 3, "%s: a string of blows (%d)" % [trade, moves])
+		eq(gaps, 0, "%s: never back to the stance for a single tick" % trade)
+
+
 func test_a_blow_throws_the_body_the_way_it_pushes() -> void:
 	var p: Array = _duel(&"fire")
 	var struck: Fighter = p[2]
@@ -89,6 +114,87 @@ func test_a_blow_throws_the_body_the_way_it_pushes() -> void:
 			[Vector2(0, 1), 4.0, &"hit_back"], [Vector2(0.4, 0.9), 12.0, &"hit_back"]]:
 		_hit(p[0], p[1], struck, case[0], case[1])
 		eq(rig.get(&"_state"), case[2], "pushed along %s with %d" % [case[0], case[1]])
+
+
+## Thrown out of the fight by a blow that lifts: on their back through the
+## air, limbs trailing, and flat on the floor only once there is a floor.
+func test_the_last_blow_throws_them_and_the_floor_stops_them() -> void:
+	for trade: StringName in TRADES:
+		var p: Array = _duel(trade)
+		var loser: Fighter = p[1]
+		var rig: FighterRig = p[3][0]
+		var hips: int = rig.body.model.bone("hips")
+		var ankle: int = rig.body.model.bone("foot_l")
+		loser.health = 1.0
+		var heave: MoveData = ElementRegistry.get_element(&"earth").moves[Sim.SLOT_HEAVY]
+		loser.receive_hit(HitInfo.from_move(heave, p[2], Vector2(0, 1)))
+		eq(loser.status, Fighter.Status.KO, "%s: out" % trade)
+		var board: int = 0
+		var highest: float = 0.0
+		var landed: int = -1
+		var thudded: bool = false
+		for i: int in 110:
+			step(p[0])
+			rig.advance()
+			highest = maxf(highest, loser.pos.y)
+			var folded: float = rig.body.bones[ankle].origin.y - rig.body.bones[hips].origin.y
+			if loser.pos.y > 0.4 and absf(folded) < 0.10 and rig._since > 6:
+				board += 1
+			if landed < 0 and highest > 1.0 and loser.pos.y <= 0.0:
+				landed = i
+				thudded = rig._state == &"down"
+		check(highest > 1.5, "%s: thrown %.1f m up" % [trade, highest])
+		check(board < 10, "%s: lies like a board in the air for %d ticks" % [trade, board])
+		check(landed > 0 and thudded, "%s: down when the floor comes" % trade)
+		check(rig.body.bones[hips].origin.y < 0.2, "%s: and stays there, hips %.2f m up" % [trade, rig.body.bones[hips].origin.y])
+
+
+## Thrown hard they come down on their back and get up behind a hand, thrown
+## lightly they land on their feet, and the dodge takes them out of either
+## without a jump in the picture.
+func test_a_hard_throw_ends_on_the_back_and_a_light_one_on_the_feet() -> void:
+	for trade: StringName in TRADES:
+		for lift: float in [10.0, 5.0]:
+			for rolls: bool in [false, true]:
+				var p: Array = _duel(trade)
+				var thrown: Fighter = p[1]
+				var rig: FighterRig = p[3][0]
+				var hips: int = rig.body.model.bone("hips")
+				var hit: HitInfo = HitInfo.from_move(ElementRegistry.get_element(&"earth").moves[Sim.SLOT_HEAVY], p[2], Vector2(0, 1))
+				hit.damage = 5.0
+				hit.lift = lift
+				thrown.receive_hit(hit)
+				var what: String = "%s thrown at %.0f%s" % [trade, lift, ", rolling up" if rolls else ""]
+				var after: int = -1
+				var first: StringName = &""
+				var lowest: float = 9.0
+				var was: float = rig.body.bones[hips].origin.y
+				var jump: float = 0.0
+				for i: int in 130:
+					if rolls and thrown.fallen and thrown.vel.y < 0.0 and thrown.pos.y < 0.4 and after < 0:
+						script_of(thrown).tap(InputRecord.MOBILITY)
+					step(p[0])
+					rig.advance()
+					if after < 0 and i > 5 and thrown.pos.y <= 0.0:
+						after = 0
+						first = rig._state
+					elif after >= 0:
+						after += 1
+					# Over the floor the fighter stands on: some dodges leap.
+					var y: float = rig.body.bones[hips].origin.y
+					if after > 0:
+						jump = maxf(jump, absf(y - was))
+						lowest = minf(lowest, y)
+					was = y
+					if after == 40:
+						break
+				eq(first, &"crash" if lift > Fighter.HARD_LANDING else &"land", what)
+				check(jump < 0.2, "%s: the hips jump %.2f m in a tick" % [what, jump])
+				if not rolls:
+					check(lowest < 0.22 if lift > Fighter.HARD_LANDING else lowest > 0.26, "%s: hips down to %.2f m" % [what, lowest])
+					eq(rig._state, &"free", "%s: and up again" % what)
+				elif lift > Fighter.HARD_LANDING:
+					check(thrown.status != Fighter.Status.HITSTUN, "%s: out of it" % what)
 
 
 ## A blow that goes past turns the head after whoever threw it, and only for

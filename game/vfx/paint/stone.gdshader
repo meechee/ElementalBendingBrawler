@@ -3,8 +3,7 @@ render_mode unshaded;
 // Painted stone. Each face is one flat tone picked by which way it looks,
 // with a worn, lighter border on the edges that face the light, a darker one
 // on those that do not, a drawn line where faces meet, and dry brushwork over
-// all of it. A band of colour can run through the stone; it is thrown a
-// little out of line on every face, so it looks cut and not printed.
+// all of it.
 //
 // It is lit by the same light as the fighters, from up and beside the eye,
 // so stone and fighter belong to one drawing. See facets.gd for the mesh.
@@ -13,16 +12,7 @@ uniform vec3 base_color : source_color = vec3(0.55, 0.51, 0.45);
 uniform vec3 light_color : source_color = vec3(0.72, 0.68, 0.60);
 uniform vec3 shade_color : source_color = vec3(0.40, 0.36, 0.36);
 uniform vec3 deep_color : source_color = vec3(0.28, 0.25, 0.28);
-uniform vec3 band_color : source_color = vec3(0.18, 0.64, 0.42);
-uniform vec3 band_light : source_color = vec3(0.40, 0.76, 0.56);
-uniform vec3 band_shade : source_color = vec3(0.12, 0.30, 0.23);
 uniform vec3 ink_color : source_color = vec3(0.16, 0.12, 0.12);
-uniform vec3 band_axis = vec3(0.3, 0.9, 0.2);
-uniform float band_at = 0.0;
-// Half the width of the band in metres. 0 for none.
-uniform float band_half = 0.0;
-// A second, thinner band this far from the first. 0 for none.
-uniform float band_gap = 0.0;
 // Rough size of the stone in metres, so brushwork suits a pebble and a pillar.
 uniform float size = 0.6;
 // 0 is sound stone. Up to 1, cracks open across the faces and through them.
@@ -90,32 +80,17 @@ void fragment() {
 		+ (COLOR.g - 0.5) * 0.36 + (blotch - 0.5) * 0.24 + (dry - 0.5) * 0.12;
 	// As crisp close up as far off.
 	float soft = clamp(fwidth(facing), 0.0004, 0.05);
-	float to_light = smoothstep(0.66 - soft, 0.66 + soft, facing);
-	float to_glow = smoothstep(0.435 - soft, 0.435 + soft, facing);
-	float to_shade = 1.0 - smoothstep(0.22 - soft, 0.22 + soft, facing);
+	float to_light = smoothstep(0.62 - soft, 0.62 + soft, facing);
+	float to_glow = smoothstep(0.47 - soft, 0.47 + soft, facing);
+	float to_shade = 1.0 - smoothstep(0.30 - soft, 0.30 + soft, facing);
 	float to_dusk = 1.0 - smoothstep(0.025 - soft, 0.025 + soft, facing);
 	float to_deep = 1.0 - smoothstep(-0.20 - soft, -0.20 + soft, facing);
-	vec3 col = mix(base_color, mix(base_color, light_color, 0.42), to_glow);
+	vec3 col = mix(base_color, mix(base_color, light_color, 0.62), to_glow);
 	col = mix(col, light_color, to_light);
 	col = mix(col, shade_color, to_shade);
 	col = mix(col, mix(shade_color, deep_color, 0.50), to_dusk);
 	col = mix(col, deep_color, to_deep);
 	float line = 0.0;
-	if (band_half > 0.0) {
-		float at = dot(p, normalize(band_axis)) - band_at + (COLOR.b - 0.5) * band_half * 0.9;
-		float d = abs(at) - band_half;
-		if (band_gap > 0.0) {
-			d = min(d, abs(at - band_gap) - band_half * 0.28);
-		}
-		vec3 band = mix(band_color, mix(band_color, band_light, 0.45), to_glow);
-		band = mix(band, band_light, to_light);
-		band = mix(band, mix(band_color, band_shade, 0.62), to_shade);
-		band = mix(band, band_shade, to_dusk);
-		band *= 1.0 - to_deep * 0.25;
-		col = mix(col, band, step(d, 0.0));
-		float hair = clamp(fwidth(d), 0.0002, 0.02);
-		line = (1.0 - smoothstep(size * 0.008 - hair, size * 0.008 + hair, abs(d))) * 0.85;
-	}
 	// The worn border: light where the edge looks at the light.
 	if (COLOR.r > 0.001) {
 		float catch_ = dot(normalize(way + vec3(0.0001)), key);

@@ -109,15 +109,18 @@ func test_stone_is_matte_brown_rock_without_ochre() -> void:
 		var stones: int = 0
 		for part: MeshInstance3D in _parts(effect):
 			var stone: ShaderMaterial = part.material_override as ShaderMaterial
-			if stone == null or stone.get_shader_parameter(&"band_color") == null:
+			if stone == null or stone.shader != EarthFx.STONE_SHADER:
+				continue
+			# Broken floor is painted like the floor it came out of.
+			if stone.get_shader_parameter(&"base_color") in [EarthFx.PAVING_TONES[0], EarthFx.WHITE_TONES[0], EarthFx.BLACK_TONES[0]]:
 				continue
 			stones += 1
-			for paint: StringName in [&"base_color", &"band_color", &"shade_color"]:
+			for paint: StringName in [&"base_color", &"light_color", &"shade_color", &"deep_color"]:
 				# Ochre and flame are one colour to red-green colour-blind eyes,
 				# and only glowing stone may look like that.
 				var c: Color = stone.get_shader_parameter(paint)
 				check(c.s < 0.45, "earth %s: %s is rock, not ochre: %s" % [slot, paint, c.to_html(false)])
-				check(c.v < 0.60, "earth %s: %s is darker than the sand: %s" % [slot, paint, c.to_html(false)])
+				check(c.v < (0.70 if paint == &"light_color" else 0.60), "earth %s: %s is darker than the sand: %s" % [slot, paint, c.to_html(false)])
 		check(stones >= 1, "earth %s draws rock" % slot)
 		effect.free()
 

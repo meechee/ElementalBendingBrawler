@@ -28,6 +28,9 @@ const LEADS: Array[Array] = [
 	[0.0, 0.0, [RigPose.AIM_L, RigPose.AIM_R, RigPose.FACE_L, RigPose.FACE_R, RigPose.TURN,
 		RigPose.FOOT_L, RigPose.FOOT_R, RigPose.STEP_L, RigPose.STEP_R, RigPose.KNEE_L, RigPose.KNEE_R]],
 ]
+## Share of the time a body would need flat out that it takes to a first pose
+## it is thrown into.
+const HURRIED: float = 0.55
 ## Ticks after a blow at which the body has run furthest past it.
 const RUN_ON: float = 2.0
 ## How hard a blow is still speeding up as it lands. 1 is an even speed.
@@ -107,6 +110,9 @@ func _stitch(source: RigClip, from: PackedVector3Array, wearing: RigPose) -> voi
 	blow += 1
 	if blow < 2:
 		_when[1] = maxf(_when[1], source.soon)
+		if _when.size() > 2:
+			# Further away it takes a little longer, if there is the time.
+			_when[1] = clampf(_ticks_between(_rows[0], _rows[1]) * HURRIED, _when[1], maxf(_when[1], lerpf(_when[1], _when[2], 0.6)))
 		return
 	var need := PackedFloat32Array()
 	var whole: float = 0.0

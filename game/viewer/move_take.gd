@@ -19,6 +19,7 @@ var gap: float = 2.2
 ## Extra metres the fighter starts further back, for runs and dashes.
 var lead: float = 0.0
 var focus: float = 0.0
+var partner_focus: float = 0.0
 var health: float = Fighter.MAX_HEALTH
 ## True when the camera should stay on the fighter and let the partner fall
 ## out of the picture: stance and footwork.
@@ -34,7 +35,7 @@ var length: int = 0
 ## {who, at, tap} presses once. {who, at, until, hold} keeps buttons down.
 ## {who, at, until, walk} pushes the stick; x is towards the partner.
 ## {who, at, until, walk, round} turns the stick through that many full
-## circles on the way.
+## circles on the way. {who, at, falling} presses just before a fall ends.
 var presses: Array[Dictionary] = []
 ## Filled by the stage when it first plays the take: the beat the fighter's
 ## move is in on every tick (-1 none, 0 gather, 1 strike, 2 settle), and the
@@ -70,6 +71,12 @@ func walk(at: int, until: int, stick: Vector2, who: int = FIGHTER) -> MoveTake:
 ## Push the stick `way` and turn it steadily, `turns` times all the way round.
 func circle(at: int, until: int, way: Vector2, turns: float, who: int = FIGHTER) -> MoveTake:
 	presses.append({"who": who, "at": at, "until": until, "walk": way, "round": turns})
+	return self
+
+
+## Press as whoever was thrown comes down.
+func catch_floor(from: int, buttons: int, who: int = FIGHTER) -> MoveTake:
+	presses.append({"who": who, "at": from, "falling": buttons})
 	return self
 
 
@@ -110,6 +117,15 @@ static func all_for(def: ElementDef, partner: ElementDef) -> Array[MoveTake]:
 		dash.walk(first - 2, first + 4, Vector2(1, 0)).tap(first, InputRecord.MOBILITY)
 		dash.solo = true
 		out.append(dash)
+		# A dodge that is another one with the stick at rest keeps that one
+		# among its numbers.
+		for other: Variant in mobility.params.values():
+			if other is MoveData:
+				var still: MoveTake = make(&"mobility_still", "Dash on the spot: " + (other as MoveData).display_name, "Space, standing still", 7.0)
+				still.move = other
+				still.tap(first, InputRecord.MOBILITY)
+				still.solo = true
+				out.append(still)
 
 	# The partner throws one light, so the guard has something to stop.
 	var guard: MoveTake = make(&"guard", "Guard: " + _guard_name(def), "Shift", 2.3)
@@ -160,6 +176,20 @@ static func all_for(def: ElementDef, partner: ElementDef) -> Array[MoveTake]:
 		down.health = 2.0
 		if their_heavy != null:
 			out.append(make(&"hit_heavy", "Taking a heavy hit", "", clampf(their_heavy.reach, 1.6, 4.0)).tap(first, InputRecord.HEAVY, PARTNER))
+		var throw: MoveData = _throw_of(partner)
+		if throw != null:
+			var button: int = InputRecord.HEAVY if throw == their_heavy else InputRecord.SIGNATURE
+			var far: float = clampf(throw.reach, 1.6, 4.0) if throw == their_heavy else minf(throw.reach * 0.6, 3.2)
+			for rolls: bool in [false, true]:
+				if not rolls and throw == their_heavy:
+					continue
+				var t: MoveTake = make(&"roll_up" if rolls else &"thrown", "Thrown, and rolling straight up" if rolls else "Thrown off your feet",
+					"Space as you land" if rolls else "", far)
+				t.partner_focus = Fighter.MAX_FOCUS
+				t.tap(first, button, PARTNER)
+				if rolls:
+					t.catch_floor(first, InputRecord.MOBILITY)
+				out.append(t)
 		var behind: MoveTake = make(&"hit_back", "Hit from behind", "", minf(their_light.reach * 0.88, 3.0)).tap(first, InputRecord.LIGHT, PARTNER)
 		behind.turned = true
 		out.append(behind)
@@ -172,6 +202,15 @@ static func all_for(def: ElementDef, partner: ElementDef) -> Array[MoveTake]:
 			t.partner_scene = scene_name[2]
 			out.append(t)
 	return out
+
+
+## The first of a trade's big blows that throws whoever it hits onto their back.
+static func _throw_of(def: ElementDef) -> MoveData:
+	for slot: StringName in [Sim.SLOT_HEAVY, Sim.SLOT_SIGNATURE]:
+		var move: MoveData = def.moves.get(slot)
+		if move != null and move.lift > Fighter.HARD_LANDING:
+			return move
+	return null
 
 
 static func _name(move: MoveData, def: ElementDef, _own: String) -> String:

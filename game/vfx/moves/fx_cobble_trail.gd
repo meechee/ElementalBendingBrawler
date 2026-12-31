@@ -2,8 +2,8 @@ class_name FxCobbleTrail
 extends DrawnFx
 ## The path of a thrown cobble, left hanging in the air after the stone has
 ## gone. The throw is over in a fifth of a second, which is quicker than an
-## eye can find it from behind the thrower; one dry stroke along its flight
-## shows where it went for a few drawings more.
+## eye can find it from behind the thrower; a few thin lines along its flight
+## show where it went for a few drawings more.
 
 ## How far to the side of the true line a cobble starts, and how high its
 ## flight arcs above that line. See earth_cobble.gd.
@@ -39,17 +39,23 @@ static func offset(u: float, from_side: float) -> Vector3:
 
 func _build() -> void:
 	drawings = 6
-	var path := PackedVector3Array()
-	# Head first: the end of the flight is where the paint is wettest.
-	for i: int in 12:
-		var u: float = lerpf(0.78, 0.04, i / 11.0)
-		path.append(offset(u, side) + Vector3(0, -0.02, -u * reach))
-	_stroke = Paint.node(Paint.through(path, 0.22, Vector3(0.6, 1.0, 0.3)),
-		Paint.stroke([EarthFx.DUST_TONES[0], EarthFx.DUST_TONES[1], EarthFx.DUST_TONES[2].lerp(EarthFx.grit()[0], 0.45)] as Array[Color], seed_value,
-			{&"dry_from": 0.10, &"ragged": 0.6, &"bristles": 5.0, &"drag": 5.0}))
+	var lines: Array[Dictionary] = []
+	for k: int in 4:
+		# One down the middle and the others off the stone's edge, each with
+		# a stretch of the flight of its own. Head first.
+		var a: float = TAU * (k + 0.5 * rnd(seed_value, k)) / 3.0
+		var off: Vector3 = Vector3(cos(a), sin(a), 0.0) * COBBLE * 0.85 if k > 0 else Vector3.ZERO
+		var from: float = 0.04 + (0.22 * rnd(seed_value, k + 10) if k > 0 else 0.0)
+		var to: float = 0.80 - (0.25 * rnd(seed_value, k + 20) if k > 0 else 0.0)
+		var path := PackedVector3Array()
+		for i: int in 12:
+			var u: float = lerpf(to, from, i / 11.0)
+			path.append(offset(u, side) + off + Vector3(0, -0.02, -u * reach))
+		lines.append({"points": path, "width": 0.09 if k == 0 else 0.020 + 0.025 * rnd(seed_value, k + 30), "shape": Paint.LEAF})
+	_stroke = Paint.node(Paint.many(lines), Paint.stroke(EarthFx.DUST_TONES, seed_value, Paint.CLEAN))
 	add_child(_stroke)
 
 
 func _draw_age(age: float) -> void:
 	_stroke.position.y = 0.02 * age
-	(_stroke.material_override as ShaderMaterial).set_shader_parameter(&"wear", Stepped.along([0.02, 0.10, 0.26, 0.45, 0.65, 0.85], age))
+	(_stroke.material_override as ShaderMaterial).set_shader_parameter(&"full", Stepped.along([1.0, 0.92, 0.74, 0.52, 0.32, 0.14], age))

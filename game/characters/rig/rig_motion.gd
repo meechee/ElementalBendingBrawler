@@ -27,6 +27,10 @@ const FADE: Dictionary[int, float] = {
 	RigPose.FOOT_L: 2.6, RigPose.FOOT_R: 2.6, RigPose.STEP_L: 2.6, RigPose.STEP_R: 2.6, RigPose.KNEE_L: 4.0, RigPose.KNEE_R: 4.0,
 }
 const FADE_REST: float = 2.0
+const ARMS: Array[int] = [
+	RigPose.HAND_L, RigPose.HAND_R, RigPose.REACH, RigPose.ELBOW_L, RigPose.ELBOW_R,
+	RigPose.AIM_L, RigPose.AIM_R, RigPose.FACE_L, RigPose.FACE_R,
+]
 ## Degrees the hips can turn away from the chest to face the way they go.
 const HIPS_MOST: float = 76.0
 ## Past this many degrees off the front the legs go backwards instead, and
@@ -45,6 +49,17 @@ const LEAN_MOST: float = 17.0
 const JOLT_BEND: float = 0.62
 const JOLT_HIP: float = 0.0032
 const JOLT_MOST: float = 16.0
+## Ticks the body takes to turn half of the way it still has to go, and in a
+## clip.
+const TURN_FREE: float = 3.3
+const TURN_BLOW: float = 1.9
+## Metres the feet stay behind when a blow bumps the body off the floor.
+const HANG: float = 0.12
+## Metres the hips may give so that both feet stay on the floor.
+const SAG: float = 0.04
+## How hard a knee or an elbow is drawn to where it should be, against 1 for
+## where it is.
+const JOINT_PULL: float = 0.7
 
 # What FighterRig sets before each tick.
 var at := Vector3.ZERO
@@ -58,6 +73,10 @@ var gazing: float = 0.0
 var legs_free: bool = true
 ## The feet slide with the body: a skid, a shove, a dash.
 var sliding: bool = false
+## Slid along by a dash or a shove, both feet at once, not stepping.
+var skating: bool = false
+## Bumped off the floor by a blow and taking it as if standing.
+var hopping: bool = false
 var size: float = 1.0
 ## Ticks into the clip that is playing.
 var clip_at: float = 0.0
@@ -82,7 +101,6 @@ var _core_was := PackedVector3Array()
 var _slip := PackedVector3Array()
 var _slip_speed := PackedVector3Array()
 var _slipping: bool = false
-var _clip_feet: bool = false
 var _clock: float = 0.0
 var _go: float = 0.0
 var _go_speed: float = 0.0
@@ -101,6 +119,9 @@ var _lean := Vector2.ZERO
 var _lean_speed := Vector2.ZERO
 var _look: float = 0.0
 var _look_speed: float = 0.0
+## How far a blow thrown on the move has the hips down or up.
+var _dip: float = 0.0
+var _dip_speed: float = 0.0
 var _sink: float = 0.0
 var _sink_speed: float = 0.0
 var _at_was := Vector3.ZERO
@@ -112,6 +133,9 @@ var _jolt := Vector3.ZERO
 var _jolt_speed := Vector3.ZERO
 var _shoved := Vector3.ZERO
 var _shoved_speed := Vector3.ZERO
+## Where the knees and the elbows are, left and right, from the hip or the
+## shoulder they hang on.
+var _joints: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 
 
 func _init(trade: StringName) -> void:
@@ -135,7 +159,6 @@ func place(where: Vector3, heading: float) -> void:
 	_slip = _blank()
 	_slip_speed = _blank()
 	_slipping = false
-	_clip_feet = false
 	_go = 0.0
 	_go_speed = 0.0
 	_hips = 0.0
@@ -163,7 +186,7 @@ func place(where: Vector3, heading: float) -> void:
 	_core_was = _core
 	row = _core.duplicate()
 	row_was = row
-	_follow_clip(row)
+	feet.put(_spots(row), _toes(row), _heels(row))
 	worn = RigPose.make({}, _idle.pose(0.0))
 	cut = true
 
@@ -178,13 +201,17 @@ static func _blank() -> PackedVector3Array:
 ## into the first key instead: the opening of a scene.
 ## `carry` is speed the hips bring with them though the fighter has stopped,
 ## world metres a tick: a landing.
-func play(clip: RigClip, timing: Vector3i = Vector3i(10, 3, 12), scale: float = 1.0, at_once: bool = false, carry := Vector3.ZERO, begun: float = 0.0) -> void:
+## `limp` are parts that are not going anywhere of their own, such as the arms
+## of someone who is hit: they go on the way they were going and are only then
+## drawn along.
+func play(clip: RigClip, timing: Vector3i = Vector3i(10, 3, 12), scale: float = 1.0, at_once: bool = false, carry := Vector3.ZERO, begun: float = 0.0, loose: bool = false, limp: Array[int] = []) -> void:
 	clip_at = begun
 	_unwind(_blank())
+	feet.let_go()
 	if at_once:
 		_track = RigTrack.lay(clip, timing, scale)
 		cut = true
-	elif begun > 0.0:
+	elif begun > 0.0 or loose:
 		# A move that turns into something else part way is picked up where it
 		# is. The way there from the body's pose is let go of, not stitched in:
 		# the clip's own first key is already behind it.
@@ -192,11 +219,7 @@ func play(clip: RigClip, timing: Vector3i = Vector3i(10, 3, 12), scale: float = 
 		var next: PackedVector3Array = _track.row(begun)
 		var last: PackedVector3Array = _track.row(maxf(begun - 1.0, 0.0))
 		_unwind(next)
-		for i: int in RigPose.ROW:
-			_slip[i] = _core[i] - next[i]
-			_slip_speed[i] = (_core[i] - _core_was[i]) - (next[i] - last[i])
-		_slipping = true
-		_clip_feet = true
+		_slide_from(_core, next, last)
 		return
 	else:
 		var from: PackedVector3Array = _core.duplicate()
@@ -207,11 +230,21 @@ func play(clip: RigClip, timing: Vector3i = Vector3i(10, 3, 12), scale: float = 
 			from[i] = row[i]
 			speed[i] = Vector3.ZERO
 		speed[RigPose.HIP] += _flip(root.basis.inverse() * carry)
+		_slip = _blank()
+		_slip_speed = _blank()
+		_slipping = not limp.is_empty()
+		if _slipping:
+			var first: PackedVector3Array = (clip.keys[0]["pose"] as RigPose).row()
+			for i: int in limp:
+				_slip[i] = _core[i] - first[i]
+				_slip_speed[i] = _core[i] - _core_was[i]
+				from[i] = first[i]
+				speed[i] = Vector3.ZERO
 		_track = RigTrack.lay(clip, timing, scale, from, speed, RigPose.make({}, worn))
+		return
 	_slip = _blank()
 	_slip_speed = _blank()
 	_slipping = false
-	_clip_feet = true
 
 
 ## Let go of the clip: back to standing or running.
@@ -221,11 +254,20 @@ func release() -> void:
 	_track = null
 	var next: PackedVector3Array = _free_row()
 	_unwind(next)
+	_slide_from(_core, next, next)
+
+
+## The body goes on from where it is and how fast it moves, and what is
+## between that and `next` fades. The feet have their own way of getting from
+## one thing to another: RigFeet.
+func _slide_from(here: PackedVector3Array, next: PackedVector3Array, last: PackedVector3Array) -> void:
 	for i: int in RigPose.ROW:
-		_slip[i] = _core[i] - next[i]
-		_slip_speed[i] = _core[i] - _core_was[i]
+		_slip[i] = here[i] - next[i]
+		_slip_speed[i] = (here[i] - _core_was[i]) - (next[i] - last[i])
+	for i: int in [RigPose.FOOT_L, RigPose.FOOT_R, RigPose.STEP_L, RigPose.STEP_R]:
+		_slip[i] = Vector3.ZERO
+		_slip_speed[i] = Vector3.ZERO
 	_slipping = true
-	_clip_feet = false
 
 
 ## A spin ends facing the way it began, whole circles away in numbers. Forget
@@ -256,6 +298,13 @@ func jolt(way: Vector3, power: float) -> void:
 	# From the side it also turns the shoulders.
 	_jolt_speed += Vector3(along, -across * 0.8 - 0.35 * along, across) * hard * JOLT_BEND
 	_shoved_speed += Vector3(across, -0.35, along) * hard * JOLT_HIP
+
+
+## The floor comes back at `speed` metres a second after a hop: the hips keep
+## going, the legs give, and the chest folds over them a little.
+func drop(speed: float) -> void:
+	_shoved_speed.y -= speed * Sim.DT
+	_jolt_speed.x += speed * 0.9
 
 
 func playing() -> RigClip:
@@ -299,6 +348,8 @@ func tick() -> void:
 	if _track == null:
 		out = _free_row()
 		face = _free_words()
+		_dip = 0.0
+		_dip_speed = 0.0
 	else:
 		out = _track.row(clip_at)
 		face = _track.grips(clip_at)
@@ -307,6 +358,8 @@ func tick() -> void:
 	_fade(out)
 	_core = out.duplicate()
 	_place_feet(out, walks, on_floor)
+	if hopping and at.y > 0.0:
+		_hang_feet(out)
 	if _track != null:
 		worn.expression = _track.face(clip_at).expression
 	else:
@@ -318,6 +371,7 @@ func tick() -> void:
 	_give(out)
 	_look_round(out)
 	_fit_hips(out)
+	_bend_well(out)
 	row = out
 	_vel_was = vel
 	if cut:
@@ -366,13 +420,14 @@ func _catch_up() -> void:
 
 
 ## The rules turn a fighter to the aim in one tick. The body is seen swinging
-## round to it, fast at first.
+## round to it, fast at first, and faster still when there is a blow to throw
+## that way.
 func _turn() -> void:
 	var step: float = wrapf(facing - _facing_was, -180.0, 180.0)
 	_facing_was = facing
 	if absf(step) > 17.0:
 		_yaw_left = wrapf(_yaw_left - step, -180.0, 180.0)
-	_yaw_left = _ease_to(_yaw_left, _yaw_speed, 0.0, 1.9)
+	_yaw_left = _ease_to(_yaw_left, _yaw_speed, 0.0, TURN_FREE if _track == null else TURN_BLOW)
 	_yaw_speed = _sprung
 	_yaw = facing + _yaw_left
 
@@ -425,8 +480,12 @@ func _carry_on_legs(out: PackedVector3Array) -> void:
 	var chest: Vector3 = out[RigPose.HIP_ROT] + out[RigPose.TRUNK]
 	var stands: float = _idle.row(_clock)[RigPose.HIP].y
 	var hip: Vector3 = run[RigPose.HIP]
-	# What the blow does to the hips' height is still felt over the stride.
-	hip.y += clampf(out[RigPose.HIP].y - stands, -0.10, 0.06) * 0.5
+	# What the blow does to the hips' height is still felt over the stride,
+	# once the clip is on its way to it.
+	var felt: float = clampf(out[RigPose.HIP].y - stands, -0.06, 0.06) * 0.5 * smoothstep(1.0, 6.0, clip_at)
+	_dip = _ease_to(_dip, _dip_speed, felt, 2.0)
+	_dip_speed = _sprung
+	hip.y += _dip
 	var turned: Vector3 = run[RigPose.HIP_ROT]
 	turned.y = turned.y * 0.6 + _hips + clampf(chest.y, -60.0, 60.0) * 0.25
 	out[RigPose.HIP] = out[RigPose.HIP].lerp(hip, _go)
@@ -441,48 +500,82 @@ func _carry_on_legs(out: PackedVector3Array) -> void:
 
 func _place_feet(out: PackedVector3Array, walks: bool, on_floor: bool) -> void:
 	var clip_has_them: bool = _track != null and not walks and (not legs_free or clip_at < _track.length or not on_floor)
-	if clip_has_them:
-		if not _clip_feet:
-			# Taken back from a stride in the middle of a clip.
-			for i: int in [RigPose.FOOT_L, RigPose.FOOT_R, RigPose.STEP_L, RigPose.STEP_R]:
-				_slip[i] = row_was[i] - out[i]
-				_slip_speed[i] = Vector3.ZERO
-				out[i] = row_was[i]
-			_slipping = true
-		_clip_feet = true
-		for i: int in [RigPose.FOOT_L, RigPose.FOOT_R]:
-			var rush := Vector2(_slip_speed[i].x, _slip_speed[i].z).length()
-			out[i].y = maxf(0.0, out[i].y) + minf(0.10, rush * 0.9)
-		_follow_clip(out)
-		return
-	_clip_feet = false
-	for i: int in [RigPose.FOOT_L, RigPose.FOOT_R, RigPose.STEP_L, RigPose.STEP_R]:
-		_slip[i] = Vector3.ZERO
-		_slip_speed[i] = Vector3.ZERO
-	if sliding:
-		feet.drag(Vector3(vel.x, 0.0, vel.z) * Sim.DT)
-	if walks:
-		feet.walk(at, vel, _yaw + _hips, _back)
+	if clip_has_them and cut:
+		feet.put(_spots(out), _toes(out), _heels(out))
+	elif clip_has_them:
+		feet.follow(_spots(out), _toes(out), _heels(out), vel, skating or not on_floor)
+	elif walks:
+		# Where the hips are about to be: what the pose says, with the lean and
+		# the breath of a moment ago, not yet sunk for the sake of the legs.
+		var hung: PackedVector3Array = out.duplicate()
+		for i: int in [RigPose.HIP, RigPose.HIP_ROT]:
+			hung[i] += row[i] - _core_was[i]
+		hung[RigPose.HIP].y += maxf(_sink, 0.0)
+		var tops: Array[Vector3] = []
+		for i: int in 2:
+			var top: Vector2 = RigPose.leg_top(hung, i)
+			tops.append(_ground(hung) * Vector3(top.x, 0.0, -top.y))
+		feet.walk(at, vel, _yaw + _hips, _back, _go < 0.12, tops, hung[RigPose.HIP].y - SAG, size)
 		for i: int in [RigPose.KNEE_L, RigPose.KNEE_R]:
 			out[i] = out[i] * (1.0 - _go)
 	else:
-		var marks: Array[Vector3] = [root * _flip(_on_floor(out[RigPose.FOOT_L])), root * _flip(_on_floor(out[RigPose.FOOT_R]))]
-		feet.stand(marks, PackedFloat32Array([_yaw + out[RigPose.STEP_L].y, _yaw + out[RigPose.STEP_R].y]))
-	var back: Transform3D = root.affine_inverse()
+		if sliding:
+			feet.drag(Vector3(vel.x, 0.0, vel.z) * Sim.DT)
+		var marks: Array[Vector3] = _spots(out)
+		for i: int in 2:
+			marks[i].y = 0.0
+		feet.stand(marks, _toes(out))
+	var back: Transform3D = _ground(out).affine_inverse()
 	for i: int in 2:
 		var f: RigFeet.Foot = feet.feet[i]
 		out[RigPose.FOOT_L + i] = _flip(back * f.at)
-		out[RigPose.STEP_L + i] = Vector3(f.heel, wrapf(f.yaw - _yaw, -180.0, 180.0), 0.0)
+		out[RigPose.STEP_L + i] = Vector3(f.heel, wrapf(f.yaw - _yaw - out[RigPose.TURN].x, -180.0, 180.0), out[RigPose.STEP_L + i].z if clip_has_them else 0.0)
+		if not clip_has_them or not f.planted or f.led:
+			continue
+		# A leg left behind goes up on its toes. When that is not enough
+		# either, the toes are dragged and the foot has to come along.
+		f.heel = maxf(f.heel, minf(f.heel + 26.0, minf(46.0, RigPose.short(out, i) * 420.0)))
+		out[RigPose.STEP_L + i].x = f.heel
+		var top: Vector2 = RigPose.leg_top(out, i)
+		var spot: Vector3 = out[RigPose.FOOT_L + i]
+		var out_from: Vector2 = Vector2(spot.x, spot.z) - top
+		var most: float = RigPose.reach_out(out[RigPose.HIP].y - SAG, f.heel)
+		f.strained = out_from.length() > most
+		if out_from.length() > most + 0.06:
+			f.pick_up()
+			f.span = 6.0
+		elif f.strained:
+			out_from = top + out_from.limit_length(most)
+			out[RigPose.FOOT_L + i] = Vector3(out_from.x, spot.y, out_from.y)
+			f.at = _ground(out) * _flip(out[RigPose.FOOT_L + i])
 
 
-static func _on_floor(foot: Vector3) -> Vector3:
-	return Vector3(foot.x, 0.0, foot.z)
+## The feet are the last to leave the floor, toes down, and the first back.
+func _hang_feet(out: PackedVector3Array) -> void:
+	for i: int in 2:
+		out[RigPose.FOOT_L + i].y -= minf(at.y, HANG)
+		out[RigPose.STEP_L + i].x += 34.0 * smoothstep(0.0, HANG, at.y)
 
 
-func _follow_clip(out: PackedVector3Array) -> void:
-	feet.follow([root * _flip(out[RigPose.FOOT_L]), root * _flip(out[RigPose.FOOT_R])],
-		PackedFloat32Array([_yaw + out[RigPose.STEP_L].y, _yaw + out[RigPose.STEP_R].y]),
-		PackedFloat32Array([out[RigPose.STEP_L].x, out[RigPose.STEP_R].x]))
+## Where a pose stands in the world, with its own turn on the spot.
+func _ground(out: PackedVector3Array) -> Transform3D:
+	return root * Transform3D(Basis(Vector3.UP, deg_to_rad(out[RigPose.TURN].x)), Vector3.ZERO)
+
+
+## Where a pose has its feet, in the world: the soles, which way the toes
+## point, and how far each heel is up.
+func _spots(out: PackedVector3Array) -> Array[Vector3]:
+	var ground: Transform3D = _ground(out)
+	return [ground * _flip(out[RigPose.FOOT_L]), ground * _flip(out[RigPose.FOOT_R])]
+
+
+func _toes(out: PackedVector3Array) -> PackedFloat32Array:
+	var front: float = _yaw + out[RigPose.TURN].x
+	return PackedFloat32Array([front + out[RigPose.STEP_L].y, front + out[RigPose.STEP_R].y])
+
+
+static func _heels(out: PackedVector3Array) -> PackedFloat32Array:
+	return PackedFloat32Array([out[RigPose.STEP_L].x, out[RigPose.STEP_R].x])
 
 
 static func _flip(v: Vector3) -> Vector3:
@@ -492,12 +585,47 @@ static func _flip(v: Vector3) -> Vector3:
 ## Sink far enough for both legs to reach the floor they stand on: at once
 ## when they need it, and back up slowly.
 func _fit_hips(out: PackedVector3Array) -> void:
-	var need: float = RigPose.sinks(out)
+	var need: float = 0.0
+	for i: int in 2:
+		need = maxf(need, RigPose.short(out, i) * feet.feet[i].bears())
 	_sink = _ease_to(_sink, _sink_speed, need, 0.8 if need > _sink else 3.0)
 	_sink_speed = _sprung
 	if _sink < need * 0.9:
 		_sink = need * 0.9
 	out[RigPose.HIP].y -= maxf(_sink, 0.0)
+
+
+## Which way each knee and each elbow goes, kept from one tick to the next.
+## The pose says where they should point; when the limb itself comes to point
+## that way, that says nothing any more, and they would jump from one side to
+## the other.
+func _bend_well(out: PackedVector3Array) -> void:
+	for i: int in 2:
+		var top: Vector2 = RigPose.leg_top(out, i)
+		var heel: float = deg_to_rad(clampf(out[RigPose.STEP_L + i].x, 0.0, 70.0))
+		var foot: Vector3 = out[RigPose.FOOT_L + i]
+		var leg := Vector3(foot.x - top.x, foot.y + RigPose.ANKLE + RigPose.BALL * sin(heel) - out[RigPose.HIP].y, foot.z - top.y)
+		out[RigPose.KNEE_L + i] = _bend(i, leg, RigPose.LEG, RigSolver.knee_way(out[RigPose.STEP_L + i].y, out[RigPose.HIP_ROT], out[RigPose.KNEE_L + i]))
+		out[RigPose.ELBOW_L + i] = _bend(2 + i, out[RigPose.HAND_L + i], RigSolver.ARM, out[RigPose.ELBOW_L + i])
+
+
+## The joint in the middle of a limb is drawn to where it should be from
+## where it was. The more of its place the limb itself decides, the less there
+## is to hold on to, and the more freely it goes.
+func _bend(which: int, limb: Vector3, whole: float, to: Vector3) -> Vector3:
+	var along: Vector3 = limb.normalized() if limb.length_squared() > 0.0001 else Vector3.DOWN
+	var want: Vector3 = to.normalized()
+	want -= along * want.dot(along)
+	var way: Vector3 = want
+	if not cut:
+		var was: Vector3 = _joints[which] / (whole * 0.5)
+		way = was - along * was.dot(along) + want * JOINT_PULL
+	if way.length_squared() < 0.0001:
+		way = want if want.length_squared() > 0.0001 else along.cross(Vector3.RIGHT if absf(along.x) < 0.9 else Vector3.UP)
+	way = way.normalized()
+	var out: float = minf(limb.length(), whole * 0.999) * 0.5
+	_joints[which] = along * out + way * sqrt(whole * whole * 0.25 - out * out)
+	return way
 
 
 # ---- what is laid over all of it ------------------------------------------------------

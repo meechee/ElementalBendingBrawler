@@ -19,7 +19,7 @@ func setup(def: ElementDef, data: MoveData) -> void:
 		var count: int = 2 if row % 2 == 0 else 3
 		for i: int in count:
 			var width: float = data.radius * 2.0 / count
-			var block: Node3D = EarthFx.block(Vector3(width - 0.03, tall - 0.02, 0.3), _seed + row * 10 + i, def,
+			var block: Node3D = EarthFx.block(Vector3(width - 0.03, tall - 0.02, 0.3), _seed + row * 10 + i,
 				0.05 * ((row + i) % 2))
 			block.position = Vector3((i - (count - 1) * 0.5) * width, tall * (row + 0.5), 0.0)
 			_courses.add_child(block)

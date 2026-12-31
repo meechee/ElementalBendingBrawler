@@ -164,24 +164,46 @@ static func mix(a: RigPose, b: RigPose, t: float) -> RigPose:
 ## Metres the hips have to sink for both legs to reach the feet that are on
 ## the floor. A foot in the air counts for less the higher it is.
 static func sinks(row_: PackedVector3Array) -> float:
-	var hip_: Vector3 = row_[HIP]
+	return maxf(0.0, maxf(short(row_, 0), short(row_, 1)))
+
+
+## Where a leg hangs from, in x and z: left 0 or right 1.
+static func leg_top(row_: PackedVector3Array, i: int) -> Vector2:
 	var turned: float = deg_to_rad(row_[HIP_ROT].y)
-	var need: float = 0.0
-	for i: int in 2:
-		var foot: Vector3 = row_[FOOT_L + i]
-		var down: float = 1.0 - smoothstep(0.03, 0.16, foot.y)
-		if down <= 0.0:
-			continue
-		var side: float = -HIP_SIDE if i == 0 else HIP_SIDE
-		# In authoring space forward is z, and turning left takes the right hip forward.
-		var joint := Vector2(hip_.x + side * cos(turned), hip_.z + side * sin(turned))
-		var heel: float = deg_to_rad(clampf(row_[STEP_L + i].x, 0.0, 70.0))
-		# A raised heel brings the ankle up and forward over the ball.
-		var ankle := Vector2(foot.x, foot.z + BALL * (1.0 - cos(heel)) + ANKLE * sin(heel) * 0.5)
-		var far: float = minf(joint.distance_to(ankle), LEG * 0.94)
-		var most: float = foot.y + ANKLE + BALL * sin(heel) + sqrt(LEG * LEG - far * far)
-		need = maxf(need, (hip_.y - most) * down)
-	return need
+	var side: float = -HIP_SIDE if i == 0 else HIP_SIDE
+	# In authoring space forward is z, and turning left takes the right hip forward.
+	return Vector2(row_[HIP].x + side * cos(turned), row_[HIP].z + side * sin(turned))
+
+
+## The same for one leg, left 0 or right 1. Below nought it has that much to
+## spare.
+static func short(row_: PackedVector3Array, i: int) -> float:
+	var hip_: Vector3 = row_[HIP]
+	var foot: Vector3 = row_[FOOT_L + i]
+	var down: float = 1.0 - smoothstep(0.03, 0.16, foot.y)
+	if down <= 0.0:
+		return 0.0
+	var joint: Vector2 = leg_top(row_, i)
+	var heel: float = deg_to_rad(clampf(row_[STEP_L + i].x, 0.0, 70.0))
+	# A raised heel brings the ankle up and forward over the ball.
+	var ankle := Vector2(foot.x, foot.z + BALL * (1.0 - cos(heel)) + ANKLE * sin(heel) * 0.5)
+	var far: float = minf(joint.distance_to(ankle), LEG * 0.94)
+	var most: float = foot.y + ANKLE + BALL * sin(heel) + sqrt(LEG * LEG - far * far)
+	return (hip_.y - most) * down
+
+
+## How far out from under the hip a foot can be on the floor with its heel
+## raised by so many degrees, for hips at a height.
+static func reach_out(hips: float, heel: float) -> float:
+	var up: float = hips - ANKLE - BALL * sin(deg_to_rad(clampf(heel, 0.0, 70.0)))
+	return sqrt(maxf(0.02, LEG * LEG - up * up))
+
+
+## The other way round: how many degrees the heel has to come up for a foot
+## that is so far out.
+static func heel_at(hips: float, far: float) -> float:
+	var up: float = hips - ANKLE - sqrt(maxf(0.0, LEG * LEG - far * far))
+	return rad_to_deg(asin(clampf(up / BALL, 0.0, 0.94)))
 
 
 ## The same pose seen in a mirror.
