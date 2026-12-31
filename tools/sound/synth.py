@@ -128,6 +128,55 @@ def whoosh(r, seconds, f_from, f_to, peak=0.4, wide=1.0):
     return out / max(1e-9, np.abs(out).max())
 
 
+def bubbles(r, seconds, count, low, high, size=(0.015, 0.05), when=(0.0, 0.7)):
+    """Water closing over air: many short blips that slide up in pitch."""
+    out = silence(seconds)
+    for _ in range(count):
+        d = r.uniform(*size)
+        tt = t_of(d)
+        f = r.uniform(low, high) * (1 + tt / d * r.uniform(0.2, 1.0))
+        put(out, np.sin(2 * np.pi * np.cumsum(f) / SR) * np.sin(tt / d * np.pi) ** 2, r.uniform(*when) * seconds, r.uniform(0.3, 1.0))
+    return out / max(1e-9, np.abs(out).max())
+
+
+def slap(r, seconds, low=250, high=5200, half=0.03):
+    """A sheet of water hitting something: a dull smack and its spray."""
+    x = band(noise(r, seconds), low, high) * decay(seconds, half, 0.002)
+    spray = band(noise(r, seconds), 2600, 11000) * decay(seconds, half * 2.6, 0.012)
+    return x / max(1e-9, np.abs(x).max()) + spray / max(1e-9, np.abs(spray).max()) * 0.35
+
+
+def roar(r, seconds, low, high, flutter, shape):
+    """Fire: a low rush that gutters `flutter` times a second or so, with a
+    crackle over it."""
+    n = int(seconds * SR)
+    u = np.linspace(0, 1, n)
+    slow = np.abs(band(noise(r, seconds), flutter * 0.4, flutter * 1.8, 0.6))
+    slow = 0.45 + slow / max(1e-9, slow.max())
+    x = band(noise(r, seconds), low, high) * slow
+    pops = np.zeros(n)
+    k = r.poisson(46 * seconds)
+    pops[r.integers(0, n, k)] = r.exponential(1.0, k)
+    pops = band(pops, 1800, 9000)
+    x = x / max(1e-9, np.std(x)) * 0.33 + pops / max(1e-9, np.abs(pops).max()) * 0.45
+    return np.tanh(x * 1.3) * shape(u)
+
+
+def whistle(r, seconds, f_from, f_to, width=0.06, peak=0.4):
+    """Air made to sing by an edge: noise held in a narrow, moving band, with
+    a breath of tone in the middle of it."""
+    n = int(seconds * SR)
+    u = np.linspace(0, 1, n)
+    f = f_from * (f_to / f_from) ** u
+    phase = 2 * np.pi * np.cumsum(f * (1 + 0.012 * np.sin(2 * np.pi * 6.5 * u * seconds))) / SR
+    wander = band(noise(r, seconds), 2, f_from * width + 20, 0.5)
+    other = band(noise(r, seconds), 2, f_from * width + 20, 0.5)
+    x = np.cos(phase) * wander + np.sin(phase) * other
+    shape = np.where(u < peak, np.sin(u / peak * np.pi / 2) ** 2, np.cos((u - peak) / (1 - peak) * np.pi / 2) ** 2)
+    x = x * shape
+    return x / max(1e-9, np.abs(x).max())
+
+
 def room(x, r, seconds=0.5, half=0.09, wet=0.18, low=250, high=4500, stereo=False):
     """The stone bowl of the arena answering."""
     n = int(seconds * SR)

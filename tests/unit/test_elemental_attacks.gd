@@ -68,7 +68,7 @@ func test_damage_climbs_light_heavy_special_signature() -> void:
 
 func test_starting_damage_matches_the_bible() -> void:
 	var want: Dictionary[StringName, Array] = {
-		&"earth": [4.0, 14.0, 22.0], &"water": [3.0, 12.0, 18.0],
+		&"earth": [4.0, 14.0, 22.0], &"water": [4.0, 14.0, 21.0],
 		&"air": [3.0, 10.0, 16.0], &"fire": [5.0, 16.0, 24.0],
 	}
 	for id: StringName in want:
@@ -96,7 +96,7 @@ func test_every_button_shows_something_for_every_trade() -> void:
 			script_of(a).tap(ATTACK_BUTTONS[slot])
 			step(w, 60)
 			var seen: bool = false
-			for c: StringName in [&"swing", &"launch", &"stomp", &"dash", &"rock_raised"]:
+			for c: StringName in [&"swing", &"launch", &"stomp", &"dash", &"rock_raised", &"column_rises"]:
 				seen = seen or _cues.has(c)
 			check(seen, "%s %s drew nothing (cues: %s)" % [id, slot, _cues])
 			eq(events_of(w, CombatEvent.Type.MOVE_STARTED).size(), 1, "%s %s started" % [id, slot])
@@ -172,19 +172,19 @@ func test_earth_heavy_misses_someone_far_from_the_slab() -> void:
 		(p[0] as SimWorld).free()
 
 
-func test_water_heavy_rolls_six_metres() -> void:
+func test_water_heavy_rolls_eight_metres() -> void:
 	var heavy: MoveData = _move(&"water", Sim.SLOT_HEAVY)
 	var p: Array = _pair(&"water", 5.0)
 	script_of(p[1]).tap(InputRecord.HEAVY)
 	step(p[0], 80)
 	var b: Fighter = p[2]
 	eq(b.health, Fighter.MAX_HEALTH - heavy.damage, "the wave reaches five metres")
-	check(b.pos2().y < -5.5, "and carries the target back, to %s" % b.pos2())
+	check(b.pos2().y < -9.0, "and carries the target back, to %s" % b.pos2())
 	(p[0] as SimWorld).free()
-	p = _pair(&"water", 9.0)
+	p = _pair(&"water", 10.2)
 	script_of(p[1]).tap(InputRecord.HEAVY)
 	step(p[0], 120)
-	eq((p[2] as Fighter).health, Fighter.MAX_HEALTH, "it dies out before nine metres")
+	eq((p[2] as Fighter).health, Fighter.MAX_HEALTH, "it dies out before ten metres")
 
 
 func test_air_light_steps_around_the_target() -> void:

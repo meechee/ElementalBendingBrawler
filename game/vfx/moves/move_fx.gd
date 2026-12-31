@@ -97,6 +97,14 @@ static func on_hit(rig: FighterRig, e: CombatEvent) -> void:
 			_add(root, FxShatter.make(def, _seed(rig), size, way), e.position)
 
 
+## The drawn body of a fighter, or null while they are a mannequin.
+static func rig_of(f: Fighter) -> FighterRig:
+	for child: Node in f.get_children():
+		if child is FighterRig:
+			return child as FighterRig
+	return null
+
+
 ## Where effects that outlive their maker go, for a node that is not a rig: a
 ## thrown stone leaves its dust behind.
 static func root_near(node: Node) -> Node3D:
@@ -128,6 +136,10 @@ static func state_fx(rig: FighterRig, state: StringName) -> Node3D:
 			wall.element = rig.fighter.element
 			rig.fighter.add_child(wall)
 			return wall
+		&"water":
+			var ring := FxWaterGuard.new()
+			rig.fighter.add_child(ring)
+			return ring
 	return null
 
 

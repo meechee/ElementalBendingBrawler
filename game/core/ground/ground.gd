@@ -163,6 +163,11 @@ func dash(f: Fighter, move: MoveData) -> void:
 		_touch(touch, _trade(f), f.pos2(), f.slot, true)
 
 
+## Water comes down here in such an amount that it lies.
+func pour(f: Fighter, at: Vector2) -> void:
+	_touch({"radius": rules.wet_radius * 0.5, "leaves": true}, _trade(f), at, f.slot, true)
+
+
 func rule_for(element_id: StringName, slot: StringName) -> Dictionary:
 	return rules.touches.get(StringName("%s/%s" % [element_id, slot]), {})
 

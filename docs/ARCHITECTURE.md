@@ -90,7 +90,18 @@ Cues in use: `swing`, `launch`, `impact`, `impact_cover`, `fade`, `stomp`, `rock
 `no_breath`, `no_focus`, `cover_cracked`, `cover_rubble`, `cover_sent` (a stone thrown whole). From the
 floor: `splash`, `fire_laid`, `steam`, `steam_cleared`, `fire_fed`, `burned`, `stone_muddied`,
 `stone_glows`, `stone_burst`. From the body: `skid`, `land`, `tech` (a roll-up), `near_miss` (a dodge
-that slipped a blow), `shrugged` (a planted move that took one), `slam`.
+that slipped a blow), `shrugged` (a planted move that took one), `slam`. From the Tidewright: `skip` (a
+disc off a stone), `slowed`, `turned` (a shot sent back), `led_past`, `column_rises`, `column_falls`,
+`column_lands`.
+
+For anything that runs like a ribbon, take `Paint.node(null, paint)` with a shader that includes
+`flow.gdshaderinc`, and call `Bodies.along(node, points, radii, foam)` in `_show()`. `FxHandTrail` lays
+one behind each hand during every attack of a trade that has a style for it.
+
+### How a trade's moves join up
+
+Extend `Links` (`game/core/combat/links.gd`), override `opens_at()` and `leads_to()`, and name the script
+in the trade's `element.tres`. `flows_from_a_miss()` tells the bots.
 
 ### A character rig
 

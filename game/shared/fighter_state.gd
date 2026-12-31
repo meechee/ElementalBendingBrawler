@@ -33,6 +33,12 @@ var move_tick: int = 0
 var stun_ticks: int = 0
 var hit_pause: int = 0
 var shown_ticks: int = 0
+var clean: bool = false
+var slow_ticks: int = 0
+var round_slot: int = -1
+var round_ticks: int = 0
+var round_turn: float = 0.0
+var round_far: float = 0.0
 
 
 func encode() -> PackedByteArray:
@@ -42,7 +48,8 @@ func encode() -> PackedByteArray:
 			knock.x, knock.y, glide.x, glide.y, facing.x, facing.y, health, breath, focus]:
 		s.put_float(v)
 	s.put_u8(status)
-	s.put_u8((1 if guarding else 0) | (2 if fallen else 0) | (4 if landed else 0) | (8 if in_stride else 0))
+	s.put_u8((1 if guarding else 0) | (2 if fallen else 0) | (4 if landed else 0) | (8 if in_stride else 0) \
+		| (16 if clean else 0))
 	s.put_u8(guard_ticks)
 	s.put_u8(guard_rest)
 	s.put_u8(invulnerable_ticks)
@@ -58,6 +65,11 @@ func encode() -> PackedByteArray:
 	s.put_u8(string_ticks)
 	s.put_u8(combo)
 	s.put_32(combo_use)
+	s.put_u8(slow_ticks)
+	s.put_8(round_slot)
+	s.put_u8(round_ticks)
+	s.put_float(round_turn)
+	s.put_float(round_far)
 	return s.data_array
 
 
@@ -80,6 +92,7 @@ static func decode(bytes: PackedByteArray) -> FighterState:
 	f.fallen = flags & 2 != 0
 	f.landed = flags & 4 != 0
 	f.in_stride = flags & 8 != 0
+	f.clean = flags & 16 != 0
 	f.guard_ticks = s.get_u8()
 	f.guard_rest = s.get_u8()
 	f.invulnerable_ticks = s.get_u8()
@@ -95,4 +108,9 @@ static func decode(bytes: PackedByteArray) -> FighterState:
 	f.string_ticks = s.get_u8()
 	f.combo = s.get_u8()
 	f.combo_use = s.get_32()
+	f.slow_ticks = s.get_u8()
+	f.round_slot = s.get_8()
+	f.round_ticks = s.get_u8()
+	f.round_turn = s.get_float()
+	f.round_far = s.get_float()
 	return f

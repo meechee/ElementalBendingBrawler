@@ -18,7 +18,13 @@ const LEVELS: Dictionary[StringName, float] = {
 	&"terrace": -8.0, &"swell": -8.0, &"quarry_call": -5.0,
 	&"stone_hit": -7.0, &"stone_crack": -6.0, &"stone_break": -3.0,
 	&"step": -19.0, &"fall": -8.0, &"cloth": -22.0,
-	&"water": -9.0, &"air": -10.0, &"fire": -7.0, &"steam": -16.0,
+	&"water": -9.0, &"air": -10.0, &"fire": -9.0, &"steam": -16.0,
+	&"water_light": -9.0, &"water_heavy": -4.0, &"water_shot": -10.0, &"water_skip": -9.0, &"water_gather": -5.0,
+	&"water_blast": -1.0, &"water_dash": -11.0, &"water_guard": -7.0, &"water_hit": -8.0,
+	&"fire_light": -7.0, &"fire_heavy": -3.0, &"fire_shot": -10.0, &"fire_burst": -4.0, &"fire_gather": -5.0,
+	&"fire_blast": 0.0, &"fire_dash": -8.0, &"fire_guard": -6.0, &"fire_hit": -8.0,
+	&"air_light": -10.0, &"air_heavy": -6.0, &"air_shot": -8.0, &"air_gather": -6.0,
+	&"air_blast": -2.0, &"air_dash": -11.0, &"air_guard": -8.0, &"air_hit": -9.0,
 	&"crowd_bed": -18.0, &"crowd_cheer": -9.0, &"crowd_gasp": -13.0,
 	&"gong": -6.0, &"fight": -5.0, &"knockout": -3.0, &"win": -6.0, &"lose": -6.0,
 	&"refused": -12.0, &"last_seconds": -10.0,
@@ -28,7 +34,14 @@ const CUES: Dictionary[StringName, StringName] = {
 	&"slam": &"slam", &"quarry_ring": &"quarry_ring", &"cover_cracked": &"stone_crack",
 	&"cover_rubble": &"stone_break", &"cover_sent": &"rock_send", &"impact_cover": &"stone_hit",
 	&"stone_burst": &"stone_break", &"splash": &"water", &"steam": &"steam", &"fire_laid": &"fire",
-	&"fire_fed": &"fire", &"steam_cleared": &"air",
+	&"fire_fed": &"fire", &"steam_cleared": &"air", &"skip": &"water_skip", &"column_lands": &"water_blast",
+	&"dart_bursts": &"fire_burst", &"tower_rises": &"air_blast",
+}
+## What an attack from each button is called in the bank, after the trade's
+## own name: water_light, fire_blast. Earth's are named for what they do.
+const KINDS: Dictionary[StringName, StringName] = {
+	Sim.SLOT_LIGHT: &"light", Sim.SLOT_HEAVY: &"heavy", Sim.SLOT_RANGED: &"shot", Sim.SLOT_SIGNATURE: &"blast",
+	Sim.SLOT_MOBILITY: &"dash", Sim.SLOT_GUARD: &"guard",
 }
 const SPEAKERS: int = 28
 ## The same sound again within this many ticks is one sound.
@@ -170,12 +183,14 @@ func _on_event(e: CombatEvent) -> void:
 	match e.type:
 		CombatEvent.Type.MOVE_STARTED:
 			var f: Fighter = world.fighter_in_slot(e.source)
-			if f != null and f.current_slot == Sim.SLOT_SIGNATURE and e.element_id == &"earth":
-				at(&"quarry_call", e.position)
+			if f != null and f.current_slot == Sim.SLOT_SIGNATURE:
+				at(&"quarry_call" if e.element_id == &"earth" else StringName("%s_gather" % e.element_id), e.position)
 		CombatEvent.Type.HIT:
 			# A slam has its own cue.
 			if e.move_id != &"slam":
 				at(hit_name(e.amount), e.position)
+				if e.element_id != &"earth":
+					at(StringName("%s_hit" % e.element_id), e.position, 0.12 * e.amount)
 				if e.amount >= HEAVY_FROM:
 					shook.emit(e.amount / 35.0)
 				if e.amount >= 12.0:
@@ -184,6 +199,9 @@ func _on_event(e: CombatEvent) -> void:
 			at(&"guard", e.position)
 		CombatEvent.Type.PERFECT_GUARD:
 			at(&"perfect_guard", e.position)
+			var turner: Fighter = world.fighter_in_slot(e.target)
+			if turner != null and turner.element != null and turner.element.id != &"earth":
+				at(StringName("%s_guard" % turner.element.id), e.position)
 			crowd(&"crowd_cheer")
 		CombatEvent.Type.GUARD_BREAK:
 			at(&"guard_break", e.position)
@@ -210,9 +228,9 @@ func _on_cue(cue_name: StringName, where: Vector3, element: StringName, info: Di
 			if mine != null and int(info.get("slot", -1)) == mine.slot:
 				over_all(&"refused")
 		&"launch", &"swing":
-			at(&"throw" if element in [&"earth", &""] else element, where)
+			at(&"throw" if element in [&"earth", &""] else _own(element, info), where)
 		&"dash":
-			at(&"swell" if element == &"earth" else (element if element != &"" else &"cloth"), where)
+			at(&"swell" if element == &"earth" else (StringName("%s_dash" % element) if element != &"" else &"cloth"), where)
 		&"skid":
 			at(&"step", where, 5.0, 0.8)
 		&"land":
@@ -237,6 +255,12 @@ func _on_cue(cue_name: StringName, where: Vector3, element: StringName, info: Di
 		_:
 			if CUES.has(cue_name):
 				at(CUES[cue_name], where)
+
+
+## The trade's own sound for the attack the fighter in `info` is making.
+func _own(element: StringName, info: Dictionary) -> StringName:
+	var f: Fighter = world.fighter_in_slot(int(info.get("slot", -1)))
+	return StringName("%s_%s" % [element, KINDS.get(f.current_slot if f != null else &"", &"light")])
 
 
 ## Is this stone coming up under a heavy attack rather than a special?
