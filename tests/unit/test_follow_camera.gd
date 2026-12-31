@@ -151,6 +151,37 @@ func test_the_opponent_is_not_behind_your_own_back() -> void:
 			check(head.x > my_shoulder.x or head.y > my_head.y, "at %.0f m their head shows (%s, mine %s)" % [gap, head, my_head])
 
 
+## The view is the player's: the eye moves over, nothing turns.
+func test_close_in_the_free_view_opens_past_your_shoulder() -> void:
+	for gap: float in [1.2, 1.8]:
+		var w: SimWorld = make_world()
+		var f: Fighter = add_fighter(w, &"earth", Vector2.ZERO)
+		var cam: FollowCamera = _camera(w, f)
+		var far: float = cam.global_position.x
+		var foe: Fighter = add_fighter(w, &"water", Vector2(0, -gap))
+		var turned: float = cam.yaw
+		var last: float = far
+		var fastest: float = 0.0
+		for i: int in 90:
+			cam._process(1.0 / 60.0)
+			fastest = maxf(fastest, absf(cam.global_position.x - last))
+			last = cam.global_position.x
+		near(cam.yaw, turned, 0.0001, "the view does not turn")
+		check(cam.global_position.x > far + 0.5, "the eye moved over, %.2f m" % (cam.global_position.x - far))
+		check(fastest < 0.05, "gently: %.3f m in a frame at most" % fastest)
+		for aspect: float in ASPECTS:
+			var chest: Vector3 = cam.frame_point(foe.chest(), aspect)
+			var mine: Vector3 = cam.frame_point(f.pos + Vector3(Fighter.RADIUS * 0.6, 1.2, 0), aspect)
+			check(chest.x > mine.x, "at %.1f m their chest shows past your side (%.2f, yours %.2f)" % [gap, chest.x, mine.x])
+			check(cam.frame_point(f.chest(), aspect).x > -0.75, "and you stay well inside the picture")
+		foe.pos = Vector3(-4.0, 0, -3.0)
+		for i: int in 120:
+			cam._process(1.0 / 60.0)
+		near(cam.global_position.x, far, 0.05, "and back when they are in plain sight")
+		cam.free()
+		w.free()
+
+
 func test_the_lock_turns_the_view_to_the_opponent_and_back_off() -> void:
 	var w: SimWorld = make_world()
 	var f: Fighter = add_fighter(w, &"earth", Vector2.ZERO)
