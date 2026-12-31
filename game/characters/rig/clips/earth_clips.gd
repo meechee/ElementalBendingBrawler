@@ -56,7 +56,19 @@ static func build() -> Dictionary[StringName, RigClip]:
 		"hand_r": v(0.24, 0.02, -0.38), "aim_r": v(0.5, 0.1, -1), "face_r": v(0, -1, 0), "elbow_r": v(0.6, -0.8, -0.4),
 		"grip_l": &"palm", "grip_r": &"palm",
 	})
-	c[&"dash"] = RigClip.timed(&"dash", 22.0).key(0, crouch).key(5, slide, FLOW).key(16, p(slide, {"hip": v(0, 0.44, 0.02), "hand_r": v(0.26, 0.08, -0.36)}), FLOW).key(22, r, FLOW) \
+	# Nobody stands still on a moving floor: the weight rolls over the lead
+	# knee, and the rear hand comes through low, as if skimming the stone.
+	var carve: RigPose = p(slide, {
+		"hip": v(0.0, 0.41, 0.09), "hip_rot": v(9, -34, 0), "trunk": v(27, 0, 6), "foot_l": v(-0.16, 0, 0.66), "foot_r": v(0.32, 0, -0.40), "step_r": v(50, -62, 0),
+		"hand_l": v(-0.20, -0.10, 0.40), "aim_l": v(-0.3, 0.2, 1), "face_l": v(0.2, -1, 0.2), "elbow_l": v(-1, -0.4, 0),
+		"hand_r": v(0.22, -0.48, 0.12), "aim_r": v(0.1, -0.5, 1), "face_r": v(-0.4, -1, 0.2), "elbow_r": v(1, 0.1, -0.5),
+	})
+	var rise: RigPose = p(r, {
+		"hip": v(0.0, 0.49, 0.05), "hip_rot": v(8, -24, 0), "trunk": v(16, 2, 2), "foot_l": v(-0.28, 0, 0.50), "foot_r": v(0.38, 0, -0.36), "step_r": v(18, -60, 0),
+		"hand_l": v(-0.04, -0.04, 0.30), "aim_l": v(0, 0.8, 0.6), "face_l": v(0.2, -0.3, 1),
+		"hand_r": v(0.02, -0.24, 0.40), "aim_r": v(0, 0.5, 0.9), "face_r": v(-0.1, -0.5, 1), "elbow_r": v(1, -0.5, -0.2),
+	})
+	c[&"dash"] = RigClip.timed(&"dash", 22.0).key(0, crouch).key(5, slide, FLOW).key(11, carve, FLOW).key(16, rise, FLOW).key(22, r, FLOW) \
 		.event(2, &"swell")
 
 	_light(c, r)
