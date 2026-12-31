@@ -1,13 +1,14 @@
 class_name ImpactBurst
 extends Node3D
-## A painted impact: ragged spikes thrown out from the blow, pale paint in
-## front, the element's colours longer and darker behind it, and open in the
-## middle, so whoever was hit can still be seen; crumbs of paint flying ahead
-## of them; and for one drawing a small spark on the spot. It faces the
-## camera and is gone after four drawings. No white-out, no soft particles.
+## A painted impact: clean pointed strokes thrown out from the blow, pale
+## ones in front, the element's colour longer behind them with a dark edge,
+## and open in the middle, so whoever was hit can still be seen; crumbs of
+## paint flying ahead of them; and for one drawing a small spark on the spot.
+## The strokes run outwards and get thin. It faces the camera and is gone
+## after four drawings. No white-out, no soft particles.
 
 const GROW: Array[float] = [0.62, 1.0, 1.14, 1.20]
-const WEAR: Array[float] = [0.0, 0.08, 0.42, 0.80]
+const FULL: Array[float] = [1.0, 0.92, 0.55, 0.20]
 ## Where the crumbs are on each drawing, as a multiple of the burst's size.
 const THROW: Array[float] = [0.55, 1.0, 1.34, 1.56]
 const SPARK := Color("fff3d2")
@@ -32,10 +33,10 @@ static func make(at: Vector3, size: float, first: Color, second: Color, points: 
 	var under: Array[Color] = [deep, deep.lerp(second, 0.35), deep.darkened(0.25)]
 	var body: Array[Color] = [second, second.lerp(first, 0.6), deep]
 	var over: Array[Color] = [SPARK.lerp(first, 0.10), SPARK, first]
-	b._layer(Paint.splash(own, points + 2, LONG * 1.08, 0.20, Vector3.BACK, 90.0, 0.40, 1.0), under, own, 0.50)
-	b._layer(Paint.splash(own, points + 2, LONG, 0.13, Vector3.BACK, 90.0, 0.42, 1.0), body, own + 5, 0.53)
-	b._layer(Paint.splash(own + 2, points + 5, LONG * 0.80, 0.15, Vector3.BACK, 90.0, 0.42, 1.0), over, own + 9, 0.56)
-	b._crumbs = Paint.node(_crumb_ring(posmod(own, 3), points + 5), Paint.stroke(body, own + 2, {&"dry_from": 0.9, &"ragged": 0.3, &"bristles": 2.0, &"forward": 0.5}))
+	b._layer(Paint.splash(own, points + 3, LONG * 1.06, 0.15, Vector3.BACK, 90.0, 0.34, 1.0, Paint.LEAF), under, own, 0.50)
+	b._layer(Paint.splash(own, points + 3, LONG, 0.10, Vector3.BACK, 90.0, 0.37, 1.0, Paint.LEAF), body, own + 5, 0.53)
+	b._layer(Paint.splash(own + 2, points + 4, LONG * 0.82, 0.08, Vector3.BACK, 90.0, 0.40, 1.0, Paint.LEAF), over, own + 9, 0.56)
+	b._crumbs = Paint.node(_crumb_ring(posmod(own, 3), points + 5), Paint.stroke(body, own + 2, Paint.CLEAN.merged({&"forward": 0.5})))
 	b.add_child(b._crumbs)
 	b._spark = MeshInstance3D.new()
 	b._spark.mesh = Shapes.star(points, 0.10, 0.30)
@@ -49,8 +50,7 @@ static func make(at: Vector3, size: float, first: Color, second: Color, points: 
 
 
 func _layer(mesh: ArrayMesh, tones: Array[Color], own: int, forward: float) -> void:
-	var mi: MeshInstance3D = Paint.node(mesh, Paint.stroke(tones, own,
-		{&"dry_from": 0.55, &"ragged": 0.38, &"bristles": 4.0, &"drag": 3.0, &"forward": forward}))
+	var mi: MeshInstance3D = Paint.node(mesh, Paint.stroke(tones, own, Paint.CLEAN.merged({&"forward": forward})))
 	add_child(mi)
 	_layers.append(mi)
 
@@ -102,8 +102,8 @@ func _show(age: float) -> void:
 	for i: int in _layers.size():
 		_layers[i].scale = Vector3.ONE * _size * Stepped.along(GROW, age)
 		_layers[i].rotation.z = 0.12 * age * (1.0 if i % 2 == 0 else -1.0)
-		(_layers[i].material_override as ShaderMaterial).set_shader_parameter(&"wear", Stepped.along(WEAR, age))
+		(_layers[i].material_override as ShaderMaterial).set_shader_parameter(&"full", Stepped.along(FULL, age))
 	_crumbs.scale = Vector3.ONE * _size * Stepped.along(THROW, age)
-	(_crumbs.material_override as ShaderMaterial).set_shader_parameter(&"wear", Stepped.along(WEAR, age) * 0.6)
+	(_crumbs.material_override as ShaderMaterial).set_shader_parameter(&"full", lerpf(0.4, 1.0, Stepped.along(FULL, age)))
 	_spark.visible = age < 1.0
 	_spark.scale = Vector3.ONE * _size

@@ -77,7 +77,7 @@ func _draw_age(age: float) -> void:
 		age *= float(OUT.size() - 1) / 5.0
 	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
 	var across: Vector3 = global_transform.basis.inverse() * cam.global_transform.basis.x if cam != null else Vector3.RIGHT
-	var big: float = 0.78 * pow(size, 0.60)
+	var big: float = 0.62 * pow(size, 0.60)
 	for i: int in _billows.size():
 		var far: float = 0.70 + 0.55 * rnd(seed_value + i, 21)
 		var each: float = big * (0.75 + 0.6 * rnd(seed_value + i, 22)) * Stepped.along(GROW, age)

@@ -1,13 +1,20 @@
 class_name FxPalmBurst
 extends DrawnFx
-## Where a palm meets stone: dust driven out flat round the hand, a puff of
-## it that hangs there, and a few streaks of grit thrown on ahead with the
-## rock. Open in the middle, so the hand that did it is never covered.
+## Where a palm meets stone: a broken ring of dust driven out flat round the
+## hand, chips knocked off the face of the rock, and a few thin lines running
+## on ahead with it. Open in the middle, so the hand that did it is never
+## covered.
+
+const FALL: float = 15.0
+const TICK: float = 5.0 / 60.0
+const CHIPS: int = 7
 
 var element: ElementDef
 var seed_value: int = 0
 var _ring: MeshInstance3D
 var _ahead: MeshInstance3D
+var _chips: Array[Node3D] = []
+var _throws: Array[Vector3] = []
 
 
 static func make(def: ElementDef, seed_number: int) -> FxPalmBurst:
@@ -18,24 +25,46 @@ static func make(def: ElementDef, seed_number: int) -> FxPalmBurst:
 
 
 func _build() -> void:
-	drawings = 5
-	_ring = Paint.node(Paint.splash(seed_value, 9, 0.78, 0.15, Vector3.FORWARD, 78.0, 0.44),
-		Paint.stroke(EarthFx.DUST_TONES, seed_value, {&"dry_from": 0.9, &"ragged": 0.0, &"bristles": 1.6, &"drag": 1.5}))
+	drawings = 7
+	var arcs: Array[Dictionary] = []
+	for i: int in 5:
+		var from: float = TAU * (i + 0.5 * rnd(seed_value, i)) / 5.0
+		var sweep: float = 0.65 + 0.55 * rnd(seed_value, i + 10)
+		var out: float = 0.40 + 0.16 * rnd(seed_value, i + 20)
+		var points := PackedVector3Array()
+		for k: int in 9:
+			var u: float = k / 8.0
+			points.append(Vector3(cos(from + sweep * u), sin(from + sweep * u), 0.0) * (out + 0.10 * u))
+		arcs.append({"points": points, "width": 0.05 + 0.05 * rnd(seed_value, i + 30), "shape": Paint.LEAF})
+	_ring = Paint.node(Paint.many(arcs), Paint.stroke(EarthFx.DUST_TONES, seed_value, Paint.CLEAN))
 	# Ahead of the hand, against the stone's face.
-	_ring.position.z = -0.20
+	_ring.position.z = -0.16
 	add_child(_ring)
-	_ahead = Paint.node(Paint.splash(seed_value + 1, 6, 1.9, 0.07, Vector3.FORWARD, 20.0, 0.30),
-		Paint.stroke(EarthFx.grit(), seed_value + 5, {&"dry_from": 0.9, &"ragged": 0.0, &"bristles": 1.6, &"drag": 1.5}))
+	var lines: Array[Dictionary] = []
+	for i: int in 6:
+		var a: float = TAU * (i + 0.6 * rnd(seed_value, i + 40)) / 6.0
+		var side: Vector3 = Vector3(cos(a), sin(a), 0.0) * (0.26 + 0.30 * rnd(seed_value, i + 50))
+		var near: float = 0.25 + 0.6 * rnd(seed_value, i + 60)
+		var long: float = 1.0 + 1.3 * rnd(seed_value, i + 70)
+		lines.append({"points": PackedVector3Array([side + Vector3(0, 0, -near), side * 1.10 + Vector3(0, 0, -near - long * 0.5), side * 1.25 + Vector3(0, 0, -near - long)]),
+			"width": 0.022 + 0.022 * rnd(seed_value, i + 80), "shape": Paint.LEAF})
+	_ahead = Paint.node(Paint.many(lines), Paint.stroke(EarthFx.DUST_TONES, seed_value + 5, Paint.CLEAN))
 	add_child(_ahead)
-	var puff: FxDust = FxDust.make(0.42, seed_value + 9)
-	puff.airborne = true
-	puff.position.z = -0.10
-	add_child(puff)
+	for i: int in CHIPS:
+		var chip: Node3D = EarthFx.shard(0.045 + 0.055 * rnd(seed_value, i + 90), seed_value + i * 7)
+		add_child(chip)
+		_chips.append(chip)
+		var a: float = TAU * (i + 0.7 * rnd(seed_value, i + 100)) / CHIPS
+		_throws.append(Vector3(cos(a) * 2.6, sin(a) * 1.9 + 1.5, -1.2 - 3.0 * rnd(seed_value, i + 110)))
 
 
 func _draw_age(age: float) -> void:
-	_ring.scale = Vector3.ONE * Stepped.along([0.70, 1.12, 1.34, 1.42], age)
-	_ahead.scale = Vector3(1.0, 1.0, Stepped.along([0.70, 1.15, 1.40, 1.50], age))
+	_ring.scale = Vector3.ONE * Stepped.along([0.62, 1.15, 1.45, 1.60], age)
+	_ahead.position.z = Stepped.along([0.0, -0.45, -0.80, -1.05], age)
 	for mi: MeshInstance3D in [_ring, _ahead]:
-		mi.visible = age < 4
-		(mi.material_override as ShaderMaterial).set_shader_parameter(&"wear", Stepped.along([0.0, 0.10, 0.45, 0.85], age))
+		mi.visible = age < (2.0 if mi == _ring else 3.0)
+		(mi.material_override as ShaderMaterial).set_shader_parameter(&"full", Stepped.along([1.0, 0.85, 0.45, 0.10], age))
+	var t: float = (age + 0.6) * TICK
+	for i: int in _chips.size():
+		_chips[i].position = Vector3(0, 0, -0.18) + _throws[i] * t + Vector3(0, -0.5 * FALL * t * t, 0)
+		_chips[i].rotation = Vector3(age * 0.9 + i, age * 0.6 + i * 2.0, i)

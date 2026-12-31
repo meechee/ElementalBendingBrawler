@@ -29,6 +29,8 @@ uniform float head = 0.05;
 // Metres the paint is brought towards the eye. It stays where it is on the
 // picture and only passes in front of what it would have sunk into.
 uniform float forward = 0.0;
+// How much of its width is left. A clean stroke ages by getting thin.
+uniform float full = 1.0;
 
 varying float own;
 
@@ -54,7 +56,7 @@ void vertex() {
 	vec3 up = mat3(MODELVIEW_MATRIX) * vec3(0.0, 1.0, 0.0);
 	vec3 flat_across = normalize(cross(run, up) + vec3(0.00001));
 	float big = length((MODEL_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-	VERTEX = at + mix(across, flat_across, lie_flat) * UV2.x * big;
+	VERTEX = at + mix(across, flat_across, lie_flat) * UV2.x * big * full;
 	VERTEX *= max(1.0 - forward / max(length(at), 0.1), 0.25);
 	NORMAL = vec3(0.0, 0.0, 1.0);
 	own = COLOR.r * 37.0 + seed;

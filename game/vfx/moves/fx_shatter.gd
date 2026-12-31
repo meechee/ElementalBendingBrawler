@@ -42,10 +42,10 @@ func _build() -> void:
 		var side: Vector3 = way.cross(Vector3.UP).normalized() * cos(a) + Vector3.UP * sin(a)
 		_throws.append((way * (0.6 + 2.6 * rnd(seed_value, i + 60)) + side * (1.0 + 2.2 * rnd(seed_value, i + 90)) + Vector3(0, 2.2, 0)) * (0.60 + size))
 	var reach: float = 0.55 + size * 1.5
-	_back = Paint.node(Paint.splash(seed_value, 8, reach, reach * 0.15, Vector3.FORWARD, 105.0, 0.42),
-		Paint.stroke(EarthFx.rock(), seed_value, {&"dry_from": 0.45, &"bristles": 4.0, &"drag": 3.0, &"forward": 0.3}))
-	_front = Paint.node(Paint.splash(seed_value + 3, 12, reach * 0.94, reach * 0.19, Vector3.FORWARD, 95.0, 0.42),
-		Paint.stroke(EarthFx.DUST_TONES, seed_value + 9, {&"dry_from": 0.45, &"bristles": 4.0, &"drag": 3.0, &"forward": 0.35}))
+	_back = Paint.node(Paint.splash(seed_value, 8, reach, reach * 0.09, Vector3.FORWARD, 105.0, 0.36, 0.0, Paint.LEAF),
+		Paint.stroke(EarthFx.rock(), seed_value, Paint.CLEAN.merged({&"forward": 0.3})))
+	_front = Paint.node(Paint.splash(seed_value + 3, 12, reach * 1.1, reach * 0.09, Vector3.FORWARD, 95.0, 0.34, 0.0, Paint.LEAF),
+		Paint.stroke(EarthFx.DUST_TONES, seed_value + 9, Paint.CLEAN.merged({&"forward": 0.35})))
 	for mi: MeshInstance3D in [_back, _front]:
 		mi.basis = Basis.looking_at(Vector3(way.x, 0.0, way.z).normalized() if absf(way.y) < 0.95 else Vector3.FORWARD)
 		add_child(mi)
@@ -60,7 +60,7 @@ func _draw_age(age: float) -> void:
 		mi.visible = age < 4
 		if age < 4:
 			mi.scale = Vector3.ONE * Stepped.along([0.62, 1.0, 1.18, 1.28], age)
-			(mi.material_override as ShaderMaterial).set_shader_parameter(&"wear", Stepped.along([0.0, 0.10, 0.45, 0.80], age))
+			(mi.material_override as ShaderMaterial).set_shader_parameter(&"full", Stepped.along([1.0, 0.92, 0.55, 0.20], age))
 	var t: float = (age + 1) * TICK
 	for i: int in _pieces.size():
 		var go: Vector3 = _throws[i]

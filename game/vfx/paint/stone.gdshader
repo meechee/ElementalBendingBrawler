@@ -80,12 +80,12 @@ void fragment() {
 		+ (COLOR.g - 0.5) * 0.36 + (blotch - 0.5) * 0.24 + (dry - 0.5) * 0.12;
 	// As crisp close up as far off.
 	float soft = clamp(fwidth(facing), 0.0004, 0.05);
-	float to_light = smoothstep(0.66 - soft, 0.66 + soft, facing);
-	float to_glow = smoothstep(0.435 - soft, 0.435 + soft, facing);
-	float to_shade = 1.0 - smoothstep(0.22 - soft, 0.22 + soft, facing);
+	float to_light = smoothstep(0.62 - soft, 0.62 + soft, facing);
+	float to_glow = smoothstep(0.47 - soft, 0.47 + soft, facing);
+	float to_shade = 1.0 - smoothstep(0.30 - soft, 0.30 + soft, facing);
 	float to_dusk = 1.0 - smoothstep(0.025 - soft, 0.025 + soft, facing);
 	float to_deep = 1.0 - smoothstep(-0.20 - soft, -0.20 + soft, facing);
-	vec3 col = mix(base_color, mix(base_color, light_color, 0.42), to_glow);
+	vec3 col = mix(base_color, mix(base_color, light_color, 0.62), to_glow);
 	col = mix(col, light_color, to_light);
 	col = mix(col, shade_color, to_shade);
 	col = mix(col, mix(shade_color, deep_color, 0.50), to_dusk);
