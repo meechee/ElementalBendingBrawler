@@ -33,7 +33,7 @@ params = {
 "pillars": [6, 9, 14],
 "ring_gap": 15,
 "rings": [3.0, 6.0, 9.0],
-"stamps": [10, 20, 30],
+"stamps": [13, 26],
 "standing": 3,
 "standing_lifetime": 720,
 "standing_toughness": 30.0

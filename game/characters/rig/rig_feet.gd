@@ -47,6 +47,8 @@ class Foot extends RefCounted:
 	var strained: bool = false
 	## How much of a step is behind it, 0 to 1.
 	var there: float = 1.0
+	## Ticks it has been kept up because the floor below it was out of reach.
+	var late: int = 0
 
 	func pick_up() -> void:
 		planted = false
@@ -73,14 +75,15 @@ class Foot extends RefCounted:
 	## Where it is to come down. The body can change its mind on the way, and
 	## the foot goes along with that quickly but not at once: thrown into
 	## reverse, it lands where it was going and brakes.
-	func aim_at(spot: Vector3, much: float) -> void:
-		goal = goal + ((spot - goal) * much).limit_length(SWERVE) if aimed else spot
+	func aim_at(spot: Vector3, much: float, swerve: float = SWERVE) -> void:
+		goal = goal + ((spot - goal) * much).limit_length(swerve) if aimed else spot
 		aimed = true
 
 
 	func put_down() -> void:
 		landed = not planted
 		planted = true
+		late = 0
 		strained = false
 		there = 1.0
 
@@ -116,8 +119,14 @@ const TWIST: float = 26.0
 const QUICK: float = 1.5
 ## Degrees the heel comes up behind for a leg that is running out of length.
 const TIPTOE: float = 46.0
-## Metres in a tick the place a step is going to can shift.
+## Metres in a tick the place a step is going to can shift, and the speed
+## from which it can shift by as much more as the body outruns that. A blow
+## throws the body forward at twice the speed of a run, and a step that
+## cannot keep up comes down a metre and a half behind it.
 const SWERVE: float = 0.26
+const OUTRUN: float = 7.5
+## The most ticks a foot is kept up for want of a floor within reach.
+const LATE: int = 6
 ## Share of the way back to half a stride apart the feet go in a tick.
 const EVEN: float = 0.05
 ## Metres a foot may be from where a clip has it before it steps there: while
@@ -176,6 +185,7 @@ func walk(body: Vector3, vel: Vector3, heading: float, back: float, fresh: bool,
 	var high: float = stride.at(stride.lift, speed) * lerpf(1.0, 0.6, back)
 	var kick: float = stride.at(stride.kick, speed) * lerpf(1.0, 0.25, back)
 	var most: float = RigPose.reach_out(hips, maxf(push, TIPTOE)) * size
+	var swerve: float = SWERVE + maxf(0.0, speed - OUTRUN) * Sim.DT
 	var ahead: Vector3 = (flat * Sim.DT * duty / rate * stride.reach).limit_length(RigPose.reach_out(hips, 0.0) * 0.92 * size)
 	var apart: float = wrapf(left.turn - right.turn - 0.5, -0.5, 0.5) * EVEN
 	for f: Foot in feet:
@@ -183,11 +193,11 @@ func walk(body: Vector3, vel: Vector3, heading: float, back: float, fresh: bool,
 		var toes: float = heading - f.side * stride.toes_out
 		var tempo: float = rate if f.planted else maxf(rate, f.tempo * 0.85) * f.quick
 		f.turn = maxf(0.0, f.turn + tempo + apart * f.side)
+		var top: Vector3 = tops[0] if f == left else tops[1]
 		if f.planted:
 			# Slowed down or turned round in the middle of a stride, a foot can
 			# be left further behind than a leg is long. It goes at once then.
 			# Otherwise one of them stays on the floor, unless this is a run.
-			var top: Vector3 = tops[0] if f == left else tops[1]
 			var far: bool = _flat(f.at, top + flat * Sim.DT) > most
 			if far or f.turn >= duty and (duty < 0.5 or (left if f == right else right).planted):
 				_lift(f, duty, rate, QUICK if far else 1.0)
@@ -199,7 +209,12 @@ func walk(body: Vector3, vel: Vector3, heading: float, back: float, fresh: bool,
 				continue
 		var s: float = clampf((f.turn - f.lifted) / (1.0 - f.lifted), 0.0, 1.0)
 		var spot: Vector3 = Vector3(body.x, 0.0, body.z) + out * f.side + flat * Sim.DT * (1.0 - minf(f.turn, 1.0)) / tempo + ahead
-		f.aim_at(spot, 0.45)
+		f.aim_at(spot, 0.45, swerve)
+		if f.turn >= 1.0 and f.late < LATE and _flat(f.goal, top + flat * Sim.DT) > most:
+			# Nowhere to put it down yet: it goes on until there is.
+			f.late += 1
+			f.turn = 1.0 - tempo
+			s = clampf((f.turn - f.lifted) / (1.0 - f.lifted), 0.0, 1.0)
 		_carry(f, s, toes, high, kick, pow(s, 0.75))
 		if f.turn >= 1.0:
 			f.put_down()
@@ -355,7 +370,7 @@ func follow(spots: Array[Vector3], yaws: PackedFloat32Array, heels: PackedFloat3
 		var s: float = clampf(f.gone / f.span, 0.0, 1.0)
 		# Down where the clip will have it by then.
 		var spot: Vector3 = Vector3(spots[i].x, 0.0, spots[i].z) + flat * Sim.DT * maxf(f.span - f.gone, 0.0)
-		f.aim_at(spot, maxf(0.5, s))
+		f.aim_at(spot, maxf(0.5, s), SWERVE + maxf(0.0, flat.length() - OUTRUN) * Sim.DT)
 		_carry(f, s, yaws[i], clampf(0.03 + _flat(f.from, f.goal) * 0.15, 0.04, 0.13), 18.0, s)
 		if s >= 1.0:
 			f.put_down()
