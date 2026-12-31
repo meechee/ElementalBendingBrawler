@@ -12,10 +12,6 @@ extends Node3D
 
 ## Radius of the drawn cobble, in metres.
 const SIZE: float = 0.24
-## How far to the side of the true line a cobble starts, and how high its
-## flight arcs above that line.
-const SIDE: float = 0.46
-const LOB: float = 0.22
 
 var _def: ElementDef
 var _reach: float = 2.5
@@ -42,13 +38,6 @@ func _ready() -> void:
 		_:
 			_add_flight(-1.0, SIZE)
 	_place(0.0)
-
-
-## Where a drawn cobble sits relative to the true shot, `u` of the way along
-## its reach. +X is the thrower's right, the shot flies towards -Z.
-static func offset(u: float, side: float) -> Vector3:
-	var s: float = clampf(u, 0.0, 1.0)
-	return Vector3(side * SIDE * (1.0 - s * s), LOB * sin(PI * s), 0.0)
 
 
 func _add_flight(side: float, size: float) -> void:
@@ -81,7 +70,7 @@ func _string() -> int:
 
 func _place(u: float) -> void:
 	for i: int in _flights.size():
-		_flights[i].position = offset(u, _sides[i])
+		_flights[i].position = FxCobbleTrail.offset(u, _sides[i])
 
 
 func _process(_delta: float) -> void:

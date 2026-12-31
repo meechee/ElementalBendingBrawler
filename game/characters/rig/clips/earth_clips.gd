@@ -65,7 +65,7 @@ static func build() -> Dictionary[StringName, RigClip]:
 	})
 	c[&"earth_masons_three"] = RigClip.move(&"earth_masons_three").key(0, tap_up).key(0.5, tap_down, HOLD).key(1, drive_lead, HOLD) \
 		.key(2, p(drive_lead, {"stretch_l": 1.0, "hand_l": v(-0.02, -0.07, 0.47), "expression": &"fierce"}), HOLD).key(3, r, SLOW) \
-		.event(0.5, &"cobble_pop", {"side": -1.0}).event(0.5, &"dust", {"bone": &"foot_l", "size": 0.8})
+		.event(0.5, &"cobble_pop", {"side": -1.0}).event(0.5, &"dust", {"bone": &"foot_l", "size": 0.8}).event(1, &"cobble_trail", {"side": -1.0})
 
 	# The second: the rear heel, and the rear hand thrown across as the hips
 	# come square.
@@ -82,7 +82,7 @@ static func build() -> Dictionary[StringName, RigClip]:
 	})
 	c[&"earth_masons_three:2"] = RigClip.move(&"earth_masons_three:2").key(0, tap2_up).key(0.5, tap2_down, HOLD).key(1, drive_rear, HOLD) \
 		.key(2, p(drive_rear, {"stretch_r": 1.0, "hand_r": v(0.0, -0.08, 0.47), "expression": &"fierce"}), HOLD).key(3, r, SLOW) \
-		.event(0.5, &"cobble_pop", {"side": 1.0}).event(0.5, &"dust", {"bone": &"foot_r", "size": 0.8})
+		.event(0.5, &"cobble_pop", {"side": 1.0}).event(0.5, &"dust", {"bone": &"foot_r", "size": 0.8}).event(1, &"cobble_trail", {"side": 1.0})
 
 	# The third: square on, both heels, both bridges.
 	var hop: RigPose = p(r, {"hip": v(0, 0.80, 0), "hip_rot": v(0, 0, 0), "trunk": v(0, 0, 0),
@@ -100,7 +100,8 @@ static func build() -> Dictionary[StringName, RigClip]:
 	c[&"earth_masons_three:3"] = RigClip.move(&"earth_masons_three:3").key(0, hop).key(0.5, sit, HOLD).key(1, both, HOLD) \
 		.key(2, p(both, {"stretch_l": 1.0, "stretch_r": 1.0, "expression": &"fierce"}), HOLD).key(3, r, SLOW) \
 		.event(0.5, &"cobble_pop", {"side": -1.0}).event(0.5, &"cobble_pop", {"side": 1.0}) \
-		.event(0.5, &"dust", {"bone": &"foot_l", "size": 0.7}).event(0.5, &"dust", {"bone": &"foot_r", "size": 0.7})
+		.event(0.5, &"dust", {"bone": &"foot_l", "size": 0.7}).event(0.5, &"dust", {"bone": &"foot_r", "size": 0.7}) \
+		.event(1, &"cobble_trail", {"side": -1.0}).event(1, &"cobble_trail", {"side": 1.0})
 
 	# Heavy, Heave the Lintel. Sink into horse stance, scoop low with both
 	# claws, and rip the stone up to shoulder height.
