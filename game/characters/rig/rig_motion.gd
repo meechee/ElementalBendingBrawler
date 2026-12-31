@@ -60,6 +60,8 @@ const SAG: float = 0.04
 ## How hard a knee or an elbow is drawn to where it should be, against 1 for
 ## where it is.
 const JOINT_PULL: float = 0.7
+## The most the hips go down for a foot that is still on its way (metres).
+const REACH_DOWN: float = 0.07
 
 # What FighterRig sets before each tick.
 var at := Vector3.ZERO
@@ -530,7 +532,12 @@ func _place_feet(out: PackedVector3Array, walks: bool, on_floor: bool) -> void:
 		var f: RigFeet.Foot = feet.feet[i]
 		out[RigPose.FOOT_L + i] = _flip(back * f.at)
 		out[RigPose.STEP_L + i] = Vector3(f.heel, wrapf(f.yaw - _yaw - out[RigPose.TURN].x, -180.0, 180.0), out[RigPose.STEP_L + i].z if clip_has_them else 0.0)
-		if not clip_has_them or not f.planted or f.led:
+		if not clip_has_them:
+			continue
+		if f.led:
+			_keep_up(out, i, f)
+			continue
+		if not f.planted:
 			continue
 		# A leg left behind goes up on its toes. When that is not enough
 		# either, the toes are dragged and the foot has to come along.
@@ -548,6 +555,33 @@ func _place_feet(out: PackedVector3Array, walks: bool, on_floor: bool) -> void:
 			out_from = top + out_from.limit_length(most)
 			out[RigPose.FOOT_L + i] = Vector3(out_from.x, spot.y, out_from.y)
 			f.at = _ground(out) * _flip(out[RigPose.FOOT_L + i])
+
+
+## A foot that is still on its way to where a clip has it comes along once
+## the leg runs out, up on its toes. A dash leaves at 30 m/s, and the hips
+## used to go down on one knee for the foot it left behind.
+func _keep_up(out: PackedVector3Array, i: int, f: RigFeet.Foot) -> void:
+	if f.off.length() < 0.02:
+		return
+	var left: Vector3 = out[RigPose.FOOT_L + i]
+	var own: Vector3 = _flip(_ground(out).affine_inverse() * (f.at - f.off))
+	out[RigPose.FOOT_L + i] = own
+	var most: float = maxf(RigPose.short(out, i), SAG)
+	out[RigPose.FOOT_L + i] = left
+	if RigPose.short(out, i) <= most:
+		return
+	f.heel = maxf(f.heel, 30.0)
+	out[RigPose.STEP_L + i].x = f.heel
+	# As far back from its own place as the leg allows.
+	var share: float = 0.0
+	for k: int in 5:
+		var more: float = share + pow(0.5, k + 1)
+		out[RigPose.FOOT_L + i] = own.lerp(left, more)
+		if RigPose.short(out, i) <= most:
+			share = more
+	out[RigPose.FOOT_L + i] = own.lerp(left, share)
+	f.at += f.off * (share - 1.0)
+	f.off *= share
 
 
 ## The feet are the last to leave the floor, toes down, and the first back.
@@ -587,7 +621,11 @@ static func _flip(v: Vector3) -> Vector3:
 func _fit_hips(out: PackedVector3Array) -> void:
 	var need: float = 0.0
 	for i: int in 2:
-		need = maxf(need, RigPose.short(out, i) * feet.feet[i].bears())
+		var f: RigFeet.Foot = feet.feet[i]
+		# A foot on its way down asks for little: if it cannot be reached the
+		# leg points at it, and the body does not go down on its knees for it.
+		var least: float = RigPose.short(out, i)
+		need = maxf(need, (least if f.planted or f.led else minf(least, REACH_DOWN)) * f.bears())
 	_sink = _ease_to(_sink, _sink_speed, need, 0.8 if need > _sink else 3.0)
 	_sink_speed = _sprung
 	if _sink < need * 0.9:

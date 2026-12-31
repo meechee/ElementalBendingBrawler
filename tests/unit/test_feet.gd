@@ -105,6 +105,29 @@ func test_a_blow_on_the_move_keeps_the_hips_up() -> void:
 			check(drop < 0.06, "%s going %d: and do not drop in a tick (%.2f)" % [trade, way, drop])
 
 
+## A blow that throws a runner forward faster than anyone runs: a step meant
+## for the run comes down far behind the body. It waits for a floor within
+## reach instead of pulling the hips down to where it landed, which they did
+## by 30 cm, for three ticks.
+func test_a_blow_faster_than_a_run_keeps_the_hips_up() -> void:
+	for trade: StringName in TRADES:
+		var light: StringName = {&"earth": &"earth_masons_three:3", &"water": &"water_running_line:3", &"air": &"air_threading_palms:3", &"fire": &"fire_bellows_combo:3"}[trade]
+		# Whichever foot is in the air when it goes off.
+		for start: int in range(40, 60, 3):
+			var m: RigMotion = _set_down(trade)
+			m.legs_free = true
+			for i: int in start:
+				_go(m, minf(7.8, i * 0.7), 0.0, 0.0)
+			m.play(RigLibrary.clip(trade, light))
+			var drop: float = 0.0
+			for i: int in 16:
+				var was: float = m.row[RigPose.HIP].y
+				_go(m, 15.0 - i * 0.7, 0.0, 0.0)
+				drop = maxf(drop, was - m.row[RigPose.HIP].y)
+			check(drop < 0.08, "%s, thrown forward after %d ticks of running: the hips do not drop in a tick (%.2f)" % [trade, start, drop])
+			check(_slid < STILL, "%s: and no foot slides (%.3f)" % [trade, _slid])
+
+
 ## Driven on by a blow, or turned on the spot by the aim, the feet a clip has
 ## on the floor stay on it and step after the body.
 func test_a_clip_does_not_skate() -> void:
@@ -138,6 +161,28 @@ func test_a_dash_rides_on_both_feet() -> void:
 		for k: int in 2:
 			most = maxf(most, absf(m.row[RigPose.FOOT_L + k].z))
 	check(most < 0.9, "both feet stay under the body at 20 m/s (%.2f)" % most)
+
+
+## A dash leaves at 30 m/s and the feet come after it. They catch up without
+## pulling the body down: air used to start every dodge on one knee.
+func test_a_dash_does_not_start_on_one_knee() -> void:
+	for trade: StringName in TRADES:
+		var dash: RigClip = RigLibrary.clip(trade, &"dash")
+		var lowest: float = 9.0
+		for key: Dictionary in dash.keys:
+			lowest = minf(lowest, (key["pose"] as RigPose).hip.y)
+		for way: float in [0.0, 90.0, 180.0, -90.0, 45.0]:
+			var m: RigMotion = _set_down(trade)
+			for i: int in 10:
+				_go(m, 0.0, 0.0, 0.0)
+			m.legs_free = false
+			m.skating = true
+			m.play(dash)
+			var low: float = 9.0
+			for i: int in 10:
+				_go(m, 32.0, way, 0.0)
+				low = minf(low, m.row[RigPose.HIP].y)
+			check(low > lowest - 0.05, "%s dashing %d: the hips stay as high as the clip has them (%.2f, lowest %.2f)" % [trade, way, low, lowest])
 
 
 ## A foot drawn up past the hip points the leg the way the knee should go,
