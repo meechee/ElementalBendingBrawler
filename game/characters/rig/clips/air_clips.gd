@@ -17,7 +17,7 @@ static func ready() -> RigPose:
 		"hip": v(0.0, 0.75, -0.05), "hip_rot": v(2, -60, 0), "trunk": v(3, 22, -3), "look": v(1, 0, 0),
 		"foot_l": v(-0.07, 0, 0.42), "step_l": v(0, 2, 0), "foot_r": v(0.11, 0, -0.38), "step_r": v(0, -66, 0),
 		"hand_l": v(0.02, 0.11, 0.47), "elbow_l": v(-0.5, -1, 0), "aim_l": v(0.05, 1, 0.2), "face_l": v(0.1, 0, 1),
-		"hand_r": v(0.03, -0.31, 0.10), "elbow_r": v(0.8, 0.0, -1), "aim_r": v(-0.35, 0.1, 1), "face_r": v(-0.3, 1, 0),
+		"hand_r": v(0.13, -0.29, 0.05), "elbow_r": v(0.7, 0.1, -1), "aim_r": v(0.25, 0.1, 1), "face_r": v(-0.6, 1, 0),
 		"grip_l": &"palm", "grip_r": &"fist", "expression": &"fierce",
 	})
 
@@ -87,12 +87,12 @@ static func _idle(r: RigPose) -> RigClip:
 	var back: RigPose = p(r, {
 		"hip": v(0.03, 0.725, -0.13), "hip_rot": v(0, -68, 2), "trunk": v(4, 30, -5), "look": v(1, 2, 2),
 		"foot_l": v(-0.05, 0, 0.36), "step_l": v(0, -14, 0),
-		"hand_l": v(0.07, 0.07, 0.44), "aim_l": v(0.25, 1, 0.2), "hand_r": v(0.01, -0.30, 0.13),
+		"hand_l": v(0.07, 0.07, 0.44), "aim_l": v(0.25, 1, 0.2), "hand_r": v(0.11, -0.28, 0.08),
 	})
 	var forward: RigPose = p(r, {
 		"hip": v(-0.04, 0.74, 0.05), "hip_rot": v(4, -48, -2), "trunk": v(3, 12, 2), "look": v(1, -2, -2),
 		"foot_l": v(-0.12, 0, 0.42), "step_l": v(0, 17, 0), "foot_r": v(0.13, 0, -0.34), "step_r": v(0, -48, 0),
-		"hand_l": v(-0.05, 0.13, 0.46), "aim_l": v(-0.15, 1, 0.25), "hand_r": v(0.06, -0.32, 0.05),
+		"hand_l": v(-0.05, 0.13, 0.46), "aim_l": v(-0.15, 1, 0.25), "hand_r": v(0.15, -0.30, 0.01),
 	})
 	return RigClip.timed(&"idle", 80.0, true).key(0, r).key(20, back).key(40, p(r, {"hip": v(0.0, 0.765, -0.03), "hand_l": v(-0.01, 0.15, 0.465)})).key(60, forward)
 
@@ -131,7 +131,7 @@ static func _guard(c: Dictionary[StringName, RigClip], r: RigPose) -> void:
 	# Sat right back out of reach, one arm across and one overhead: a vane.
 	var vane: RigPose = p(r, {
 		"hip": v(0.04, 0.62, -0.24), "hip_rot": v(2, -84, 0), "trunk": v(4, 10, -10), "look": v(4, 0, 0),
-		"foot_l": r.foot_l, "step_l": v(-10, -8, 0), "foot_r": v(0.04, 0, -0.32), "step_r": v(0, -78, 0),
+		"foot_l": r.foot_l, "step_l": v(0, -8, 0), "foot_r": v(0.04, 0, -0.32), "step_r": v(0, -78, 0),
 		"hand_l": v(0.17, 0.02, 0.37), "aim_l": v(0.15, 1, 0.15), "face_l": v(0.7, 0, 0.7), "elbow_l": v(-0.5, -1, 0.3),
 		"hand_r": v(0.02, 0.38, 0.24), "aim_r": v(-0.2, 0.7, 0.9), "face_r": v(-0.1, -0.5, 1), "elbow_r": v(1, 0.2, -0.5),
 		"grip_r": &"palm", "expression": &"grit",
