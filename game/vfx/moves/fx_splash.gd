@@ -39,9 +39,9 @@ func _build() -> void:
 	drawings = LASTS
 	var lean: Vector3 = Vector3(way.x, 0.0, way.z)
 	# Off a body there is less of it, and further apart, to see them through.
-	var many: int = 7 if on_floor else 5
+	var many: int = 5 if on_floor else 4
 	if size < SMALL:
-		many = 4
+		many = 3
 	var share: float = 1.0 if on_floor else 0.62
 	var fast: float = 1.0 if on_floor else 1.6
 	for i: int in many + DROPS:
@@ -51,7 +51,7 @@ func _build() -> void:
 		var up: float = lerpf(2.0, 3.6, rnd(seed_value, i + 40)) * (1.15 if drop else 1.0)
 		var throw: Vector3 = Vector3(cos(a) * out, up, sin(a) * out) + lean * 2.4
 		_throws.append(throw)
-		_thick.append(0.075 if drop else lerpf(0.10, 0.20, rnd(seed_value, i + 60)) * share)
+		_thick.append(0.075 if drop else lerpf(0.17, 0.30, rnd(seed_value, i + 60)) * share)
 		var mi: MeshInstance3D = WaterFx.body(seed_value + i * 5, 3.0)
 		WaterFx.fine(mi)
 		add_child(mi)
@@ -75,7 +75,7 @@ static func rings(any_seed: int) -> ArrayMesh:
 
 func _draw_age(age: float) -> void:
 	# It has already burst open on its first drawing.
-	var now: float = (age + 1.8) * STEP
+	var now: float = (age + 2.6) * STEP
 	var many: int = _arms.size() - DROPS
 	for i: int in _arms.size():
 		var drop: bool = i >= many
@@ -92,7 +92,8 @@ func _draw_age(age: float) -> void:
 			points.append(at * size)
 			# Pointed at the head, full a third of the way back, then drawn out.
 			var full: float = smoothstep(-0.10, 0.30, u) * (1.0 - 0.92 * smoothstep(0.30, 1.0, u))
-			radii.append(_thick[i] * size * full * lerpf(1.0, 0.6, age / LASTS))
+			# No thicker than it is long yet, or it starts as a ball.
+			radii.append(_thick[i] * size * full * lerpf(1.0, 0.6, age / LASTS) * clampf(now / TAIL, 0.3, 1.0))
 			# Blue as it breaks, white once it is in the air.
 			foam.append((0.9 if drop else 0.62) * clampf(age * 0.5, 0.0, 1.0) * (1.0 - smoothstep(0.06, 0.24, u)))
 		Bodies.along(_arms[i], points, radii, foam)
