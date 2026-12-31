@@ -18,11 +18,12 @@ static func spawn(rig: FighterRig, e: Dictionary) -> void:
 	var facing: float = atan2(-rig.fighter.facing.x, -rig.fighter.facing.y)
 	match e["kind"]:
 		&"dust":
-			_add(root, FxDust.make(size, _seed(rig)), _floor_point(rig, e))
+			var dusty: Vector3 = _floor_point(rig, e)
+			_add(root, FloorFx.puff(rig.fighter.world, dusty, size, _seed(rig)), dusty)
 		&"crack":
 			var crack: FxCrack = FxCrack.make(size, _seed(rig), def)
 			_add(root, crack, _floor_point(rig, e))
-			_add(root, FxDust.make(size * 0.8, _seed(rig) + 3), _floor_point(rig, e))
+			_add(root, FloorFx.puff(rig.fighter.world, _floor_point(rig, e), size * 0.8, _seed(rig) + 3), _floor_point(rig, e))
 			_shake(rig, 0.05 * size)
 		&"cobble_pop":
 			var pop: FxCobblePop = FxCobblePop.make(def, _seed(rig))
@@ -60,15 +61,17 @@ static func spawn(rig: FighterRig, e: Dictionary) -> void:
 			var up := Vector3(rig.fighter.facing.x, 0.35, rig.fighter.facing.y)
 			_add(root, FxFlame.make(PackedVector3Array([up * 1.7]), 0.6, _seed(rig), 0.5), rig.point(e.get("bone", &"foot_l")))
 		&"thud":
-			_add(root, FxDust.make(1.3 * size, _seed(rig)), _floor_point(rig, {"bone": &"hips"}))
+			var flat: Vector3 = _floor_point(rig, {"bone": &"hips"})
+			_add(root, FloorFx.puff(rig.fighter.world, flat, 1.3 * size, _seed(rig)), flat)
 			_shake(rig, 0.12)
 
 
-## A heavy foot coming down at a run knocks a little dust out of the paving.
+## A heavy foot coming down at a run knocks a little dust out of the paving, or
+## a little spray out of a puddle.
 static func footfall(rig: FighterRig, at: Vector3, weight: float) -> void:
 	var root: Node3D = _root(rig)
 	if root != null:
-		_add(root, FxDust.make(0.30 * weight, _seed(rig) + int(at.x * 31.0)), Vector3(at.x, 0.0, at.z))
+		_add(root, FloorFx.puff(rig.fighter.world, at, 0.30 * weight, _seed(rig) + int(at.x * 31.0)), Vector3(at.x, 0.0, at.z))
 
 
 ## A cue from the simulation that belongs to this rig's fighter.

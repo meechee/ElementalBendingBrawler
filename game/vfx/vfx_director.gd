@@ -168,7 +168,7 @@ func _felt(e: CombatEvent, def: ElementDef) -> void:
 	elif size > 0.3:
 		add_at(FxStreaks.make(way, size, paints_of(def), world.tick * 13 + e.target), e.position)
 	if e.amount >= HEAVY_FROM:
-		add_at(FxDust.blown(way, lerpf(0.6, 1.1, strength), world.tick * 7 + e.target), Vector3(hurt.pos.x, 0.0, hurt.pos.z))
+		add_at(FloorFx.blown(world, hurt.pos, way, lerpf(0.6, 1.1, strength), world.tick * 7 + e.target), Vector3(hurt.pos.x, 0.0, hurt.pos.z))
 	_knock_camera(e, lerpf(0.05, 0.30, strength))
 
 
@@ -229,17 +229,17 @@ func _on_cue(cue_name: StringName, at: Vector3, element_id: StringName, _data: D
 				add_child(FxGlide.behind(who))
 				return
 			if element_id == &"fire" and who != null:
-				add_at(FxDust.blown(Vector3(-going.x, 0, -going.y), 0.9, world.tick), Vector3(at.x, 0, at.z))
+				add_at(FloorFx.blown(world, at, Vector3(-going.x, 0, -going.y), 0.9, world.tick), Vector3(at.x, 0, at.z))
 				add_child(FxFlue.behind(who))
 				return
 			if element_id == &"air" and who != null:
-				add_at(FxDust.blown(Vector3(-going.x, 0, -going.y), 0.6, world.tick), Vector3(at.x, 0, at.z))
+				add_at(FloorFx.blown(world, at, Vector3(-going.x, 0, -going.y), 0.6, world.tick), Vector3(at.x, 0, at.z))
 				add_at(FxWindBurst.make(Vector3(-going.x, 0.1, -going.y), 2, 0.7, world.tick), at + Vector3(0, 0.8, 0))
 				_wind_behind(who, 20)
 				return
 			# The dust goes back, the way a sprinter's does.
-			add_at(FxDust.blown(Vector3(-going.x, 0, -going.y), 0.9, world.tick) if going != Vector2.ZERO \
-				else FxDust.make(0.8, world.tick), Vector3(at.x, 0, at.z))
+			add_at(FloorFx.blown(world, at, Vector3(-going.x, 0, -going.y), 0.9, world.tick) if going != Vector2.ZERO \
+				else FloorFx.puff(world, at, 0.8, world.tick), Vector3(at.x, 0, at.z))
 			if who != null:
 				add_child(FxRush.behind(who, paints_of(def)))
 		&"column_rises":
@@ -279,8 +279,8 @@ func _on_cue(cue_name: StringName, at: Vector3, element_id: StringName, _data: D
 			_shake(0.15)
 			_light(at, FireFx.MAIN, 0.4)
 		&"updraft":
-			add_child(DustRing.make(at, 1.5, EarthFx.DUST))
-			add_at(FxDust.make(0.9, world.tick), at)
+			add_child(FloorFx.ring(world, at, 1.5))
+			add_at(FloorFx.puff(world, at, 0.9, world.tick), at)
 			var up: MoveData = _data["data"]
 			add_at(FxUpdraft.make(up.reach, world.tick), at)
 		&"slips_behind":
@@ -319,14 +319,14 @@ func _on_cue(cue_name: StringName, at: Vector3, element_id: StringName, _data: D
 			add_at(FxSplash.make(0.55, world.tick, Vector3.UP, false), at)
 		&"skid":
 			var on: Vector2 = _data.get("facing", Vector2.ZERO)
-			add_at(FxDust.blown(Vector3(on.x, 0, on.y), 0.75, world.tick + 5), Vector3(at.x, 0, at.z))
+			add_at(FloorFx.blown(world, at, Vector3(on.x, 0, on.y), 0.75, world.tick + 5), Vector3(at.x, 0, at.z))
 		&"land":
 			var fell: float = float(_data.get("speed", 0.0))
-			add_child(DustRing.make(at, clampf(0.5 + fell * 0.09, 0.6, 1.7), EarthFx.DUST))
+			add_child(FloorFx.ring(world, at, clampf(0.5 + fell * 0.09, 0.6, 1.7)))
 			if fell > 6.0:
 				_shake(0.03 * fell - 0.1)
 		&"tech":
-			add_child(DustRing.make(at, 1.2, EarthFx.DUST))
+			add_child(FloorFx.ring(world, at, 1.2))
 		&"near_miss":
 			var thrower: Fighter = world.fighter_in_slot(int(_data.get("source", -1)))
 			var towards: Vector3 = thrower.pos - at if thrower != null else Vector3.FORWARD
@@ -339,7 +339,7 @@ func _on_cue(cue_name: StringName, at: Vector3, element_id: StringName, _data: D
 			# puff, so the press never looks ignored.
 			_star(at + Vector3(0, 0.9, 0), 0.4, Color(0.75, 0.75, 0.78), Color(0.6, 0.6, 0.64), 5)
 		&"stomp":
-			add_child(DustRing.make(at, 1.6, EarthFx.DUST))
+			add_child(FloorFx.ring(world, at, 1.6))
 			_shake(0.12)
 		&"slam":
 			# Thrown into something hard: dust all round and a jolt.
