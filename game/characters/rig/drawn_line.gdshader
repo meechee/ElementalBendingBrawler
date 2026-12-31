@@ -23,8 +23,6 @@ uniform float max_px = 9.0;
 uniform float push = 0.0;
 uniform vec3 key_dir = vec3(0.45, 0.8, 0.4);
 uniform float floor_height = 0.0;
-uniform vec3 flash_color : source_color = vec3(1.0);
-uniform float flash = 0.0;
 
 float hash(vec3 p) {
 	p = fract(p * vec3(0.1031, 0.1030, 0.0973));
@@ -76,5 +74,5 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = mix(line_color, flash_color, flash * 0.25);
+	ALBEDO = line_color;
 }

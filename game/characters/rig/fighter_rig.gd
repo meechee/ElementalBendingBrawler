@@ -25,6 +25,8 @@ var timing := Vector3i(10, 3, 12)
 var _trade: StringName
 var _state: StringName = &""
 var _state_tick: int = 0
+## The same moment on the drawing clock, which does not stop with the match.
+var _entered: int = 0
 var _shown: String = ""
 var _move: MoveBehaviour
 var _move_pose: StringName
@@ -35,6 +37,9 @@ var _fired: Dictionary[int, bool] = {}
 var _stun_total: int = 0
 var _heavy_hit: bool = false
 var _state_fx: Node3D
+## The scene being played (an entrance, a win), and what it brought with it.
+var _scene: StringName = &""
+var _props: Array[Node3D] = []
 ## The drawing on show, and the one the way back to the stance starts from.
 var _last_pose: RigPose
 var _recover_from: RigPose
@@ -83,6 +88,7 @@ func _begin_move() -> void:
 	_move = fighter.current
 	if _move == null:
 		return
+	_end_scene()
 	_move_pose = _move.pose()
 	var now: int = fighter.world.tick
 	if fighter.current_slot == Sim.SLOT_LIGHT:
@@ -113,6 +119,49 @@ func _clip_for_move() -> RigClip:
 	return found
 
 
+## Play a scene of this trade: `intro`, `win` or `lose`. Only the picture; the
+## fighter in the simulation goes on standing where it is. An entrance ends by
+## itself in the stance. The others hold their last drawing until the fighter
+## moves, attacks, guards or is hit, or until perform(&"") ends it. Scenes
+## run on the drawing clock and not on the match's ticks, so they play on
+## while a round is being set up. False, and nothing changes, when the trade
+## has no such scene.
+func perform(scene: StringName) -> bool:
+	if scene == &"":
+		if _scene != &"":
+			_scene = &""
+			_enter(&"idle")
+		return true
+	var found: StringName = _scene_clip(scene)
+	if found == &"":
+		return false
+	_end_scene()
+	_scene = found
+	_enter(found)
+	return true
+
+
+## Ticks a scene takes from its first drawing to its last. 0 for none.
+func scene_length(scene: StringName) -> int:
+	var found: StringName = _scene_clip(scene)
+	return int(RigLibrary.clip(_trade, found).length) if found != &"" else 0
+
+
+## An outfit can have a scene of its own (`intro:earth_porter`).
+func _scene_clip(scene: StringName) -> StringName:
+	var look: LookRecord = fighter.look if fighter != null else null
+	for found: StringName in [StringName("%s:%s" % [scene, RigModel.outfit(_trade, look)]), scene]:
+		if RigLibrary.has_clip(_trade, found):
+			return found
+	return &""
+
+
+## Something a scene brings on, such as a block to stand on. It is told to
+## leave() when the scene ends.
+func add_prop(prop: Node3D) -> void:
+	_props.append(prop)
+
+
 ## Startup, active and recovery of a move as it is being used right now. A
 ## behaviour can change its own timing (Stomp and Send's second press), so
 ## this asks the behaviour which beat each tick belongs to.
@@ -136,10 +185,22 @@ static func _timing_of(b: MoveBehaviour) -> Vector3i:
 	return Vector3i(first_active, maxi(first_settle - first_active, 1), maxi(total - first_settle, 1))
 
 
+## Whatever the fighter does next ends the scene, and what it brought goes.
+func _end_scene() -> void:
+	_scene = &""
+	for prop: Node3D in _props:
+		if is_instance_valid(prop):
+			prop.call(&"leave")
+	_props.clear()
+
+
 func _enter(state: StringName) -> void:
+	if _scene != state:
+		_end_scene()
 	_recover_from = _last_pose if state == &"idle" and _state != &"" and _state != &"run" else null
 	_state = state
 	_state_tick = fighter.world.tick if fighter.world != null else 0
+	_entered = Stepped.tick()
 	_shown = ""
 	_fired.clear()
 	_swap_state_fx()
@@ -169,13 +230,18 @@ func _watch_state() -> void:
 		_:
 			if _state == &"move":
 				_move = null
-			var want: StringName = &"idle"
+			var want: StringName = _scene if _scene != &"" and not _scene_over() else &"idle"
 			if fighter.guarding:
 				want = &"guard"
 			elif Vector2(fighter.vel.x, fighter.vel.z).length() > 0.6:
 				want = &"run"
 			if _state != want:
 				_enter(want)
+
+
+## An entrance is over when its last drawing has been shown.
+func _scene_over() -> bool:
+	return String(_scene).begins_with("intro") and Stepped.tick() - _entered >= int(RigLibrary.clip(_trade, _scene).length)
 
 
 func _process(_delta: float) -> void:
@@ -216,6 +282,10 @@ func reset() -> void:
 	_state_fx = null
 	_state = &""
 	_last_pose = null
+	for prop: Node3D in _props:
+		if is_instance_valid(prop):
+			prop.queue_free()
+	_props.clear()
 	_enter(&"idle")
 
 
@@ -231,13 +301,15 @@ func _reaction() -> Array:
 	if c == null:
 		c = RigLibrary.clip(_trade, &"idle")
 	var at: float = float(now - _state_tick)
+	if _scene != &"":
+		at = float(Stepped.tick() - _entered)
 	if (_state == &"hit" or _state == &"hit_heavy") and not airborne:
 		# Stretch the reaction over the stun, and hold through the hit pause.
 		var spent: float = float(_stun_total - fighter.stun_ticks)
 		at = spent * c.length / maxf(float(_stun_total), 1.0)
 	if c.loop:
 		at = float(Stepped.tick())
-	return [c, at, name_now, now - _state_tick]
+	return [c, at, name_now, Stepped.tick() - _entered]
 
 
 ## A drawing on the way back to the stance. Feet that have somewhere to go
@@ -285,7 +357,7 @@ func _draw() -> void:
 				_recover_from = null
 		if key != _shown and pose == null:
 			pose = c.sample(at)
-			cut = _shown.get_slice("/", 0) != String(name_now) and name_now == &"knockdown"
+			cut = _shown.get_slice("/", 0) != String(name_now) and (name_now == &"knockdown" or name_now == _scene)
 	if pose == null:
 		return
 	_shown = key
@@ -335,13 +407,18 @@ func _fire_events(from: RigClip, at: float) -> void:
 
 func _light() -> void:
 	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
-	# The drawing a hit lands on, the body is lit up warm and pale but keeps
-	# its lines, so who was hit can still be seen. The element's colour is in
-	# the burst.
+	# The drawing a hit lands on, the body burns warm round its edges and keeps
+	# its colours, so who was hit can still be seen. The element's colour is
+	# in the burst.
 	var flash: float = 0.0
 	if fighter.world != null and fighter.world.tick - fighter.last_hit_tick <= 3 and fighter.hit_pause > 0:
-		flash = 0.20
+		flash = 1.0
 	body.set_key_light(RigBody.key_light_for(cam), flash, HIT_FLASH)
+
+
+## Where a bone is and how it is turned, in the world: for something carried.
+func place(bone_name: StringName) -> Transform3D:
+	return body.global_transform * body.bones[body.model.bone(bone_name)]
 
 
 ## World-space point on the body: hand_r, foot_l, chest ...

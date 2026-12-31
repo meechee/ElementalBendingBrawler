@@ -38,6 +38,7 @@ func rise() -> void:
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	StoneWear.watch(self, _body, _radius, _element)
 
 
 ## Strokes dragged behind it. They start on its far side, so the stone comes
@@ -86,6 +87,8 @@ func _process(_delta: float) -> void:
 		# right behind it.
 		var come: float = clampf(global_position.distance_to(_from) / (_radius * 5.0), 0.12, 1.0)
 		for i: int in _trail.size():
+			# On the drawing it leaves the hand there is nothing behind it yet.
+			_trail[i].visible = come > 0.35
 			_trail[i].scale.z = come * (1.0 if (d + i) % 2 == 0 else 0.80)
 			_trail[i].rotation.z = (d % 5) * 0.5
 			(_trail[i].material_override as ShaderMaterial).set_shader_parameter(&"seed", float((d * 7 + i * 3) % 53))

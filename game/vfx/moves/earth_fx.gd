@@ -8,8 +8,9 @@ const STONE_SHADER: Shader = preload("res://game/vfx/paint/stone.gdshader")
 const LINE_SHADER: Shader = preload("res://game/characters/rig/drawn_line.gdshader")
 const STONE: Color = EarthStone.STONE
 const STONE_TONES: Array[Color] = [STONE, Color("bfb198"), Color("665d5b"), Color("454147")]
-## Paving, torn up: paler and warmer than the rock under it.
-const PAVING_TONES: Array[Color] = [Color("cfba94"), Color("eed9ae"), Color("9c8571"), Color("6d5850")]
+## Paving, torn up: the arena floor's own colours, paler and warmer than the
+## rock under it.
+const PAVING_TONES: Array[Color] = [Color("e2c08d"), Color("f0d6a6"), Color("a98a68"), Color("7c6a5e")]
 const BAND := Color("2fa36b")
 const BAND_SHADOW := Color("1e4d3b")
 const LINE := Color("2a1f1b")
@@ -63,9 +64,9 @@ static func piece(made: Array, paint: ShaderMaterial, size: float) -> Node3D:
 	var line := ShaderMaterial.new()
 	line.shader = LINE_SHADER
 	line.set_shader_parameter(&"line_color", LINE)
-	line.set_shader_parameter(&"width_m", clampf(size * 0.050, 0.006, 0.026))
+	line.set_shader_parameter(&"width_m", clampf(size * 0.045, 0.006, 0.021))
 	line.set_shader_parameter(&"min_px", 1.3)
-	line.set_shader_parameter(&"max_px", 12.0)
+	line.set_shader_parameter(&"max_px", 10.0)
 	# Stone comes up through the floor, so what is still under it stays there.
 	line.set_shader_parameter(&"floor_height", -50.0)
 	var hull := MeshInstance3D.new()
@@ -82,7 +83,7 @@ static func stone(radius: float, seed_value: int, squash: Vector3 = Vector3.ONE,
 		bands: float = 1.0, _roughness: float = 0.3) -> Node3D:
 	if radius < 0.11:
 		return shard(radius * 1.5, seed_value, def, bands > 0.0)
-	return piece(Facets.boulder(radius, seed_value, squash, 13 if radius < 0.32 else 24), material(seed_value, radius, def, bands), radius)
+	return piece(Facets.boulder(radius, seed_value, squash, 13 if radius < 0.32 else 30), material(seed_value, radius, def, bands), radius)
 
 
 ## A quarried block, for slabs, pillars and walls: knocked a little out of
@@ -115,6 +116,16 @@ static func chips(count: int, spread: float, size: float, seed_value: int, def: 
 		chip.rotation = Vector3(DrawnFx.rnd(seed_value, i + 33), DrawnFx.rnd(seed_value, i + 34), 0) * TAU
 		node.add_child(chip)
 	return node
+
+
+## Open cracks in every stone under `node`: 0 is sound, 1 about to fall apart.
+static func crack(node: Node, amount: float) -> void:
+	for child: Node in node.get_children():
+		var mi := child as MeshInstance3D
+		var paint: ShaderMaterial = mi.material_override as ShaderMaterial if mi != null else null
+		if paint != null and paint.shader == STONE_SHADER:
+			paint.set_shader_parameter(&"cracked", amount)
+		crack(child, amount)
 
 
 ## The trade's own three paints for a stroke: its accent, or its main colour.

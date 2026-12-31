@@ -32,6 +32,10 @@ func setup(def: ElementDef, data: MoveData) -> void:
 	add_child(_chips)
 
 
+func _ready() -> void:
+	StoneWear.watch(self, _body, _height * 0.7, _def)
+
+
 ## Play the eruption: three drawings from under the floor to standing.
 func rise() -> void:
 	_born = Stepped.drawing()

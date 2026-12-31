@@ -1,4 +1,4 @@
-"""Hands, drawn four ways and then some. See body.py for the space they are
+"""Hands, drawn five ways. See body.py for the space they are
 modelled in: wrist at the origin, fingers along -Y, palm facing -Z, thumb on
 -X. This is the left hand; the right one is its mirror image.
 """
@@ -17,6 +17,9 @@ SHAPES = {
              "thumb": [(-0.034, -0.030, -0.010), (-0.045, -0.060, -0.034), (-0.012, -0.079, -0.056)]},
     "palm": {"bend": [(-16, 6, 4), (-10, 5, 4), (-11, 8, 5), (-18, 9, 6)], "fan": 1.0,
              "thumb": [(-0.032, -0.024, -0.006), (-0.070, -0.046, -0.016), (-0.094, -0.074, -0.014)]},
+    # Every finger thrown wide, for the drawing where a push lands.
+    "spread": {"bend": [(-20, 4, 4), (-13, 3, 3), (-13, 6, 4), (-17, 9, 8)], "fan": 1.8,
+               "thumb": [(-0.034, -0.022, -0.006), (-0.078, -0.040, -0.014), (-0.112, -0.060, -0.012)]},
     "claw": {"bend": [(8, 56, 40), (4, 58, 42), (6, 58, 42), (2, 54, 40)], "fan": 0.85,
              "thumb": [(-0.034, -0.026, -0.008), (-0.070, -0.046, -0.024), (-0.070, -0.070, -0.052)]},
     "loose": {"bend": [(24, 34, 22), (28, 38, 24), (32, 40, 26), (34, 42, 28)], "fan": 0.15,
@@ -92,7 +95,7 @@ def _lines(shape, f, bones, thumb, size):
             along = p[k + 1] - p[k - 1]
             along /= np.linalg.norm(along)
             inner = np.cross(side, along)      # towards the palm side of the finger
-            if inner @ V(0, 0, -1) < 0 and shape in ("palm", "loose"):
+            if inner @ V(0, 0, -1) < 0 and shape in ("palm", "spread", "loose"):
                 inner = -inner
             r = girth[i]
             if shape != "fist":
@@ -108,13 +111,13 @@ def _lines(shape, f, bones, thumb, size):
         along = p[3] - p[2]
         along /= np.linalg.norm(along)
         inner = np.cross(side, along)
-        if inner @ V(0, 0, -1) < 0 and shape in ("palm", "loose"):
+        if inner @ V(0, 0, -1) < 0 and shape in ("palm", "spread", "loose"):
             inner = -inner
         r = girth[i] * 0.72
         c = tip - along * 0.004
         out.append(_stroke(f, [c - side * r * 0.75 + along * 0.007 - inner * r, c - side * r * 0.78 - along * 0.005 - inner * r, c - along * 0.0085 - inner * r * 1.1,
                                c + side * r * 0.78 - along * 0.005 - inner * r, c + side * r * 0.75 + along * 0.007 - inner * r], inner, 0.0019, size, 12, 0.5, 0.3))
-    if shape in ("palm", "claw", "loose"):
+    if shape in ("palm", "spread", "claw", "loose"):
         # The three lines of a palm, and the crease round the thumb's ball.
         out.append(_stroke(f, [(-0.030, -0.074, -0.03), (-0.010, -0.066, -0.03), (-0.003, -0.044, -0.03), (-0.010, -0.018, -0.03)], palm_way, 0.0032, size, 14, 0.4))
         out.append(_stroke(f, [(-0.030, -0.078, -0.03), (-0.004, -0.070, -0.03), (0.026, -0.052, -0.03)], palm_way, 0.0028, size, 12, 0.3))

@@ -141,6 +141,8 @@ func select(next: MoveTake) -> void:
 	if next == null:
 		return
 	take = next
+	if take.scene != &"" and take.length <= 0 and not _rigs.is_empty():
+		take.length = _rigs[0].scene_length(take.scene) + TAIL
 	if take.beats.is_empty():
 		var found: int = _measure(take.length)
 		if take.length <= 0:
@@ -173,6 +175,10 @@ func restart() -> void:
 	tick = 0
 	_acc = 0.0
 	Stepped.tick_override = 0
+	for i: int in _rigs.size():
+		var scene: StringName = take.scene if i == 0 else take.partner_scene
+		if scene != &"":
+			_rigs[i].perform(scene)
 	moved.emit(tick)
 
 

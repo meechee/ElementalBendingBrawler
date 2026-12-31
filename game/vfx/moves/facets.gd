@@ -30,8 +30,10 @@ static func boulder(radius: float, seed_value: int, squash: Vector3 = Vector3.ON
 			var way := Vector3(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y))
 			way += Vector3(_rnd(variant, i * 3) - 0.5, _rnd(variant, i * 3 + 1) - 0.5, _rnd(variant, i * 3 + 2) - 0.5) * 0.75
 			f.cut(way.normalized(), radius * (0.80 + 0.17 * _rnd(variant, i + 90)))
+		if radius >= 0.2:
+			f.chip(radius * 0.055, 0.45, variant)
 		f.stretch(squash)
-		_kept[key] = f.build(radius * 0.060, radius * 0.024, variant)
+		_kept[key] = f.build(radius * 0.075, radius * 0.013, variant)
 	return _kept[key]
 
 
@@ -61,7 +63,9 @@ static func block(size: Vector3, seed_value: int, cuts: int = 3) -> Array:
 		var along_x: bool = size.x >= size.z
 		var edge: Vector3 = (Vector3(0.0, 1.0, side * 0.8) if along_x else Vector3(side * 0.8, 1.0, 0.0)).normalized()
 		f.cut(edge, edge.dot(Vector3(0.0, half.y, side * half.z) if along_x else Vector3(side * half.x, half.y, 0.0)) - least * (0.10 + 0.08 * _rnd(variant, 101)))
-		_kept[key] = f.build(clampf(least * 0.075, 0.006, 0.045), clampf(least * 0.045, 0.004, 0.022), variant)
+		if least >= 0.2:
+			f.chip(least * 0.06, 0.5, variant)
+		_kept[key] = f.build(clampf(least * 0.085, 0.006, 0.05), clampf(least * 0.022, 0.003, 0.012), variant)
 	return _kept[key]
 
 
@@ -77,7 +81,7 @@ static func flag(wide: float, thick: float, seed_value: int) -> Array:
 			var way := Vector3(cos(a), (_rnd(variant, i + 10) - 0.5) * 0.5, sin(a) ).normalized()
 			f.cut(way, wide * (0.36 + 0.20 * _rnd(variant, i + 20)))
 		f.cut(Vector3((_rnd(variant, 31) - 0.5) * 0.3, 1.0, (_rnd(variant, 32) - 0.5) * 0.3).normalized(), thick * 0.40)
-		_kept[key] = f.build(thick * 0.10, thick * 0.055, variant)
+		_kept[key] = f.build(thick * 0.12, thick * 0.042, variant)
 	return _kept[key]
 
 
@@ -153,6 +157,24 @@ func cut(n: Vector3, d: float) -> void:
 		normals = next_n
 
 
+## Knock some of the corners off, `deep` metres and a bit: stone that has been
+## handled has no sharp points left.
+func chip(deep: float, share: float, seed_value: int) -> void:
+	var corners: Dictionary[Vector3i, Vector3] = {}
+	var looks: Dictionary[Vector3i, Vector3] = {}
+	for i: int in faces.size():
+		for p: Vector3 in faces[i]:
+			corners[_snap(p)] = p
+			looks[_snap(p)] = looks.get(_snap(p), Vector3.ZERO) + normals[i]
+	var nth: int = 0
+	for at: Vector3i in corners:
+		nth += 1
+		if _rnd(seed_value, nth + 800) > share:
+			continue
+		var way: Vector3 = (looks[at] + Vector3(_rnd(seed_value, nth + 820), _rnd(seed_value, nth + 840), _rnd(seed_value, nth + 860)) - Vector3.ONE * 0.5).normalized()
+		cut(way, way.dot(corners[at]) - deep * (0.5 + 1.1 * _rnd(seed_value, nth + 880)))
+
+
 func stretch(by: Vector3) -> void:
 	if by == Vector3.ONE:
 		return
@@ -224,28 +246,42 @@ func build(border: float, pen: float, seed_value: int) -> Array:
 				edges[key] = [loop[k], loop[j], n]
 			else:
 				edges[key].append(n)
-	# Pen lines where two faces meet. Not on every edge, and never the same
-	# weight from end to end.
+	# Pen lines where two faces meet. Not on every edge, never the same weight
+	# from end to end, and some run out before they reach the far corner.
 	var which: int = 0
 	for key: String in edges:
 		var e: Array = edges[key]
 		which += 1
-		if e.size() < 4 or (e[2] as Vector3).dot(e[3]) > 0.955 or _rnd(seed_value, which + 400) < 0.16:
+		if e.size() < 4 or (e[2] as Vector3).dot(e[3]) > 0.955 or _rnd(seed_value, which + 400) < 0.12:
 			continue
 		var p: Vector3 = e[0]
 		var q: Vector3 = e[1]
 		var up: Vector3 = ((e[2] as Vector3) + (e[3] as Vector3)).normalized()
-		var side: Vector3 = (q - p).normalized().cross(up)
-		var w0: float = pen * (0.35 + 0.9 * _rnd(seed_value, which + 500))
-		var w1: float = pen * (0.35 + 0.9 * _rnd(seed_value, which + 600))
-		var mid: Vector3 = p.lerp(q, 0.35 + 0.3 * _rnd(seed_value, which + 700))
-		var wm: float = maxf(w0, w1) * 1.15
-		var lift: Vector3 = up * pen * 0.35
-		var ink := Color(0, 0.5, 0.5, 1)
-		_tri(st, up, ink, Vector3.ZERO, p - side * w0 * 0.5 + lift, p + side * w0 * 0.5 + lift, mid + side * wm * 0.5 + lift)
-		_tri(st, up, ink, Vector3.ZERO, p - side * w0 * 0.5 + lift, mid + side * wm * 0.5 + lift, mid - side * wm * 0.5 + lift)
-		_tri(st, up, ink, Vector3.ZERO, mid - side * wm * 0.5 + lift, mid + side * wm * 0.5 + lift, q + side * w1 * 0.5 + lift)
-		_tri(st, up, ink, Vector3.ZERO, mid - side * wm * 0.5 + lift, q + side * w1 * 0.5 + lift, q - side * w1 * 0.5 + lift)
+		var w0: float = pen * (0.6 + 1.1 * _rnd(seed_value, which + 500))
+		var w1: float = pen * (0.6 + 1.1 * _rnd(seed_value, which + 600))
+		if p.distance_to(q) > pen * 14.0 and _rnd(seed_value, which + 650) < 0.42:
+			w1 = 0.0
+			q = p.lerp(q, 0.45 + 0.45 * _rnd(seed_value, which + 660))
+		_pen_line(st, up, pen, PackedVector3Array([p, p.lerp(q, 0.35 + 0.3 * _rnd(seed_value, which + 700)), q]), PackedFloat32Array([w0, maxf(w0, w1), w1]))
+	# A few hairline cracks that start at an edge and run into the face.
+	for i: int in faces.size():
+		var loop: PackedVector3Array = faces[i]
+		var middle := Vector3.ZERO
+		for p: Vector3 in loop:
+			middle += p
+		middle /= loop.size()
+		for c: int in 2:
+			var pick: int = i * 5 + c
+			var k: int = int(_rnd(seed_value, pick + 900) * loop.size()) % loop.size()
+			var from: Vector3 = loop[k].lerp(loop[(k + 1) % loop.size()], 0.2 + 0.6 * _rnd(seed_value, pick + 930))
+			var into: Vector3 = middle - from
+			if into.length() < pen * 13.0 or _rnd(seed_value, pick + 960) < 0.45:
+				continue
+			var across: Vector3 = into.cross(normals[i]).normalized() * into.length()
+			var turn: float = _rnd(seed_value, pick + 990) - 0.5
+			var knee: Vector3 = from + into * 0.30 + across * turn * 0.35
+			_pen_line(st, normals[i], pen, PackedVector3Array([from, knee, from + into * (0.55 + 0.45 * _rnd(seed_value, pick + 1020)) - across * turn * 0.25]),
+				PackedFloat32Array([pen * 1.1, pen * 0.7, 0.0]))
 	var hull := SurfaceTool.new()
 	hull.begin(Mesh.PRIMITIVE_TRIANGLES)
 	hull.set_custom_format(0, SurfaceTool.CUSTOM_RGB_FLOAT)
@@ -258,6 +294,19 @@ func build(border: float, pen: float, seed_value: int) -> Array:
 				hull.set_custom(0, Color(p.x, p.y, p.z))
 				hull.add_vertex(p)
 	return [st.commit(), hull.commit()]
+
+
+## An ink stroke laid on the stone, `wide` metres at each of its points.
+static func _pen_line(st: SurfaceTool, up: Vector3, pen: float, at: PackedVector3Array, wide: PackedFloat32Array) -> void:
+	var ink := Color(0, 0.5, 0.5, 1)
+	var lift: Vector3 = up * pen * 0.35
+	for i: int in at.size() - 1:
+		var side: Vector3 = (at[i + 1] - at[i]).normalized().cross(up) * 0.5
+		var a: Vector3 = at[i] + lift
+		var b: Vector3 = at[i + 1] + lift
+		_tri(st, up, ink, Vector3.ZERO, a - side * wide[i], a + side * wide[i], b + side * wide[i + 1])
+		if wide[i + 1] > 0.0:
+			_tri(st, up, ink, Vector3.ZERO, a - side * wide[i], b + side * wide[i + 1], b - side * wide[i + 1])
 
 
 static func _tri(st: SurfaceTool, n: Vector3, colour: Color, way: Vector3, a: Vector3, b: Vector3, c: Vector3) -> void:

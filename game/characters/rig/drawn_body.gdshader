@@ -35,6 +35,9 @@ uniform float brush_tone = 0.030;
 // Metres this surface is drawn in front of where it is: for patches that lie
 // on another surface.
 uniform float pull = 0.0;
+// The drawing a hit lands on: the outline burns this colour from the inside
+// and the lit planes glow, while the shadows and the colours stay, so nobody
+// ever loses sight of who was hit.
 uniform vec3 flash_color : source_color = vec3(1.0);
 uniform float flash = 0.0;
 
@@ -94,8 +97,10 @@ void fragment() {
 	float away = smoothstep(-0.15, 0.35, dot(normalize(n.xy + vec2(0.0001)), -normalize(key.xy + vec2(0.0001))));
 	float rim = smoothstep(1.0 - rim_width - 0.02, 1.0 - rim_width + 0.02, edge) * step(0.001, rim_width) * max(away, 0.0);
 	paint = mix(paint, rim_color, rim * 0.80 * rim_share);
+	float burn = smoothstep(0.40, 0.46, edge + (stroke - 0.5) * 0.30) * flash;
+	paint = mix(paint * (1.0 + 0.45 * lit * flash), flash_color, burn * 0.92);
 	ALBEDO = vec3(0.0);
-	EMISSION = mix(paint, flash_color, flash);
+	EMISSION = paint;
 }
 
 void light() {

@@ -23,6 +23,10 @@ var health: float = Fighter.MAX_HEALTH
 ## True when the camera should stay on the fighter and let the partner fall
 ## out of the picture: stance and footwork.
 var solo: bool = false
+## A scene the fighter plays instead of a move (see FighterRig.perform), and
+## one for the partner. Nobody presses anything.
+var scene: StringName = &""
+var partner_scene: StringName = &""
 ## Ticks in the take. 0 until the stage has measured it.
 var length: int = 0
 ## {who, at, tap} presses once. {who, at, until, hold} keeps buttons down.
@@ -67,8 +71,8 @@ func last_press() -> int:
 	return last
 
 
-## Every take for a trade: its stance and footwork, its six buttons, and what
-## it looks like when it is the one being hit. `partner` is the trade of the
+## Every take for a trade: its stance and footwork, its six buttons, what it
+## looks like when it is the one being hit, and how it comes on and goes off. `partner` is the trade of the
 ## sparring partner, whose attacks the last three takes use.
 static func all_for(def: ElementDef, partner: ElementDef) -> Array[MoveTake]:
 	var out: Array[MoveTake] = []
@@ -140,6 +144,13 @@ static func all_for(def: ElementDef, partner: ElementDef) -> Array[MoveTake]:
 		if their_heavy != null:
 			out.append(make(&"hit_heavy", "Taking a heavy hit", "", clampf(their_heavy.reach, 1.6, 4.0)).tap(first, InputRecord.HEAVY, PARTNER))
 		out.append(down)
+
+	for scene_name: Array in [[&"intro", "Entrance", &"intro"], [&"win", "Winning", &"lose"], [&"lose", "Losing", &"win"]]:
+		if RigFactory.ready(def.id) and RigLibrary.has_clip(def.id, scene_name[0]):
+			var t: MoveTake = make(scene_name[0], scene_name[1], "", 4.6)
+			t.scene = scene_name[0]
+			t.partner_scene = scene_name[2]
+			out.append(t)
 	return out
 
 

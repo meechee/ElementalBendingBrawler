@@ -39,6 +39,19 @@ static func spawn(rig: FighterRig, e: Dictionary) -> void:
 			var swell := FxSwell.new()
 			swell.rig = rig
 			_add(root, swell, Vector3.ZERO)
+		&"puff":
+			var puff: FxDust = FxDust.make(size, _seed(rig))
+			puff.airborne = true
+			_add(root, puff, rig.point(e.get("bone", &"hand_r")))
+		&"stone_set":
+			var stone: FxSetStone = FxSetStone.make(def, _seed(rig), e["block"])
+			_add(root, stone, rig.floor_ahead(float(e.get("ahead", 0.0)), float(e.get("side", 0.0))), facing)
+			rig.add_prop(stone)
+		&"stone_carried":
+			var load_: FxSetStone = FxSetStone.make(def, _seed(rig), e["block"])
+			load_.carry(rig, int(e["until"]), rig.floor_ahead(float(e.get("ahead", 0.0)), float(e.get("side", 0.0))))
+			_add(root, load_, Vector3.ZERO, facing)
+			rig.add_prop(load_)
 		&"thud":
 			_add(root, FxDust.make(1.3 * size, _seed(rig)), _floor_point(rig, {"bone": &"hips"}))
 			_shake(rig, 0.12)
