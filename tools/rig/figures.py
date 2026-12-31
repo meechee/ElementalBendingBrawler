@@ -279,6 +279,8 @@ PLANS = {
         "face": {"sheet": ART + "air_faces.png", "render": ART + "air_head.png", "eyes": (0.0430, 1.5872), "mouth": (0.036, 1.5105),
                  "face": (0.0725, 0.060, 1.567, 0.091, 1.6240), "blink": 1.5992, "iris": "6b4131"},
         "quiet": [(0.180, 1.215, -0.01, 0.085), (0.170, 1.215, 0.070, 0.075)],
+        "piping": {"on": "tunic", "by": "skin", "with": "trim", "half": 0.0036,
+                   "where": lambda p: (np.abs(p[:, 0]) < 0.135) & (p[:, 1] > 1.08) & (p[:, 1] < 1.52) & (p[:, 2] < 0.10)},
         "regions": [
             {"name": "skin", "like": ["e5b898", "e9b896", "e8b38b", "e2ab88", "ddae92", "c49474"], "where": above(0.72, 200), "marks": 0.6},
             {"name": "hair", "like": ["20130a", "1b0e07", "281a10", "26160d", "3a2a1c"], "shines": 0.34, "marks": 0.75,

@@ -6,10 +6,11 @@ render_mode ambient_light_disabled, specular_disabled;
 //
 // Nothing here is a picture. `pairs` says which part a spot belongs to and
 // which one it borders on nearest by, and `field` how far away that border is
-// (red, up to REACH millimetres), how deep a crease the spot lies in (green)
-// and what is drawn on it: folds, seams and strands of hair (blue, dark marks
-// below the middle and light ones above). So every colour can be changed, and
-// a border is as sharp and its line as thin close up as across the arena.
+// (red, up to REACH millimetres), how far the nearest line that is drawn on
+// the part (blue below the middle: a fold, a seam, a strand, up to PEN_REACH
+// millimetres), where a part shines (blue above the middle), and on hung
+// cloth how near a drawn fold is (green). So every colour can be changed, and
+// a line is as sharp and as thin close up as across the arena.
 //
 // TANGENT holds the drawing normals, calmer than the surface; CUSTOM0 the
 // resting place; COLOR.g pushes towards shadow, COLOR.b takes rim light, and
@@ -19,6 +20,7 @@ render_mode ambient_light_disabled, specular_disabled;
 
 const int MOST = 16;
 const float REACH = 8.0;
+const float PEN_REACH = 3.0;
 
 uniform sampler2D pairs : filter_nearest, repeat_disable;
 uniform sampler2D field : filter_linear_mipmap_anisotropic, repeat_disable;
@@ -35,10 +37,8 @@ uniform vec3 key_dir = vec3(0.45, 0.8, 0.4);
 // Millimetres and pixels of a 1080-line picture a drawn line is wide at least.
 uniform float line_mm = 1.7;
 uniform float line_px = 1.25;
-// How deep a crease has to be before it is drawn.
+// Where a drawn fold on hung cloth begins.
 uniform float crease_from = 0.42;
-// How dark a mark has to be before it is drawn as a line.
-uniform float mark_from = 0.17;
 // The drawn features: six expressions on one map, laid on the head from the
 // front. `face_box` is where they lie at rest: left, top, side (0 for a body
 // without any) and the height that parts eyes from mouth; `brow_line` is the
@@ -132,7 +132,10 @@ void fragment() {
 	float blur = max(fwidth(mark) * 0.7, 0.02);
 	float glint = smoothstep(shines[two.x] - blur, shines[two.x] + blur, mark);
 	paint = mix(paint, shine[two.x], glint * mix(0.45, 1.0, lit));
-	fold = max(fold, smoothstep(mark_from - blur, mark_from + blur, -mark));
+	// Whoever draws a small figure leaves the small folds out.
+	float thin = min(wide, 0.8 * PEN_REACH);
+	float line = (1.0 - smoothstep(thin - 0.5 * grain, thin + 0.5 * grain, (1.0 + min(mark, 0.0)) * PEN_REACH)) * step(mark, -0.02);
+	fold = max(fold, line * (1.0 - smoothstep(3.0, 7.0, grain)));
 	paint = mix(paint, pen, max(drawn, fold));
 
 	float edge = 1.0 - max(dot(n, VIEW), 0.0);

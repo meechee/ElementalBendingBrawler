@@ -75,6 +75,8 @@ func _initialize() -> void:
 				if not s["bi"].is_empty():
 					arrays[Mesh.ARRAY_BONES] = s["bi"]
 					arrays[Mesh.ARRAY_WEIGHTS] = s["bw"]
+					if s["bi"].size() == s["v"].size() * 8:
+						flags |= Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
 				var lods: Dictionary = {}
 				if s["painted"]:
 					painted = true

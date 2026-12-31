@@ -28,6 +28,7 @@ from scipy.ndimage import gaussian_filter
 
 import face
 import figures
+import pen
 from glb import Glb
 from skeleton import Skeleton
 from skin import FINGERS, TALL, Body
@@ -37,6 +38,12 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "buil
 SIZE = 2048
 ## Millimetres the distance map reaches from a border.
 REACH = 8.0
+## Bones a point can follow.
+BONES = 8
+## How dark a mark in the picture has to be, and how deep a crease, before it
+## is drawn as a line.
+MARK_FROM = 0.17
+CREASE_FROM = 34.0
 
 
 def kept(what, of, make):
@@ -149,7 +156,7 @@ class Figure:
         regions = self.plan["regions"]
         self.regions = [r["name"] for r in regions]
         label = sort_regions(self.fine, self.fine_tri, self.rgb, fine_n, regions)
-        self.u = soften(label, [r.get("hold", 1.0) for r in regions], self.fine_tri, len(self.fine), self.plan.get("steady", 36))
+        self.u = soften(label, [r.get("hold", 1.0) for r in regions], self.fine, fine_n, self.fine_tri)
         self.label = self.u.argmax(1)
         self.edge, self.pair = borders(self.fine, self.fine_tri, self.u)
         self.tone = even_tone(light(self.rgb), self.label, self.fine_tri, 60)
@@ -203,7 +210,7 @@ class Figure:
         if "cut" in self.plan:
             # What a piece of our own takes the place of.
             gone = self.plan["cut"](self, self.low)
-            self.low_tri = self.low_tri[~gone[self.low_tri].all(1)]
+            self.low_tri = no_crumbs(self.low_tri[~gone[self.low_tri].all(1)], len(self.low))
         self.on = where_on(self.high, self.high_tri, self.low)
         self.clock("thinned to %d triangles" % len(self.low_tri))
 
@@ -241,8 +248,13 @@ class Figure:
         self.v, self.tri, self.owner = np.concatenate(v), np.concatenate(tri), np.concatenate(owner)
         self.hull, self.calm, self.bias, self.lift = (np.concatenate(x) for x in (hull, calm, bias, lift))
         full = np.concatenate(full)
-        self.bone_of = np.argsort(-full, axis=1)[:, :4]
-        weight = np.take_along_axis(full, self.bone_of, 1)
+        order = np.argsort(-full, axis=1)[:, :BONES + 1]
+        weight = np.take_along_axis(full, order, 1)
+        # Between the legs a point follows more bones than there is room for.
+        # Less the first one left out, the weights fade to nothing as they
+        # leave the list, and neighbours with different lists do not part.
+        weight = weight[:, :BONES] - weight[:, BONES:]
+        self.bone_of = order[:, :BONES]
         self.weight = weight / weight.sum(1, keepdims=True)
         self.clock("dressed: %d pieces, %d more triangles, %d bones" % (len(self.pieces), len(self.tri) - len(self.low_tri), len(self.bones.names)))
 
@@ -263,8 +275,8 @@ class Figure:
 
     def _paint(self):
         """The sheet: which region each texel is in and which one it meets
-        nearest to there, how far away that border is, and how deep a crease
-        it lies in."""
+        nearest to there, how far away that border is, and how far the
+        nearest drawn line."""
         which, inside = lay_flat(self.uv[self.uv_tri], SIZE)
         on = which >= 0
         t, bary = which[on], inside[on]
@@ -273,16 +285,17 @@ class Figure:
         mine, other = np.zeros(len(t), int), np.zeros(len(t), int)
         far, deep, mark = np.full(len(t), REACH / 1000.0), np.zeros(len(t)), np.zeros(len(t))
         body = owner < 0
-        mine[body], other[body], far[body], deep[body], mark[body] = self._paint_body((self.v[corner[body]] * bary[body][..., None]).sum(1))
+        skin = on.copy()
+        skin[on] = body
+        flat = self.uv[self.uv_tri[self.owner < 0]] * SIZE
+        a, b = flat[:, 1] - flat[:, 0], flat[:, 2] - flat[:, 0]
+        mm = 1000.0 * np.sqrt(np.linalg.norm(face_normals(self.v, self.tri[self.owner < 0]), axis=1).sum() / np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]).sum())
+        mine[body], other[body], far[body], mark[body] = self._paint_body((self.v[corner[body]] * bary[body][..., None]).sum(1), skin, mm)
         for k, piece in enumerate(self.pieces):
             here = owner == k
             c = corner[here] - self.starts[k]
             mine[here], other[here], far[here] = piece.paint((piece.edge[c] * bary[here][..., None]).sum(1), self.regions)
             deep[here] = (piece.fold[c] * bary[here]).sum(1) * 127.5
-        # A pen does not leave specks.
-        m = np.zeros((SIZE, SIZE))
-        m[on] = mark
-        mark = (gaussian_filter(m, 1.1) / np.maximum(gaussian_filter(on.astype(float), 1.1), 0.2))[on]
         two = np.zeros((SIZE, SIZE, 2), np.uint8)
         two[on] = np.stack([mine, other], 1)
         field = np.zeros((SIZE, SIZE, 3), np.uint8)
@@ -290,9 +303,9 @@ class Figure:
         field[on, 1] = np.clip(np.round(127.5 + deep), 0, 255)
         field[on, 2] = np.clip(np.round(127.5 + mark * 127.5), 0, 255)
         self.two, self.field = bleed([two, field], on, 10)
-        self.clock("painted %d texels" % on.sum())
+        self.clock("painted %d texels of %.2f mm" % (on.sum(), mm))
 
-    def _paint_body(self, spots):
+    def _paint_body(self, spots, sheet, mm):
         ft, fb = where_on(self.high, self.high_tri, spots)
         mine = self._fine_blend(self.u, ft, fb, self.fine_tri).argmax(1)
         other = mine.copy()
@@ -311,8 +324,10 @@ class Figure:
         even = self._fine_blend(self.tone[:, None], ft, fb, self.fine_tri)[:, 0]
         strong = np.array([r.get("marks", 1.0) for r in self.plan["regions"]])[mine]
         # A border is blurred in the picture. That is not a mark.
-        mark = np.log((here + 6.0) / (even + 6.0)) * strong * smooth_step((far * 1000.0 - 3.0) / 3.0)
-        deep = blend(self.crease[:, None], self.high_tri, ft, fb)[:, 0] * self.plan.get("crease_scale", 1.0)
+        clear = smooth_step((far * 1000.0 - 4.5) / 3.0)
+        mark = np.log((here + 6.0) / (even + 6.0)) * strong * clear
+        folds = np.array([r.get("creases", 0.60 if r["name"] == "skin" else 1.0) for r in self.plan["regions"]])[mine]
+        deep = blend(self.crease[:, None], self.high_tri, ft, fb)[:, 0] * folds * clear
         if "face" in self.plan:
             # The features are drawn by the face, in whatever mood it is.
             head = self.bones.at["head"]
@@ -323,7 +338,42 @@ class Figure:
             off = np.linalg.norm(np.stack([np.abs(spots[:, 0]) - x, spots[:, 1] - y, spots[:, 2] - z], 1), axis=1)
             keep = smooth_step((off / r - 0.75) * 4)
             mark, deep = mark * keep, deep * keep
-        return mine, other, far, deep, mark
+
+        def even_out(values):
+            m = np.zeros(sheet.shape)
+            m[sheet] = values
+            return gaussian_filter(m, 1.1) / np.maximum(gaussian_filter(sheet.astype(float), 1.1), 0.2)
+        # Whatever is dark enough or deep enough is drawn, all with one pen.
+        n = unit(blend(self.n, self.high_tri, ft, fb))
+        lines = pen.Lines(np.maximum(even_out(-mark) / MARK_FROM, even_out(deep) / CREASE_FROM), sheet, spots, n, mm)
+        light_up = np.maximum(even_out(mark)[sheet], 0)
+        if "piping" in self.plan:
+            lines = self._pipe(self.plan["piping"], lines, spots, n, mine, other, far)
+        d = lines.far(spots, n)
+        return mine, other, far, np.where(d < pen.REACH, d / pen.REACH - 1.0, light_up)
+
+    def _pipe(self, plan, lines, spots, n, mine, other, far):
+        """A narrow band along the seams of a part and along its edge next to
+        another one: {on, by, with, half: metres, where: f(places)}. A seam is
+        long and runs up the body, unlike a fold. Gives the lines that are
+        left."""
+        on, by, trim = (self.regions.index(plan[k]) for k in ("on", "by", "with"))
+        half = plan["half"]
+        here = (mine == on) & plan["where"](spots)
+        hem = here & (other == by)
+        inner, outer = hem & (far < 2 * half), hem & (far >= 2 * half) & (far < REACH / 1000.0)
+        mine[inner], other[inner] = trim, np.where(far[inner] < half, by, on)
+        far[inner] = np.minimum(far[inner], 2 * half - far[inner])
+        other[outer], far[outer] = trim, far[outer] - 2 * half
+        seam = plan["where"](lines.p / 1000.0) & (lines.long > 60.0) & (np.abs(lines.way[:, 1]) > 0.5)
+        seam &= (np.bincount(lines.piece[seam], minlength=lines.piece.max() + 1) > 60)[lines.piece]
+        off = lines.only(seam).far(spots[here], n[here], half * 1000.0 + REACH, True) / 1000.0 - half
+        at = np.nonzero(here)[0]
+        band = off < 0
+        mine[at[band]], other[at[band]], far[at[band]] = trim, on, -off[band]
+        beside = ~band & (off < far[at]) & (mine[at] == on)
+        other[at[beside]], far[at[beside]] = trim, off[beside]
+        return lines.only(~seam)
 
     def sizes(self):
         """How thick the body is where cloth and hair lie on it: metres at
