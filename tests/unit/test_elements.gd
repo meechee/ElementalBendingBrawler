@@ -19,6 +19,34 @@ func test_each_element_has_names_and_its_own_palette() -> void:
 	eq(ElementRegistry.get_element(&"fire").trade_name, "Emberwright", "fire trade")
 
 
+## The bible's palette (Art direction, Palette), as main / accent / shadow.
+## A change here is a change to the bible first.
+const PALETTE: Dictionary = {
+	&"earth": ["2fa36b", "9bbf4a", "1e4d3b"],
+	&"water": ["2590d9", "e6fbf7", "143f6e"],
+	&"air": ["ffd23f", "fff3c9", "9c8fd0"],
+	&"fire": ["ff6a3d", "ffe2c4", "7a1f3d"],
+}
+
+
+func test_palette_is_the_bibles() -> void:
+	for id: StringName in PALETTE:
+		var def: ElementDef = ElementRegistry.get_element(id)
+		var want: Array = PALETTE[id]
+		eq(def.main.to_html(false), want[0], "%s main colour" % id)
+		eq(def.accent.to_html(false), want[1], "%s accent colour" % id)
+		eq(def.shadow.to_html(false), want[2], "%s shadow colour" % id)
+	# Four separate hues: no two mains within a twelfth of the colour wheel.
+	var ids: Array = PALETTE.keys()
+	for i: int in ids.size():
+		for j: int in range(i + 1, ids.size()):
+			var a: float = ElementRegistry.get_element(ids[i]).main.h
+			var b: float = ElementRegistry.get_element(ids[j]).main.h
+			var gap: float = absf(a - b)
+			gap = minf(gap, 1.0 - gap)
+			check(gap > 1.0 / 12.0, "%s and %s read as different hues (%.2f apart)" % [ids[i], ids[j], gap])
+
+
 func test_every_element_fills_the_playable_slots() -> void:
 	for id: StringName in ElementRegistry.ids():
 		var def: ElementDef = ElementRegistry.get_element(id)
