@@ -37,6 +37,11 @@ var speed: float = 1.0
 var loop: bool = true
 ## The way the fighter on show faces. Set before build() to switch sides.
 var axis: Vector2 = AXIS
+## Which seat of the trade each is dressed as (see SeatLooks). Set before
+## build(). A partner in no seat, -1, wears plain training kit; seat 1 makes
+## the pair the two fighters of a mirror match.
+var seat: int = 0
+var partner_seat: int = -1
 
 var _hands: Array[ScriptedInputSource] = []
 var _rigs: Array[FighterRig] = []
@@ -61,8 +66,11 @@ func build(trade: StringName, with_visuals: bool = true) -> Array[MoveTake]:
 	# The partner is the same trade when that trade has its real body, and a
 	# Stonewright otherwise, so reactions are always shown on a finished rig.
 	var partner_trade: StringName = trade if RigFactory.ready(trade) else &"earth"
-	fighter = _add(trade, RigPalette.default_look(trade), {}, "Fighter")
-	partner = _add(partner_trade, _partner_look(partner_trade), _partner_tints(partner_trade), "Partner")
+	fighter = _add(trade, SeatLooks.look(trade, seat), SeatLooks.kit(trade, seat), "Fighter")
+	if partner_seat < 0:
+		partner = _add(partner_trade, _partner_look(partner_trade), _partner_tints(partner_trade), "Partner")
+	else:
+		partner = _add(partner_trade, SeatLooks.look(partner_trade, partner_seat), SeatLooks.kit(partner_trade, partner_seat), "Partner")
 	if with_visuals:
 		vfx = VfxDirector.new()
 		add_child(vfx)

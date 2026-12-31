@@ -7,7 +7,7 @@ extends FighterVisual
 
 ## A light pressed within this many ticks of the last one continues the string.
 const STRING_WINDOW: int = 24
-const HIT_FLASH := Color(1.0, 0.97, 0.88)
+const HIT_FLASH := Color(1.0, 0.95, 0.80)
 ## Ticks a fighter takes to come back to its stance after a move or a blow.
 ## Only the picture: they can already act.
 const RECOVER: int = 20
@@ -335,11 +335,12 @@ func _fire_events(from: RigClip, at: float) -> void:
 
 func _light() -> void:
 	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
-	# The drawing a hit lands on, the body is one flat warm white: the old
-	# trick for making a blow read. The element's colour is in the burst.
+	# The drawing a hit lands on, the body is lit up warm and pale but keeps
+	# its lines, so who was hit can still be seen. The element's colour is in
+	# the burst.
 	var flash: float = 0.0
 	if fighter.world != null and fighter.world.tick - fighter.last_hit_tick <= 3 and fighter.hit_pause > 0:
-		flash = 1.0
+		flash = 0.20
 	body.set_key_light(RigBody.key_light_for(cam), flash, HIT_FLASH)
 
 

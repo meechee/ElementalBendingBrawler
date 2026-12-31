@@ -76,5 +76,5 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = mix(line_color, flash_color, flash);
+	ALBEDO = mix(line_color, flash_color, flash * 0.25);
 }

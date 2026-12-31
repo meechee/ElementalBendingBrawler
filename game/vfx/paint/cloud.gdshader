@@ -12,7 +12,7 @@ uniform float wear = 0.0;
 uniform float seed = 0.0;
 // Which way it is blown across the card, -1 to 1: the lobes trail off.
 uniform float lean = 0.0;
-uniform float thick = 0.90;
+uniform float thick = 0.84;
 
 float hash(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
@@ -41,7 +41,7 @@ void fragment() {
 	vec2 q = p + (vec2(noise(p * 3.2 + seed), noise(p * 3.2 + seed + 19.0)) - 0.5) * 0.20;
 	float d = 10.0;
 	vec2 on = vec2(0.0);
-	for (int i = 0; i < 6; i++) {
+	for (int i = 0; i < 5; i++) {
 		float k = float(i) + seed * 1.37;
 		float x = (mod(float(i) * 0.382 + hash(vec2(k, 1.7)) * 0.25, 1.0) - 0.5) * 1.30;
 		float far = abs(x) / 0.65;
@@ -65,7 +65,7 @@ void fragment() {
 	vec3 col = mix(main_color, light_color, smoothstep(0.40, 0.48, lit));
 	col = mix(col, dark_color, 1.0 - smoothstep(-0.30, -0.18, lit));
 	// A thin drawn edge, only where one lobe stands in front of the next.
-	col = mix(col, dark_color, smoothstep(-0.040, -0.022, d + bite) * smoothstep(-0.35, 0.1, p.y) * 0.65);
+	col = mix(col, dark_color, smoothstep(-0.040, -0.022, d + bite) * smoothstep(-0.35, 0.1, p.y) * 0.40);
 	ALBEDO = col;
 	ALPHA = cover * thick;
 }

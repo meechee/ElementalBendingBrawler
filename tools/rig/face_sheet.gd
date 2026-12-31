@@ -1,7 +1,7 @@
 extends SceneTree
 ## One fighter's head in every expression, from the front quarter and in
 ## profile, for judging the drawn faces.
-##   godot --path . --windowed --resolution 1920x1080 -s tools/rig/face_sheet.gd -- out.png <trade> [yaw]
+##   godot --path . --windowed --resolution 1920x1080 -s tools/rig/face_sheet.gd -- out.png <trade> [yaw] [seat]
 
 const EXPRESSIONS: Array[StringName] = [&"calm", &"fierce", &"grit", &"shout", &"pain", &"out"]
 
@@ -19,8 +19,9 @@ func _initialize() -> void:
 	sun.rotation_degrees = Vector3(-50, 30, 0)
 	root.add_child(sun)
 	root.msaa_3d = Viewport.MSAA_4X
+	var seat: int = int(args[3]) if args.size() > 3 else 0
 	var yaws: Array[float] = [28.0, 84.0]
-	if args.size() > 2:
+	if args.size() > 2 and args[2] != "both":
 		yaws = [float(args[2])]
 	var gap: float = 0.40
 	var cam := Camera3D.new()
@@ -33,7 +34,7 @@ func _initialize() -> void:
 		for i: int in EXPRESSIONS.size():
 			var body := RigBody.new()
 			root.add_child(body)
-			body.build(trade, RigPalette.default_look(trade))
+			body.build(trade, SeatLooks.look(trade, seat), SeatLooks.kit(trade, seat))
 			body.rotation_degrees.y = 180 + yaws[row]
 			body.set_key_light(Vector3(0.5, 0.75, 0.5).normalized())
 			body.show_pose(RigPose.make({"expression": EXPRESSIONS[i]}), true)

@@ -1,6 +1,7 @@
 extends SceneTree
 ## Contact sheet of the four fighters, for judging the models.
-## xvfb-run godot --path . --resolution 1920x1080 -s tools/rig/sheet.gd -- out.png [yaw] [zoom] [height]
+## xvfb-run godot --path . --resolution 1920x1080 -s tools/rig/sheet.gd -- out.png [yaw] [zoom] [height] [trade,trade,...]
+## Naming a trade twice shows its first and second seat.
 
 
 func _initialize() -> void:
@@ -26,11 +27,14 @@ func _initialize() -> void:
 	var i: int = 0
 	var trades: Array[StringName] = [&"earth", &"water", &"air", &"fire"]
 	if args.size() > 4:
-		trades = [StringName(args[4])]
+		trades.assign(Array(args[4].split(",")).map(func(t: String) -> StringName: return StringName(t)))
+	var seen: Dictionary[StringName, int] = {}
 	for trade: StringName in trades:
 		var body := RigBody.new()
 		root.add_child(body)
-		body.build(trade, RigPalette.default_look(trade))
+		var nth: int = seen.get(trade, 0)
+		seen[trade] = nth + 1
+		body.build(trade, SeatLooks.look(trade, nth), SeatLooks.kit(trade, nth))
 		body.position.x = (i - (trades.size() - 1) * 0.5) * size * 0.42
 		body.rotation_degrees.y = 180 + yaw
 		body.set_key_light(Vector3(0.5, 0.75, 0.5).normalized())

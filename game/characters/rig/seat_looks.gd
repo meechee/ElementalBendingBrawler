@@ -2,14 +2,16 @@ class_name SeatLooks
 extends RefCounted
 ## What a seat wears until the character creator exists: its trade's own
 ## fighter from the approved line-up. When several seats share a trade, the
-## second and later ones get other hair, skin and eyes, and their kit in
-## another of the trade's own three colours, so two Stonewrights in one
-## match are never twins and neither stops reading as a Stonewright.
+## second and later ones get other hair, skin and eyes, and another outfit
+## where the trade has one modelled (the Stonewright's is the porter) or
+## their kit in another of the trade's own three colours where it has not.
+## Two Stonewrights in one match are never twins, and neither stops reading
+## as a Stonewright.
 
 ## [skin, hair colour, eyes] for the first, second, third... seat of a trade.
 ## The first row of each is RigPalette's default look.
 const PEOPLE: Dictionary[StringName, Array] = {
-	&"earth": [[2, 3, 1], [6, 0, 0], [0, 7, 7], [4, 12, 4], [8, 1, 0], [3, 10, 6]],
+	&"earth": [[2, 3, 1], [4, 0, 0], [0, 7, 7], [4, 12, 4], [8, 1, 0], [3, 10, 6]],
 	&"water": [[3, 20, 6], [7, 1, 1], [1, 13, 5], [5, 4, 2], [9, 0, 0], [2, 11, 7]],
 	&"air": [[1, 5, 1], [5, 0, 0], [8, 2, 1], [0, 8, 8], [3, 13, 4], [6, 10, 6]],
 	&"fire": [[3, 12, 3], [8, 0, 0], [1, 6, 7], [5, 2, 1], [0, 14, 5], [6, 11, 2]],
@@ -20,8 +22,9 @@ const PEOPLE: Dictionary[StringName, Array] = {
 const KITS: Dictionary[StringName, Array] = {
 	&"earth": [
 		{},
-		{&"apron": Color("1e4d3b"), &"hem": Color("2fa36b")},
+		{},
 		{&"apron": Color("9bbf4a"), &"hem": Color("1e4d3b")},
+		{&"cloth_a": Color("9bbf4a"), &"tail": Color("9bbf4a"), &"apron": Color("1e4d3b")},
 	],
 	&"water": [
 		{},
@@ -62,6 +65,7 @@ static func look(trade: StringName, nth: int = 0) -> LookRecord:
 	out.set_part(&"build", PLACEHOLDER_BUILD.get(trade, 1))
 	out.set_part(&"height", 1)
 	out.set_part(&"hair", nth)
+	out.set_part(&"top", nth)
 	return out
 
 

@@ -4,7 +4,7 @@ extends DrawnFx
 ## bounce once and lie on the floor for a few seconds, through a burst of
 ## dust and the trade's own colours. `way` is the direction it was flying.
 
-const FALL: float = 14.0
+const FALL: float = 21.0
 const TICK: float = 5.0 / 60.0
 
 var element: ElementDef
@@ -40,7 +40,7 @@ func _build() -> void:
 		_pieces.append(piece)
 		var a: float = TAU * rnd(seed_value, i + 30)
 		var side: Vector3 = way.cross(Vector3.UP).normalized() * cos(a) + Vector3.UP * sin(a)
-		_throws.append((way * (0.6 + 2.6 * rnd(seed_value, i + 60)) + side * (1.0 + 2.2 * rnd(seed_value, i + 90)) + Vector3(0, 1.8, 0)) * (0.55 + size))
+		_throws.append((way * (0.6 + 2.6 * rnd(seed_value, i + 60)) + side * (1.0 + 2.2 * rnd(seed_value, i + 90)) + Vector3(0, 2.2, 0)) * (0.60 + size))
 	var reach: float = 0.55 + size * 1.5
 	_back = Paint.node(Paint.splash(seed_value, 8, reach, reach * 0.15, Vector3.FORWARD, 105.0, 0.42),
 		Paint.stroke(EarthFx.malachite(element), seed_value, {&"dry_from": 0.45, &"bristles": 4.0, &"drag": 3.0, &"forward": 0.3}))

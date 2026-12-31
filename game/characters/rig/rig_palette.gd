@@ -37,6 +37,17 @@ const OUTFITS: Dictionary[StringName, Dictionary] = {
 		&"trade": Color("ff6a3d"),
 	},
 }
+## The colours another outfit of a trade wears where they differ from the
+## first. The porter is the mason turned inside out: dark where the mason is
+## pale and pale where the mason is green, so two Stonewrights are told apart
+## by light and dark alone, by anyone's eyes and from any side.
+const OTHER_OUTFITS: Dictionary[StringName, Dictionary] = {
+	&"earth_porter": {
+		&"cloth_a": Color("1e4d3b"), &"cloth_b": Color("4d3a36"), &"apron": Color("e9dcc0"), &"tail": Color("1e4d3b"),
+		&"hem": Color("2fa36b"), &"leather": Color("8a5a3a"), &"strap": Color("6e4630"),
+		&"rope": Color("d9b478"), &"wrap": Color("2fa36b"),
+	},
+}
 ## The look each trade wears until a player makes their own: the fighters in
 ## the approved line-up. Numbers into LookPalette.SKIN, LookPalette.HAIR and
 ## LookPalette.EYES. Stonewright: light olive skin, chestnut hair and beard,
@@ -74,7 +85,8 @@ static func colour(mat: StringName, trade: StringName, look: LookRecord, overrid
 			return LookPalette.eyes(look)
 	if FIXED.has(mat):
 		return FIXED[mat]
-	return (OUTFITS.get(trade, {}) as Dictionary).get(mat, Color.MAGENTA)
+	var worn: Dictionary = OTHER_OUTFITS.get(RigModel.outfit(trade, look), {})
+	return worn.get(mat, (OUTFITS.get(trade, {}) as Dictionary).get(mat, Color.MAGENTA))
 
 
 ## The shadow tone of a material. Cloth and leather take the project's cool
@@ -94,8 +106,9 @@ static func light(mat: StringName, base: Color) -> Color:
 
 
 ## The edge of light from behind: the late sun, over whatever it touches.
+## Dark cloth drinks most of it, or its edge would shine like a wire.
 static func rim(base: Color) -> Color:
-	return base.lightened(0.35).lerp(Color("ffe6b0"), 0.55)
+	return base.lightened(0.35).lerp(Color("ffe6b0"), lerpf(0.18, 0.60, clampf(base.get_luminance() * 1.6, 0.0, 1.0)))
 
 
 ## Ink over a fill: nearly the same dark brown everywhere, leaning towards
