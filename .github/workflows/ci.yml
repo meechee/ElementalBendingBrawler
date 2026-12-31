@@ -80,6 +80,8 @@ jobs:
         run: tools/ci/install_godot.sh
       - name: Render 16:9 and 21:9, both cameras
         run: xvfb-run -a -s "-screen 0 2560x1080x24" tools/capture.sh tests/visual/out
+      - name: Launch the game in every display choice
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" tools/check_display.sh
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -88,6 +90,7 @@ jobs:
           path: |
             tests/visual/out/
             build/test-logs/capture.log
+            build/test-logs/display.log
           if-no-files-found: warn
 
   export:

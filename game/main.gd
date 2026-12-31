@@ -7,10 +7,13 @@ extends Node
 ##                    air or fire; earth when no trade is named)
 ##   --tier=<id>      ultra, high, medium or low for this run
 ##
+##   --display=<id>   fullscreen, exclusive or windowed for this run
+##   --window=<W>x<H> a window of exactly this size for this run
+##
 ## The window opens fullscreen at the screen's own resolution. The menu's
-## Display choice and F11 change that and are remembered. The engine's own
-## switches (before `--`: --windowed, --fullscreen, --resolution WxH) win for
-## that run.
+## Display choice and F11 change that and are remembered. Godot's own
+## --windowed and --resolution cannot reach a game that opens fullscreen
+## (see DisplaySettings), which is why the two arguments above exist.
 ##   --selfcheck      with --demo: play 300 ticks, print SELFCHECK ..., quit.
 ##                    CI runs this against the exported build to prove the
 ##                    packed game finds its data and plays.
@@ -26,8 +29,8 @@ func _ready() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	_selfcheck = args.has("--selfcheck")
 	# The whole screen at its own resolution unless the player chose
-	# otherwise, in the menu or with the engine's own window switches.
-	DisplaySettings.apply_saved(get_window())
+	# otherwise, in the menu or on the command line.
+	DisplaySettings.apply_at_startup(get_window(), args)
 	if args.has("--demo") or _selfcheck:
 		var cfg: MatchConfig = MatchConfig.free_for_all(
 			[&"earth", &"water", &"air", &"fire", &"earth", &"fire"], &"bot")
@@ -51,9 +54,10 @@ func _physics_process(_delta: float) -> void:
 			moved += 1
 	var ok: bool = ElementRegistry.ids().size() == 4 and ElementRegistry.problems().is_empty() \
 		and GraphicsSettings.tiers().size() == 4 and _scene.world.fighters.size() == 6 and moved >= 4
-	print("SELFCHECK %s title=\"%s\" elements=%d tiers=%d fighters=%d moved=%d tick=%d" % [
+	print("SELFCHECK %s title=\"%s\" elements=%d tiers=%d fighters=%d moved=%d tick=%d display=%s window=%dx%d" % [
 		"PASSED" if ok else "FAILED", GameInfo.TITLE, ElementRegistry.ids().size(),
-		GraphicsSettings.tiers().size(), _scene.world.fighters.size(), moved, _scene.world.tick])
+		GraphicsSettings.tiers().size(), _scene.world.fighters.size(), moved, _scene.world.tick,
+		DisplaySettings.startup_decision, get_window().size.x, get_window().size.y])
 	get_tree().quit(0 if ok else 1)
 
 

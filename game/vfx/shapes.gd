@@ -11,6 +11,15 @@ static func rock(radius: float, seed_value: int, squash: Vector3 = Vector3.ONE,
 	return _rock(radius, seed_value, squash, roughness, false)
 
 
+## A boulder with a band of faces round it as a second surface (surface 1),
+## for stone with a vein of another colour. `band` is the lowest and highest
+## part of the unit sphere the band covers, measured along an axis leaning
+## `tilt` radians from upright. Same shape as rock() for the same numbers.
+static func banded_rock(radius: float, seed_value: int, squash: Vector3 = Vector3.ONE,
+		roughness: float = 0.28, band: Vector2 = Vector2(-0.12, 0.3), tilt: float = 0.5) -> ArrayMesh:
+	return _rock(radius, seed_value, squash, roughness, false, band, tilt)
+
+
 ## The same boulder with smooth normals, for use as an outline hull.
 static func rock_hull(radius: float, seed_value: int, squash: Vector3 = Vector3.ONE,
 		roughness: float = 0.28) -> ArrayMesh:
@@ -181,7 +190,7 @@ static func arc_wall(radius: float, height: float, arc_degrees: float = 140.0, s
 
 
 static func _rock(radius: float, seed_value: int, squash: Vector3, roughness: float,
-		smooth: bool) -> ArrayMesh:
+		smooth: bool, band: Vector2 = Vector2.ZERO, band_tilt: float = 0.0) -> ArrayMesh:
 	var sphere := SphereMesh.new()
 	sphere.radius = 1.0
 	sphere.height = 2.0
@@ -198,16 +207,33 @@ static func _rock(radius: float, seed_value: int, squash: Vector3, roughness: fl
 		var key := Vector3i((dir * 64.0).round())
 		var n: float = float(hash([key, seed_value]) % 10000) / 10000.0
 		moved[i] = dir * radius * (1.0 - roughness * 0.5 + roughness * n) * squash
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Faces whose middle lies inside the band go to a second surface, so the
+	# band can take its own colour. The band is a tilted slice of the sphere.
+	var banded: bool = band != Vector2.ZERO
+	var across := Vector3(sin(band_tilt), cos(band_tilt), 0.0)
+	var tools: Array[SurfaceTool] = [SurfaceTool.new(), SurfaceTool.new()]
+	for st: SurfaceTool in tools:
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var used: Array[bool] = [false, false]
 	for i: int in range(0, indices.size(), 3):
+		var which: int = 0
+		if banded:
+			var middle: Vector3 = (verts[indices[i]] + verts[indices[i + 1]] + verts[indices[i + 2]]).normalized()
+			var h: float = middle.dot(across)
+			which = 1 if h >= band.x and h <= band.y else 0
+		used[which] = true
 		for k: int in 3:
 			var v: Vector3 = moved[indices[i + k]]
 			if smooth:
-				st.set_normal((v / squash).normalized())
+				tools[which].set_normal((v / squash).normalized())
 			else:
-				st.set_smooth_group(-1)
-			st.add_vertex(v)
-	if not smooth:
-		st.generate_normals()
-	return st.commit()
+				tools[which].set_smooth_group(-1)
+			tools[which].add_vertex(v)
+	var out := ArrayMesh.new()
+	for which: int in 2:
+		if not used[which]:
+			continue
+		if not smooth:
+			tools[which].generate_normals()
+		tools[which].commit(out)
+	return out

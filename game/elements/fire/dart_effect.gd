@@ -1,5 +1,5 @@
 extends Node3D
-## The Emberwright's spark: a pointed lick with a hollow yellow core.
+## The Emberwright's spark: a pointed lick with a peach-white core.
 
 var _body: Node3D
 

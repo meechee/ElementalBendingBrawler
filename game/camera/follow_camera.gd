@@ -28,6 +28,9 @@ const VIEW_AHEAD: float = 7.0
 ## Room kept between the eye and any stone.
 const CLEARANCE: float = 0.35
 const HEAD: float = 1.9
+const SHOULDERS: float = 1.4
+## Half the fighter's depth front to back, arms included.
+const BODY: float = 0.55
 const MAX_ELEVATION: float = 1.2
 ## Keep the fighter this far inside the top and bottom of the frame.
 const FRAME_MARGIN: float = 0.09
@@ -60,6 +63,15 @@ func follow(fighter: Fighter, sim_world: SimWorld) -> void:
 	yaw = atan2(-fighter.facing.x, -fighter.facing.y)
 	_room = 100.0
 	_place(1.0)
+
+
+## A new round: the fighter is back at its start. Look the way it faces and
+## take up the right boom at once, rather than easing there from wherever
+## the last round ended.
+func new_round() -> void:
+	if target == null or not is_instance_valid(target):
+		return
+	follow(target, world)
 
 
 func add_shake(amount: float) -> void:
@@ -143,10 +155,17 @@ func _place(blend: float) -> void:
 	var tilt: float = _tilt_to(eye, look, forward)
 	var half: float = deg_to_rad(fov) * 0.5
 	var inside: float = atan(tan(half) * (1.0 - FRAME_MARGIN))
-	var feet: float = _tilt_to(eye, centre, forward)
-	var head: float = _tilt_to(eye, centre + Vector3.UP * HEAD, forward)
-	var lowest: float = maxf(head, feet) - inside
-	var highest: float = minf(head, feet) + inside
+	# The fighter is a body, not a line: from nearly overhead it is the back
+	# of the shoulders that leaves the bottom of the frame first, and the toes
+	# the top. So the tilt is held by the front and back of the feet, the
+	# shoulders and the head.
+	var lowest: float = -INF
+	var highest: float = INF
+	for height: float in [0.0, SHOULDERS, HEAD]:
+		for along: float in [-BODY, BODY]:
+			var angle: float = _tilt_to(eye, centre + forward * along + Vector3.UP * height, forward)
+			lowest = maxf(lowest, angle - inside)
+			highest = minf(highest, angle + inside)
 	tilt = clampf(tilt, lowest, highest) if lowest <= highest else (lowest + highest) * 0.5
 	tilt = clampf(tilt, -1.54, 1.2)
 	if _shake > 0.0:

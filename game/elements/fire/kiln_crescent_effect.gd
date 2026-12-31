@@ -1,37 +1,44 @@
 extends SwingEffect
-## Kiln Door: a crescent of flame left hanging in the air for three drawings.
-## Pointed teeth along its outer edge change with every drawing.
+## Kiln Door: a door of flame thrown open in front of the fighter, standing
+## chest high for three drawings. A curved wall with pointed crests, a paler
+## peach-white core low inside it, licks of flame along its top, and a scorch
+## on the floor beneath. It stands upright so it reads from behind the
+## fighter, where a flat crescent would be a thin line.
 
-var _band: MeshInstance3D
+const TEETH: int = 7
+
+var _radius: float = 2.0
+var _wall: MeshInstance3D
 var _core: MeshInstance3D
 var _teeth: Array[MeshInstance3D] = []
 
 
 func _build() -> void:
 	drawings = 3
-	var radius: float = data.reach * 0.8
-	_band = flat_part(Shapes.crescent(radius, 0.55, data.arc_degrees), element.main, Vector3(0, Fighter.CHEST, 0))
-	_core = flat_part(Shapes.crescent(radius * 0.97, 0.2, data.arc_degrees * 0.8), element.accent,
-		Vector3(0, Fighter.CHEST + 0.01, 0))
-	for part: MeshInstance3D in [_band, _core]:
-		# Shapes.crescent opens towards +Z; turn it to face forward and tip the
-		# far edge up, so it shows from behind the fighter.
-		part.rotation = Vector3(0.35, PI, 0)
-	var half: float = deg_to_rad(data.arc_degrees) * 0.5
-	for i: int in 7:
-		var a: float = lerpf(-half, half, float(i) / 6.0) * 0.85
-		var tooth: MeshInstance3D = flat_part(Shapes.tongue(0.55, 0.3), element.main)
-		tooth.position = Vector3(sin(a) * radius, Fighter.CHEST + cos(a) * radius * 0.36, -cos(a) * radius)
-		tooth.rotation = Vector3(0.35, -a, 0)
-		_teeth.append(tooth)
+	_radius = data.reach * 0.8
+	# Shapes.crescent and Shapes.arc_wall both curve round -Z, which is the
+	# way the fighter faces: no turning needed.
+	flat_part(Shapes.crescent(_radius, 0.55, data.arc_degrees), Color(element.shadow, 0.8), Vector3(0, 0.03, 0))
+	_wall = flat_part(null, element.main)
+	_core = flat_part(null, element.accent)
+	for i: int in TEETH:
+		_teeth.append(flat_part(null, element.main))
 
 
 func _show(age: int) -> void:
-	var s: float = [0.92, 1.06, 0.98][age]
-	_band.scale = Vector3.ONE * s
-	_core.scale = Vector3.ONE * s
+	var height: float = [1.05, 1.4, 1.15][age]
+	_wall.mesh = Shapes.arc_wall(_radius, height, data.arc_degrees, [0.3, 0.45, 0.28][age])
+	_core.mesh = Shapes.arc_wall(_radius * 0.97, height * 0.34, data.arc_degrees * 0.8, 0.1)
 	_core.visible = age < 2
-	for i: int in _teeth.size():
+	var half: float = deg_to_rad(data.arc_degrees) * 0.5
+	for i: int in TEETH:
+		var u: float = (float(i) + 0.5) / TEETH
+		var a: float = lerpf(-half, half, u)
 		var k: float = float(hash([i, age]) % 100) / 100.0
-		_teeth[i].scale = Vector3(0.7 + k * 0.6, 1, 0.6 + k * 0.9)
-		_teeth[i].visible = (i + age) % 3 != 0
+		var tooth: MeshInstance3D = _teeth[i]
+		tooth.mesh = Shapes.tongue(0.45 + k * 0.6, 0.34 + k * 0.2, (k - 0.5) * 0.3)
+		# Standing on the wall's crest, flat side along the wall, point up.
+		var crest: float = height * (0.35 + 0.65 * sin(u * PI)) - 0.18
+		tooth.position = Vector3(sin(a) * _radius, crest, -cos(a) * _radius)
+		tooth.rotation = Vector3(PI * 0.5, -a, 0)
+		tooth.visible = (i + age) % 4 != 0

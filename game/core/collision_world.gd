@@ -96,20 +96,26 @@ func move_circle(p: Vector2, delta: Vector2, r: float, y: float) -> Vector2:
 ## First thing a moving circle touches between `a` and `b`. Returns an empty
 ## dictionary for a clear path, otherwise {t, point, normal, obstacle, wall}
 ## where t runs 0 to 1 along the path and `wall` is true for the arena edge.
-func sweep_circle(a: Vector2, b: Vector2, r: float, y: float) -> Dictionary:
+##
+## `grazed` is for a shot thrown from beside cover: against those obstacles
+## (and the arena edge, with `grazed_edge`) the circle counts as only `core`
+## wide, so brushing them does not stop it and its centre still cannot pass
+## through them.
+func sweep_circle(a: Vector2, b: Vector2, r: float, y: float, grazed: Array[Obstacle] = [],
+		core: float = 0.0, grazed_edge: bool = false) -> Dictionary:
 	var best: Dictionary = {}
 	var best_t: float = 2.0
 	var d: Vector2 = b - a
 	for o: Obstacle in obstacles:
 		if not o.blocks_at(y):
 			continue
-		var hit: Dictionary = _sweep_one(o, a, d, r)
+		var hit: Dictionary = _sweep_one(o, a, d, core if grazed.has(o) else r)
 		if not hit.is_empty() and float(hit["t"]) < best_t:
 			best_t = hit["t"]
 			best = hit
 			best["obstacle"] = o
 			best["wall"] = false
-	var limit: float = arena_radius - r
+	var limit: float = arena_radius - (core if grazed_edge else r)
 	var wall_t: float = _exit_circle(a, d, limit)
 	if wall_t <= 1.0 and wall_t < best_t:
 		var point: Vector2 = a + d * wall_t
@@ -140,6 +146,13 @@ func segment_clear(a: Vector2, b: Vector2, y: float) -> bool:
 		if o.blocks_at(y) and not _sweep_one(o, a, d, 0.0).is_empty():
 			return false
 	return true
+
+
+## True when a sweep of a circle of radius `r` starting at `p` would count
+## as already inside this obstacle. It asks the sweep itself, so the two can
+## never disagree about a box's corners.
+func touches(o: Obstacle, p: Vector2, r: float) -> bool:
+	return not _sweep_one(o, p, Vector2.ZERO, r).is_empty()
 
 
 func obstacle_at(p: Vector2, r: float, y: float) -> Obstacle:

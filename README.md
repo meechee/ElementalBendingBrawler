@@ -30,12 +30,14 @@ This is the **foundation**, not the game. It is the part every later piece of wo
   | Emberwright | **Bellows Combo:** a 2 m flame jet, 5 | **Kiln Door:** a wide flame crescent that hangs for three drawings, 16 | **Spark Volley:** four darts, 6 each |
 
   The signature button has one shared placeholder for now, **Focus Burst** (28, needs full focus).
-  These are simple first versions: effects are flat drawn shapes, and each light press is one hit.
+  These are simple first versions: effects are plain drawn shapes, built upright so they read from
+  behind the fighter, and each light press is one hit. Rock is warm grey with a green band; every air
+  shape has a lavender edge; fire burns coral with peach-white cores.
 - Rounds and matches for 2 to 6 fighters, with a placeholder practice bot.
 - The first pass of the look: two-tone cel shading, inverted-hull outlines, poses held at 12 drawings a
   second, a painted backdrop without lines, and four graphics tiers.
-- 189 automated tests, a 200-match bot soak, a render check, and Windows and macOS builds on every pull
-  request.
+- 213 automated tests, a 200-match bot soak, a render check, a launch of the real game in every
+  display choice, and Windows and macOS builds on every pull request.
 
 What it is **not** yet: no real character art or animation, no sound, no character creator, no lobbies
 or online play, and no real signature moves. See [docs/DECISIONS.md](docs/DECISIONS.md) for every
@@ -55,11 +57,19 @@ Or from a terminal in the repo folder:
 godot --path .
 godot --path . -- --demo              # skip the menu, watch six bots
 godot --path . -- --tier=ultra        # ultra, high, medium or low
-godot --path . --windowed --resolution 1920x1080     # the engine's own window switches win for that run
+godot --path . -- --window=1920x1080  # a window of that size, for this run only
+godot --path . -- --display=windowed  # fullscreen, exclusive or windowed, for this run only
 ```
 
 The game opens **fullscreen at the screen's own resolution**. The menu's **Display** choice (borderless
-fullscreen, exclusive fullscreen, window) and **F11** change that, and the choice is remembered.
+fullscreen, exclusive fullscreen, window) and **F11** change that, and the choice is remembered. The
+engine opens a remembered choice directly, so a saved window never flashes fullscreen first.
+
+Godot's own `--windowed` and `--resolution` do **not** work on this game, and no script can make them:
+the engine opens the window before any script runs, hides its own switches from scripts, treats
+`--windowed` as "do nothing" in a running game, and ignores `--resolution` for a project that opens
+fullscreen. Use the two arguments above, which go after the bare `--`. (`--fullscreen` and
+`--maximized` do work, and with a saved Window choice so does `--resolution`.)
 
 Every pull request also builds `ElementalCombat.exe`: open the pull request's **Checks**, pick the CI
 run, and download the `ElementalCombat-windows` artifact. The file is not code-signed, so Windows
@@ -103,9 +113,15 @@ tools/run_tests.sh fighter    # only tests with "fighter" in the name
 tools/export.sh               # build Windows, macOS and Linux, self-check the packed build
 xvfb-run -a -s "-screen 0 2560x1080x24" tools/capture.sh    # screenshots, needs a Vulkan driver
 godot --headless --path . -s tools/soak.gd -- matches=200   # long bot soak
-godot --path . --windowed --resolution 1920x1080 --fixed-fps 60 -s tools/move_shots.gd -- out   # every attack, from the player's camera
-godot --path . --windowed --resolution 2560x1440 -s tools/closeups.gd -- out tier=ultra         # close views of shadow edges and outlines
+godot --path . --fixed-fps 60 -s tools/move_shots.gd -- out --window=1920x1080       # every attack, from the player's camera
+godot --path . -s tools/closeups.gd -- out tier=ultra --window=2560x1440             # close views of shadow edges and outlines
+xvfb-run -a -s "-screen 0 1920x1080x24" tools/check_display.sh                       # launch the game in every display choice
 ```
+
+`move_shots.gd` also fails if any attack deals no damage to a target standing in its lane. On a real
+desktop run `SETTLED=1 tools/check_display.sh` (or `tools\check_display.ps1` on Windows) to also check
+the mode the system reports once the game is up; windows open and close for about a minute, and the
+player's own saved choice is never read or changed.
 
 On Windows without a Unix shell use `powershell -ExecutionPolicy Bypass -File tools\run_tests.ps1`.
 Both scripts stop a step that hangs (ten minutes for the import, three for the load check, fifteen for
@@ -124,26 +140,37 @@ number of tests that ran to equal the number that exist, and scans the logs for 
 | Bot matches | `tests/sim`, `tools/soak.gd` | Whole matches finish with no crash, stuck fighter or runaway state |
 | Network path | `tests/net` | Two copies of the simulation stay in step trading inputs over the transport interface |
 | Looks | `tools/capture.sh` | Shaders compile and frames render, in 16:9 and 21:9. Saved, not yet compared |
+| Window | `tools/check_display.sh` | The real game, launched 13 ways, opens in the display choice it was given |
 
 ## What has and has not been verified
 
 Verified in a Linux cloud container with Godot 4.8 stable:
 
-- All 189 tests pass. 200 six-bot matches finished cleanly on the first version of this work; the soak
-  runs again in CI on every push.
+- All 213 tests pass. 60 six-bot matches finished cleanly on this version; the 200-match soak runs in
+  CI on every push.
 - The game renders with a software Vulkan driver and the frames were looked at, including every attack
   from the player's camera and close views of shadow edges and outlines.
+- The real game was launched 13 ways under a bare X server (first run, each saved choice, each
+  argument, a settings file from the older build) and each time decided on, and was opened by the
+  engine in, the display choice it was given.
 - Windows, macOS and Linux builds export. The packed Linux build boots, finds its data and plays 300
   ticks of a six-bot match.
 
-Not verified, because the container has no graphics card, no Windows and no Mac:
+Verified on Windows with an RTX 5080 at 3440x1440, at commit 5369965 (the one before this work):
 
-- That the macOS app starts at all. The Windows build was run on an RTX 5080 at commit 9d11475; what
-  that found is fixed here but has not been rechecked there.
-- Whether the short loading curtain removes the stall in the first seconds of a match. It cannot be
-  timed without a graphics card.
-- Fullscreen at the screen's own resolution on a real display, and the Display choice.
-- Balance. The new light and heavy attacks have had no tuning pass.
+- 189 of 189 tests, shadows, floor outlines, the brazier, the clock, fullscreen and the controls panel.
+- No frame over 30 ms once the loading curtain lifts (worst 25.4 ms). On Ultra with v-sync, 158 to 159
+  frames a second on average. The 1% lows (53 to 55) were taken while another game was using the card,
+  so they are not a clean number.
+
+Not verified:
+
+- Anything since 5369965 on a real graphics card or on Windows. That is: the display arguments and the
+  saved window choice (`tools\check_display.ps1` has only been run with PowerShell 7 on Linux), the
+  redrawn attacks at speed and in the new colours, attacks beside cover, and the camera fix.
+- That the macOS app starts at all.
+- Balance. In those 60 six-bot matches fire won 28, air 15, earth 9 and water 8. Nothing has had a
+  tuning pass.
 - How the controls and the third-person camera feel with real hands on a mouse or gamepad. Input
   mapping is tested with injected events only.
 - Sound. There is none.

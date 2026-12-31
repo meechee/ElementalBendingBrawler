@@ -178,15 +178,60 @@ func test_display_choice_defaults_to_fullscreen_and_respects_the_command_line() 
 	eq(DisplaySettings.window_mode(&"exclusive"), Window.MODE_EXCLUSIVE_FULLSCREEN, "exclusive")
 	eq(DisplaySettings.window_mode(&"windowed"), Window.MODE_WINDOWED, "window")
 	eq(DisplaySettings.window_mode(&"nonsense"), Window.MODE_FULLSCREEN, "unknown falls back to fullscreen")
-	check(DisplaySettings.set_on_command_line(PackedStringArray(["--path", ".", "--windowed"])), "--windowed is respected")
-	check(DisplaySettings.set_on_command_line(PackedStringArray(["--resolution", "1280x720"])), "--resolution is respected")
-	check(DisplaySettings.set_on_command_line(PackedStringArray(["--headless"])), "headless is left alone")
-	check(not DisplaySettings.set_on_command_line(PackedStringArray(["--path", "."])), "nothing given: the saved choice applies")
+	# The engine opens the window itself, before any script runs: in the
+	# default choice's mode, or as window.cfg says. Launching the real game
+	# is checked by tools/check_display.sh, which needs a display.
+	# Read from the file itself: on a machine where a Window choice is saved,
+	# ProjectSettings already holds that choice instead.
+	var project := ConfigFile.new()
+	eq(project.load("res://project.godot"), OK, "project.godot can be read")
+	eq(project.get_value("display", "window/size/mode", -1), int(DisplaySettings.window_mode(DisplaySettings.DEFAULT)),
+		"the project file opens the window in the default choice's mode")
+	eq(project.get_value("application", "config/project_settings_override", ""), DisplaySettings.engine_path,
+		"the project file reads the window file DisplaySettings writes")
+	eq(DisplaySettings.from_arguments(PackedStringArray(["--demo", "--display=windowed"])), &"windowed", "--display names a choice")
+	eq(DisplaySettings.from_arguments(PackedStringArray(["--display=sideways"])), &"", "an unknown choice is ignored")
+	eq(DisplaySettings.from_arguments(PackedStringArray(["--demo"])), &"", "no argument, no choice")
+	eq(DisplaySettings.window_from_arguments(PackedStringArray(["--window=1280x720"])), Vector2i(1280, 720), "--window names a size")
+	eq(DisplaySettings.window_from_arguments(PackedStringArray(["--window=2560X1440", "--demo"])), Vector2i(2560, 1440), "a capital X is fine")
+	for bad: String in ["--window=1280", "--window=0x0", "--window=axb", "--window=10x10", "--demo"]:
+		eq(DisplaySettings.window_from_arguments(PackedStringArray([bad])), Vector2i.ZERO, "%s is not a size" % bad)
 	eq(DisplaySettings.window_size(Vector2i(3440, 1440)), Vector2i(1920, 1080), "1080p window on a 1440-high ultrawide")
 	eq(DisplaySettings.window_size(Vector2i(3840, 2160)), Vector2i(2560, 1440), "1440p window on a 4K screen")
 	eq(DisplaySettings.window_size(Vector2i(1920, 1080)), Vector2i(1600, 900), "smaller window on a 1080p screen")
 	var small: Vector2i = DisplaySettings.window_size(Vector2i(1366, 768))
 	check(small.x <= 1366 and small.y <= 768 and small.x * 9 == small.y * 16, "fits a small laptop, still 16:9: %s" % small)
+
+
+func test_a_saved_display_choice_is_written_for_the_engine_too() -> void:
+	# The engine opens the window before any script runs, so the choice is
+	# restated as project settings in the file project.godot reads.
+	var keep: Array[String] = [DisplaySettings.save_path, DisplaySettings.engine_path]
+	DisplaySettings.save_path = "user://test_display_settings.cfg"
+	DisplaySettings.engine_path = "user://test_display_window.cfg"
+	eq(DisplaySettings.load_choice(), DisplaySettings.DEFAULT, "nothing saved: the default")
+	var want: Dictionary[StringName, Array] = {
+		&"windowed": [Window.MODE_WINDOWED, 1920, 1080],
+		&"exclusive": [Window.MODE_EXCLUSIVE_FULLSCREEN, 0, 0],
+		&"fullscreen": [Window.MODE_FULLSCREEN, 0, 0],
+	}
+	for id: StringName in want:
+		DisplaySettings.save_choice(id, Vector2i(3440, 1440))
+		eq(DisplaySettings.load_choice(), id, "%s is remembered" % id)
+		var cfg := ConfigFile.new()
+		eq(cfg.load(DisplaySettings.engine_path), OK, "the engine's copy exists for %s" % id)
+		eq(cfg.get_value("display", "window/size/mode", -1), int(want[id][0]), "%s: the mode the engine opens in" % id)
+		eq(cfg.get_value("display", "window/size/window_width_override", -1), want[id][1], "%s: window width" % id)
+		eq(cfg.get_value("display", "window/size/window_height_override", -1), want[id][2], "%s: window height" % id)
+	# Saved with no screen to measure (no display): the engine's own window size.
+	DisplaySettings.save_choice(&"windowed", Vector2i.ZERO)
+	var bare := ConfigFile.new()
+	bare.load(DisplaySettings.engine_path)
+	eq(bare.get_value("display", "window/size/window_width_override", -1), 0, "no screen: no forced size")
+	for path: String in [DisplaySettings.save_path, DisplaySettings.engine_path]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	DisplaySettings.save_path = keep[0]
+	DisplaySettings.engine_path = keep[1]
 
 
 func test_menu_offers_the_display_choice() -> void:
