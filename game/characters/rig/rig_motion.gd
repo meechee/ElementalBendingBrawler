@@ -699,24 +699,49 @@ func _fade(out: PackedVector3Array) -> void:
 
 ## Nobody stands like a photograph: the weight goes from foot to foot, the
 ## chest fills, the hands circle. Three clocks that never line up, so it does
-## not repeat.
+## not repeat. A pose that is held after its clip has run out lives like a
+## stance, and hands that rest on a hip or a knee stay there meanwhile.
 func _breathe(out: PackedVector3Array) -> void:
 	_worn_out = move_toward(_worn_out, weary, 0.012)
 	_breath += TAU / lerpf(97.0, 56.0, _worn_out)
-	var much: float = (1.0 - _go) * (1.0 if _track == null else 0.45)
+	var over: float = 0.0 if _track == null else clampf((clip_at - _track.length + 20.0) / 40.0, 0.0, 1.0)
+	var much: float = (1.0 - _go) * (1.0 if _track == null else lerpf(0.45, 1.0, over))
 	if much < 0.01:
 		return
-	var worn: float = _worn_out
-	var deep: float = 1.0 + 2.2 * worn
+	var deep: float = 1.0 + 2.2 * _worn_out
+	var hang: float = _worn_out * (1.0 if _track == null else 0.35)
+	# Lying down only the chest moves.
+	var sway: float = smoothstep(0.30, 0.45, out[RigPose.HIP].y)
+	var left_was: Vector3 = _shoulder(out, -1.0) if over > 0.0 else Vector3.ZERO
+	var right_was: Vector3 = _shoulder(out, 1.0) if over > 0.0 else Vector3.ZERO
 	var a: float = _breath
 	var b: float = _clock * TAU / 173.0
 	var c: float = _clock * TAU / 229.0
-	out[RigPose.HIP] += Vector3(0.018 * sin(b), -0.007 - 0.025 * worn + 0.008 * deep * sin(a), 0.010 * sin(c + 0.8)) * much
-	out[RigPose.HIP_ROT] += Vector3(0.0, 2.4 * sin(c), 1.2 * sin(b)) * much
-	out[RigPose.TRUNK] += Vector3(8.0 * worn - 1.9 * deep * sin(a - 0.7), 2.0 * sin(c - 0.5), -1.1 * sin(b - 0.4)) * much
-	out[RigPose.LOOK] += Vector3(5.0 * worn - 0.9 * deep * sin(a - 1.2), 1.6 * sin(c + 1.9), 0.0) * much
-	out[RigPose.HAND_L] += Vector3(0.016 * sin(b + 0.6), -0.06 * worn + 0.018 * deep * sin(a - 0.9), 0.014 * cos(b + 0.6)) * much
-	out[RigPose.HAND_R] += Vector3(0.008 * sin(b - 0.5), -0.06 * worn + 0.013 * deep * sin(a - 1.1), 0.010 * cos(c)) * much
+	out[RigPose.HIP] += Vector3(0.018 * sin(b), -0.007 - 0.025 * hang + 0.008 * deep * sin(a), 0.010 * sin(c + 0.8)) * much * sway
+	out[RigPose.HIP_ROT] += Vector3(0.0, 2.4 * sin(c), 1.2 * sin(b)) * much * sway
+	out[RigPose.TRUNK] += Vector3(8.0 * hang - 1.9 * deep * sin(a - 0.7), 2.0 * sway * sin(c - 0.5), -1.1 * sway * sin(b - 0.4)) * much
+	out[RigPose.LOOK] += Vector3(5.0 * hang - 0.9 * deep * sin(a - 1.2), 1.6 * sin(c + 1.9), 0.0) * much
+	# And now and then a look round, to one side and to the other.
+	var round_it: float = sin(maxf(0.0, clip_at - (_track.length if _track != null else 0.0)) * TAU / 430.0) if over > 0.0 else 0.0
+	out[RigPose.LOOK].y += 11.0 * over * sway * (smoothstep(0.35, 0.8, round_it) - smoothstep(0.35, 0.8, -round_it))
+	var left := Vector3(0.016 * sin(b + 0.6), -0.06 * hang + 0.018 * deep * sin(a - 0.9), 0.014 * cos(b + 0.6)) * much * sway
+	var right := Vector3(0.008 * sin(b - 0.5), -0.06 * hang + 0.013 * deep * sin(a - 1.1), 0.010 * cos(c)) * much * sway
+	if over > 0.0:
+		left = left.lerp(left_was - _shoulder(out, -1.0), over)
+		right = right.lerp(right_was - _shoulder(out, 1.0), over)
+		out[RigPose.REACH].x += ((out[RigPose.HAND_L] + left).length() - out[RigPose.HAND_L].length()) * over
+		out[RigPose.REACH].y += ((out[RigPose.HAND_R] + right).length() - out[RigPose.HAND_R].length()) * over
+	out[RigPose.HAND_L] += left
+	out[RigPose.HAND_R] += right
+
+
+## Where a shoulder is, -1 the left one, for these hips and this trunk: the
+## way RigSolver bends the back.
+static func _shoulder(of: PackedVector3Array, side: float) -> Vector3:
+	var hips: Basis = RigSolver.turned(of[RigPose.HIP_ROT])
+	var up: Vector3 = Vector3(0.0, 0.09, 0.0) + RigSolver.turned(of[RigPose.TRUNK] * 0.35) * Vector3(0.0, 0.145, 0.0) \
+		+ RigSolver.turned(of[RigPose.TRUNK]) * Vector3(0.17 * side, 0.178, 0.0)
+	return of[RigPose.HIP] + RigSolver.flip(hips * up)
 
 
 func _lean_over(out: PackedVector3Array, flat: Vector3, on_floor: bool) -> void:

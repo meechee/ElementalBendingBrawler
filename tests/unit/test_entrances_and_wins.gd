@@ -96,3 +96,37 @@ func test_a_win_waits_for_the_last_blow() -> void:
 		for i: int in 40:
 			_tick(rig)
 		check(String(rig._state).begins_with("win"), "%s: and wins once standing" % trade)
+
+
+## The last pose of a win is held for as long as the player looks at it. It
+## breathes meanwhile, harder after a close fight; the hands stay on the hip
+## or the knee they rest on, and the feet where they stand.
+func test_a_held_win_is_alive() -> void:
+	for trade: StringName in TRADES:
+		var heaves: Array[float] = []
+		for health: float in [1.0, 0.1]:
+			var rig: FighterRig = _body(trade)
+			rig.fighter.health = rig.fighter.max_health * health
+			for i: int in 20:
+				_tick(rig)
+			rig.perform(&"win")
+			for i: int in int(RigLibrary.clip(trade, &"win").length) + 60:
+				_tick(rig)
+			var from: Array[Vector3] = _parts(rig)
+			var far: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]
+			var low: float = from[0].y
+			var high: float = from[0].y
+			var most: float = 0.0
+			for i: int in 400:
+				most = maxf(most, _tick(rig))
+				var now: Array[Vector3] = _parts(rig)
+				for k: int in now.size():
+					far[k] = maxf(far[k], now[k].distance_to(from[k]))
+				low = minf(low, now[0].y)
+				high = maxf(high, now[0].y)
+			heaves.append(high - low)
+			check(far[0] > 0.03, "%s at %.1f: the head moves %.3f" % [trade, health, far[0]])
+			check(maxf(far[1], far[2]) < 0.05, "%s at %.1f: the hands stay (%.3f, %.3f)" % [trade, health, far[1], far[2]])
+			check(maxf(far[3], far[4]) < 0.01, "%s at %.1f: the feet stay (%.3f, %.3f)" % [trade, health, far[3], far[4]])
+			check(most < 0.012, "%s at %.1f: and nothing jumps (%.3f)" % [trade, health, most])
+		check(heaves[1] > heaves[0] * 1.5, "%s: out of breath the head goes %.3f up and down, fresh %.3f" % [trade, heaves[1], heaves[0]])
