@@ -240,7 +240,7 @@ services/lobby/        empty, for the lobby code service
 tests/                 unit/ replay/ sim/ net/ visual/, plus the test runner
 tools/                 test, export, capture and soak scripts
 platform/              macos/ windows/ notes on signing and shipping
-docs/                  ARCHITECTURE.md, DECISIONS.md, screenshots
+docs/                  ARCHITECTURE.md, DECISIONS.md, FIGHTER_BODIES.md, FIGHTER_MOTION.md, screenshots
 ```
 
 ### Rules that keep parallel work from colliding

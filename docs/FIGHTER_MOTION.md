@@ -16,7 +16,7 @@ move it is in, how many ticks into it. The rig only watches and draws.
 | `rig_motion.gd` | The one body that never stops: clips, running, leaning, being hit, all joined up. |
 | `rig_feet.gd`, `rig_stride.gd` | Feet that are planted on the floor and stay there, and the numbers of a walk. |
 | `rig_solver.gd` | From a pose to 21 joints. |
-| `rig_body.gd` | From joints to a picture: skin, cloth, hair, paint. It can be swapped without touching a clip. |
+| `rig_body.gd` | From joints to a picture: skin, cloth, hair, paint. It can be swapped without touching a clip. See [FIGHTER_BODIES.md](FIGHTER_BODIES.md). |
 
 A pose is solved once a tick and drawn at whatever rate the screen runs.
 
@@ -42,10 +42,22 @@ static func stride() -> RigStride:         # how it walks and runs
 
 `build()` returns, by name:
 
-- `idle` (a loop of 80 ticks or so), `run` (a loop of 40), `guard`, `hit`,
-  `hit_heavy`, `flung`, `land`, `knockdown`. Start with
-  `var c := reactions(ready())`, which fills the last five, and replace what
-  should look like nobody else's.
+- `idle` (a loop of 80 ticks or so), `run` (a loop of 40) and `guard`.
+- how it takes a blow. Start with `var c := reactions(ready())`, which fills
+  all of these, and replace what should look like nobody else's:
+
+  | Clip | When |
+  | --- | --- |
+  | `hit`, `hit_heavy` | A blow, and one of 10 damage or more. Played as long as the daze lasts. |
+  | `hit_back` | A blow that pushes them the way they face. |
+  | `flung`, `land` | Thrown up a little: through the air, and down on the feet. |
+  | `flung_down`, `crash` | Thrown hard (they will come down at `Fighter.HARD_LANDING` or faster): on the back through the air, flat on the floor, and up behind a hand. Control comes back at tick `Fighter.FLOORED` of the 30, and a dodge can cut in at any tick. |
+  | `knockdown` | The last blow, standing. |
+  | `flung_down`, `down` | The last blow, thrown. |
+
+  A clip for the air is not played at one tick a tick. It is read off how fast
+  they still go up or already come down, so its last pose is there when the
+  floor is, however high the throw.
 - one clip for every move, named after the move's `id` in
   `game/elements/<trade>/`. Lights are a string: `<id>`, `<id>:2`, `<id>:3`.
   A move that changes pose part way adds `<id>:<pose>`.
@@ -132,13 +144,19 @@ godot --headless --path . -s tools/rig/motion_check.gd -- water light heavy
 xvfb-run -a godot --path . --resolution 1920x1080 -s tools/rig/pose_sheet.gd -- \
     build/x.png water water_x
 
-# every second tick of a take, from the side
+# the real take on one sheet, over a floor with a line every half metre
+xvfb-run -a godot --path . --fixed-fps 60 -s tools/rig/take_strip.gd -- --window=640x360 \
+    build/x.png trade=water take=light every=2 yaw=90
+
+# every second tick of a take, from the side, in the arena
 xvfb-run -a godot --path . --windowed --resolution 768x432 --fixed-fps 60 \
     -s tools/viewer_shots.gd -- build/shots/x trade=water take=light every=2 view=side
 ```
 
-Both picture tools need a graphics driver; lavapipe will do. On a machine
-with a screen, leave out `xvfb-run -a`.
+The picture tools need a graphics driver; lavapipe will do. On a machine
+with a screen, leave out `xvfb-run -a`. `take_strip.gd` with `take=list`
+prints the takes; the last tool with `drawings=12` holds every pose for five
+ticks, as a drawn film does. The game does not: motion is smooth.
 
 Then play it in the move viewer (main menu, Move viewer) at quarter speed.
 
