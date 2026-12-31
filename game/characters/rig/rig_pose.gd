@@ -60,7 +60,7 @@ var expression: StringName = &"calm"
 ## A pose that starts as a copy of `base` with some fields changed.
 static func make(changes: Dictionary, base: RigPose = null) -> RigPose:
 	var p: RigPose = base.copy() if base != null else RigPose.new()
-	for key: StringName in changes:
+	for key: String in changes:
 		if not (key in p):
 			push_error("RigPose: unknown field %s" % key)
 			continue

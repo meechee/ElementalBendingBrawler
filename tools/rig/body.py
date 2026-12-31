@@ -133,8 +133,8 @@ class Body:
 
 
 # ---- hands ---------------------------------------------------------------
-# Hand space: wrist at the origin, fingers along -Y, palm facing -Z, and for
-# the right hand the thumb on -X. The left hand is the mirror image.
+# Hand space: wrist at the origin, fingers along -Y, palm facing -Z. This is
+# the left hand, thumb on -X; the right hand is the mirror image.
 def hand(shape, size=1.0):
     k = 0.012
     palm = union([ellipsoid((0, -0.052, 0.002), (0.043, 0.052, 0.022)), cone((0, 0.012, 0), (0, -0.03, 0), 0.029, 0.032)], 0.02)
@@ -176,10 +176,10 @@ def hand(shape, size=1.0):
 def head(jaw=1.0, cheek=1.0, nose=1.0, narrow=1.0):
     skull = union([
         ellipsoid((0, 0.148, 0.010), (0.089 * narrow, 0.100, 0.104)),
-        ellipsoid((0, 0.072, -0.022), (0.068 * jaw * narrow, 0.074, 0.074)),
-        cone((-0.012 * jaw, 0.012, -0.070), (0.012 * jaw, 0.012, -0.070), 0.021 * jaw, 0.021 * jaw),
-        ellipsoid((0.043 * narrow, 0.080, -0.052), (0.034 * cheek, 0.030, 0.034)),
-        ellipsoid((-0.043 * narrow, 0.080, -0.052), (0.034 * cheek, 0.030, 0.034)),
+        ellipsoid((0, 0.070, -0.020), (0.076 * jaw * narrow, 0.076, 0.078)),
+        cone((-0.019 * jaw, 0.014, -0.066), (0.019 * jaw, 0.014, -0.066), 0.023 * jaw, 0.023 * jaw),
+        ellipsoid((0.040 * narrow, 0.082, -0.054), (0.030 * cheek, 0.028, 0.032)),
+        ellipsoid((-0.040 * narrow, 0.082, -0.054), (0.030 * cheek, 0.028, 0.032)),
     ], 0.035)
     # A shallow plane for the eyes keeps the brow and cheek reading as shapes.
     skull = cut(skull, ellipsoid((0, 0.106, -0.118), (0.085, 0.019, 0.026)), 0.03)
@@ -221,7 +221,7 @@ def band(f, x0, x1, top, bottom, nu=14, nv=4, lift=0.0014):
 def faces(f, brow=1.0, lid=0.0, wide=1.0, lash=1.0, beard=False):
     """Every expression as {name: [(material, v, n, t)...]}. Drawn, not modelled."""
     out = {}
-    ex, ew, eh, ey = 0.0375, 0.0225 * wide, 0.0125, 0.1035
+    ex, ew, eh, ey = 0.0385, 0.0245 * wide, 0.0152, 0.1035
     for name, o in {
         "calm": dict(open=1.0, tilt=0.0, raise_=0.0, mouth="line"),
         "fierce": dict(open=0.82, tilt=0.0075, raise_=-0.0050, mouth="set"),
@@ -240,7 +240,7 @@ def faces(f, brow=1.0, lid=0.0, wide=1.0, lash=1.0, beard=False):
             lo = lambda u: ey + slant * u - eh * 0.72 * op * np.sin(np.pi * u ** 1.15) ** 0.8
             if op > 0:
                 parts.append(("eye", *band(f, xi, xo, up, lo, 16, 5, 0.0008)))
-                r, cx, cy = 0.0108, ex + 0.0008, ey + 0.0015
+                r, cx, cy = 0.0122, ex + 0.0008, ey + 0.0015
                 for mat, rad, lift, dy in (("iris", r, 0.0014, 0), ("pupil", r * 0.52, 0.0019, 0)):
                     u0, u1 = (cx - rad - (ex - ew)) / (2 * ew), (cx + rad - (ex - ew)) / (2 * ew)
                     g = lambda q: u0 + (u1 - u0) * q
@@ -257,7 +257,7 @@ def faces(f, brow=1.0, lid=0.0, wide=1.0, lash=1.0, beard=False):
             parts.append(("line", *band(f, xi - sx * 0.0012, xo + sx * 0.0040, lambda u: lt(u) + th(u), lambda u: lt(u) - 0.0006, 16, 3, 0.0022)))
             if op > 0:
                 parts.append(("crease", *band(f, sx * (ex - ew * 0.2), sx * (ex + ew * 0.8), lambda u: lo(0.4 + 0.5 * u) + 0.0004, lambda u: lo(0.4 + 0.5 * u) - 0.0010, 8, 2, 0.0016)))
-            by = 0.1285 + o["raise_"]
+            by = 0.1310 + o["raise_"]
             bt = 0.0052 * brow
             bc = lambda u: by - tilt * (1 - u) * 1.5 + 0.0055 * np.sin(np.pi * u * 0.8) + (0.003 * u)
             parts.append(("brow", *band(f, sx * 0.0125, sx * 0.0640, lambda u: bc(u) + bt * (1 - 0.75 * u), lambda u: bc(u) - bt * 0.62 * (1 - 0.9 * u), 14, 3, 0.0030)))

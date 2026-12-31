@@ -1,0 +1,79 @@
+class_name MoveFx
+extends RefCounted
+## Turns the events written into a fighter's clips into drawn effects, so an
+## effect starts on the drawing where the body causes it: the heel comes
+## down and the floor cracks on the same drawing.
+##
+## Event fields: kind, and usually either `bone` (start at that point on the
+## body, dropped to the floor for ground effects) or `ahead` (metres in front
+## of the fighter, on the floor). `size` scales it.
+
+
+static func spawn(rig: FighterRig, e: Dictionary) -> void:
+	var root: Node3D = rig.fx_root
+	if root == null or not is_instance_valid(root):
+		return
+	var def: ElementDef = rig.fighter.element
+	var size: float = float(e.get("size", 1.0))
+	var facing: float = atan2(-rig.fighter.facing.x, -rig.fighter.facing.y)
+	match e["kind"]:
+		&"dust":
+			_add(root, FxDust.make(size, _seed(rig)), _floor_point(rig, e))
+		&"crack":
+			var crack: FxCrack = FxCrack.make(size, _seed(rig), def)
+			_add(root, crack, _floor_point(rig, e))
+			_add(root, FxDust.make(size * 0.8, _seed(rig) + 3), _floor_point(rig, e))
+			_shake(rig, 0.05 * size)
+		&"cobble_pop":
+			var pop: FxCobblePop = FxCobblePop.make(def, _seed(rig))
+			_add(root, pop, rig.floor_ahead(0.55, float(e.get("side", 0.0)) * 0.16), facing)
+		&"palm_burst":
+			var at: Vector3 = rig.point(e.get("bone", &"hand_r"))
+			_add(root, FxPalmBurst.make(def, _seed(rig)), at, facing)
+			_shake(rig, 0.08)
+		&"swell":
+			var swell := FxSwell.new()
+			swell.rig = rig
+			_add(root, swell, Vector3.ZERO)
+		&"thud":
+			_add(root, FxDust.make(1.3 * size, _seed(rig)), _floor_point(rig, {"bone": &"hips"}))
+			_shake(rig, 0.12)
+
+
+## An effect that lasts as long as a state does (a guard). Returns null when
+## the trade has none. The rig calls leave() on it when the state ends.
+static func state_fx(rig: FighterRig, state: StringName) -> Node3D:
+	if state != &"guard" or rig.fighter.element == null:
+		return null
+	match rig.fighter.element.id:
+		&"earth":
+			var wall := FxTerrace.new()
+			wall.element = rig.fighter.element
+			rig.fighter.add_child(wall)
+			return wall
+	return null
+
+
+static func _floor_point(rig: FighterRig, e: Dictionary) -> Vector3:
+	if e.has("ahead"):
+		return rig.floor_ahead(float(e["ahead"]), float(e.get("side", 0.0)))
+	var p: Vector3 = rig.point(e.get("bone", &"hips"))
+	return Vector3(p.x, 0.0, p.z)
+
+
+static func _add(root: Node3D, fx: Node3D, at: Vector3, yaw: float = 0.0) -> void:
+	fx.position = at
+	fx.rotation.y = yaw
+	root.add_child(fx)
+
+
+static func _seed(rig: FighterRig) -> int:
+	# Changes from use to use but is the same every time a moment is replayed.
+	var tick: int = rig.fighter.world.tick if rig.fighter.world != null else 0
+	return tick * 31 + rig.fighter.slot * 7
+
+
+static func _shake(rig: FighterRig, amount: float) -> void:
+	var cam: Camera3D = rig.get_viewport().get_camera_3d() if rig.is_inside_tree() else null
+	if cam != null and cam.has_method(&"add_shake"):
+		cam.call(&"add_shake", amount)

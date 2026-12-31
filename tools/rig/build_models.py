@@ -48,7 +48,8 @@ class Fighter:
     def hands(self, size=1.1, mat="skin", mats=None):
         for shape in ("fist", "palm", "claw", "loose"):
             v, n, t = mesh(hand(shape, size), (-0.10, -0.22, -0.09), (0.08, 0.04, 0.05), 0.0045, 0.35, 0.002)
-            for s, sx in (("r", 1.0), ("l", -1.0)):
+            # The modelled hand is a left hand; the right is its mirror.
+            for s, sx in (("l", 1.0), ("r", -1.0)):
                 m = V(sx, 1, 1)
                 self.raw((mats or {}).get(s, mat), v * m, n * m, t if sx > 0 else t[:, ::-1], node="hand_" + s, group="hand_%s_%s" % (s, shape), line=1.8)
 
@@ -141,7 +142,7 @@ def stonewright():
         sleeves.append(folds(sl, a + (e - a) * .45, (e - a) / UPPER, 0.0045, 85, 0.09))
         m.add("skin", b.arm(s), (-.75, .85, -.12) if s == "l" else (.1, .85, -.12), (-.1, 1.5, .12) if s == "l" else (.75, 1.5, .12),
               ["clav_" + s, "arm_" + s, "fore_" + s], keep=0.25)
-    shirt = union([between(offset(torso, 0.014), 0.86, 1.47)] + sleeves, 0.035)
+    shirt = union([between(offset(torso, 0.014), 0.955, 1.47)] + sleeves, 0.035)
     collar = lambda p: np.hypot(p[:, 0], (p[:, 2] + 0.060) * 0.9) - 0.074 - np.clip(p[:, 1] - 1.40, 0, 1) * 0.30
     shirt = cut(shirt, lambda p: smax(collar(p), 1.375 - p[:, 1], 0.02), 0.012)
     m.add("cloth_a", shirt, (-.46, .83, -.24), (.46, 1.52, .22), CORE_ARMS, keep=0.22)
@@ -246,7 +247,7 @@ def tidewright():
         sleeves += [sl, cuff]
         m.add("skin", b.arm(s), (-.7, .9, -.12) if s == "l" else (.08, .9, -.12), (-.08, 1.52, .12) if s == "l" else (.7, 1.52, .12),
               ["clav_" + s, "arm_" + s, "fore_" + s], keep=0.25)
-    shirt = union([between(offset(torso, 0.010), 0.90, 1.52), between(offset(b.neck(), 0.010), 1.42 + t, 1.480 + t, 0.006)] + sleeves, 0.016)
+    shirt = union([between(offset(torso, 0.010), 0.965, 1.52), between(offset(b.neck(), 0.010), 1.42 + t, 1.480 + t, 0.006)] + sleeves, 0.016)
     m.add("cloth_a", shirt, (-.40, .87, -.2), (.40, 1.56, .2), CORE_ARMS + ["neck"], keep=0.24)
     legs = []
     for s in "lr":
@@ -272,7 +273,8 @@ def tidewright():
     def cape(p):
         x, y, z = p[:, 0], p[:, 1] - t, p[:, 2]
         down = np.clip(1.44 - y, 0, 0.6)
-        rx, rz = 0.105 + 0.62 * np.minimum(down, 0.13) + 0.22 * np.clip(down - .13, 0, 1), 0.085 + 0.34 * np.minimum(down, .13) + 0.20 * np.clip(down - .13, 0, 1)
+        rx = 0.100 + 1.10 * np.minimum(down, 0.10) + 0.40 * np.clip(down - .10, 0, .10) + 0.10 * np.clip(down - .20, 0, 1)
+        rz = 0.085 + 0.42 * np.minimum(down, .13) + 0.16 * np.clip(down - .13, 0, 1)
         r = np.hypot(x / rx, (z - 0.012) / rz)
         ang = np.arctan2(x, z)
         d = (r - 1 - 0.022 * np.sin(ang * 9) * np.clip(down * 3 - .3, 0, 1)) * np.minimum(rx, rz)
@@ -280,8 +282,8 @@ def tidewright():
         hem = 1.055 - 0.055 * np.clip(-x / .2, -1, 1) + 0.30 * np.clip(-z + 0.0, 0, 1)
         d = smax(d, np.maximum(hem - y, y - 1.455), 0.008)
         # Open at the front, wider towards the hem.
-        return smax(d, (np.abs(ang) - (np.pi - 0.42 - 1.9 * down)), 0.01) if True else d
-    m.add("cape", cape, (-.36, .94, -.22), (.36, 1.53, .30), ["chest", "clav_l", "clav_r"] + ["cape_%s%d" % (c, i) for c in "lcr" for i in (0, 1)], voxel=0.0065, keep=0.25, soft=0.04)
+        return smax(d, (np.abs(ang) - (2.45 - 2.6 * np.clip(down - 0.06, 0, .34)))  , 0.01)
+    m.add("cape", cape, (-.36, .94, -.22), (.36, 1.53, .30), ["chest", "clav_l", "clav_r", "arm_l", "arm_r"] + ["cape_%s%d" % (c, i) for c in "lcr" for i in (0, 1)], voxel=0.0065, keep=0.25, soft=0.04)
     collar = clip(lambda p: np.hypot(np.hypot(p[:, 0] / 1.15, p[:, 2] - 0.010) - 0.088, (p[:, 1] - 1.452 - t - .10 * p[:, 2]) * 0.8) - 0.018, lambda p: -p[:, 2] - 0.075, 0.01)
     m.add("cape_trim", collar, (-.15, 1.40, -.14), (.15, 1.56, .16), ["chest", "neck"], voxel=0.0055, line=1.8)
     # Brass clasp shaped like a valve wheel.
@@ -352,7 +354,10 @@ def galewright():
     openf = lambda p: np.maximum(np.abs(p[:, 0] - 0.035) - 0.010 - 0.42 * np.clip(p[:, 1] - 1.27, 0, 1), p[:, 2])
     jacket = cut(union([jacket] + sleeves, 0.022), openf, 0.006)
     m.add("cloth_a", jacket, (-.56, .98, -.22), (.56, 1.48, .22), CORE_ARMS + ["fore_l", "fore_r"], voxel=0.0058, keep=0.24)
-    m.add("shirt", between(offset(torso, 0.006), 0.92, 1.42), (-.22, .9, -.18), (.22, 1.44, .18), CORE, keep=0.2, line=2.0)
+    inner = between(offset(torso, 0.006), 0.965, 1.42)
+    # Only the parts that show: the midriff and the open front.
+    inner = clip(inner, lambda p: np.minimum(p[:, 1] - 1.125, np.maximum(np.abs(p[:, 0] - 0.035) - 0.015 - 0.42 * np.clip(p[:, 1] - 1.255, 0, 1), p[:, 2])), 0.004)
+    m.add("shirt", inner, (-.22, .9, -.18), (.22, 1.44, .18), CORE, keep=0.2, line=2.0)
     # Louvred tails: three slats a side that fan when the body turns.
     for s, sx in (("l", -1), ("r", 1)):
         bn = ["vane_%s0" % s, "vane_%s1" % s, "spine"]
@@ -368,12 +373,12 @@ def galewright():
     for s in "lr":
         h, k, f = b.j["thigh_" + s], b.j["shin_" + s], b.j["foot_" + s]
         low = lerp(k, f, 0.66)
-        g = chain([h, lerp(h, k, .45), lerp(h, k, .95), lerp(k, f, .36), low], [0.098, 0.112, 0.112, 0.100, 0.052], 0.05)
+        g = chain([h, lerp(h, k, .45), lerp(h, k, .95), lerp(k, f, .36), low], [0.094, 0.098, 0.098, 0.096, 0.050], 0.04)
         legs.append(folds(g, lerp(k, f, .38), (0, 1, 0), 0.0065, 80, 0.10))
         m.add("wrap", clip(clip(offset(b.leg(s), 0.007), plane((0, .235, 0), (0, 1, 0)), .004), plane((0, .085, 0), (0, -1, 0)), .004), f + V(-.08, -.03, -.08), f + V(.08, .19, .08), ["shin_" + s], voxel=0.0055, line=1.8)
-        shoe = clip(offset(union([b.foot(s), b.leg(s)], 0.02), 0.012), lambda p: p[:, 1] - 0.112 - 0.10 * np.sin(p[:, 2] * 9), 0.008)
+        shoe = clip(offset(union([b.foot(s), b.leg(s)], 0.02), 0.012), lambda p: p[:, 1] - 0.100, 0.008)
         m.add("leather", shoe, f + V(-.12, -.11, -.28), f + V(.12, .08, .11), ["shin_" + s, "foot_" + s, "toe_" + s], voxel=0.006)
-    m.add("cloth_b", union([between(offset(torso, 0.014), 0.80, 0.985)] + legs, 0.03), (-.28, .18, -.2), (.28, 1.0, .2), LEGS, keep=0.22)
+    m.add("cloth_b", union([between(offset(torso, 0.014), 0.83, 0.985)] + legs, 0.012), (-.28, .18, -.2), (.28, 1.0, .2), LEGS, keep=0.22)
     # One bright patch, square-stitched.
     k = b.j["shin_r"]
     m.add("trade", clip(offset(legs[1], 0.004), lambda p: np.maximum(np.abs(p[:, 0] - k[0] - .012) - 0.040, np.abs(p[:, 1] - 0.640) - 0.045), 0.006), k + V(-.10, .04, -.17), k + V(.12, .24, -.02), ["thigh_r"], voxel=0.005, line=1.3)
@@ -420,7 +425,7 @@ def emberwright():
         m.add("skin", b.arm(s), (-.7, .85, -.12) if s == "l" else (.08, .85, -.12), (-.08, 1.48, .12) if s == "l" else (.7, 1.48, .12),
               ["clav_" + s, "arm_" + s, "fore_" + s], keep=0.25)
     # Sleeveless close-fitted work vest, wrapped left over right.
-    vest = between(offset(torso, 0.013), 0.90, 1.46)
+    vest = between(offset(torso, 0.013), 0.965, 1.46)
     vest = cut(vest, lambda p: np.abs(p[:, 0]) * -1 + 0.200 + 0.25 * np.clip(1.36 - p[:, 1], 0, .1), 0.008)
     vest = cut(vest, lambda p: smax(np.hypot(p[:, 0] - .01, p[:, 2] + .075) - 0.062 - 0.2 * np.clip(p[:, 1] - 1.40, 0, 1), 1.375 - p[:, 1], .01), 0.008)
     m.add("cloth_a", vest, (-.26, .87, -.2), (.26, 1.48, .2), CORE, keep=0.22)

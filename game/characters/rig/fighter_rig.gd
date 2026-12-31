@@ -1,0 +1,256 @@
+class_name FighterRig
+extends FighterVisual
+## The real fighter: an original rigged body for each trade, posed from
+## authored clips. It only watches the simulation: which state the fighter
+## is in, which move, and how many ticks into it. Poses change on the
+## 12-a-second drawing clock and are never blended.
+
+## A light pressed within this many ticks of the last one continues the string.
+const STRING_WINDOW: int = 24
+
+var body: RigBody
+## Where effects set off by the body are added. World space.
+var fx_root: Node3D
+## The move clip and tick on screen, for the move viewer.
+var clip: RigClip
+var clip_tick: float = 0.0
+var timing := Vector3i(10, 3, 12)
+
+var _trade: StringName
+var _state: StringName = &""
+var _state_tick: int = 0
+var _shown: String = ""
+var _move: MoveBehaviour
+var _move_pose: StringName
+var _string: int = 0
+var _last_light_end: int = -1000
+var _fired: Dictionary[int, bool] = {}
+var _stun_total: int = 0
+var _heavy_hit: bool = false
+var _state_fx: Node3D
+
+
+func bind(target: Fighter) -> void:
+	super(target)
+	_trade = target.element.id if target.element != null else &"earth"
+	if not ResourceLoader.exists("res://game/characters/rig/models/%s.res" % _trade):
+		_trade = &"earth"
+	body = RigBody.new()
+	body.name = "Body"
+	add_child(body)
+	body.build(_trade, target.look)
+	scale = Vector3.ONE * [0.97, 1.0, 1.03][target.look.get_part(&"height") % 3]
+	fx_root = target.world if target.world != null else target.get_parent() as Node3D
+	if target.world != null:
+		target.world.combat_event.connect(_on_event)
+	_enter(&"idle")
+
+
+func _on_event(e: CombatEvent) -> void:
+	if fighter == null:
+		return
+	if e.type == CombatEvent.Type.MOVE_STARTED and e.source == fighter.slot:
+		_begin_move()
+	elif (e.type == CombatEvent.Type.HIT or e.type == CombatEvent.Type.GUARD_BREAK) and e.target == fighter.slot:
+		_heavy_hit = e.amount >= 10.0 or e.type == CombatEvent.Type.GUARD_BREAK
+		_stun_total = fighter.stun_ticks
+		_enter(&"hit_heavy" if _heavy_hit else &"hit")
+
+
+func _begin_move() -> void:
+	_move = fighter.current
+	if _move == null:
+		return
+	_move_pose = _move.pose()
+	var now: int = fighter.world.tick
+	if fighter.current_slot == Sim.SLOT_LIGHT:
+		_string = (_string + 1) % 3 if now - _last_light_end <= STRING_WINDOW else 0
+	_fired.clear()
+	timing = _timing_of(_move)
+	clip = _clip_for_move()
+	_state = &"move"
+	_state_tick = now
+	_shown = ""
+	_swap_state_fx()
+
+
+func _clip_for_move() -> RigClip:
+	var variants: Array[String] = [String(_move.pose())]
+	if fighter.current_slot == Sim.SLOT_LIGHT and _string > 0:
+		variants.append(str(_string + 1))
+	var found: RigClip = RigLibrary.move_clip(_trade, _move.data.id, variants)
+	if found == null:
+		found = RigLibrary.clip(_trade, StringName("slot_" + String(fighter.current_slot)))
+	return found
+
+
+## Startup, active and recovery of a move as it is being used right now. A
+## behaviour can change its own timing (Stomp and Send's second press), so
+## this asks the behaviour which beat each tick belongs to.
+static func _timing_of(b: MoveBehaviour) -> Vector3i:
+	var total: int = b.total_ticks()
+	var keep: int = b.t
+	var first_active: int = -1
+	var first_settle: int = -1
+	for k: int in total + 1:
+		b.t = k
+		var ph: int = b.phase()
+		if ph >= 1 and first_active < 0:
+			first_active = k
+		if ph >= 2 and first_settle < 0:
+			first_settle = k
+	b.t = keep
+	if first_active < 0:
+		first_active = total
+	if first_settle < 0:
+		first_settle = total
+	return Vector3i(first_active, maxi(first_settle - first_active, 1), maxi(total - first_settle, 1))
+
+
+func _enter(state: StringName) -> void:
+	_state = state
+	_state_tick = fighter.world.tick if fighter.world != null else 0
+	_shown = ""
+	_fired.clear()
+	_swap_state_fx()
+
+
+func _swap_state_fx() -> void:
+	if _state_fx != null and is_instance_valid(_state_fx):
+		_state_fx.call(&"leave")
+	_state_fx = MoveFx.state_fx(self, _state)
+
+
+func _watch_state() -> void:
+	var now: int = fighter.world.tick if fighter.world != null else 0
+	match fighter.status:
+		Fighter.Status.KO:
+			if _state != &"knockdown":
+				_enter(&"knockdown")
+		Fighter.Status.HITSTUN:
+			if _state != &"hit" and _state != &"hit_heavy":
+				_stun_total = fighter.stun_ticks
+				_enter(&"hit")
+		Fighter.Status.MOVE:
+			if _state != &"move" or fighter.current != _move:
+				_begin_move()
+			elif _move != null and _move.pose() != _move_pose:
+				_begin_move()
+		_:
+			if _state == &"move" and fighter.current_slot == &"" and _move != null:
+				if _move.data.slot == Sim.SLOT_LIGHT:
+					_last_light_end = now
+				_move = null
+			var want: StringName = &"idle"
+			if fighter.guarding:
+				want = &"guard"
+			elif Vector2(fighter.vel.x, fighter.vel.z).length() > 0.6:
+				want = &"run"
+			if _state != want:
+				_enter(want)
+
+
+func _process(_delta: float) -> void:
+	if fighter == null or body == null or body.model == null:
+		return
+	_light()
+	_watch_state()
+	var now: int = fighter.world.tick if fighter.world != null else 0
+	var pose: RigPose
+	var key: String
+	var cut: bool = false
+	if _state == &"move" and clip != null and _move != null:
+		# Drawings are counted from the start of the move, so the hit always
+		# lands on a new one.
+		clip_tick = float((_move.t / Sim.POSE_TICKS) * Sim.POSE_TICKS)
+		key = "%s/%d/%d" % [clip.name, _state_tick, int(clip_tick)]
+		if key != _shown:
+			pose = clip.sample(RigClip.beat_at(clip_tick, timing))
+		_fire_events(clip, RigClip.beat_at(float(_move.t), timing))
+	else:
+		var name_now: StringName = _state
+		var airborne: bool = fighter.pos.y > 0.12 and (_state == &"hit" or _state == &"hit_heavy")
+		if airborne:
+			name_now = &"flung"
+		var c: RigClip = RigLibrary.clip(_trade, name_now)
+		if c == null:
+			c = RigLibrary.clip(_trade, &"idle")
+		var at: float = float(now - _state_tick)
+		if (_state == &"hit" or _state == &"hit_heavy") and not airborne:
+			# Stretch the reaction over the stun, and hold through the hit pause.
+			var spent: float = float(_stun_total - fighter.stun_ticks)
+			at = spent * c.length / maxf(float(_stun_total), 1.0)
+		if c.loop:
+			at = float(Stepped.tick())
+		else:
+			_fire_events(c, at)
+		at = floorf(at / Sim.POSE_TICKS) * Sim.POSE_TICKS
+		key = "%s/%d/%d" % [name_now, _state_tick, int(at)]
+		if key != _shown:
+			pose = c.sample(at)
+			cut = _shown.get_slice("/", 0) != String(name_now) and name_now == &"knockdown"
+	if pose == null:
+		return
+	_shown = key
+	pose = _turned(pose)
+	var wind := Vector3.ZERO
+	if fighter.vel.length_squared() > 0.25:
+		wind = global_transform.basis.inverse() * -fighter.vel * 0.5
+	body.show_pose(pose, cut, wind)
+
+
+## Run and dash follow the direction of travel, not the aim.
+func _turned(pose: RigPose) -> RigPose:
+	var moving: bool = _state == &"run" or (_state == &"move" and fighter.current_slot == Sim.SLOT_MOBILITY)
+	var flat := Vector2(fighter.vel.x, fighter.vel.z)
+	if not moving or flat.length() < 0.6:
+		return pose
+	var angle: float = rad_to_deg(fighter.facing.angle_to(flat))
+	var out: RigPose = pose.copy()
+	if absf(angle) > 115.0:
+		# Backing away: keep facing the aim and lean back off it.
+		out.hip_rot.x -= 14.0
+		out.trunk.x -= 8.0
+		out.turn = -(angle - signf(angle) * 180.0) * 0.6
+	else:
+		out.turn = -clampf(angle, -80.0, 80.0)
+		out.look = Vector3(out.look.x, clampf(angle, -70.0, 70.0), out.look.z)
+	return out
+
+
+## Set off each of a clip's events once, as its moment is reached. `at` is in
+## the clip's own time: beats for a move, ticks for a reaction.
+func _fire_events(from: RigClip, at: float) -> void:
+	if from == null or fx_root == null:
+		return
+	for i: int in from.events.size():
+		if _fired.has(i):
+			continue
+		var e: Dictionary = from.events[i]
+		if at >= float(e["at"]):
+			_fired[i] = true
+			MoveFx.spawn(self, e)
+
+
+func _light() -> void:
+	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
+	var flash: float = 0.0
+	var flash_colour := Color.WHITE
+	if fighter.world != null and fighter.world.tick - fighter.last_hit_tick <= 3 and fighter.hit_pause > 0:
+		flash = 1.0
+		var def: ElementDef = ElementRegistry.get_element(fighter.last_hit_element)
+		if def != null:
+			flash_colour = def.accent
+	body.set_key_light(RigBody.key_light_for(cam), flash, flash_colour)
+
+
+## World-space point on the body: hand_r, foot_l, chest ...
+func point(bone_name: StringName) -> Vector3:
+	return body.global_transform * body.point(bone_name)
+
+
+## World-space point on the floor, `ahead` metres in front of the fighter.
+func floor_ahead(ahead: float, side: float = 0.0) -> Vector3:
+	var f: Vector2 = fighter.facing
+	var p: Vector2 = fighter.pos2() + f * ahead + Vector2(-f.y, f.x) * side
+	return Vector3(p.x, 0.0, p.y)
