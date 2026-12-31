@@ -57,13 +57,19 @@ func _build() -> void:
 		_arms.append(mi)
 	if not on_floor:
 		return
-	_rings = Paint.node(Paint.many([
-		{"points": Paint.arc(0.62, 360.0 * rnd(seed_value, 1), 250.0), "width": 0.11, "shape": Vector3(0.1, 1.0, 0.2)},
-		{"points": Paint.arc(0.95, 360.0 * rnd(seed_value, 2), 190.0), "width": 0.09, "shape": Vector3(0.1, 1.0, 0.2)},
-		{"points": Paint.arc(1.25, 360.0 * rnd(seed_value, 3), 140.0), "width": 0.07, "shape": Vector3(0.1, 1.0, 0.2)},
-	] as Array[Dictionary]), Paint.stroke(WaterFx.FILM, seed_value + 2, {&"lie_flat": 1.0, &"ragged": 0.4, &"dry_from": 0.5}))
+	_rings = Paint.node(rings(seed_value), Paint.stroke(WaterFx.FILM, seed_value + 2, {&"lie_flat": 1.0, &"ragged": 0.4, &"dry_from": 0.5}))
 	_rings.position.y = 0.03
 	add_child(_rings)
+
+
+## The rings it leaves on the floor.
+static func rings(any_seed: int) -> ArrayMesh:
+	var v: int = posmod(any_seed, Paint.VARIANTS)
+	return Paint.once("splash rings %d" % v, func() -> Array[Dictionary]: return [
+		{"points": Paint.arc(0.62, 360.0 * rnd(v, 1), 250.0), "width": 0.11, "shape": Vector3(0.1, 1.0, 0.2)},
+		{"points": Paint.arc(0.95, 360.0 * rnd(v, 2), 190.0), "width": 0.09, "shape": Vector3(0.1, 1.0, 0.2)},
+		{"points": Paint.arc(1.25, 360.0 * rnd(v, 3), 140.0), "width": 0.07, "shape": Vector3(0.1, 1.0, 0.2)},
+	])
 
 
 func _draw_age(age: float) -> void:

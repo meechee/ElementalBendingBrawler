@@ -21,20 +21,29 @@ var hud: Hud
 var vfx: VfxDirector
 var sound: ArenaSound
 var _locals: Array[LocalInputSource] = []
-## Loading curtain: frames still to draw behind it, then it fades.
-var _curtain: CanvasLayer
+## How long the card that says who meets whom stands at the least, in seconds.
+## Any button takes it away sooner, once everything is ready behind it.
+var card_seconds: float = 2.4
+## The loading curtain: the versus card on a layer of its own. Set it before
+## start() when it is up already.
+var curtain: CanvasLayer
+var _card: VersusCard
+## Frames still to draw behind it, and shapes still to cut.
 var _curtain_frames: int = 0
+var _to_cut: Array[Callable] = []
 var _prewarm_stage: Node3D
 
 
 const FOLLOW_SHADOW_REACH: float = 48.0
 ## Frames drawn behind the loading curtain before the match is shown.
 const CURTAIN_FRAMES: int = 8
-const CURTAIN_FADE: float = 0.2
+## Milliseconds of each frame that go into cutting shapes meanwhile. The card
+## keeps moving.
+const CUT_MS: float = 7.0
 
 
 ## Returns the problems that stopped the match, or an empty list. With
-## `curtain`, the first frames are drawn behind a plain screen while every
+## `curtain`, the first frames are drawn behind the versus card while every
 ## effect and the announcer's lettering are shown once out of sight, so the
 ## renderer's first-use work is over before anyone sees the fight.
 func start(match_config: MatchConfig, tier: GraphicsTier = null, with_hud: bool = true,
@@ -151,43 +160,54 @@ func start(match_config: MatchConfig, tier: GraphicsTier = null, with_hud: bool 
 	return problems
 
 
-## True while the loading curtain is still up or fading.
+## True while the loading curtain is still up or on its way out.
 func is_loading() -> bool:
-	return _curtain != null
+	return _card != null
 
 
 func raise_curtain() -> void:
-	if _curtain != null:
+	if _card != null:
 		return
-	_curtain = CanvasLayer.new()
-	_curtain.layer = 90
-	var shade := ColorRect.new()
-	shade.name = "Shade"
-	shade.color = Color(0.93, 0.87, 0.74)
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_curtain.add_child(shade)
-	add_child(_curtain)
+	if curtain == null:
+		curtain = VersusCard.sheet(config)
+		add_child(curtain)
+	_card = curtain.get_child(0)
+	# Nobody comes on before the card is out of the way.
+	brawl.auto_step = false
 	_curtain_frames = CURTAIN_FRAMES
+	_to_cut = BrushStock.jobs()
 	_prewarm_stage = vfx.prewarm()
 	if hud != null:
 		hud.prewarm_lettering(CURTAIN_FRAMES - 2)
 
 
-func _process(delta: float) -> void:
-	if _curtain == null:
+func _process(_delta: float) -> void:
+	if _card == null:
 		return
+	var from: int = Time.get_ticks_usec()
+	while not _to_cut.is_empty() and Time.get_ticks_usec() - from < CUT_MS * 1000.0:
+		(_to_cut.pop_back() as Callable).call()
 	if _curtain_frames > 0:
 		_curtain_frames -= 1
 		return
 	if _prewarm_stage != null:
 		_prewarm_stage.queue_free()
 		_prewarm_stage = null
-	var shade: ColorRect = _curtain.get_node(^"Shade")
-	shade.color.a -= delta / CURTAIN_FADE
-	if shade.color.a <= 0.0:
-		_curtain.queue_free()
-		_curtain = null
+	if _to_cut.is_empty() and _card.age >= card_seconds and not _card.is_parting():
+		_card.part()
+		brawl.auto_step = true
+		sound.over_all(&"cloth")
+	if _card.has_gone():
+		curtain.queue_free()
+		curtain = null
+		_card = null
+
+
+## Ready or not, a button says "go on".
+func _input(event: InputEvent) -> void:
+	if _card != null and not _card.is_parting() and event.is_pressed() and not event.is_echo() \
+			and (event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton):
+		card_seconds = 0.0
 
 
 func _exit_tree() -> void:
