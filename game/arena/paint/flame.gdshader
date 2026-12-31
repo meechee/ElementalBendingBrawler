@@ -1,22 +1,26 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
 // A drawn flame on a card that turns to the camera: ragged tongues in three
-// flat colours, redrawn twelve times a second. Coral, a lighter coral and a
-// peach-white heart. No yellow: that belongs to air.
+// flat colours, redrawn twelve times a second: ember red at the rim, orange,
+// yellow and a nearly white heart. `flare` makes it leap for a big moment.
 
 #include "shade.gdshaderinc"
 
-uniform vec3 skin : source_color = vec3(1.0, 0.416, 0.239);
-uniform vec3 flesh : source_color = vec3(1.0, 0.640, 0.430);
-uniform vec3 heart : source_color = vec3(1.0, 0.886, 0.769);
-uniform vec3 rim : source_color = vec3(0.780, 0.215, 0.180);
+uniform vec3 skin : source_color = vec3(0.970, 0.480, 0.130);
+uniform vec3 flesh : source_color = vec3(1.000, 0.760, 0.230);
+uniform vec3 heart : source_color = vec3(1.000, 0.960, 0.700);
+uniform vec3 rim : source_color = vec3(0.830, 0.300, 0.100);
 uniform float seed = 0.0;
+uniform float flare = 0.0;
 
 void vertex() {
 	// Stand upright, turn about the vertical only.
 	vec3 eye = CAMERA_POSITION_WORLD - (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	vec2 f = normalize(eye.xz + vec2(0.0001, 0.0));
 	mat4 turn = mat4(vec4(f.y, 0.0, -f.x, 0.0), vec4(0.0, 1.0, 0.0, 0.0), vec4(f.x, 0.0, f.y, 0.0), MODEL_MATRIX[3]);
+	VERTEX.y *= 1.0 + flare * 0.7;
+	VERTEX.x *= (1.0 + flare * 0.25) * length(MODEL_MATRIX[0].xyz);
+	VERTEX.y *= length(MODEL_MATRIX[1].xyz);
 	MODELVIEW_MATRIX = VIEW_MATRIX * turn;
 }
 

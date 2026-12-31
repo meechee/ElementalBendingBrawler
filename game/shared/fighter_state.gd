@@ -22,6 +22,10 @@ var run_ticks: int = 0
 var square_ticks: int = 0
 var landed: bool = false
 var in_stride: bool = false
+var string_step: int = 0
+var string_ticks: int = 0
+var combo: int = 0
+var combo_use: int = -1
 var invulnerable_ticks: int = 0
 ## Index into Sim.SLOTS of the move in progress, or -1.
 var move_slot: int = -1
@@ -50,6 +54,10 @@ func encode() -> PackedByteArray:
 	s.put_8(thrown_by)
 	s.put_u8(run_ticks)
 	s.put_u8(square_ticks)
+	s.put_u8(string_step)
+	s.put_u8(string_ticks)
+	s.put_u8(combo)
+	s.put_32(combo_use)
 	return s.data_array
 
 
@@ -83,4 +91,8 @@ static func decode(bytes: PackedByteArray) -> FighterState:
 	f.thrown_by = s.get_8()
 	f.run_ticks = s.get_u8()
 	f.square_ticks = s.get_u8()
+	f.string_step = s.get_u8()
+	f.string_ticks = s.get_u8()
+	f.combo = s.get_u8()
+	f.combo_use = s.get_32()
 	return f

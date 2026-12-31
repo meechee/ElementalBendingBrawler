@@ -48,12 +48,22 @@ starting values unless noted, and every one is there to be tuned.
 | 38 | Free movement | By default the body faces where it walks and comes round at 22% of what is left each tick, 4 to 16 degrees: about a third of a second for an about-turn. Attacks and the guard snap to the aim in the rules; the drawn body swings after them at 36 degrees a tick and stays square for 14 ticks. One bit of the input record (`squared`) holds the body to the aim instead, for the lock and for a second stick. | Asked for after the first clips. Being always square to the opponent made every step a sidestep. |
 | 39 | Pace | 0.15 s to a walk, 0.1 s to stop. The same way for 24 ticks becomes a run, 36% faster. Being hit, guarding, a planted move or a throw over the shoulder ends it. A dash comes out running. | The design's feel targets ask for one second of running up; in a 36 m arena bots then hardly ever ran. |
 | 40 | Thrown into stone | Knocked into cover or the arena wall at 7 m/s or more: 4 damage, off your feet, 12 ticks longer dazed, and the stone takes 18. | The arena should take part in every exchange. |
-| 41 | Duel health 160 | Only in `MatchConfig.duel()`. | At 100 a round between good bots lasted under half a minute; the target is 40 to 60 s. |
+| 41 | Duel health 180 | Only in `MatchConfig.duel()`. | At 100 a round between good bots lasted under half a minute; the target is 40 to 60 s. It was 160 until strings and follow-ups made landed hits count for more. |
 | 42 | Perfect guard | Raised 6 ticks or fewer before the blow: no damage, no breath, and the Stonewright's guard answers with a shoved wall. The guard must have been down for 20 ticks first. Heavies still break it. | So mashing the button does not earn one. |
 | 43 | Aim help | None behind you. In front, whoever is within 22 degrees of the middle of the view at arm's length, narrowing to 7 at ten metres. In the open the aim meets the middle of the view 12 m ahead, because the camera looks over one shoulder. | Light help was asked for. The mark on the display shows exactly where a throw goes. |
 | 44 | Glassy stone | Pillars and raised stone never move the follow camera. What stands between it and the fighter is drawn 72% see-through, and not at all while the eye is inside it. | With up to eight raised stones in a duel the camera spent much of it overhead. |
 | 45 | Slow motion | `DuelDirector` lowers the physics tick rate for the knockout and always puts it back. The rules count ticks, so nothing in them changes. | `time_scale` would also slow the menus, the camera and the display. |
 | 46 | Sound without files from outside | Noise, sines, struck-stone modes and plucked strings in numpy, packed as compressed `.res`. Not `.wav`, which this repository sends to Git LFS. | Everything stays our own, and a plain clone or zip has the sound in it. |
+| 47 | Attacks flow | A press waits up to 10 ticks for its turn. After a blow has gone out, a light goes on to the next of its string or to another attack from 60% of its recovery, a stronger attack may follow a weaker one that landed, and a dodge may start from 35%. Holding light plays the string out. | Moves that must finish before the next one starts feel stiff however good they look. |
+| 48 | A dodge slips blows | Ticks 2 to 10 of a dodge cannot be hit. A blow that passes through gives 6 focus and 15 breath back. | Dodging into an attack should be the brave answer and pay for itself. |
+| 49 | Combos fade | From the fourth hit in a row each does 12% less, never under 40%, and lifts less. A volley counts once. A fallen fighter can roll up as they land with a dodge. | Long strings may look good and must not decide a round. |
+| 50 | Planted moves shrug off small blows | Heave the Lintel, Stomp and Send and Quarry Day are not stopped by a blow of 7 or less until they have gone out. | Otherwise a light beats everything slow. |
+| 51 | An answer cannot be answered | What a perfect guard throws back can be guarded but not perfectly. | Two good bots passed the same answer to and fro until the clock ran out. |
+| 52 | Effects at 20 pictures a second | Effects are still timed in drawings of 5 ticks, and `Stepped.age()` shows them every 3 ticks, part of the way between two drawings. | Bodies now move on every frame, and effects at 12 looked like a different film beside them. |
+| 53 | Give in the camera | `CameraFeel` adds a trail behind a fighter who sets off, a wider lens at speed, a knock along a blow for the two in it, and a closer lens while a signature gathers. It comes to rest by itself and Screen shake in the settings scales it. | Force has to be felt as well as seen. The old shake jumped from one place to the next. |
+| 54 | Locked on, sideways goes round them | With the lock on, the stick is read from the line between the fighters, and close in the view swings 23 degrees aside. | At arm's length the player's own back hid the opponent. |
+| 55 | Colours of the trades | Brown rock without ochre, sand dust, deep blue water, pale wind with a slate edge, orange fire with yellow cores. `ElementDef.badge` is the colour on bars and cards. Replaces 27. | They follow the reference pictures for the fighters. Fire and earth, and water and air, are told apart by lightness and shape, so rock stays dark and only fire glows. |
+| 56 | Meshes for effects are made before the fight | Stones are cut once per kind and variant, a metre big, and shown at the scale wanted. Cracks grow and close in a shader, paints are shared, and `VfxDirector.prewarm()` makes one of each. CI times every frame of a duel and fails on one over 50 ms. | Cutting a stone to size took up to 9 ms, and a ring of pillars held the picture for 150 ms. |
 
 ## Calls made for the arena's look
 
@@ -61,17 +71,22 @@ starting values unless noted, and every one is there to be tuned.
 |---|---|---|---|
 | A1 | Models from code | The stonework is modelled by Python in `art/arena/` and painted by shaders. No image generator, no downloaded models, no paid tools. | Every stone can be changed and rebuilt in a minute, and there is no question about who owns it. |
 | A2 | No Git LFS for the models | The packed meshes (about 6 MB) are a plain file in git. | A computer without git-lfs checks out a text pointer, and the arena would be empty. Revisit if the file starts changing every week. |
-| A3 | Sun | From the side of the first start, 38 degrees up, so the rim's hard shadow lies over about a third of the floor and stops short of the brazier. | The bible's big floor shadow, kept off the middle where most of a fight happens. |
-| A4 | One shade tint, and it is cool | `SHADE_TINT` in `game/arena/paint/shade.gdshaderinc`, the same in `game/vfx/painted.gdshader`. | Warm stone against cool shade is what makes the sun feel hot. The first warm-grey tint looked like red brick. |
-| A5 | Nothing solid without cover | Rubble, tufts and scatter stay outside the water channel. The floor's only relief is painted. | Players would hide behind it. A test checks every corner of every mesh. |
-| A6 | Crowd | Flat figures in the wall's own colours, drawn in one go per figure type, on the 12-a-second clock. They jump for a big hit and roar at a knockout. | The bible asks for people as shapes, never details. |
-| A7 | What the tiers change | Only how full the stands are, whether they move, and the dust. | Two players on different settings must see the same fight. |
-| A8 | No light shafts, fog volumes or water reflections | Left out on purpose. | They would lay soft gradients over a look made of hard-edged paint, and cost the most on weak machines. |
+| A3 | A new look | Mitch replaced the sandstone cistern with a picture on 2026-12-30: packed sand, a black and white disc, fire bowls, full stands, red dragon columns, torn banners, green roofs, blue sky. | "Use this as the baseline for our premium arena now." |
+| A4 | Same fight | Size, starts, cover spots and collision did not change. The brazier became a great fire bowl on the disc, the pillars red column stumps, the low walls lengths of broken rim. | The duel was tuned on this layout. |
+| A5 | Fire bowls in the wall | The picture stands its six bowls on the sand. Ours stand in alcoves in the rim. | On the sand each would be a new piece of cover. |
+| A6 | Our own marks | Banners carry three balanced stones. The picture's emblem, and anything from a show or another game, stays out. | The game must be original. |
+| A7 | Sun | Higher than before (56 degrees), from the side of the first start. One warm shade tint, `SHADE_TINT` in `game/arena/paint/shade.gdshaderinc`, the same in `game/vfx/painted.gdshader`. | The picture is lit so, and the sand stays clear of the rim's shadow. |
+| A8 | Lighter sand than the picture | A step paler, and darker only near the kerb. | The Stonewright's ochre was 1.2 to 1 against the picture's sand and is 1.5 to 1 now. Navy, white and wine red are 2.2 to 5.4, for colour-blind eyes too (simulated). |
+| A9 | Nothing solid without cover | Rubble and tufts stay at the foot of the wall. The stones round the disc, the skids and the scorches are painted flat. | Players would hide behind them. A test checks every corner of every mesh. |
+| A10 | Ink on everything | Cover has the widest line, the rim a finer one, the town the finest. Before, only cover had one. | The picture is drawn that way, and the order still says what stops a rock. |
+| A11 | Crowd | About 1,000 painted cut-outs in one draw, darker towards the back, on the 12-a-second clock. A few are restless; they jump for a big hit and roar at a knockout, and the fires leap with them. | Full stands, quieter than the fight and cheap. |
+| A12 | What the tiers change | Only how full the stands are, whether they move, and the dust. | Two players on different settings must see the same fight. |
+| A13 | No light shafts, fog volumes or reflections | Left out on purpose. | They would lay soft gradients over a look made of hard-edged paint, and cost the most on weak machines. |
 
 ## Built in part
 
 - **Guard:** cuts damage from the front by 70%, costs breath, breaks to a heavy or when breath runs out.
-  Perfect guard and each trade's own guard effect are not built.
+  The Stonewright's perfect guard answers with a shoved wall.
 - **Focus:** fills from damage dealt and taken. A full bar buys the shared placeholder signature, Focus
   Burst. Each trade's own signature is not built.
 - **Light attacks:** one hit per press. The bible's three-hit strings are not built.
@@ -90,8 +105,7 @@ starting values unless noted, and every one is there to be tuned.
 - **Spark Volley:** four darts on one press. The fourth does not burst.
 - **Cover:** durability and three drawn states. Boulders do not roll or get pushed. Broken boulders
   return after 30 seconds, and wait if a fighter stands on the spot.
-- **Brazier and channel:** drawn. The brazier is unbreakable cover, and feet in the water leave rings.
-  Neither gives a bonus.
+- **Brazier:** drawn, and unbreakable cover. It gives no bonus. The first map's water channel is gone.
 - **Network:** only the path is proven. Two copies of the simulation stay identical trading inputs with
   a fixed input delay. Host authority, prediction, snapshots and correction are the lobby lane's work,
   and one test is written to fail on purpose once snapshots exist, as a reminder.

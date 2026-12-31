@@ -9,7 +9,11 @@ extends MoveBehaviour
 ##     or right by the stick at the moment of release.
 
 func total_ticks() -> int:
-	return data.startup + (_count() - 1) * _interval() + data.active + data.recovery
+	return settles_at() + data.recovery
+
+
+func settles_at() -> int:
+	return data.startup + (_count() - 1) * _interval() + data.active
 
 
 func tracks_aim() -> bool:
@@ -35,9 +39,7 @@ func on_tick() -> void:
 func phase() -> int:
 	if t < data.startup:
 		return 0
-	if t < data.startup + (_count() - 1) * _interval() + data.active:
-		return 1
-	return 2
+	return 1 if t < settles_at() else 2
 
 
 func _count() -> int:

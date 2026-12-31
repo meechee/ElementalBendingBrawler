@@ -14,11 +14,11 @@ var block := Vector3(0.6, 0.4, 0.5)
 var _stone: Node3D
 var _born: int = -1
 var _left: int = -1
-var _drawn: int = -1
+var _landed: bool = false
 ## Carried: whose shoulder it is on, the drawing it is let go on, and where
 ## it comes down.
 var _porter: FighterRig
-var _let_go: int = 0
+var _let_go: float = 0.0
 var _lands := Vector3.ZERO
 var _thrown := Transform3D.IDENTITY
 
@@ -34,13 +34,13 @@ static func make(def: ElementDef, seed_number: int, size: Vector3) -> FxSetStone
 ## Ride on this fighter's right shoulder for so many ticks, then drop.
 func carry(porter: FighterRig, ticks: int, lands: Vector3) -> void:
 	_porter = porter
-	_let_go = ticks / Sim.POSE_TICKS
+	_let_go = float(ticks) / Sim.POSE_TICKS
 	_lands = lands
 
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_born = Stepped.drawing()
+	_born = Stepped.tick()
 	_stone = EarthFx.block(block, seed_value, element, 0.0, 1.0)
 	add_child(_stone)
 	if _porter == null:
@@ -51,7 +51,7 @@ func _ready() -> void:
 ## The scene is over: go back into the floor.
 func leave() -> void:
 	if _left < 0:
-		_left = Stepped.drawing()
+		_left = Stepped.tick()
 
 
 func _process(_delta: float) -> void:
@@ -59,17 +59,16 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	var now: int = Stepped.drawing()
 	if _left >= 0:
-		var gone: int = now - _left
-		if gone >= SINK.size() or gone < 0:
+		var gone: float = Stepped.age(_left)
+		if gone >= SINK.size() or gone < 0.0:
 			queue_free()
 			return
-		_stone.global_position.y = block.y * (0.5 + SINK[gone])
+		_stone.global_position.y = block.y * (0.5 + Stepped.along(SINK, gone))
 		return
-	var age: int = now - _born
+	var age: float = Stepped.age(_born)
 	if _porter == null:
-		_stone.position.y = block.y * (0.5 + RISE[clampi(age, 0, RISE.size() - 1)])
+		_stone.position.y = block.y * (0.5 + Stepped.along(RISE, age))
 		return
 	if not is_instance_valid(_porter):
 		queue_free()
@@ -80,21 +79,18 @@ func _draw() -> void:
 		_stone.global_transform = Transform3D(chest.basis.orthonormalized() * Basis(Vector3.UP, 0.25), chest * Vector3(0.27, 0.37 + block.y * 0.5, 0.05))
 		_thrown = _stone.global_transform
 		return
-	var fall: int = age - _let_go
+	var fall: float = age - _let_go
 	var rest := Transform3D(Basis(Vector3.UP, rotation.y + 0.5), _lands + Vector3(0, block.y * 0.5, 0))
-	match fall:
-		0:
-			_stone.global_transform = _thrown.interpolate_with(rest, 0.45)
-			_stone.global_position.y = _thrown.origin.y + 0.10
-		1:
-			_stone.global_transform = Transform3D(rest.basis * Basis(Vector3.RIGHT, 0.10), rest.origin + Vector3(0, -0.10, 0))
-			if _drawn != now:
-				_break_floor(1.25)
-		2:
-			_stone.global_transform = Transform3D(rest.basis * Basis(Vector3.RIGHT, -0.04), rest.origin + Vector3(0, -0.02, 0))
-		_:
-			_stone.global_transform = Transform3D(rest.basis, rest.origin + Vector3(0, -0.05, 0))
-	_drawn = now
+	if fall < 1.0:
+		# Tossed off the shoulder: up a little, then down faster and faster.
+		_stone.global_transform = _thrown.interpolate_with(rest, 0.25 + 0.75 * fall)
+		_stone.global_position.y = lerpf(_thrown.origin.y + 0.10, rest.origin.y, fall * fall)
+		return
+	_stone.global_transform = Transform3D(rest.basis * Basis(Vector3.RIGHT, Stepped.along([0.10, -0.04, 0.0], fall - 1.0)),
+		rest.origin + Vector3(0, Stepped.along([-0.10, -0.02, -0.05], fall - 1.0), 0))
+	if not _landed:
+		_landed = true
+		_break_floor(1.25)
 
 
 func _break_floor(size: float) -> void:

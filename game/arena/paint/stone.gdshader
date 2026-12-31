@@ -1,11 +1,10 @@
 shader_type spatial;
 render_mode ambient_light_disabled, specular_disabled;
-// Painted stone, and with other colours painted timber, brick and leaf. The
-// models carry what the painter needs to know at every corner (see
+// Painted stone, and with other colours painted lacquer, bronze, timber and
+// leaf. The models carry what the painter needs to know at every corner (see
 // art/arena/stonekit.py): the tone of each stone, which edges catch light,
 // how tucked away a spot is, where moss would grow. This lays brushwork from
-// one texture over that. There is no outline: backdrop stone never has one,
-// and cover gets its line from the separate Line mesh.
+// one texture over that. Ink lines are separate meshes, never painted here.
 
 #include "shade.gdshaderinc"
 
@@ -24,18 +23,29 @@ uniform float broad = 0.40;
 uniform float streaks = 0.30;
 uniform float cracks = 0.55;
 uniform float worn_rim = 0.45;
+// How clearly worn edges catch the light. It breaks up like a dry brush.
+uniform float edges = 0.85;
 uniform float tucked = 0.85;
 uniform float growth = 1.0;
-// Old water lines on the cistern wall, metres up. 0 = none.
-uniform float tide = 0.0;
-uniform vec3 stain : source_color = vec3(0.70, 0.60, 0.47);
-// Floor only: how far the sand and scorch of the middle reach.
-uniform float floor_wear = 0.0;
+// Old iron and old blood: reddish stains in ragged patches.
+uniform float rust = 0.0;
+uniform vec3 rust_col : source_color = vec3(0.440, 0.225, 0.135);
+uniform vec3 rust_deep : source_color = vec3(0.215, 0.100, 0.070);
+// Lacquer worn through to what is under it, most of all low down.
+uniform float chips = 0.0;
+uniform vec3 under : source_color = vec3(0.420, 0.405, 0.320);
+// Carved scales, where COLOR.a says so. Rows of them to the metre.
+uniform float scales = 0.0;
+// Places on the rim that still smoulder: x, z, reach.
+uniform vec3 embers[8];
+uniform float burnt = 0.0;
 uniform float sun_graze = 0.16;
 // Light bounced off the sunlit floor into the shade, strongest low down.
 uniform float bounce = 0.16;
 // Brighter shade for places light still filters into, like the stands.
 uniform vec3 shade_lift = vec3(1.0);
+// How much of the sun never gets here: the stands lie in shade all day.
+uniform float gloom = 0.0;
 uniform float haze_from = 14.0;
 uniform float haze_to = 70.0;
 uniform float haze_most = 0.34;
@@ -66,27 +76,49 @@ void fragment() {
 	float crack = smoothstep(0.35, 0.65, b.b) * cracks * step(0.35, fract(UV2.y * 7.3));
 	col = mix(col, lip_dark, crack);
 
-	if (tide > 0.0) {
-		float ragged = (wide.r - 0.5) * 1.5 + (b.r - 0.5) * 0.25;
-		float low = 1.0 - smoothstep(-0.05, 0.05, world_pos.y - tide - ragged);
-		float high = 1.0 - smoothstep(-0.07, 0.07, world_pos.y - tide * 2.3 - ragged * 1.2);
-		float runs = smoothstep(0.55, 0.75, texture(brush, vec2(world_pos.y * 0.012 + 0.2, around.x * 0.16)).g)
-			* smoothstep(5.6, 3.0, world_pos.y);
-		col = mix(col, stain, clamp(low * 0.34 + high * 0.20 + runs * 0.30, 0.0, 0.6));
+	if (scales > 0.0) {
+		// Overlapping scales, each a dark arc with a lit lip behind it.
+		vec2 g = UV * scales;
+		float blur = max(fwidth(g.x), fwidth(g.y));
+		float show = COLOR.a * (1.0 - smoothstep(0.30, 0.70, blur));
+		float near_ = 0.0;
+		for (int i = 0; i < 2; i++) {
+			vec2 h = g + vec2(float(i), 0.0);
+			h.y += 0.5 * mod(floor(h.x), 2.0);
+			vec2 cell = vec2(fract(h.x) + float(i), fract(h.y) - 0.5);
+			near_ = max(near_, 1.0 - abs(length(cell * vec2(0.62, 1.0)) - 0.56) / 0.09);
+		}
+		float seed = hash2(floor(vec2(g.x, g.y + 0.5 * mod(floor(g.x), 2.0))));
+		col = mix(col, mix(dark, pale, seed), 0.35 * show);
+		col = mix(col, lip_dark, smoothstep(0.1, 0.6, near_) * show * 0.85);
 	}
-	if (floor_wear > 0.0) {
-		float r = length(world_pos.xz);
-		// Pale where a hundred years of feet have been, soot by the brazier.
-		float path = smoothstep(0.42, 0.62, wide.r + 0.12 - abs(r - 6.5) * 0.03);
-		col = mix(col, pale, path * 0.30 * floor_wear);
-		float soot = smoothstep(2.6, 0.9, r + (b.r - 0.5) * 1.5);
-		col = mix(col, lip_dark, soot * 0.34 * floor_wear);
-		float damp = smoothstep(14.2, 15.4, r + (wide.r - 0.5) * 2.4) * (1.0 - smoothstep(16.9, 18.4, r));
-		col = mix(col, stain, damp * 0.42 * floor_wear);
+	if (chips > 0.0) {
+		float low = smoothstep(2.6, 0.7, world_pos.y);
+		// Long flakes that follow the grain of the wood underneath.
+		vec3 grain = texture(brush, vec2(world_pos.y * 0.16 + UV2.y * 3.0, UV.x * 0.55 + 0.3)).rgb;
+		float gone = grain.r * 0.55 + wide.r * 0.22 + grain.g * 0.20 + low * 0.16;
+		float bare = smoothstep(0.700, 0.712, gone);
+		float lip_ = smoothstep(0.672, 0.686, gone) - bare;
+		col = mix(col, lip_dark, lip_ * chips * 0.8);
+		col = mix(col, mix(under * 0.75, under, smoothstep(0.35, 0.6, b.g + b.r * 0.4)), bare * chips);
+	}
+	if (rust > 0.0) {
+		float spread = wide.g * 0.35 + wide.r * 0.45 + b.r * 0.42 + fract(UV2.y * 5.7) * 0.16;
+		col = mix(col, rust_col, smoothstep(0.690, 0.725, spread) * 0.62 * rust);
+		col = mix(col, rust_deep, smoothstep(0.790, 0.820, spread) * 0.80 * rust);
+	}
+	if (burnt > 0.0) {
+		float heat = 0.0;
+		for (int i = 0; i < 8; i++) {
+			heat = max(heat, 1.0 - distance(world_pos.xz, embers[i].xy) / max(embers[i].z * 1.25, 0.01));
+		}
+		heat += (b.r - 0.5) * 0.55 + (wide.r - 0.5) * 0.4;
+		col = mix(col, rust_deep, smoothstep(0.24, 0.30, heat) * 0.62 * burnt);
+		col = mix(col, vec3(0.012, 0.008, 0.007), smoothstep(0.52, 0.60, heat) * 0.86 * burnt);
 	}
 
 	// Edges: the side that catches light, and the side that falls away.
-	col = mix(col, lip_light, smoothstep(0.56, 0.85, COLOR.g) * 0.85);
+	col = mix(col, lip_light, smoothstep(0.56, 0.85, COLOR.g - (0.55 - b.r) * (1.0 - edges)) * edges);
 	col = mix(col, lip_dark, (1.0 - smoothstep(0.12, 0.44, COLOR.g)) * 0.80);
 
 	// Tucked-away places, in two flat steps rather than a gradient.
@@ -96,7 +128,7 @@ void fragment() {
 	col *= mix(0.30, 1.0, smoothstep(0.02, 0.16, COLOR.b));
 
 	float grow = COLOR.a * 0.9 + (wide.r - 0.5) * 0.75 + (b.r - 0.5) * 0.45 + rim * 0.10;
-	float leaf = smoothstep(0.44, 0.50, grow) * growth;
+	float leaf = smoothstep(0.44, 0.50, grow) * growth * step(scales, 0.0);
 	col = mix(col, mix(moss_dark, moss, smoothstep(0.35, 0.6, b.r + (COLOR.g - 0.5) * 0.4)), leaf * 0.72);
 
 	float far = clamp((length(VERTEX) - haze_from) / (haze_to - haze_from), 0.0, 1.0);
@@ -108,12 +140,12 @@ void fragment() {
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		float facing = dot(NORMAL, LIGHT);
-		float sun = sun_edge(ATTENUATION, facing, sun_graze);
+		float sun = sun_edge(ATTENUATION, facing, sun_graze) * (1.0 - gloom);
 		vec3 shade = SHADE * shade_lift * (1.0 + lift * vec3(1.5, 1.3, 1.0));
 		// A second, gentler step for faces the sun only half reaches.
 		float full = mix(0.90, 1.0, smoothstep(0.40, 0.44, facing));
 		DIFFUSE_LIGHT += mix(min(shade, vec3(1.0)), vec3(full), sun);
 	} else {
-		DIFFUSE_LIGHT += LIGHT_COLOR * flame_bands(ATTENUATION) * 0.012;
+		DIFFUSE_LIGHT += LIGHT_COLOR * flame_pool(ATTENUATION) * 0.036 * (0.45 + 0.55 * max(dot(NORMAL, LIGHT), 0.0));
 	}
 }

@@ -14,15 +14,17 @@ var _cracks: MeshInstance3D
 
 func _build() -> void:
 	drawings = 12
-	_cracks = flat(null, EarthFx.CRACK, Vector3(0, 0.025, 0))
+	_cracks = FxShapes.crack_node(FxShapes.crack_ring(seed_value, radius, 0.11), EarthFx.CRACK)
+	_cracks.position.y = 0.025
+	add_child(_cracks)
 	# The pillars stand in world space, so they are added beside this node.
 	for i: int in spots.size():
 		var pillar: Node3D = data.effect.new()
 		pillar.call(&"setup", element, data)
+		pillar.call(&"rise", height * (0.85 + 0.3 * DrawnFx.rnd(seed_value, i + 40)), 7)
 		get_parent().add_child(pillar)
 		pillar.global_position = Vector3(spots[i].x, 0.0, spots[i].y)
 		pillar.rotation.y = DrawnFx.rnd(seed_value, i) * TAU
-		pillar.call(&"rise", height * (0.85 + 0.3 * DrawnFx.rnd(seed_value, i + 40)), 7)
 	var puffs: int = clampi(int(radius * 1.4), 5, 12)
 	for i: int in puffs:
 		var a: float = TAU * i / puffs
@@ -31,15 +33,5 @@ func _build() -> void:
 		add_child(dust)
 
 
-func _draw_age(age: int) -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var count: int = clampi(int(radius * 5.0), 12, 44)
-	var width: float = 0.11 * ([1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.85, 0.7, 0.5, 0.35, 0.2][age])
-	for i: int in count:
-		var a: float = TAU * (i + rnd(seed_value, i) * 0.6) / count
-		var from: Vector2 = Vector2(cos(a), sin(a)) * (radius - 0.5)
-		# Each stroke runs outward through the ring, a little askew.
-		FxShapes._stroke(st, from, a + (rnd(seed_value, i + 60) - 0.5) * 1.2, (0.7 + 0.8 * rnd(seed_value, i + 20)) * minf(1.0, 0.5 + age * 0.5), width, seed_value + i, 1)
-	st.generate_normals()
-	_cracks.mesh = st.commit()
+func _draw_age(age: float) -> void:
+	_cracks.set_instance_shader_parameter(&"open", Stepped.along([1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.85, 0.7, 0.5, 0.35, 0.2], age))

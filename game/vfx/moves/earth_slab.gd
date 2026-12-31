@@ -38,7 +38,7 @@ func _ready() -> void:
 
 ## Play the eruption: three drawings from under the floor to standing.
 func rise() -> void:
-	_born = Stepped.drawing()
+	_born = Stepped.tick()
 	add_child(FxCrack.make(1.45, 17 + randi() % 997, _def))
 	add_child(FxDust.make(1.35, randi() % 997))
 	_step(0)
@@ -46,15 +46,14 @@ func rise() -> void:
 
 func _process(_delta: float) -> void:
 	if _born >= 0:
-		_step(Stepped.drawing() - _born)
+		_step(Stepped.age(_born))
 
 
-func _step(age: int) -> void:
-	var k: int = clampi(age, 0, 3)
-	_body.position.y = _height * [-0.8, 0.26, -0.05, 0.0][k]
-	_body.rotation.z = [0.2, -0.08, 0.03, 0.0][k]
-	_body.rotation.x = [-0.25, 0.1, -0.03, 0.0][k]
-	_chips.position.y = [0.0, 0.3, 0.06, 0.0][k]
-	_chips.scale = Vector3.ONE * [0.5, 1.2, 1.0, 1.0][k]
+func _step(age: float) -> void:
+	_body.position.y = _height * Stepped.along([-0.8, 0.26, -0.05, 0.0], age)
+	_body.rotation.z = Stepped.along([0.2, -0.08, 0.03, 0.0], age)
+	_body.rotation.x = Stepped.along([-0.25, 0.1, -0.03, 0.0], age)
+	_chips.position.y = Stepped.along([0.0, 0.3, 0.06, 0.0], age)
+	_chips.scale = Vector3.ONE * Stepped.along([0.5, 1.2, 1.0, 1.0], age)
 	if age >= 3:
 		_born = -1

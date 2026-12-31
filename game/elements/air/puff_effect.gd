@@ -31,7 +31,7 @@ func _build() -> void:
 		_arches.append(arch)
 
 
-func _show(age: int) -> void:
+func _show(age: float) -> void:
 	for i: int in ARCHES:
 		var arch: Node3D = _arches[i]
 		# They leave the hand one after another and open as they go.

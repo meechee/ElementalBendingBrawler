@@ -7,8 +7,8 @@ Galewright (air) and Emberwright (fire). Its world, names and art are its own.
 ![Third-person view](docs/screenshots/follow.png)
 ![Shared view of the whole arena](docs/screenshots/overview.png)
 
-*Screenshots are from a software renderer in CI, not a real graphics card. Fighters are placeholder
-mannequins.*
+*Screenshots are from a software renderer in CI, not a real graphics card. The Stonewright is drawn; the
+other three fighters are still placeholder mannequins.*
 
 ## What this is today
 
@@ -24,10 +24,11 @@ Start the game and choose **Fight**. Under it is the foundation every later piec
 - **Sound and music**, every note and thud made by the scripts in `tools/sound/`: nothing is recorded or
   bought. The theme has four layers that come in as a duel heats up.
 - A simulation that runs at 60 ticks a second with no graphics, so it can be tested and replayed exactly.
-- One arena, the Quarrelstone: a 36 m cistern with an open middle around a brazier. Every fighter starts
+- One arena, the Quarrelstone: a 36 m ring of packed sand inside a broken stone rim, with a great
+  fire bowl on a cracked black and white disc in the middle. Every fighter starts
   behind a low wall of their own; between neighbours stands a pillar or a boulder, by turns, so every
   start mirrors the next. Cover blocks movement and shots. Walls and boulders crack and break.
-  Its stonework, running water, canvas and crowd are modelled and painted by scripts in `art/arena/`.
+  Its stonework, dragon columns, banners, crowd and town are modelled and painted by scripts in `art/arena/`.
 - Fighters with movement, health, breath, guard, knockback, hit pause and knockouts.
 - An element interface. Every attack button is the trade's own element, and damage climbs light, heavy,
   special, signature:
@@ -59,7 +60,7 @@ Start the game and choose **Fight**. Under it is the foundation every later piec
 - Rounds and matches for 2 to 6 fighters (**Custom match**), with a simpler practice bot.
 - The first pass of the look: two-tone cel shading, inverted-hull outlines, poses held at 12 drawings a
   second, a painted backdrop without lines, and four graphics levels, picked in the menu and remembered.
-- 313 automated tests, a 200-match bot soak, a render check, a launch of the real game in every
+- 339 automated tests, a 200-match bot soak, a render check, a launch of the real game in every
   display choice, and Windows and macOS builds on every pull request.
 
 What it is **not** yet: only the Stonewright has a drawn fighter, clips and a real signature; there is
@@ -124,6 +125,10 @@ Developer ID certificate and notarization.
 | Turn to the opponent and stay on them (lock) | Tab or middle click | Press the right stick |
 | Pause: settings, start over, leave | Esc | Start |
 
+Press early: a press is kept for a moment and used as soon as the fighter can. Light three times, or held,
+is a string of three. A light or heavy that lands leads straight into a stronger attack, a dodge gets you
+out of most things, and a dodge through a blow costs almost nothing. Dodge as you hit the floor to roll up.
+
 With one local player, a panel in the bottom right corner lists these buttons with the names of your own
 trade's moves and what each costs. A move you cannot afford right now is dimmed.
 
@@ -140,6 +145,7 @@ tools/export.sh               # build Windows, macOS and Linux, self-check the p
 xvfb-run -a -s "-screen 0 2560x1080x24" tools/capture.sh    # screenshots, needs a Vulkan driver
 godot --headless --path . -s tools/soak.gd -- matches=200   # long bot soak
 godot --headless --path . -s tools/soak.gd -- pair=earth,fire matches=100 moves   # one pairing, and what each attack did
+godot --headless --path . --fixed-fps 60 -s tools/frame_times.gd -- seed=3 ticks=3600   # the slowest frames of a duel, and what was built on them
 godot --path . --fixed-fps 60 -s tools/move_shots.gd -- out --window=1920x1080       # every attack, from the player's camera
 godot --path . --fixed-fps 60 -s tools/ground_shots.gd -- out --window=1920x1080     # what a fight leaves on the floor
 godot --path . -s tools/closeups.gd -- out tier=ultra --window=2560x1440             # close views of shadow edges and outlines
@@ -174,7 +180,7 @@ number of tests that ran to equal the number that exist, and scans the logs for 
 
 Verified in a Linux cloud container with Godot 4.8 stable:
 
-- All 313 tests pass. 48 six-bot matches and 600 duels, 100 of each pairing, finished
+- All 350 tests pass. 48 six-bot matches and 600 duels, 100 of each pairing, finished
   cleanly on the foundation; the 200-match soak runs in CI on every push.
 - In 128 rounds between two Hard Stonewrights the middle round took 46 to 47 s, 63% took 40 to 60 s and
   none reached the clock. Hard beat Easy in 16 matches of 16.
@@ -219,7 +225,7 @@ export_presets.cfg     Windows, macOS and Linux (smoke test) builds
 game/
   shared/              interfaces every lane depends on (change-controlled)
   core/                simulation: fighter, combat, cover, rounds, input sources
-  arena/               the Quarrelstone: layout and placeholder dressing
+  arena/               the Quarrelstone: layout, cover, paint and models
   camera/              third-person and shared cameras
   elements/<id>/       element.tres, moves/*.tres, and that element's scripts
   vfx/                 toon, outline and painted shaders, graphics tiers, drawn effects

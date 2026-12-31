@@ -9,11 +9,15 @@ const OUT: Array[float] = [0.34, 0.72, 0.94, 1.08, 1.18, 1.26, 1.32]
 const GROW: Array[float] = [0.55, 1.0, 1.16, 1.24, 1.28, 1.30, 1.30]
 const WEAR: Array[float] = [0.0, 0.04, 0.18, 0.38, 0.58, 0.76, 0.92]
 
+static var _kept: Dictionary[int, ArrayMesh] = {}
+
 var size: float = 1.0
 var seed_value: int = 0
 var tones: Array[Color] = EarthFx.DUST_TONES
 ## In the air, off a pair of hands: no strokes along the floor.
 var airborne: bool = false
+## Blown this way, in a fan, instead of all round.
+var way := Vector3.ZERO
 var _billows: Array[MeshInstance3D] = []
 var _dirs: Array[Vector3] = []
 var _sweeps: MeshInstance3D
@@ -27,44 +31,61 @@ static func make(puff_size: float, seed_number: int, paints: Array[Color] = Eart
 	return d
 
 
+## Dust driven one way along the floor: a skid, a kick-off, a hard landing.
+static func blown(towards: Vector3, puff_size: float, seed_number: int, paints: Array[Color] = EarthFx.DUST_TONES) -> FxDust:
+	var d: FxDust = make(puff_size, seed_number, paints)
+	d.way = Vector3(towards.x, 0.0, towards.z).normalized()
+	return d
+
+
 func _build() -> void:
 	drawings = OUT.size()
 	var count: int = clampi(roundi(2.5 + 2.4 * size), 3, 7)
 	for i: int in count:
 		var a: float = TAU * (i + 0.7 * rnd(seed_value, i)) / count
+		if way != Vector3.ZERO:
+			a = atan2(way.z, way.x) + (a / TAU - 0.5) * 1.7
 		_dirs.append(Vector3(cos(a), 0.0, sin(a)))
 		var billow: MeshInstance3D = Paint.billow(1.0, 1.0, Paint.cloud(tones, seed_value + i * 13))
 		add_child(billow)
 		_billows.append(billow)
-	if airborne:
+	if airborne or way != Vector3.ZERO:
 		return
-	var strokes: Array[Dictionary] = []
-	for i: int in 3 + int(size * 2.0):
-		var from: float = 360.0 * rnd(seed_value, i + 60)
-		strokes.append({
-			"points": Paint.arc(0.80 + 0.45 * rnd(seed_value, i + 70), from, 50.0 + 50.0 * rnd(seed_value, i + 80), 12, 0.0, 0.22),
-			"width": 0.10 + 0.12 * rnd(seed_value, i + 90), "shape": Vector3(0.2, 1.0, 0.3),
-		})
-	_sweeps = Paint.node(Paint.many(strokes), Paint.stroke(tones, seed_value, {&"lie_flat": 1.0, &"dry_from": 0.15, &"ragged": 0.7, &"bristles": 6.0}))
+	_sweeps = Paint.node(_swept(posmod(seed_value, Paint.VARIANTS), 3 + int(size * 2.0)), Paint.stroke(tones, seed_value, {&"lie_flat": 1.0, &"dry_from": 0.15, &"ragged": 0.7, &"bristles": 6.0}))
 	_sweeps.position.y = 0.03
 	add_child(_sweeps)
 
 
-func _draw_age(age: int) -> void:
+## The strokes along the ground, laid once for each variant and number.
+static func _swept(variant: int, count: int) -> ArrayMesh:
+	var key: int = variant * 100 + count
+	if not _kept.has(key):
+		var strokes: Array[Dictionary] = []
+		for i: int in count:
+			var from: float = 360.0 * rnd(variant, i + 60)
+			strokes.append({
+				"points": Paint.arc(0.80 + 0.45 * rnd(variant, i + 70), from, 50.0 + 50.0 * rnd(variant, i + 80), 12, 0.0, 0.22),
+				"width": 0.10 + 0.12 * rnd(variant, i + 90), "shape": Vector3(0.2, 1.0, 0.3),
+			})
+		_kept[key] = Paint.many(strokes)
+	return _kept[key]
+
+
+func _draw_age(age: float) -> void:
 	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
 	var across: Vector3 = global_transform.basis.inverse() * cam.global_transform.basis.x if cam != null else Vector3.RIGHT
 	var big: float = 0.78 * pow(size, 0.60)
 	for i: int in _billows.size():
 		var far: float = 0.70 + 0.55 * rnd(seed_value + i, 21)
-		var each: float = big * (0.75 + 0.6 * rnd(seed_value + i, 22)) * GROW[age]
+		var each: float = big * (0.75 + 0.6 * rnd(seed_value + i, 22)) * Stepped.along(GROW, age)
 		var mi: MeshInstance3D = _billows[i]
-		mi.position = _dirs[i] * OUT[age] * size * 0.85 * far + Vector3(0, 0.02 + 0.012 * age, 0)
+		mi.position = _dirs[i] * Stepped.along(OUT, age) * size * 0.85 * far + Vector3(0, 0.02 + 0.012 * age, 0)
 		mi.scale = Vector3(each * 1.35, each * 0.92, each)
 		var m: ShaderMaterial = mi.material_override
-		m.set_shader_parameter(&"wear", clampf(WEAR[age] + 0.12 * (rnd(seed_value + i, 23) - 0.5), 0.0, 1.0))
+		m.set_shader_parameter(&"wear", clampf(Stepped.along(WEAR, age) + 0.12 * (rnd(seed_value + i, 23) - 0.5), 0.0, 1.0))
 		m.set_shader_parameter(&"lean", -_dirs[i].dot(across) * 0.8)
 	if _sweeps == null:
 		return
-	_sweeps.scale = Vector3.ONE * size * (0.55 + 0.75 * OUT[age])
-	(_sweeps.material_override as ShaderMaterial).set_shader_parameter(&"wear", minf(WEAR[age] * 1.4, 1.0))
+	_sweeps.scale = Vector3.ONE * size * (0.55 + 0.75 * Stepped.along(OUT, age))
+	(_sweeps.material_override as ShaderMaterial).set_shader_parameter(&"wear", minf(Stepped.along(WEAR, age) * 1.4, 1.0))
 	_sweeps.visible = age < 5

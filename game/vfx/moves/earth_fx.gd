@@ -1,46 +1,68 @@
 ## The Stonewright's drawn effects: cut stone, broken paving, dust put down
-## with a dry brush. The rock is warm grey stone banded with malachite; the
-## green belongs to the trade, the grey to the ground it came out of.
+## with a dry brush. The rock is matte, darker than the floor and inked, with
+## pale chipped edges; the dust and what is torn up are the arena's own sand
+## and flagstone.
 class_name EarthFx
 extends RefCounted
 
 const STONE_SHADER: Shader = preload("res://game/vfx/paint/stone.gdshader")
 const LINE_SHADER: Shader = preload("res://game/characters/rig/drawn_line.gdshader")
 const STONE: Color = EarthStone.STONE
-const STONE_TONES: Array[Color] = [STONE, Color("bfb198"), Color("665d5b"), Color("454147")]
-## Paving, torn up: the arena floor's own colours, paler and warmer than the
-## rock under it.
-const PAVING_TONES: Array[Color] = [Color("e2c08d"), Color("f0d6a6"), Color("a98a68"), Color("7c6a5e")]
-const BAND := Color("2fa36b")
-const BAND_SHADOW := Color("1e4d3b")
+const STONE_TONES: Array[Color] = [STONE, Color("a8967a"), Color("594a38"), Color("3a2f24")]
+## The floor, torn up: grey-green flagstone, paler than the rock under it.
+const PAVING_TONES: Array[Color] = [Color("8f937c"), Color("b4b69c"), Color("676c5b"), Color("474b40")]
+## A paler stratum through the rock.
+const BAND := Color("8c7a62")
+const BAND_SHADOW := Color("55473a")
 const LINE := Color("2a1f1b")
-## Dust carries a little moss, so even a puff says whose it is. The paint,
-## its light and its dark.
-const DUST := Color("d8cda6")
-const DUST_TONES: Array[Color] = [DUST, Color("ece4c4"), Color("b7ab84")]
+## Dust off a sand floor: the paint, its light and its dark.
+const DUST := Color("d9c39a")
+const DUST_TONES: Array[Color] = [DUST, Color("f0e2c2"), Color("b79a6c")]
 const CRACK := Color("3b2c27")
 ## Drawings that broken stone lies about before the floor takes it back.
 const LINGER: int = 38
+## How many ways the paler stratum can run through a stone.
+const BANDINGS: int = 7
 
 
-## Banded stone. `size` is the stone's rough radius, so that a cobble and a
-## pillar both carry a band of a sensible width. `bands` 0 gives plain stone.
-static func material(seed_value: int, size: float, def: ElementDef = null, bands: float = 1.0,
+## Stone paints and outline pens already mixed. Every stone with the same
+## look shares one, so a pillar of eight stones mixes nothing.
+static var _paints: Dictionary[String, ShaderMaterial] = {}
+static var _pens: Dictionary[int, ShaderMaterial] = {}
+
+
+## Banded stone. `size` is the stone's rough radius in the metres its mesh
+## was cut in, so that a cobble and a pillar both carry a band of a sensible
+## width. `bands` 0 gives plain stone. Shared: do not change what you get.
+static func material(seed_value: int, size: float, _def: ElementDef = null, bands: float = 1.0,
 		upright: bool = false, tint: float = 0.0) -> ShaderMaterial:
+	var variant: int = posmod(seed_value, BANDINGS)
+	size = snappedf(size, 0.1)
+	var key: String = "%d %.1f %.1f %s %.2f" % [variant if bands > 0.0 else 0, size, bands, upright, tint]
+	if _paints.has(key):
+		return _paints[key]
 	var m: ShaderMaterial = _stone_paint(STONE_TONES, size, tint)
-	var main: Color = def.main if def != null else BAND
-	m.set_shader_parameter(&"band_color", main)
-	m.set_shader_parameter(&"band_light", main.lerp(Color("d9f0b4"), 0.36))
-	m.set_shader_parameter(&"band_shade", def.shadow if def != null else BAND_SHADOW)
-	var axis := Vector3(DrawnFx.rnd(seed_value, 11) - 0.5, 1.0 if upright else DrawnFx.rnd(seed_value, 12) + 0.25,
-		DrawnFx.rnd(seed_value, 13) - 0.5)
+	_paints[key] = m
+	m.set_shader_parameter(&"band_color", BAND)
+	m.set_shader_parameter(&"band_light", BAND.lerp(EarthStone.DUST, 0.5))
+	m.set_shader_parameter(&"band_shade", BAND_SHADOW)
+	var axis := Vector3(DrawnFx.rnd(variant, 11) - 0.5, 1.0 if upright else DrawnFx.rnd(variant, 12) + 0.25,
+		DrawnFx.rnd(variant, 13) - 0.5)
 	if upright:
 		axis = Vector3(axis.x * 0.5, 1.0, axis.z * 0.5)
 	m.set_shader_parameter(&"band_axis", axis.normalized())
 	m.set_shader_parameter(&"band_half", size * 0.19 * bands)
 	m.set_shader_parameter(&"band_gap", size * 0.78)
-	m.set_shader_parameter(&"band_at", (DrawnFx.rnd(seed_value, 14) - 0.75) * size * 0.5)
+	m.set_shader_parameter(&"band_at", (DrawnFx.rnd(variant, 14) - 0.75) * size * 0.5)
 	return m
+
+
+## The torn up floor. `size` as for material().
+static func paving(size: float) -> ShaderMaterial:
+	var key: String = "paving %.2f" % size
+	if not _paints.has(key):
+		_paints[key] = _stone_paint(PAVING_TONES, size)
+	return _paints[key]
 
 
 static func _stone_paint(tones: Array[Color], size: float, tint: float = 0.0) -> ShaderMaterial:
@@ -53,26 +75,38 @@ static func _stone_paint(tones: Array[Color], size: float, tint: float = 0.0) ->
 	return m
 
 
-## Painted stone and its outline, as one node. `made` comes from Facets.
+## The ink round a stone `size` metres big.
+static func pen(size: float) -> ShaderMaterial:
+	var millimetres: int = roundi(clampf(size * 45.0, 6.0, 21.0))
+	if not _pens.has(millimetres):
+		var line := ShaderMaterial.new()
+		line.shader = LINE_SHADER
+		line.set_shader_parameter(&"line_color", LINE)
+		line.set_shader_parameter(&"width_m", millimetres * 0.001)
+		line.set_shader_parameter(&"min_px", 1.3)
+		line.set_shader_parameter(&"max_px", 10.0)
+		# Stone comes up through the floor, so what is still under it stays there.
+		line.set_shader_parameter(&"floor_height", -50.0)
+		_pens[millimetres] = line
+	return _pens[millimetres]
+
+
+## Painted stone and its outline, as one node. `made` comes from Facets, and
+## `paint` is for a stone a metre big: both are scaled to size here. `size` is
+## how big it ends up, for the weight of its line.
 static func piece(made: Array, paint: ShaderMaterial, size: float) -> Node3D:
 	var node := Node3D.new()
 	var mi := MeshInstance3D.new()
 	mi.name = "Stone"
 	mi.mesh = made[0]
+	mi.scale = made[2]
 	mi.material_override = paint
 	node.add_child(mi)
-	var line := ShaderMaterial.new()
-	line.shader = LINE_SHADER
-	line.set_shader_parameter(&"line_color", LINE)
-	line.set_shader_parameter(&"width_m", clampf(size * 0.045, 0.006, 0.021))
-	line.set_shader_parameter(&"min_px", 1.3)
-	line.set_shader_parameter(&"max_px", 10.0)
-	# Stone comes up through the floor, so what is still under it stays there.
-	line.set_shader_parameter(&"floor_height", -50.0)
 	var hull := MeshInstance3D.new()
 	hull.name = "Line"
 	hull.mesh = made[1]
-	hull.material_override = line
+	hull.scale = made[2]
+	hull.material_override = pen(size)
 	hull.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.add_child(hull)
 	return node
@@ -83,27 +117,27 @@ static func stone(radius: float, seed_value: int, squash: Vector3 = Vector3.ONE,
 		bands: float = 1.0, _roughness: float = 0.3) -> Node3D:
 	if radius < 0.11:
 		return shard(radius * 1.5, seed_value, def, bands > 0.0)
-	return piece(Facets.boulder(radius, seed_value, squash, 13 if radius < 0.32 else 30), material(seed_value, radius, def, bands), radius)
+	return piece(Facets.boulder(radius, seed_value, squash, 13 if radius < 0.32 else 30), material(seed_value, 1.0, def, bands), radius)
 
 
 ## A quarried block, for slabs, pillars and walls: knocked a little out of
-## true, corners split off, one band of malachite running through it like a
-## stratum. `cuts` is how many corners are gone.
+## true, corners split off, one paler stratum running through it.
 static func block(size: Vector3, seed_value: int, def: ElementDef = null, tint: float = 0.0,
-		bands: float = 1.0, cuts: int = 3) -> Node3D:
+		bands: float = 1.0) -> Node3D:
 	var rough: float = maxf(size.y, minf(size.x, size.z)) * 0.6
-	return piece(Facets.block(size, seed_value, cuts), material(seed_value, rough, def, bands, true, tint), rough)
+	var made: Array = Facets.block(size, seed_value)
+	return piece(made, material(seed_value, rough / (made[2] as Vector3).y, def, bands, true, tint), rough)
 
 
 ## A splinter. With `banded` it has a streak of the trade's stone in it.
-static func shard(size: float, seed_value: int, def: ElementDef = null, banded: bool = false, paving: bool = false) -> Node3D:
-	var paint: ShaderMaterial = _stone_paint(PAVING_TONES, size) if paving else material(seed_value, size, def, 1.3 if banded else 0.0)
+static func shard(size: float, seed_value: int, def: ElementDef = null, banded: bool = false, floor_stone: bool = false) -> Node3D:
+	var paint: ShaderMaterial = paving(1.0) if floor_stone else material(seed_value, 1.0, def, 1.3 if banded else 0.0)
 	return piece(Facets.shard(size, seed_value), paint, size)
 
 
 ## A broken paving stone.
 static func flag(wide: float, thick: float, seed_value: int) -> Node3D:
-	return piece(Facets.flag(wide, thick, seed_value), _stone_paint(PAVING_TONES, wide * 0.55), wide * 0.5)
+	return piece(Facets.flag(wide, thick, seed_value), paving(0.55), wide * 0.5)
 
 
 ## A few loose chips, for the foot of anything that has just come up.
@@ -124,16 +158,15 @@ static func crack(node: Node, amount: float) -> void:
 		var mi := child as MeshInstance3D
 		var paint: ShaderMaterial = mi.material_override as ShaderMaterial if mi != null else null
 		if paint != null and paint.shader == STONE_SHADER:
-			paint.set_shader_parameter(&"cracked", amount)
+			mi.set_instance_shader_parameter(&"cracked", amount)
 		crack(child, amount)
 
 
-## The trade's own three paints for a stroke: its accent, or its main colour.
-static func moss(def: ElementDef) -> Array[Color]:
-	var a: Color = def.accent if def != null else Color("9bbf4a")
-	return [a, a.lerp(DUST_TONES[1], 0.55), def.main if def != null else BAND]
+## Three paints for a stroke of grit: pale chippings with rock in them.
+static func grit() -> Array[Color]:
+	return [EarthStone.DUST, DUST_TONES[1], STONE]
 
 
-static func malachite(def: ElementDef) -> Array[Color]:
-	var m: Color = def.main if def != null else BAND
-	return [m, m.lerp(moss(def)[0], 0.55), def.shadow if def != null else BAND_SHADOW]
+## Three paints for a stroke of the rock itself.
+static func rock() -> Array[Color]:
+	return [STONE, EarthStone.DUST, EarthStone.STONE_SHADOW]

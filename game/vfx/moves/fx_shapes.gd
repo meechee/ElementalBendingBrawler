@@ -6,17 +6,64 @@ extends RefCounted
 ## for fire.
 
 
-## A jagged crack on the floor (XZ plane): a few forked straight-edged
-## strokes from the centre. `grow` 0..1 is how far along they have run.
-static func crack(seed_value: int, radius: float, grow: float, arms: int = 6, width: float = 0.07) -> ArrayMesh:
+const CRACK_SHADER: Shader = preload("res://game/vfx/paint/crack.gdshader")
+## How many different cracks, holes and rings there are.
+const VARIANTS: int = 5
+
+static var _kept: Dictionary[String, ArrayMesh] = {}
+static var _inks: Dictionary[Color, ShaderMaterial] = {}
+
+
+## A jagged crack on the floor (XZ plane), a metre long: a few forked,
+## straight-edged strokes from the centre. Show it with crack_node().
+static func crack(any_seed: int, arms: int = 6, width: float = 0.07) -> ArrayMesh:
+	var seed_value: int = posmod(any_seed, VARIANTS)
+	var key: String = "crack %d %d %.3f" % [seed_value, arms, width]
+	if not _kept.has(key):
+		var st: SurfaceTool = _crack_tool()
+		for a: int in arms:
+			var angle: float = TAU * (a + DrawnFx.rnd(seed_value, a) * 0.7) / arms
+			var length: float = 0.55 + 0.45 * DrawnFx.rnd(seed_value, a + 20)
+			_stroke(st, Vector2.ZERO, angle, length, width * (0.7 + 0.6 * DrawnFx.rnd(seed_value, a + 40)), seed_value + a * 7, 2)
+		_kept[key] = st.commit()
+	return _kept[key]
+
+
+## A ring of strokes that run outwards through a circle of `radius` metres.
+static func crack_ring(any_seed: int, radius: float, width: float) -> ArrayMesh:
+	var seed_value: int = posmod(any_seed, VARIANTS)
+	var key: String = "ring %d %.1f %.3f" % [seed_value, radius, width]
+	if not _kept.has(key):
+		var st: SurfaceTool = _crack_tool()
+		var count: int = clampi(int(radius * 5.0), 12, 44)
+		for i: int in count:
+			var a: float = TAU * (i + DrawnFx.rnd(seed_value, i) * 0.6) / count
+			_stroke(st, Vector2(cos(a), sin(a)) * (radius - 0.5), a + (DrawnFx.rnd(seed_value, i + 60) - 0.5) * 1.2,
+				0.7 + 0.8 * DrawnFx.rnd(seed_value, i + 20), width, seed_value + i, 1)
+		_kept[key] = st.commit()
+	return _kept[key]
+
+
+## A crack to put on the floor. Its instance parameters `grown` and `open`
+## run it out and close it.
+static func crack_node(mesh: ArrayMesh, colour: Color) -> MeshInstance3D:
+	if not _inks.has(colour):
+		var ink := ShaderMaterial.new()
+		ink.shader = CRACK_SHADER
+		ink.set_shader_parameter(&"colour", colour)
+		_inks[colour] = ink
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = _inks[colour]
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+static func _crack_tool() -> SurfaceTool:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for a: int in arms:
-		var angle: float = TAU * (a + DrawnFx.rnd(seed_value, a) * 0.7) / arms
-		var length: float = radius * (0.55 + 0.45 * DrawnFx.rnd(seed_value, a + 20)) * grow
-		_stroke(st, Vector2.ZERO, angle, length, width * (0.7 + 0.6 * DrawnFx.rnd(seed_value, a + 40)), seed_value + a * 7, 2)
-	st.generate_normals()
-	return st.commit()
+	st.set_custom_format(0, SurfaceTool.CUSTOM_RGB_FLOAT)
+	return st
 
 
 static func _stroke(st: SurfaceTool, from: Vector2, angle: float, length: float, width: float, seed_value: int, forks: int) -> void:
@@ -28,32 +75,38 @@ static func _stroke(st: SurfaceTool, from: Vector2, angle: float, length: float,
 		var to: Vector2 = at + Vector2(cos(bend), sin(bend)) * length / segs
 		var w_next: float = w * (0.62 if s < segs - 1 else 0.0)
 		var n: Vector2 = (to - at).orthogonal().normalized()
-		var p0: Vector2 = at - n * w * 0.5
-		var p1: Vector2 = at + n * w * 0.5
-		var p2: Vector2 = to + n * w_next * 0.5
-		var p3: Vector2 = to - n * w_next * 0.5
-		for p: Vector2 in [p0, p1, p2, p0, p2, p3]:
-			st.add_vertex(Vector3(p.x, 0, p.y))
+		for p: Array in [[at, -w], [at, w], [to, w_next], [at, -w], [to, w_next], [to, -w_next]]:
+			var middle: Vector2 = p[0]
+			var side: Vector2 = n * float(p[1]) * 0.5
+			st.set_custom(0, Color(side.x, 0.0, side.y))
+			st.set_normal(Vector3.UP)
+			st.add_vertex(Vector3(middle.x, 0, middle.y))
 		if forks > 0 and s == 1:
 			_stroke(st, at, bend + (0.8 if DrawnFx.rnd(seed_value, 9) > 0.5 else -0.8), length * 0.45, w * 0.7, seed_value + 31, forks - 1)
 		at = to
 		w = w_next
 
 
-## A hole broken in the floor (XZ plane): an uneven many-cornered patch.
-static func pit(seed_value: int, radius: float, corners: int = 13) -> ArrayMesh:
+## A hole broken in the floor (XZ plane), a metre in radius: an uneven
+## many-cornered patch.
+static func pit(any_seed: int, corners: int = 13) -> ArrayMesh:
+	var seed_value: int = posmod(any_seed, VARIANTS)
+	var key: String = "pit %d %d" % [seed_value, corners]
+	if _kept.has(key):
+		return _kept[key]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rim := PackedVector3Array()
 	for i: int in corners:
 		var a: float = TAU * (i + 0.6 * DrawnFx.rnd(seed_value, i + 300)) / corners
-		var r: float = radius * (0.72 + 0.42 * DrawnFx.rnd(seed_value, i + 330) * (1.0 if i % 2 == 0 else 0.4))
+		var r: float = (0.72 + 0.42 * DrawnFx.rnd(seed_value, i + 330) * (1.0 if i % 2 == 0 else 0.4))
 		rim.append(Vector3(cos(a), 0, sin(a)) * r)
 	for i: int in corners:
 		for p: Vector3 in [Vector3.ZERO, rim[i], rim[(i + 1) % corners]]:
 			st.add_vertex(p)
 	st.generate_normals()
-	return st.commit()
+	_kept[key] = st.commit()
+	return _kept[key]
 
 
 ## A dust puff: a lumpy cloud outline made of overlapping round lobes, flat

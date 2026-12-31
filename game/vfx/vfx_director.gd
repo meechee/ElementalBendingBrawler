@@ -39,6 +39,7 @@ func prewarm() -> Node3D:
 	stage.name = "Prewarm"
 	stage.position = Vector3(0, -4.0, 0)
 	add_child(stage)
+	Facets.stock()
 	var slot: int = 0
 	for id: StringName in ElementRegistry.ids():
 		var def: ElementDef = ElementRegistry.get_element(id)
@@ -53,7 +54,7 @@ func prewarm() -> Node3D:
 			slot += 1
 		stage.add_child(ImpactBurst.make(Vector3(slot % 6, 0, 3), 0.5, def.accent, def.main))
 	# Opaque and see-through flat colours are two different shaders.
-	stage.add_child(DustRing.make(Vector3(0, 0, 4), 1.0, Color(0.9, 0.86, 0.76)))
+	stage.add_child(DustRing.make(Vector3(0, 0, 4), 1.0, EarthFx.DUST))
 	stage.add_child(DustRing.make(Vector3(2, 0, 4), 1.0, Color(0.9, 0.86, 0.76, 0.6)))
 	for kind: Ground.Kind in [Ground.Kind.WET, Ground.Kind.FIRE, Ground.Kind.STEAM]:
 		var mark := Ground.Mark.new()
@@ -63,6 +64,10 @@ func prewarm() -> Node3D:
 		drawn.position = Vector3(kind * 3.0 - 3.0, 0, 6)
 		stage.add_child(drawn)
 		drawn.show_mark(mark, Stepped.drawing(), false)
+	var stock := Node3D.new()
+	stock.name = "Stock"
+	stage.add_child(stock)
+	_prewarm_earth(stock)
 	var stone := MeshInstance3D.new()
 	stone.mesh = Shapes.rock(0.5, 3)
 	stone.position = Vector3(4, 0, 4)
@@ -71,10 +76,30 @@ func prewarm() -> Node3D:
 	paint.shader = GroundView.STONE_STATE
 	stone.material_overlay = paint
 	stage.add_child(stone)
+	stage.add_child(FxStreaks.make(Vector3.FORWARD, 1.0, EarthFx.DUST_TONES, 1))
 	var plain := PlainSwing.new()
 	plain.setup(null, load("res://game/core/combat/moves/defaults/light.tres") as MoveData)
 	stage.add_child(plain)
 	return stage
+
+
+## Every drawing the Stonewright has, in each of its variants, so that the
+## first of its kind in a match costs no more than the tenth.
+func _prewarm_earth(stage: Node3D) -> void:
+	var earth: ElementDef = ElementRegistry.get_element(&"earth")
+	for v: int in FxShapes.VARIANTS:
+		for size: float in [0.6, 1.0, 1.5, 2.0]:
+			stage.add_child(FxCrack.make(size, v, earth))
+			stage.add_child(FxDust.make(size, v))
+		for size: float in [0.3, 0.55]:
+			stage.add_child(FxShatter.make(earth, v, size, Vector3.FORWARD))
+	for v: int in EarthFx.BANDINGS:
+		for tint: float in [0.0, 0.05]:
+			for proportions: Vector2 in Facets.BLOCKS:
+				stage.add_child(EarthFx.block(Vector3(1.0, proportions.x, proportions.y), v, earth, tint))
+	var wall := FxTerrace.new()
+	wall.element = earth
+	stage.add_child(wall)
 
 
 func _on_event(e: CombatEvent) -> void:
@@ -87,24 +112,80 @@ func _on_event(e: CombatEvent) -> void:
 			# the third-person camera.
 			_star(e.position, hit_size(e.amount), first, second)
 			_shake(0.05 + e.amount * 0.012)
+			_felt(e, def)
 			if e.amount >= BLAST_FROM:
 				_light(e.position, second, e.amount / 35.0)
 		CombatEvent.Type.GUARD:
 			_star(e.position, 0.6, Color(0.9, 0.95, 1.0), Color(0.7, 0.8, 0.95), 4)
+			_knock_camera(e, 0.05)
 		CombatEvent.Type.PERFECT_GUARD:
 			_star(e.position, 1.0, Color.WHITE, Color(0.75, 0.92, 1.0), 8)
 			_shake(0.12)
+			_knock_camera(e, 0.10)
 		CombatEvent.Type.GUARD_BREAK:
 			_star(e.position, 1.5, first, Color.WHITE, 9)
 			_shake(0.3)
 			_light(e.position, second, 0.4)
 		CombatEvent.Type.KNOCKOUT:
 			_star(e.position + Vector3(0, 1.2, 0), 1.7, first, second, 11)
-			add_child(DustRing.make(e.position, 2.4, Color(0.95, 0.9, 0.8)))
+			add_child(DustRing.make(e.position, 2.4, EarthFx.DUST))
 			_shake(0.5)
 			_light(e.position, second, 1.0)
 
 
+## A landed blow shows and is felt in the direction it went: strokes out of
+## the far side, dust off the heels when it throws somebody, and a knock of
+## the camera for the two it happened to.
+func _felt(e: CombatEvent, def: ElementDef) -> void:
+	var hurt: Fighter = world.fighter_in_slot(e.target)
+	if hurt == null or hurt.blow_dir == Vector2.ZERO:
+		return
+	var way := Vector3(hurt.blow_dir.x, 0.12, hurt.blow_dir.y)
+	var strength: float = clampf(e.amount / 22.0, 0.0, 1.0)
+	# Paint flying at the camera would fill the picture, so there is less of
+	# it the closer it would come.
+	var size: float = lerpf(0.55, 1.35, strength) * _room_for(e.position, e.position + way * 2.4)
+	if size > 0.3:
+		add_at(FxStreaks.make(way, size, paints_of(def), world.tick * 13 + e.target), e.position)
+	if e.amount >= HEAVY_FROM:
+		add_at(FxDust.blown(way, lerpf(0.6, 1.1, strength), world.tick * 7 + e.target), Vector3(hurt.pos.x, 0.0, hurt.pos.z))
+	_knock_camera(e, lerpf(0.05, 0.30, strength))
+
+
+## 0 to 1: how much may be drawn between two points without it getting in the
+## camera's face.
+func _room_for(from: Vector3, to: Vector3) -> float:
+	if camera == null or not is_instance_valid(camera) or not camera.is_inside_tree():
+		return 1.0
+	var eye: Vector3 = camera.global_position
+	return smoothstep(1.2, 4.0, Geometry3D.get_closest_point_to_segment(eye, from, to).distance_to(eye))
+
+
+## Only the two in it feel a blow through the camera.
+func _knock_camera(e: CombatEvent, metres: float) -> void:
+	var view := camera as FollowCamera
+	if view == null or not is_instance_valid(view) or view.target == null:
+		return
+	var hurt: Fighter = world.fighter_in_slot(e.target)
+	if hurt == null or (view.target.slot != e.source and view.target.slot != e.target):
+		return
+	view.add_knock(Vector3(hurt.blow_dir.x, 0.0, hurt.blow_dir.y), metres)
+
+
+## A trade's three paints: its body, its bright and its dark.
+static func paints_of(def: ElementDef) -> Array[Color]:
+	if def == null or def.id == &"earth":
+		return EarthFx.DUST_TONES
+	return [def.main.lerp(def.accent, 0.25), def.accent, def.shadow]
+
+
+func add_at(fx: Node3D, at: Vector3) -> void:
+	fx.position = at
+	add_child(fx)
+
+
+## From here on a blow knocks its target off their stance.
+const HEAVY_FROM: float = 8.0
 ## Damage from which a blow lights up its surroundings.
 const BLAST_FROM: float = 12.0
 
@@ -121,37 +202,60 @@ func _on_cue(cue_name: StringName, at: Vector3, element_id: StringName, _data: D
 		&"swing":
 			_swing(at, def, _data)
 		&"dash":
-			add_child(DustRing.make(at, 1.1, Color(0.9, 0.86, 0.76)))
+			var who: Fighter = world.fighter_in_slot(int(_data.get("slot", -1)))
+			var going: Vector2 = _data.get("facing", Vector2.ZERO)
+			# The dust goes back, the way a sprinter's does.
+			add_at(FxDust.blown(Vector3(-going.x, 0, -going.y), 0.9, world.tick) if going != Vector2.ZERO \
+				else FxDust.make(0.8, world.tick), Vector3(at.x, 0, at.z))
+			if who != null:
+				add_child(FxRush.behind(who, paints_of(def)))
+		&"skid":
+			var on: Vector2 = _data.get("facing", Vector2.ZERO)
+			add_at(FxDust.blown(Vector3(on.x, 0, on.y), 0.75, world.tick + 5), Vector3(at.x, 0, at.z))
+		&"land":
+			var fell: float = float(_data.get("speed", 0.0))
+			add_child(DustRing.make(at, clampf(0.5 + fell * 0.09, 0.6, 1.7), EarthFx.DUST))
+			if fell > 6.0:
+				_shake(0.03 * fell - 0.1)
+		&"tech":
+			add_child(DustRing.make(at, 1.2, EarthFx.DUST))
+		&"near_miss":
+			var thrower: Fighter = world.fighter_in_slot(int(_data.get("source", -1)))
+			var towards: Vector3 = thrower.pos - at if thrower != null else Vector3.FORWARD
+			add_at(FxMiss.make(towards, [Color("fbf4e4"), Color.WHITE, Color("cdbd9c")] as Array[Color], world.tick), at)
+		&"shrugged":
+			# It landed on somebody planted like stone: chips, and no give.
+			add_at(FxShatter.make(def, world.tick, 0.16, Vector3.UP), at)
 		&"no_focus", &"no_breath":
 			# The button was pressed and the move could not start: a small grey
 			# puff, so the press never looks ignored.
 			_star(at + Vector3(0, 0.9, 0), 0.4, Color(0.75, 0.75, 0.78), Color(0.6, 0.6, 0.64), 5)
 		&"stomp":
-			add_child(DustRing.make(at, 1.6, EarthStone.dust(def).darkened(0.25)))
+			add_child(DustRing.make(at, 1.6, EarthFx.DUST))
 			_shake(0.12)
 		&"slam":
 			# Thrown into something hard: dust all round and a jolt.
-			add_child(DustRing.make(at * Vector3(1, 0, 1), 1.8, Color(0.9, 0.86, 0.76)))
+			add_child(DustRing.make(at * Vector3(1, 0, 1), 1.8, EarthFx.DUST))
 			_star(at, 1.0, Color(0.97, 0.94, 0.86), Color(0.8, 0.74, 0.62), 9)
 			_shake(0.3)
 		&"quarry_ring":
 			_light(at, def.main if def != null else Color.WHITE, 0.8)
 		&"rock_raised":
-			add_child(DustRing.make(at, 1.0, EarthStone.dust(def)))
+			add_child(DustRing.make(at, 1.0, EarthFx.DUST))
 		&"launch":
-			# A thrown stone leaves a kick of mossy dust where it left the floor.
+			# A thrown stone leaves a kick of dust where it left the floor.
 			if element_id == &"earth":
-				add_child(DustRing.make(at, 0.7, EarthStone.dust(def)))
+				add_child(DustRing.make(at, 0.7, EarthFx.DUST))
 		&"impact_cover":
 			_star(at, 0.55, Color(0.95, 0.92, 0.85),
 				def.main if def != null else Color.GRAY, 5)
 		&"cover_cracked":
-			add_child(DustRing.make(at, 1.4, Color(0.85, 0.8, 0.7)))
+			add_child(DustRing.make(at, 1.4, EarthFx.DUST))
 		&"cover_sent":
 			# A stone driven off whole leaves only the dust where it stood.
-			add_child(DustRing.make(at, 1.3, EarthStone.dust(ElementRegistry.get_element(&"earth"))))
+			add_child(DustRing.make(at, 1.3, EarthFx.DUST))
 		&"cover_rubble":
-			add_child(DustRing.make(at, 2.0, Color(0.85, 0.8, 0.7)))
+			add_child(DustRing.make(at, 2.0, EarthFx.DUST))
 			_star(at + Vector3(0, 0.8, 0), 1.3, Color(0.95, 0.9, 0.8), Color(0.7, 0.65, 0.58), 6)
 			_shake(0.18)
 		&"splash":
@@ -241,5 +345,5 @@ class PlainSwing extends SwingEffect:
 				Vector3(0, Fighter.CHEST, 0))
 			_arc.rotation = Vector3(0.35, PI, 0)
 
-	func _show(age: int) -> void:
+	func _show(age: float) -> void:
 		_arc.scale = Vector3.ONE * (1.0 + age * 0.15)

@@ -6,4 +6,5 @@ extends MoveBehaviour
 
 func on_perfect_guard(_hit: HitInfo) -> void:
 	var wall: Projectile = Projectile.launch(fighter, data, fighter.pos2() + fighter.facing * 0.6, fighter.facing)
+	wall.hit.answer = true
 	wall.leave_no_mark()

@@ -72,11 +72,17 @@ func sample(fighter: Fighter, world: SimWorld) -> InputRecord:
 			flat = Vector2(basis.y.x, basis.y.z)
 		forward = flat.normalized()
 		right = Vector2(-forward.y, forward.x)
-	r.move = (right * stick.x + forward * stick.y).limit_length(1.0)
+	var locked: Fighter = (camera as FollowCamera).locked_on() \
+		if aim_mode == AimMode.CAMERA and camera is FollowCamera else null
+	# With the lock on, up is towards them and sideways goes round them,
+	# wherever the camera has swung to.
+	var walk: Vector2 = forward
+	if locked != null and locked.pos2().distance_to(fighter.pos2()) > 0.3:
+		walk = (locked.pos2() - fighter.pos2()).normalized()
+	r.move = (Vector2(-walk.y, walk.x) * stick.x + walk * stick.y).limit_length(1.0)
 
 	aimed_at = null
 	if aim_mode == AimMode.CAMERA:
-		var locked: Fighter = (camera as FollowCamera).locked_on() if camera is FollowCamera else null
 		if locked != null:
 			aimed_at = locked
 			r.aim = (locked.pos2() - fighter.pos2()).normalized()
