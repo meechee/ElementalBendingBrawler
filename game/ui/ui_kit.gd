@@ -35,6 +35,13 @@ static func body_font() -> Font:
 	return _body
 
 
+## 0 to 1 for something arriving: quick at first, a little past its place,
+## and back. `t` is 0 when it sets off and 1 when it is there.
+static func settle(t: float) -> float:
+	var left: float = 1.0 - clampf(t, 0.0, 1.0)
+	return 1.0 - left * left * (2.3 * left - 1.3)
+
+
 static func label(content: String, size: int, colour: Color = INK, display: bool = false, outline: int = 0) -> Label:
 	var l := Label.new()
 	l.text = content

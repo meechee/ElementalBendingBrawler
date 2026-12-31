@@ -4,11 +4,12 @@ extends Control
 ## name on a torn strip of ink, the trade on a slip of their own colour.
 
 const WIDE: float = 1920.0
+## Seconds the name takes to come in; the trade and the line follow it.
+const COMES: float = 0.34
 
 var who: Fighter
 var on_right: bool = false
 var _age: float = 0.0
-var _shown: int = 0
 
 
 func _init() -> void:
@@ -20,7 +21,6 @@ func present(fighter: Fighter, right_side: bool) -> void:
 	who = fighter
 	on_right = right_side
 	_age = 0.0
-	_shown = 0
 	queue_redraw()
 
 
@@ -32,19 +32,16 @@ func hush() -> void:
 func _process(delta: float) -> void:
 	if who == null:
 		return
-	_age += delta
-	var drawing: int = int(_age * 12.0)
-	if drawing != _shown and drawing <= 4:
-		_shown = drawing
+	if _age < COMES * 2.5:
 		queue_redraw()
+	_age += delta
 
 
 func _draw() -> void:
 	if who == null:
 		return
-	var age: int = mini(int(_age * 12.0), 4)
 	var side: float = 1.0 if on_right else -1.0
-	var slide: float = [900.0, 220.0, -26.0, 8.0, 0.0][age] * side
+	var slide: float = (1.0 - UiKit.settle(_age / COMES)) * 1100.0 * side
 	var display: Font = UiKit.display_font()
 	var body: Font = UiKit.body_font()
 	var words: String = who.display_name.to_upper()
@@ -64,14 +61,11 @@ func _draw() -> void:
 	UiKit.torn_strip(self, Vector2(middle, 74), inner * 0.5 + 90.0, 70.0, UiKit.INK, hash(words))
 	draw_string(display, Vector2(middle - wide * 0.5, 74 + letters * 0.36), words,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, letters, UiKit.PAPER)
-	if age < 1:
-		return
-	var late: float = [0.0, 500.0, 60.0, -10.0, 0.0][age] * side
+	var late: float = (1.0 - UiKit.settle((_age - COMES * 0.35) / COMES)) * 1100.0 * side
 	var slip: float = middle + late + side * (inner - trade_wide) * 0.5
 	UiKit.torn_strip(self, Vector2(slip, 162), trade_wide * 0.5 + 44.0, 30.0, who.element.badge.darkened(0.25), hash(trade), false)
 	draw_string(display, Vector2(slip - trade_wide * 0.5, 162 + 12), trade, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, UiKit.PAPER)
-	if age < 3:
-		return
+	var seen: float = clampf((_age - COMES) / 0.2, 0.0, 1.0)
 	var x: float = (WIDE - 130.0 - line_wide) if on_right else 130.0
-	draw_string_outline(body, Vector2(x, 232), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, 12, UiKit.INK)
-	draw_string(body, Vector2(x, 232), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, UiKit.PAPER)
+	draw_string_outline(body, Vector2(x, 232), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, 12, Color(UiKit.INK, seen))
+	draw_string(body, Vector2(x, 232), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, Color(UiKit.PAPER, seen))
