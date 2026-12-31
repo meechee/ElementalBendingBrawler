@@ -227,6 +227,11 @@ xvfb-run -a godot --path . --windowed --resolution 768x432 --fixed-fps 60 \
     -s tools/viewer_shots.gd -- build/shots/x trade=water take=light every=2 view=side
 ```
 
+With `slow=3` the last of these films at a third of the speed and still at
+sixty pictures a second, as the move viewer shows slow motion. The stones and
+the dust are the same on every run (`seed=1`), so a part of a take can be
+filmed again and fits the rest.
+
 For a clip, the same tool gives a take its sound, tick for tick. It takes no
 pictures then; `SOUND` in its output says at which frame the take begins:
 

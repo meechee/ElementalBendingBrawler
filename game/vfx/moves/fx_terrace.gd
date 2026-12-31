@@ -44,6 +44,6 @@ func _step() -> void:
 		if gone >= 2:
 			queue_free()
 			return
-		_wall.position.y = Stepped.along([-0.45, -0.85], gone)
+		_wall.position.y = Stepped.along([0.0, -0.55, -1.15], gone)
 		return
 	_wall.position.y = Stepped.along([-0.6, 0.06, 0.0], Stepped.age(_born))

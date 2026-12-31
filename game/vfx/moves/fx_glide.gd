@@ -53,7 +53,7 @@ func _follow() -> void:
 	if fighter.current_slot != Sim.SLOT_MOBILITY or fighter.is_knocked_out():
 		_over = now
 		return
-	_way.put(fighter.pos)
+	_way.mark(MoveFx.seen_at(fighter))
 	_way.keep(LONG)
 	var path: PackedVector3Array = _way.points(LONG - 1.0, LONG)
 	if path[0].distance_to(path[-1]) < 0.4:

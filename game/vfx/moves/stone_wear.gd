@@ -5,13 +5,14 @@ extends Node
 ## open across it over three drawings, and it sheds chips and dust.
 
 const OPEN: Array[float] = [0.55, 1.0, 0.86]
-const JOLT: Array[float] = [0.035, -0.022, 0.0]
+const JOLT: Array[float] = [0.0, 0.035, -0.022, 0.0]
 
 var _stone: Node3D
 var _body: Node3D
 var _size: float = 0.6
 var _def: ElementDef
 var _since: int = -1
+var _shown: float = -1.0
 
 
 ## Start watching, if `stone` is the drawing of a piece of cover. A thrown
@@ -41,6 +42,7 @@ func _on_state(state: Cover.State) -> void:
 	var shed: Node3D = EarthFx.chips(5, _size * 1.15, 0.07, seed_value, EarthFx.floor_under(_stone))
 	_stone.add_child(shed)
 	_stone.add_child(FxDust.make(0.7, seed_value + 1))
+	_shown = -1.0
 	_step(0)
 
 
@@ -50,7 +52,11 @@ func _process(_delta: float) -> void:
 
 
 func _step(age: float) -> void:
-	EarthFx.crack(_body, Stepped.along(OPEN, age))
-	_body.rotation.x = Stepped.along(JOLT, age)
-	if age >= OPEN.size() - 1:
+	if age != _shown:
+		_shown = age
+		EarthFx.crack(_body, Stepped.along(OPEN, age))
+	# The cracks are painted and come in pictures. The stone itself rocks.
+	var rocks: float = Stepped.age(_since) * 2.0
+	_body.rotation.x = Stepped.along(JOLT, rocks)
+	if age >= OPEN.size() - 1 and rocks >= JOLT.size() - 1:
 		_since = -1

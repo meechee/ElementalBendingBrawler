@@ -57,7 +57,7 @@ Start the game and choose **Fight**. Under it is the foundation every later piec
 - Rounds and matches for 2 to 6 fighters (**Custom match**), with a simpler practice bot.
 - The look: drawn 3D fighters with ink lines and two-tone shade, bodies that move on every frame, painted
   effects drawn 20 times a second, and four graphics levels, picked in the menu and remembered.
-- 477 automated tests, a 200-match bot soak, a render check, a launch of the real game in every
+- 479 automated tests, a 200-match bot soak, a render check, a launch of the real game in every
   display choice, and Windows and macOS builds on every pull request.
 
 What it is **not** yet: there is no character creator, no team mode, no lobbies and no online play, and the

@@ -20,7 +20,7 @@ var _chips: Node3D
 var _element: ElementDef
 var _radius: float = 0.6
 var _seed: int = 0
-## The tick on which it was thrown, and the way it has come since.
+## The tick it was thrown.
 var _left: int = 0
 var _way := Traced.new()
 var _next_dust: int = 0
@@ -79,7 +79,7 @@ func _launch() -> void:
 		_trail.append(mi)
 
 
-## Where a pebble is, `n` beats (twenty a second) after the throw and `come`
+## Where a pebble is, `n` twentieths of a second after the throw and `come`
 ## metres on. Each has a place round the rock, and falls behind and down from it.
 func _pebble_at(i: int, n: float, come: float) -> Vector3:
 	var a: float = TAU * (i * 0.618 + 0.15 * rnd(i + 200))
@@ -103,22 +103,27 @@ func _process(_delta: float) -> void:
 	elif _born < 0:
 		if not _flying:
 			_launch()
-		# Thrown: it tumbles.
+		# Between two ticks of the match, where the shot itself would be drawn.
+		var shot := get_parent() as Node3D
+		if shot != null and shot.is_inside_tree():
+			_way.put(shot.global_position)
+			global_position = _way.seen()
+		# Thrown: the stone and what flies with it tumble smoothly.
+		var n: float = Stepped.age(_left) * Sim.POSE_TICKS / Stepped.FX_TICKS
+		var way: float = global_position.distance_to(_from)
+		_body.rotation = Vector3(n * 0.54, n * 0.22, 0)
+		for i: int in _pebbles.size():
+			_pebbles[i].position = _pebble_at(i, n, way)
+			_pebbles[i].rotation = Vector3(n * (0.5 + 0.5 * rnd(i + 250)) + i, i * 1.7, n * 0.23)
 		var d: float = Stepped.picture()
-		_body.rotation = Vector3(d * 0.54, d * 0.22, 0)
 		# Never longer than the way the stone has come: the thrower stands
 		# right behind it.
-		_way.put(global_position)
-		var way: float = _way.seen().distance_to(_from)
 		var come: float = clampf(way / (_radius * 6.0), 0.12, 1.0)
 		for i: int in _trail.size():
 			# On the drawing it leaves the hand there is nothing behind it yet.
 			_trail[i].visible = come > 0.35
 			_trail[i].scale.z = come * (0.87 + 0.13 * sin(d * 1.7 + i * PI))
 			_trail[i].rotation.z = d * 0.45 + i * 2.1
-		for i: int in _pebbles.size():
-			_pebbles[i].position = _pebble_at(i, Stepped.since(_left) / Stepped.FX_TICKS, way)
-			_pebbles[i].rotation = Vector3(d * (0.5 + 0.5 * rnd(i + 250)) + i, i * 1.7, d * 0.23)
 		if Stepped.tick() >= _next_dust:
 			_next_dust = Stepped.tick() + DUST_EACH
 			_drag_dust(_next_dust)

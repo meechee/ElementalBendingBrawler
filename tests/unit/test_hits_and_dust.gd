@@ -238,3 +238,71 @@ func test_dust_only_gives_way_to_dust_in_the_same_place() -> void:
 		d.free()
 	eq(FxDust._hanging.size(), 0, "and nothing is remembered once it is gone")
 	Stepped.tick_override = -1
+
+
+## Stone goes with the bodies: it is somewhere else at every moment between two
+## ticks, risen, broken or thrown. So is what is painted.
+func test_stone_moves_as_smoothly_as_the_bodies() -> void:
+	var earth: ElementDef = ElementRegistry.get_element(&"earth")
+	Stepped.tick_override = 1000
+	var burst: FxShatter = FxShatter.make(earth, 5, 0.5, Vector3.FORWARD)
+	burst.position.y = 1.0
+	add_child(burst)
+	var slab: Node3D = (load("res://game/vfx/moves/earth_slab.gd") as GDScript).new()
+	slab.call(&"setup", earth, earth.moves[Sim.SLOT_HEAVY])
+	add_child(slab)
+	slab.call(&"rise")
+	Stepped.tick_override = 1002
+	var piece: Vector3 = burst._pieces[0].position
+	var painted: float = -1.0
+	var up: float = -10.0
+	for i: int in 4:
+		Stepped.part_override = 0.25 * (i + 1)
+		for fx: Node3D in [burst, slab]:
+			fx._process(0.0)
+		check(burst._pieces[0].position.distance_to(piece) > 0.004, "a broken piece flies on, moment %d" % i)
+		piece = burst._pieces[0].position
+		var stands: float = (slab.get(&"_body") as Node3D).position.y
+		check(stands > up + 0.01, "a slab comes up, moment %d" % i)
+		up = stands
+		check(burst._back.scale.x > painted, "and so does the paint of it")
+		painted = burst._back.scale.x
+	burst.free()
+	slab.free()
+
+	var stage := MoveStage.new()
+	add_child(stage)
+	stage.build(&"earth", false)
+	stage.playing = false
+	for id: StringName in [&"light", &"ranged"]:
+		stage.select(stage.take_named(id))
+		var shot: Projectile = null
+		while shot == null and stage.tick < 90:
+			stage.advance(1)
+			for e: SimEntity in stage.world.entities:
+				shot = e as Projectile if e is Projectile else shot
+		check(shot != null, "%s: something is thrown" % id)
+		if shot == null:
+			continue
+		var rock: Node3D = shot.get_child(0)
+		rock._process(0.0)
+		stage.advance(1)
+		var step_of: float = shot.speed * Sim.DT * 0.25
+		var turned: Basis = _first_stone(rock).global_basis
+		var at := Vector3.INF
+		for i: int in 4:
+			stage.show_part(0.25 * (i + 1))
+			rock._process(0.0)
+			check(at == Vector3.INF or absf(shot.global_position.distance_to(at) - step_of) < 0.001, "%s: a quarter of the way on, moment %d" % [id, i])
+			at = shot.global_position
+			var now: Basis = _first_stone(rock).global_basis
+			check(i == 0 or not now.is_equal_approx(turned), "%s: and it turns, moment %d" % [id, i])
+			turned = now
+		near(at.distance_to(shot.pos), 0.0, 0.001, "%s: at the end of the tick it is where the rules have it" % id)
+	stage.free()
+	Stepped.tick_override = -1
+	Stepped.part_override = 1.0
+
+
+func _first_stone(of: Node3D) -> Node3D:
+	return of.get(&"_body") if of.get(&"_body") != null else (of.get(&"_stones") as Array)[0]
