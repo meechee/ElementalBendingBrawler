@@ -1,9 +1,9 @@
 class_name SwingEffect
 extends Node3D
 ## Base for the drawn effect of a close attack: it appears where the strike
-## happens, holds one drawing at a time on the 12-a-second clock, and frees
-## itself. The effects layer places it at the fighter with -Z pointing the way
-## the fighter faces, so a subclass builds its shapes in front along -Z.
+## happens, changes on every frame, and frees itself. The effects layer places
+## it at the fighter with -Z pointing the way the fighter faces, so a subclass
+## builds its shapes in front along -Z.
 ##
 ## Subclass it, build the meshes in _build(), and change them in _show(age).
 

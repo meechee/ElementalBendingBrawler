@@ -43,9 +43,8 @@ float noise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
-// Twenty pictures a second, like every other drawn effect.
 float now() {
-	return floor(TIME * 20.0) / 20.0;
+	return TIME;
 }
 
 // How far out the edge is at `at` tongues along on this side, for a point

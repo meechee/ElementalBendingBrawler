@@ -12,7 +12,8 @@ var move: MoveBehaviour
 var _threads: Array[MeshInstance3D] = []
 var _coal: MeshInstance3D
 var _halo: MeshInstance3D
-var _picture: int = -1
+var _picture: float = -1.0
+var _shown := Shown.new()
 
 
 static func of(who: Fighter) -> FxBreath:
@@ -45,8 +46,8 @@ func _draw() -> void:
 	if not is_instance_valid(fighter) or fighter.status != Fighter.Status.MOVE or fighter.current != move or move.phase() > 0:
 		queue_free()
 		return
-	var u: float = float(move.t) / move.data.startup
-	var to: Vector3 = fighter.pos + Vector3(fighter.facing.x * 0.25, 1.05, fighter.facing.y * 0.25)
+	var u: float = _shown.at(move.t) / move.data.startup
+	var to: Vector3 = MoveFx.seen_at(fighter) + Vector3(fighter.facing.x * 0.25, 1.05, fighter.facing.y * 0.25)
 	for i: int in THREADS:
 		# Each is drawn in once and starts again further round.
 		var own: float = fposmod(u * 2.2 + i / float(THREADS), 1.0)

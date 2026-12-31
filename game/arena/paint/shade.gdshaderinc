@@ -9,9 +9,9 @@
 // far steps back behind the fight.
 #define HAZE_COLOR vec3(0.690, 0.830, 0.930)
 
-// Drawings are held for a twelfth of a second. Anything that moves in the
-// arena moves on this clock, like the fighters.
-#define DRAWING floor(TIME * 12.0)
+// Twelve beats a second, and everything between them. Anything that moves in
+// the arena moves on this clock.
+#define DRAWING (TIME * 12.0)
 
 float hash1(float n) {
 	return fract(sin(n * 127.1) * 43758.5453);

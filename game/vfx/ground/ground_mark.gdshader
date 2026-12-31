@@ -72,7 +72,7 @@ void fragment() {
 	float edge = radius * spread * (1.0 + lobes * 0.45 + hairs);
 	float inside = edge - r;
 	float shape = cut(0.0, inside);
-	float slow = floor(drawing / 2.0) * 0.045;
+	float slow = (drawing / 2.0) * 0.045;
 	vec3 col;
 	float alpha;
 	if (burning) {

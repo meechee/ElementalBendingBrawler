@@ -17,6 +17,9 @@ var _path := PackedVector3Array([Vector3.ZERO])
 ## How far they had come at each point of it.
 var _gone := PackedFloat32Array([0.0])
 var _last_tick: int = -1
+## How far they have come, and that as it is shown.
+var _went: float = 0.0
+var _smooth := Shown.new()
 
 
 static func behind_of(who: Fighter, towards: Vector2, how_far: float) -> FxRush:
@@ -35,30 +38,32 @@ static func behind_of(who: Fighter, towards: Vector2, how_far: float) -> FxRush:
 func _process(delta: float) -> void:
 	if _over < 0:
 		_follow()
+	if _over < 0:
+		come = _smooth.at(_went)
 	super(delta)
 
 
 func _follow() -> void:
 	if not is_instance_valid(fighter):
-		stop(come)
+		stop(_went)
 		return
 	var now: int = Stepped.tick()
 	if now == _last_tick:
 		return
 	_last_tick = now
 	if fighter.current_slot != Sim.SLOT_MOBILITY or fighter.is_knocked_out():
-		stop(come)
+		stop(_went)
 		return
 	var here: Vector3 = transform.affine_inverse() * fighter.pos
 	var stepped: float = here.distance_to(_path[-1])
 	if stepped < 0.01:
 		return
-	if stepped < SLOW and come > 1.0:
-		stop(come)
+	if stepped < SLOW and _went > 1.0:
+		stop(_went)
 		return
-	come += stepped
+	_went += stepped
 	_path.append(here)
-	_gone.append(come)
+	_gone.append(_went)
 
 
 func _way(s: float) -> Vector3:

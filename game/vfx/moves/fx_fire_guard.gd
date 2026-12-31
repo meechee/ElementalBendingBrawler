@@ -12,7 +12,7 @@ var _flames: Array[MeshInstance3D] = []
 var _halo: MeshInstance3D
 var _born: int = 0
 var _leaving: int = -1
-var _picture: int = -1
+var _picture: float = -1.0
 
 
 func _ready() -> void:

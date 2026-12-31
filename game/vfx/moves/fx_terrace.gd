@@ -9,7 +9,6 @@ var element: ElementDef
 var _born: int = 0
 var _leaving: int = -1
 var _wall: Node3D
-var _shown: int = -99
 
 
 func _ready() -> void:
@@ -40,10 +39,6 @@ func _process(_delta: float) -> void:
 
 
 func _step() -> void:
-	var d: int = Stepped.picture()
-	if d == _shown:
-		return
-	_shown = d
 	if _leaving >= 0:
 		var gone: float = Stepped.age(_leaving)
 		if gone >= 2:

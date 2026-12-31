@@ -52,10 +52,10 @@ float cut(float edge, float x) {
 
 void fragment() {
 	vec2 round_it = vec2(dir.x + dir.z * 0.6, dir.y + dir.z * 0.35) * 2.4 + pick;
-	float brush = (noise(round_it * 2.2 + floor(drawing / 3.0) * 0.12) - 0.5) * 0.42
+	float brush = (noise(round_it * 2.2 + (drawing / 3.0) * 0.12) - 0.5) * 0.42
 		+ (noise(round_it * vec2(3.0, 9.0)) - 0.5) * 0.12;
 	// Long wisps that lie across and drift up.
-	vec2 torn = vec2(dir.x * 1.9 + dir.z * 1.3, dir.y * 3.4 - floor(drawing / 2.0) * 0.10) + pick;
+	vec2 torn = vec2(dir.x * 1.9 + dir.z * 1.3, dir.y * 3.4 - (drawing / 2.0) * 0.10) + pick;
 	float left = noise(torn) * 0.62 + noise(torn * 2.3 + 4.0) * 0.38 - wear * 1.08;
 	if (left < 0.0) {
 		discard;

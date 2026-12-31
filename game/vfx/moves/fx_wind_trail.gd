@@ -24,11 +24,10 @@ var spins: float = 0.0
 var dodge_of: Fighter
 var seed_value: int = 0
 
-var _paths: Array[PackedVector3Array] = []
+var _paths: Array[Traced] = []
 var _drawn: Array[MeshInstance3D] = []
 var _born: int = 0
 var _last_tick: int = -1
-var _picture: int = -1
 var _over: int = -1
 
 
@@ -50,7 +49,7 @@ func _ready() -> void:
 		mi.visible = false
 		add_child(mi)
 		_drawn.append(mi)
-		_paths.append(PackedVector3Array())
+		_paths.append(Traced.new())
 
 
 func _process(_delta: float) -> void:
@@ -68,25 +67,22 @@ func _process(_delta: float) -> void:
 
 func _follow() -> void:
 	var now: int = Stepped.tick()
-	if now == _last_tick:
-		return
-	_last_tick = now
 	if not is_instance_valid(what) or not what.is_inside_tree() or (lasts >= 0 and now - _born >= lasts) \
 			or (is_instance_valid(dodge_of) and dodge_of.current_slot != Sim.SLOT_MOBILITY):
 		_over = now
 		return
+	if now != _last_tick:
+		_last_tick = now
+		for i: int in from.size():
+			_paths[i].put(what.global_transform * from[i].rotated(Vector3.UP, spins * (now - _born)))
+			_paths[i].keep(long + 1.0)
 	for i: int in from.size():
-		_paths[i].append(what.global_transform * from[i].rotated(Vector3.UP, spins * (now - _born)))
-		# No two of them are the same length.
-		if _paths[i].size() > maxi(roundi(long * (0.62 + 0.38 * DrawnFx.rnd(seed_value, i))), 6):
-			_paths[i].remove_at(0)
-	if Stepped.picture() == _picture:
-		return
-	_picture = Stepped.picture()
-	for i: int in from.size():
-		# Evenly spread, or the band pinches where it stood still.
-		var path: PackedVector3Array = WindFx.even(_paths[i])
-		if path.size() < 4 or path[0].distance_to(path[-1]) < 0.3:
+		# No two of them are the same length. Evenly spread, or the band
+		# pinches where it stood still.
+		var ticks: float = maxf(long * (0.62 + 0.38 * DrawnFx.rnd(seed_value, i)), 6.0) - 1.0
+		var path: PackedVector3Array = WindFx.even(_paths[i].points(ticks, ceili(ticks) + 1))
+		var grown: float = smoothstep(0.15, 0.6, path[0].distance_to(path[-1]))
+		if grown <= 0.0:
 			continue
 		path.reverse()
 		var n: int = path.size()
@@ -94,6 +90,6 @@ func _follow() -> void:
 		for k: int in n:
 			# Air does not keep a line: it wanders more the older it is.
 			var u: float = float(k) / (n - 1)
-			var beat: float = k * 0.42 - _picture * 0.5 + i * 2.4
+			var beat: float = k * 0.42 - Stepped.picture() * 0.5 + i * 2.4
 			path[k] += (side * sin(beat) + Vector3.UP * cos(beat * 0.8)) * WANDERS * u
-		Bodies.along(_drawn[i], path, WindFx.taper(n, thick * (0.6 + 0.8 * DrawnFx.rnd(seed_value, i + 20)), 0.22), WindFx.thinning(n, 0.15, 1.0))
+		Bodies.along(_drawn[i], path, WindFx.taper(n, grown * thick * (0.6 + 0.8 * DrawnFx.rnd(seed_value, i + 20)), 0.22), WindFx.thinning(n, 0.15, 1.0))
