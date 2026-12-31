@@ -106,6 +106,11 @@ c[&"water_x"] = RigClip.move(&"water_x") \
   moving when the clip lets go.
 - One key at beat 1 is the picture people remember. Make it readable as a
   black shape.
+- A spin may end a whole circle away from where it began: `turn` -360 for
+  the whole body, or `hip_rot.y` and `look.y` 360 over planted feet. The body
+  forgets whole circles when the clip ends, so it never unwinds.
+- A light thrown on the run borrows the legs of the run. Where the legs are
+  the move (a kick, a lunge) add `.with_legs()` and they stay the clip's.
 - Keep feet that are planted in the same place from key to key. A foot that
   has to go somewhere steps there by itself; both at once is a hop.
 - Reach the full move with the feet as well: a move the player can throw
