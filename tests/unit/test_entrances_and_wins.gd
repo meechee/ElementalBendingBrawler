@@ -217,3 +217,50 @@ func test_sand_off_the_hands_falls() -> void:
 	check(ticks < 50, "in %d ticks" % ticks)
 	sand.free()
 	Stepped.tick_override = -1
+
+
+## Water is led by the palm: it begins at the hand, trails after it as one
+## smooth line of one length, and once let go of it comes down on the floor.
+func test_water_hangs_from_the_palm() -> void:
+	Stepped.tick_override = 300
+	for scene: StringName in [&"intro", &"win"]:
+		var rig: FighterRig = _body(&"water")
+		for i: int in 10:
+			_tick_drawn(rig)
+		rig.perform(scene)
+		var cord: FxSceneTrail = null
+		var off: float = 0.0
+		var longest: float = 0.0
+		var sharpest: float = 0.0
+		var lowest: float = INF
+		var held: int = 0
+		for i: int in int(RigLibrary.clip(&"water", scene).length):
+			_tick_drawn(rig)
+			if cord == null:
+				for fx: Node3D in _drawn_by(rig):
+					cord = fx as FxSceneTrail if fx is FxSceneTrail else cord
+			if cord == null:
+				continue
+			if not is_instance_valid(cord) or cord.is_queued_for_deletion():
+				break
+			var loose: bool = Stepped.tick() >= cord._ends - cord._drop
+			for which: int in cord._cords.size():
+				var at: PackedVector3Array = cord._cords[which]
+				var long: float = 0.0
+				for k: int in range(1, at.size()):
+					long += at[k].distance_to(at[k - 1])
+					# At the palm it is hinged, and on the floor it lies as it fell.
+					if not loose and k > 5 and at[k].y > 0.06 and Stepped.tick() > cord._began + int(FxSceneTrail.DRAWN_OUT):
+						sharpest = maxf(sharpest, rad_to_deg((at[k] - at[k - 1]).angle_to(at[k - 1] - at[k - 2])))
+				longest = maxf(longest, long)
+				for p: Vector3 in at:
+					lowest = minf(lowest, p.y)
+				if not loose:
+					held += 1
+					off = maxf(off, at[0].distance_to(rig.point(cord.bones[which])))
+		check(held > 80, "%s: both hands lead water for %d ticks" % [scene, held / 2])
+		check(off < 0.12, "%s: it begins at the hand (%.2f)" % [scene, off])
+		check(longest > 0.8 and longest < 1.35, "%s: %.2f long" % [scene, longest])
+		check(sharpest < 50.0, "%s: no sharp corner in it (%.0f degrees)" % [scene, sharpest])
+		check(lowest > 0.0 and lowest < 0.06, "%s: it comes down on the floor and stays above it (%.2f)" % [scene, lowest])
+	Stepped.tick_override = -1

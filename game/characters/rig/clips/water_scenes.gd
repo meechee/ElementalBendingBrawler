@@ -41,7 +41,7 @@ static func _opens(ready: RigPose) -> RigClip:
 		"hip": v(0.04, 0.66, -0.08), "foot_l": v(-0.16, 0.0, 0.48), "step_l": v(-14, 4, 0), "hand_l": v(0.14, -0.14, 0.36), "hand_r": v(0.08, -0.16, 0.22), "grip_r": &"palm",
 	})
 	return RigClip.timed(&"intro", 105.0).key(0, s).key(30, float_).key(52, settle).key(70, ball).key(88, step).key(105, ready, FLOW) \
-		.event(4, &"element_on", {"bones": [&"hand_l", &"hand_r"], "for": 96}).event(44, &"element_round", {"for": 34, "size": 0.6, "high": 0.8, "turns": 1.4})
+		.event(4, &"element_on", {"bones": [&"hand_l", &"hand_r"], "for": 96}).event(44, &"element_round", {"for": 34, "size": 0.42, "high": 0.8, "turns": 1.4})
 
 
 static func _closes() -> RigClip:
@@ -67,7 +67,7 @@ static func _closes() -> RigClip:
 	var breathe: RigPose = p(folded, {"hip": v(-0.03, 0.873, 0), "trunk": v(4, 6, -2), "look": v(0, 6, 0)})
 	return RigClip.timed(&"win", 200.0).key(0, s).key(24, open).key(50, over).key(78, down).key(100, folded, SLOW) \
 		.key(125, breathe, SLOW).key(150, folded, SLOW).key(175, breathe, SLOW).key(200, folded, SLOW) \
-		.event(4, &"element_on", {"bones": [&"hand_l", &"hand_r"], "for": 78}).event(80, &"splash", {"ahead": 0.36, "size": 0.7})
+		.event(4, &"element_on", {"bones": [&"hand_l", &"hand_r"], "for": 88, "drop": 38}).event(88, &"splash", {"ahead": 0.36, "size": 0.7})
 
 
 ## Down onto the back heel, one palm to the floor, the breath going in and out.

@@ -47,6 +47,7 @@ const LEAN_MOST: float = 17.0
 ## fast it bends away from it (degrees a tick) and how far the hips are
 ## knocked (metres a tick), and the most of it.
 const JOLT_BEND: float = 0.62
+const JOLT_TURN: float = 1.1
 const JOLT_HIP: float = 0.0032
 const JOLT_MOST: float = 16.0
 ## Ticks the body takes to turn half of the way it still has to go, and in a
@@ -296,10 +297,11 @@ func _unwind(to: PackedVector3Array) -> void:
 			row_was[i][axis] -= circles
 
 
-## A blow lands: `way` is the world direction it pushes in and `power` its
-## damage. The body gives away from it on top of whatever it is doing, and
+## A blow lands: `way` is the world direction it pushes in, `power` its damage
+## and `side` the shoulder it lands on, from -1 for the left to 1 for the
+## right. The body gives away from it on top of whatever it is doing, and
 ## springs back.
-func jolt(way: Vector3, power: float) -> void:
+func jolt(way: Vector3, power: float, side: float = 0.0) -> void:
 	var turned: float = deg_to_rad(_yaw)
 	var ahead := Vector3(-sin(turned), 0.0, -cos(turned))
 	var right := Vector3(cos(turned), 0.0, -sin(turned))
@@ -307,8 +309,9 @@ func jolt(way: Vector3, power: float) -> void:
 	var hard: float = minf(power, JOLT_MOST)
 	var along: float = flat.dot(ahead)
 	var across: float = flat.dot(right)
-	# From the side it also turns the shoulders.
-	_jolt_speed += Vector3(along, -across * 0.8 - 0.35 * along, across) * hard * JOLT_BEND
+	# From the side it turns the shoulders, and from the front the shoulder it
+	# lands on is the one that goes back.
+	_jolt_speed += Vector3(along, -across * 0.8 + along * side * JOLT_TURN, across - absf(along) * side * 0.3) * hard * JOLT_BEND
 	_shoved_speed += Vector3(across, -0.35, along) * hard * JOLT_HIP
 
 
