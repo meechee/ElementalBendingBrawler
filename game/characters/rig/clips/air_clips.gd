@@ -424,3 +424,33 @@ static func _hurt(c: Dictionary[StringName, RigClip], r: RigPose) -> void:
 	})
 	c[&"land"] = RigClip.timed(&"land", 20.0).key(0, drop, HIT).key(8, p(drop, {"hip": v(0.06, 0.42, -0.08), "hand_l": v(-0.06, -0.10, 0.46)})).key(20, r).within(5.0) \
 		.event(1, &"dust", {"bone": &"foot_l", "size": 0.7}).event(1, &"dust", {"bone": &"foot_r", "size": 0.6})
+
+	# Flat on the back from a big throw. It lands as everybody does, but the
+	# legs come round instead of down: one whole turn on the way up, over a
+	# planted hand, and into the stance.
+	var slap: RigPose = c[&"crash"].sample(0)
+	var open_legs: RigPose = p(slap, {
+		"hip": v(0, 0.21, 0.0), "hip_rot": v(-92, 0, 0), "trunk": v(26, 0, 0), "look": v(-34, 0, 0),
+		"foot_l": v(-0.52, 0.66, 0.26), "step_l": v(-24, 30, 0), "knee_l": v(-0.8, 1, 0.1), "foot_r": v(0.26, 0.86, 0.12), "step_r": v(-14, -14, 0), "expression": &"grit",
+	})
+	var scythe: RigPose = p(slap, {
+		"hip": v(0.02, 0.20, 0.0), "hip_rot": v(-34, 0, 10), "trunk": v(30, 14, -4), "look": v(0, 0, 0),
+		"hand_l": v(-0.30, 0.06, 0.30), "aim_l": v(-0.8, 0.4, 0.6), "face_l": v(0, -1, 0), "elbow_l": v(-0.8, -0.5, 0),
+		"hand_r": v(0.26, -0.38, -0.18), "aim_r": v(0.7, -0.3, -0.7), "face_r": v(0, -1, 0), "elbow_r": v(0.7, 0.2, -0.8),
+		"foot_l": v(-0.34, 0.16, 0.52), "step_l": v(-4, 16, 0), "knee_l": v(-0.4, 1, 0.3), "foot_r": v(0.28, 0.12, 0.26), "step_r": v(24, -30, 0), "knee_r": v(0.9, 0.8, 0.3),
+		"grip_l": &"palm", "grip_r": &"palm", "expression": &"grit",
+	})
+	# Halfway round the legs are still out in front, not through the body.
+	var swinging: RigPose = p(scythe, {
+		"hip": v(0.01, 0.20, 0.0), "hip_rot": v(-60, 0, 6), "trunk": v(30, 8, -2),
+		"foot_l": v(-0.40, 0.42, 0.62), "step_l": v(-14, 20, 0), "foot_r": v(0.26, 0.46, 0.56), "step_r": v(4, -20, 0), "knee_r": v(0.5, 1, 0.2),
+	})
+	var coming_up: RigPose = p(scythe, {
+		"hip": v(0.02, 0.44, 0.0), "hip_rot": v(18, 0, 6), "trunk": v(26, 10, -6),
+		"hand_l": v(-0.36, 0.08, 0.20), "hand_r": v(0.24, -0.46, 0.0), "aim_r": v(0.7, -0.7, -0.2),
+		"foot_l": v(-0.20, 0.0, 0.26), "step_l": v(0, 8, 0), "knee_l": v(-0.3, 0.4, 1), "foot_r": v(0.20, 0.06, -0.20), "step_r": v(30, -40, 0), "knee_r": v(0.6, 0.2, 0.8),
+	})
+	c[&"crash"] = RigClip.timed(&"crash", 30.0).key(0, slap, HIT).key(5, open_legs) \
+		.key(8.5, _aloft(spun(swinging, 62, {}, 24), 62)).key(12, _aloft(spun(scythe, 130, {}, 60), 130)).key(19, _aloft(spun(coming_up, 270, {}, 330), 270)) \
+		.key(30, wound(r)).within(2.0).with_legs() \
+		.event(1, &"thud", {"size": 0.6}).event(12, &"dust", {"ahead": 0.0, "size": 0.7}).event(19, &"dust", {"bone": &"foot_l", "size": 0.5})
