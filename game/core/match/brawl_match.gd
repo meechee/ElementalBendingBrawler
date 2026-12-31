@@ -51,6 +51,7 @@ func setup(match_config: MatchConfig, sim_world: SimWorld, match_arena: Arena) -
 		f.display_name = c.display_name if c.display_name != "" else "P%d" % (i + 1)
 		f.look = c.look
 		f.input_source = c.input_source if c.input_source != null else InputSource.new()
+		f.max_health = config.health
 		f.set_element(ElementRegistry.get_element(c.element_id))
 		world.add_fighter(f)
 		wins[c.team] = 0

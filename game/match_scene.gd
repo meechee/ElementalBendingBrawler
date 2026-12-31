@@ -58,7 +58,11 @@ func start(match_config: MatchConfig, tier: GraphicsTier = null, with_hud: bool 
 			&"gamepad":
 				c.input_source = LocalInputSource.new(LocalInputSource.Device.GAMEPAD, c.device)
 			&"bot":
-				c.input_source = SparringBot.new(config.seed_value * 31 + i * 7919 + 1)
+				# 0 is the simple sparring bot, 1 to 3 the duellist at easy,
+				# normal and hard.
+				var bot_seed: int = config.seed_value * 31 + i * 7919 + 1
+				c.input_source = SparringBot.new(bot_seed) if c.device <= 0 \
+					else DuelistBot.new(bot_seed, clampi(c.device - 1, 0, 2) as DuelistBot.Level)
 		if c.input_source is LocalInputSource:
 			_locals.append(c.input_source as LocalInputSource)
 			human_seats.append(i)

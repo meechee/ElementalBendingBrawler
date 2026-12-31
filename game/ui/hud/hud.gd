@@ -240,7 +240,7 @@ func _make_card(row: HBoxContainer, f: Fighter, width: float) -> Dictionary:
 	pips.add_theme_font_size_override(&"font_size", 20)
 	pips.add_theme_color_override(&"font_color", main.darkened(0.2))
 	top.add_child(pips)
-	var health: ProgressBar = _bar(col, 22, main, Fighter.MAX_HEALTH)
+	var health: ProgressBar = _bar(col, 22, main, f.max_health)
 	var breath: ProgressBar = _bar(col, 8, Color(0.55, 0.75, 0.85), Fighter.MAX_BREATH)
 	var focus: ProgressBar = _bar(col, 6, f.element.accent if f.element != null else Color.YELLOW, Fighter.MAX_FOCUS)
 	return {"fighter": f, "panel": panel, "health": health, "breath": breath, "focus": focus, "pips": pips}

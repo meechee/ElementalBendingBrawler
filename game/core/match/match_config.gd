@@ -4,10 +4,16 @@ extends RefCounted
 
 var combatants: Array[CombatantConfig] = []
 var rounds_to_win: int = 3
+## Health each fighter starts a round with.
+var health: float = Fighter.MAX_HEALTH
 var round_ticks: int = 90 * Sim.TICK_RATE
 var warmup_ticks: int = 3 * Sim.TICK_RATE
 var round_end_ticks: int = 150
 var friendly_fire: bool = false
+## Health in a duel. Two people deal damage faster than a six-way brawl
+## spreads it: with 100, bot duels between Stonewrights end in 28 seconds and
+## with this most of them last 40 to 60.
+const DUEL_HEALTH: float = 140.0
 ## Seeds bots and anything else random, so a match can be repeated exactly.
 var seed_value: int = 1
 
@@ -17,6 +23,14 @@ static func free_for_all(elements: Array[StringName], controller: StringName = &
 	var cfg := MatchConfig.new()
 	for i: int in elements.size():
 		cfg.combatants.append(CombatantConfig.make(elements[i], controller, i, "P%d" % (i + 1)))
+	return cfg
+
+
+## One against one, first to three rounds: the mode the proof of concept is
+## built around.
+static func duel(mine: StringName, theirs: StringName) -> MatchConfig:
+	var cfg: MatchConfig = free_for_all([mine, theirs])
+	cfg.health = DUEL_HEALTH
 	return cfg
 
 
@@ -40,6 +54,8 @@ func validate() -> PackedStringArray:
 		out.append("A match needs at least two sides.")
 	if rounds_to_win < 1:
 		out.append("rounds_to_win must be at least 1.")
+	if health <= 0.0:
+		out.append("health must be above 0.")
 	if round_ticks < 1:
 		out.append("round_ticks must be at least 1.")
 	return out

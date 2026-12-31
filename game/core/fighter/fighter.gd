@@ -60,6 +60,8 @@ var knock: Vector2 = Vector2.ZERO
 ## Walking speed carried over while sliding to a stop on wet ground.
 var glide: Vector2 = Vector2.ZERO
 var facing: Vector2 = Vector2(0, -1)
+## A full bar in this match (MatchConfig.health).
+var max_health: float = MAX_HEALTH
 var health: float = MAX_HEALTH
 var breath: float = MAX_BREATH
 var focus: float = 0.0
@@ -138,7 +140,7 @@ func is_grounded() -> bool:
 func effect_state() -> int:
 	if focus >= MAX_FOCUS:
 		return 2
-	return 1 if health < MAX_HEALTH * 0.25 else 0
+	return 1 if health < max_health * 0.25 else 0
 
 
 func walk_speed() -> float:
@@ -354,7 +356,7 @@ func reset_for_round(spawn: Vector2, face: Vector2) -> void:
 	knock = Vector2.ZERO
 	glide = Vector2.ZERO
 	facing = face.normalized() if face.length_squared() > 0.0001 else Vector2(0, -1)
-	health = MAX_HEALTH
+	health = max_health
 	breath = MAX_BREATH
 	status = Status.FREE
 	guarding = false

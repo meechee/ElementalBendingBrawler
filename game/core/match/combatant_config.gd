@@ -6,7 +6,8 @@ extends RefCounted
 ## match turns it into an InputSource. Known values: keyboard, gamepad, bot,
 ## remote, none.
 var controller: StringName = &"none"
-## Gamepad index for "gamepad", difficulty for "bot".
+## Gamepad index for "gamepad". For "bot": 0 the sparring bot, 1 to 3 the
+## duellist at easy, normal and hard.
 var device: int = 0
 var display_name: String = ""
 var element_id: StringName = &"earth"
