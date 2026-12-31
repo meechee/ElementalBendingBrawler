@@ -36,10 +36,23 @@ func test_a_knockout_slows_time_and_gives_it_back() -> void:
 	hit.source = 0
 	hit.damage = 1000.0
 	hit.direction = Vector2(1, 0)
-	scene.world.fighters[1].receive_hit(hit)
+	hit.knockback = 10.0
+	hit.hit_pause = 8
+	var falls: Fighter = scene.world.fighters[1]
+	falls.receive_hit(hit)
 	await get_tree().process_frame
 	eq(scene.director.shot, DuelDirector.Shot.KNOCKOUT, "the last blow is staged")
-	check(Engine.physics_ticks_per_second < usual, "slowly")
+	eq(Engine.physics_ticks_per_second, usual, "the blow itself snaps")
+	var hung: int = 0
+	while falls.hit_pause > 0 and hung < 60:
+		await get_tree().process_frame
+		hung += 1
+	var from: Vector2 = falls.pos2()
+	check(hung < 20, "the pause of the hit is over as soon as after any other: %d frames" % hung)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(Engine.physics_ticks_per_second < usual, "the flight is slow")
+	check(falls.pos2().distance_to(from) < 1.0, "and is all still to come")
 	scene.free()
 	eq(Engine.physics_ticks_per_second, usual, "leaving in the middle of it leaves nothing slow")
 
@@ -98,6 +111,38 @@ func test_a_knockout_keeps_the_one_thrown_high_in_the_picture() -> void:
 			check(head.z > 0.0 and absf(head.x) < 0.95 and head.y < 1.0 - 2.0 * 386.0 / 1080.0,
 				"%.1f m up: the head of %s is under the words, at %s" % [high, f.display_name, head])
 			check(foot.y > -1.0, "%.1f m up: and the feet are in the picture, at %.2f" % [high, foot.y])
+	scene.free()
+
+
+## Eleven metres apart, from the side both were specks at the picture's edges.
+func test_a_knockout_from_far_away_is_seen_from_beside_the_one_who_falls() -> void:
+	var scene: MatchScene = _duel_scene()
+	scene.director.skip_intro()
+	for i: int in 70:
+		await get_tree().physics_frame
+	var director: DuelDirector = scene.director
+	var falls: Fighter = scene.world.fighters[1]
+	var stands: Fighter = scene.world.fighters[0]
+	stands.pos = Vector3(-14.0, 0, -5.0)
+	falls.pos = Vector3(-5.0, 0, -13.0)
+	falls.knock = (falls.pos2() - stands.pos2()).normalized() * 10.0
+	director._subject = falls
+	director._other = stands
+	var rest: Vector2 = director._comes_to_rest(falls)
+	near(rest.distance_to(falls.pos2()), 2.0, 0.1, "it is known where the slide will end")
+	director._frame_knockout()
+	falls.pos = Vector3(rest.x, 0, rest.y)
+	falls.knock = Vector2.ZERO
+	director._hold_both(1.0)
+	var eye := Vector2(scene.camera.stage_eye.x, scene.camera.stage_eye.z)
+	check(eye.distance_to(rest) > 2.0 and eye.distance_to(rest) < 4.5, "a few steps from where they lie: %.1f m" % eye.distance_to(rest))
+	check(eye.distance_to(stands.pos2()) > 11.0, "and beyond them, seen from the winner")
+	scene.camera.stage_pair.assign([falls, stands])
+	scene.camera.stage = 1.0
+	scene.camera._place(1.0)
+	for f: Fighter in [falls, stands]:
+		var middle: Vector3 = scene.camera.frame_point(f.pos + Vector3(0, 0.8, 0), 16.0 / 9.0)
+		check(middle.z > 0.0 and absf(middle.x) < 0.9 and absf(middle.y) < 0.95, "%s is in the picture, at %s" % [f.display_name, middle])
 	scene.free()
 
 
