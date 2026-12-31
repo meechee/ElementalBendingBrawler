@@ -1,17 +1,17 @@
 class_name WindFx
 extends RefCounted
-## What every Galewright effect is made of: thin open shapes of moving air,
-## near-white lines on a pale tint you can see through, with a slate-blue
-## edge. None of them closes on itself.
+## What every Galewright effect is made of: broad open bands of moving air,
+## painted like silk, white streaks on a sky blue you can see through. They
+## come to a point at both ends and none of them closes on itself.
 
-const MAIN := Color("bce4ee")
-const LINE := Color("f2fafc")
-const EDGE := Color("6f97ab")
+const MAIN := Color("a6deee")
+const LINE := Color("f7fdff")
+const EDGE := Color("5fb3d1")
 ## Strokes thrown off it: the tint, the line, the edge.
-const WISPS: Array[Color] = [Color("d6eef4"), Color("f2fafc"), Color("6f97ab")]
+const WISPS: Array[Color] = [Color("c4ebf5"), Color("f7fdff"), Color("5fb3d1")]
 
 
-static func paint(seed_value: int, flow: float = 12.0, tint: float = 0.30, lanes: float = 9.0) -> ShaderMaterial:
+static func paint(seed_value: int, flow: float = 12.0, tint: float = 0.45, lanes: float = 2.6) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://game/vfx/paint/wind.gdshader")
 	m.set_shader_parameter(&"main_color", MAIN)
@@ -24,7 +24,7 @@ static func paint(seed_value: int, flow: float = 12.0, tint: float = 0.30, lanes
 	return m
 
 
-static func body(seed_value: int, flow: float = 12.0, tint: float = 0.30, lanes: float = 9.0) -> MeshInstance3D:
+static func body(seed_value: int, flow: float = 12.0, tint: float = 0.45, lanes: float = 2.6) -> MeshInstance3D:
 	return Paint.node(null, paint(seed_value, flow, tint, lanes))
 
 
@@ -58,7 +58,7 @@ static func none(count: int) -> PackedFloat32Array:
 
 ## Make `mi` a crescent facing -Z, `wide` metres from horn to horn, its horns
 ## `deep` metres behind its middle.
-static func crescent(mi: MeshInstance3D, wide: float, deep: float, thick: float, count: int = 13, flat: float = 0.45) -> void:
+static func crescent(mi: MeshInstance3D, wide: float, deep: float, thick: float, count: int = 13, flat: float = 1.0) -> void:
 	var points := PackedVector3Array()
 	for i: int in count:
 		var s: float = 2.0 * i / (count - 1) - 1.0
@@ -72,4 +72,27 @@ static func arc(radius: float, from: float, sweep: float, high: float, climb: fl
 	var out: PackedVector3Array = Paint.arc(radius, from, sweep, count - 1, climb, widen)
 	for i: int in out.size():
 		out[i].y += high
+	return out
+
+
+## The same line with as many points, the same distance apart.
+static func even(path: PackedVector3Array) -> PackedVector3Array:
+	var n: int = path.size()
+	var long: float = 0.0
+	for i: int in range(1, n):
+		long += path[i].distance_to(path[i - 1])
+	if n < 3 or long < 0.05:
+		return path.duplicate()
+	var out := PackedVector3Array([path[0]])
+	var step: float = long / (n - 1)
+	var due: float = step
+	var gone: float = 0.0
+	for i: int in range(1, n):
+		var part: float = path[i].distance_to(path[i - 1])
+		while part > 0.0 and due <= gone + part and out.size() < n - 1:
+			out.append(path[i - 1].lerp(path[i], (due - gone) / part))
+			due += step
+		gone += part
+	while out.size() < n:
+		out.append(path[n - 1])
 	return out

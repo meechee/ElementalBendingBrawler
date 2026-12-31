@@ -1,0 +1,96 @@
+extends TestCase
+## The drawn water, wind and flame that is wound round a fighter or thrown
+## off a blow: it goes right round them, lets go when it should, and cleans
+## up after itself.
+
+
+## Turn the effects' clock on by `ticks`, `each` called on every one.
+func _run(fx: Node, ticks: int, each: Callable = Callable()) -> int:
+	for t: int in ticks:
+		if fx.is_queued_for_deletion():
+			return t
+		Stepped.tick_override += 1
+		if each.is_valid():
+			each.call()
+		fx._process(0.0)
+	return ticks
+
+
+## The box round every body it draws, in its own space.
+func _room(fx: Node3D) -> AABB:
+	var box := AABB()
+	for part: Node in fx.get_children():
+		var mi := part as MeshInstance3D
+		if mi != null and mi.visible and mi.custom_aabb.has_volume():
+			box = mi.custom_aabb if not box.has_volume() else box.merge(mi.custom_aabb)
+	return box
+
+
+func test_what_is_wound_round_a_fighter_lets_go_at_the_blow() -> void:
+	Stepped.tick_override = 200
+	for trade: StringName in [&"air", &"water"]:
+		var w: SimWorld = make_world()
+		var f: Fighter = add_fighter(w, trade, Vector2.ZERO, -1, Vector2(0, -1))
+		script_of(f).tap(InputRecord.HEAVY)
+		step(w)
+		var coil: FxCoil = FxCoil.round_of(f)
+		add_child(coil)
+		check(coil.wet == (trade == &"water"), "%s: made of their own element" % trade)
+		var wound: int = 0
+		var widest := AABB()
+		while f.current != null and f.current.phase() == 0 and wound < 60:
+			step(w)
+			Stepped.tick_override += 1
+			coil._process(0.0)
+			wound += 1
+			widest = _room(coil) if _room(coil).size.x > widest.size.x else widest
+		check(wound > 6 and not coil.is_queued_for_deletion(), "%s: there for the whole wind-up (%d ticks)" % [trade, wound])
+		check(widest.position.x < -0.6 and widest.end.x > 0.6 and widest.position.z < -0.6 and widest.end.z > 0.6, "%s: right round them, %s" % [trade, widest])
+		var left: int = _run(coil, 60, func() -> void: step(w))
+		check(left <= int(FxCoil.LETS_GO) * Sim.POSE_TICKS + 6, "%s: gone %d ticks after the blow" % [trade, left])
+		coil.free()
+	Stepped.tick_override = -1
+
+
+func test_a_guard_of_water_or_wind_is_as_big_as_the_fighter_and_can_be_seen_through() -> void:
+	Stepped.tick_override = 200
+	for guard: Node3D in [FxWaterGuard.new(), FxWindGuard.new()]:
+		add_child(guard)
+		_run(guard, 20)
+		var box: AABB = _room(guard)
+		check(box.size.x > 1.7 and box.size.y > 1.2, "%s is %s" % [guard.get_script().get_global_name(), box.size])
+		for part: Node in guard.get_children():
+			var m: ShaderMaterial = (part as MeshInstance3D).material_override as ShaderMaterial
+			var path: PackedVector4Array = m.get_shader_parameter(&"path")
+			for at: Vector4 in path:
+				check(at.w < 0.24, "no part of it is a wall: %.2f thick" % at.w)
+		guard.call(&"leave")
+		check(_run(guard, 40) < 30, "and goes when it is dropped")
+		guard.free()
+	Stepped.tick_override = -1
+
+
+func test_what_a_blow_throws_off_stays_near_it_and_goes() -> void:
+	Stepped.tick_override = 200
+	for fx: DrawnFx in [FxSplash.make(1.0, 3), FxSplash.make(0.8, 9, Vector3.FORWARD, false), FxFlecks.make(Vector3.FORWARD, 9, 1.0, 5)]:
+		add_child(fx)
+		var box: AABB = _room(fx)
+		for i: int in 14:
+			_run(fx, 3)
+			if fx.is_queued_for_deletion():
+				break
+			box = box.merge(_room(fx))
+		check(fx.is_queued_for_deletion(), "it is gone within three quarters of a second")
+		check(box.is_finite() and box.size.length() < 6.0 and box.size.length() > 0.8, "it takes up %s" % box.size)
+		fx.free()
+	Stepped.tick_override = -1
+
+
+func test_a_trail_is_spread_evenly_however_it_was_walked() -> void:
+	# Standing still at both ends and quick in between.
+	var path := PackedVector3Array([Vector3.ZERO, Vector3(0.01, 0, 0), Vector3(0.02, 0, 0), Vector3(1.5, 0, 0), Vector3(1.5, 0, 1.4), Vector3(1.5, 0, 1.41)])
+	var out: PackedVector3Array = WindFx.even(path)
+	eq(out.size(), path.size(), "as many points")
+	near(out[0].distance_to(path[0]) + out[-1].distance_to(path[-1]), 0.0, 0.001, "the same ends")
+	for i: int in range(1, out.size()):
+		check(out[i].distance_to(out[i - 1]) > 0.35, "none bunched up (%.2f)" % out[i].distance_to(out[i - 1]))

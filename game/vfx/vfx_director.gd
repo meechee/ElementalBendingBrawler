@@ -111,6 +111,12 @@ func _on_event(e: CombatEvent) -> void:
 	match e.type:
 		CombatEvent.Type.MOVE_STARTED:
 			var starter: Fighter = world.fighter_in_slot(e.source)
+			if starter != null and e.element_id == &"air":
+				_wind_round(starter)
+			elif starter != null and e.element_id == &"water" and starter.current_slot in [Sim.SLOT_HEAVY, Sim.SLOT_RANGED]:
+				var drawn_up: FxCoil = FxCoil.round_of(starter, 0.24, 1.25, 1.25)
+				drawn_up.speed = 7.0
+				add_child(drawn_up)
 			if starter != null and starter.current_slot != Sim.SLOT_MOBILITY:
 				var trail: FxHandTrail = FxHandTrail.behind(starter)
 				if trail != null:
@@ -242,9 +248,9 @@ func _on_cue(cue_name: StringName, at: Vector3, element_id: StringName, _data: D
 				add_child(FxHighWater.over(caller))
 		&"column_lands":
 			var lane := Vector3(_data["facing"].x, 0, _data["facing"].y)
-			for i: int in 4:
-				var share: float = [1.0, 0.72, 0.46, 0.22][i]
-				add_at(FxSplash.make(1.9 - 0.28 * i, world.tick + i * 7, lane * 0.6), Vector3(at.x, 0, at.z) + lane * float(_data["length"]) * share)
+			for i: int in 3:
+				var off: Vector3 = lane.cross(Vector3.UP) * float(_data["data"].params["width"]) * [0.0, 0.42, -0.42][i]
+				add_at(FxSplash.make([2.0, 1.5, 1.5][i], world.tick + i * 7, lane * 0.6), Vector3(at.x, 0, at.z) + lane * float(_data["length"]) * [1.0, 0.86, 0.82][i] + off)
 			_shake(0.45)
 			_light(at + lane * float(_data["length"]) * 0.7, WaterFx.MAIN, 0.8)
 		&"cone":
@@ -393,11 +399,32 @@ func _let_off(who: Fighter) -> void:
 	add_at(FxWindBurst.make(ahead, 2, 0.75, world.tick), rig.point(bone) if rig != null else who.chest() + ahead * 0.6)
 
 
+## The wind a Galewright gathers round themselves for a blow: a loop for a
+## palm, wound right round them for anything bigger.
+func _wind_round(who: Fighter) -> void:
+	var coil: FxCoil
+	match who.current_slot:
+		Sim.SLOT_LIGHT:
+			coil = FxCoil.round_of(who, 0.30, 0.8, 1.2)
+			coil.way = 1.0 if who.string_step % 2 == 0 else -1.0
+		Sim.SLOT_SIGNATURE:
+			coil = FxCoil.round_of(who, 0.60, 2.1, 1.75)
+		Sim.SLOT_HEAVY, Sim.SLOT_RANGED:
+			coil = FxCoil.round_of(who, 0.46)
+		Sim.SLOT_MOBILITY:
+			coil = FxCoil.round_of(who, 0.40, 1.3, 1.3)
+			coil.stays = true
+			coil.speed = 15.0
+		_:
+			return
+	add_child(coil)
+
+
 ## Lines of wind behind a Galewright who is going somewhere: off the head, a
 ## shoulder and the heels, for as long as the dodge lasts or for `ticks`.
 func _wind_behind(who: Fighter, long: int, ticks: int = -1) -> void:
 	var trail: FxWindTrail = FxWindTrail.behind(who, PackedVector3Array([Vector3(-0.50, 1.30, 0.0), Vector3(0.46, 0.95, 0.12),
-		Vector3(0.10, 1.05, -0.36), Vector3(-0.30, 0.35, 0.20)]), 0.10, long, world.tick)
+		Vector3(-0.20, 0.35, 0.20)]), 0.30, long, world.tick)
 	trail.spins = 0.40
 	trail.lasts = ticks
 	if ticks < 0:

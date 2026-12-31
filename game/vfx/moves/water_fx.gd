@@ -29,7 +29,15 @@ static func body(seed_value: int, flow: float = 5.0) -> MeshInstance3D:
 
 
 static func wear(mi: MeshInstance3D, amount: float) -> void:
-	(mi.material_override as ShaderMaterial).set_shader_parameter(&"wear", clampf(amount, 0.0, 1.0))
+	var worn: float = clampf(amount, 0.0, 1.0)
+	var m: ShaderMaterial = mi.material_override
+	m.set_shader_parameter(&"wear", worn)
+	m.set_shader_parameter(&"path_share", 1.0 - 0.6 * worn)
+
+
+## Run out thin without breaking up, which small things do too finely to see.
+static func thin(mi: MeshInstance3D, amount: float) -> void:
+	(mi.material_override as ShaderMaterial).set_shader_parameter(&"path_share", 1.0 - clampf(amount, 0.0, 1.0))
 
 
 ## Radii for a ribbon `thick` across at its belly, fine at both ends.

@@ -19,8 +19,8 @@ func setup(_def: ElementDef, data: MoveData) -> void:
 	_whole = Node3D.new()
 	add_child(_whole)
 	for i: int in 3:
-		var mi: MeshInstance3D = WindFx.body(i * 13 + 4, 14.0, [0.42, 0.30, 0.20][i], [5.0, 4.0, 3.0][i])
-		WindFx.crescent(mi, _wide * [1.0, 0.72, 0.42][i], [0.52, 0.36, 0.20][i], [0.34, 0.20, 0.13][i], 15)
+		var mi: MeshInstance3D = WindFx.body(i * 13 + 4, 14.0, [0.5, 0.45, 0.4][i])
+		WindFx.crescent(mi, _wide * [1.0, 0.72, 0.42][i], [0.52, 0.36, 0.20][i], [0.60, 0.38, 0.24][i], 15)
 		mi.position = Vector3(0, [0.0, 0.03, -0.02][i], [0.0, 0.34, 0.62][i])
 		_whole.add_child(mi)
 		_parts.append(mi)
@@ -32,7 +32,7 @@ func _ready() -> void:
 	var root: Node3D = MoveFx.root_near(self)
 	if root != null:
 		root.add_child(FxWindTrail.behind(self, PackedVector3Array([Vector3(_wide * 0.48, 0, 0.45), Vector3(-_wide * 0.48, 0, 0.45),
-			Vector3(_wide * 0.22, 0.06, 0.5), Vector3(-_wide * 0.18, -0.05, 0.6)]), 0.09, 22, _born))
+			Vector3(_wide * 0.05, 0.05, 0.6)]), 0.30, 24, _born))
 
 
 func _process(_delta: float) -> void:

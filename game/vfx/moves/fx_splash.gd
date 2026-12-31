@@ -1,18 +1,26 @@
 class_name FxSplash
 extends DrawnFx
-## Water breaking on something: a crown of drops thrown up and out, a ring
-## that spreads on the floor, and a sheet that falls back. `way` leans it.
+## Water breaking on something: ribbons of it thrown up and out that curl
+## over and fall back, the drops that got away, and rings that spread on the
+## floor. `way` leans it.
 
-const OUT: Array[float] = [0.45, 0.95, 1.20, 1.32, 1.36]
-const WEAR: Array[float] = [0.0, 0.05, 0.30, 0.62, 0.95]
+const LASTS: int = 7
+## Drawings a second, as time goes for the water in the air.
+const STEP: float = 3.0 * Sim.DT
+const POINTS: int = 9
+const DROPS: int = 3
+const FALLS: float = 11.0
+## How far behind its head a ribbon ends, seconds.
+const TAIL: float = 0.15
 
 var size: float = 1.0
 var seed_value: int = 0
 var way := Vector3.UP
-## On the floor it spreads in rings; in the air there is only the crown.
+## On the floor it spreads in rings; in the air there is only what is thrown.
 var on_floor: bool = true
-var _crown: MeshInstance3D
-var _bowl: MeshInstance3D
+var _arms: Array[MeshInstance3D] = []
+var _throws: Array[Vector3] = []
+var _thick: Array[float] = []
 var _rings: MeshInstance3D
 
 
@@ -26,13 +34,23 @@ static func make(big: float, seed_number: int, towards: Vector3 = Vector3.UP, fl
 
 
 func _build() -> void:
-	drawings = OUT.size()
-	var lean: Vector3 = (way * 0.9 + Vector3.UP * 0.8).normalized() if way != Vector3.UP else Vector3.UP
-	_crown = Paint.node(Paint.splash(seed_value, 13, 1.15, 0.15, lean, 58.0, 0.18),
-		Paint.stroke(WaterFx.SPRAY, seed_value, {&"dry_from": 0.6, &"ragged": 0.35, &"bristles": 4.0}))
-	add_child(_crown)
-	_bowl = WaterFx.body(seed_value, 3.0)
-	add_child(_bowl)
+	drawings = LASTS
+	var lean: Vector3 = Vector3(way.x, 0.0, way.z)
+	# Off a body there is less of it, and further apart, to see them through.
+	var many: int = 7 if on_floor else 5
+	var share: float = 1.0 if on_floor else 0.62
+	var fast: float = 1.0 if on_floor else 1.6
+	for i: int in many + DROPS:
+		var drop: bool = i >= many
+		var a: float = TAU * (float(i) / many + 0.35 * rnd(seed_value, i))
+		var out: float = lerpf(1.1, 2.3, rnd(seed_value, i + 20)) * (1.35 if drop else 1.0) * fast
+		var up: float = lerpf(2.0, 3.6, rnd(seed_value, i + 40)) * (1.15 if drop else 1.0)
+		var throw: Vector3 = Vector3(cos(a) * out, up, sin(a) * out) + lean * 2.4
+		_throws.append(throw)
+		_thick.append(0.075 if drop else lerpf(0.15, 0.28, rnd(seed_value, i + 60)) * share)
+		var mi: MeshInstance3D = WaterFx.body(seed_value + i * 5, 3.0)
+		add_child(mi)
+		_arms.append(mi)
 	if not on_floor:
 		return
 	_rings = Paint.node(Paint.many([
@@ -45,23 +63,28 @@ func _build() -> void:
 
 
 func _draw_age(age: float) -> void:
-	var out: float = Stepped.along(OUT, age)
-	_crown.scale = Vector3.ONE * size * out
-	(_crown.material_override as ShaderMaterial).set_shader_parameter(&"wear", Stepped.along(WEAR, age))
-	# The bowl it stands up in, open at the top and leaning the way it went.
-	var rows: Array[PackedVector3Array] = []
-	var high: float = Stepped.along([0.30, 0.55, 0.42, 0.20, 0.06], age)
-	for r: int in 4:
-		var row := PackedVector3Array()
-		var u: float = 1.0 - r / 3.0
-		for i: int in 15:
-			var a: float = TAU * i / 14
-			var bump: float = 1.0 + 0.35 * u * sin(i * 2.4 + seed_value)
-			var wide: float = (0.26 + 0.34 * u * u) * out
-			row.append(Vector3(cos(a) * wide, high * u * bump, sin(a) * wide) * size + Vector3(way.x, 0, way.z) * u * 0.35 * out * size)
-		rows.append(row)
-	_bowl.mesh = Bodies.sheet(rows, PackedFloat32Array([0.95, 0.45, 0.1, 0.0]))
-	WaterFx.wear(_bowl, Stepped.along([0.0, 0.05, 0.35, 0.75, 1.0], age))
+	# It has already burst open on its first drawing.
+	var now: float = (age + 1.8) * STEP
+	var many: int = _arms.size() - DROPS
+	for i: int in _arms.size():
+		var drop: bool = i >= many
+		var points := PackedVector3Array()
+		var radii := PackedFloat32Array()
+		var foam := PackedFloat32Array()
+		var tail: float = TAIL * (0.35 if drop else 1.0)
+		for k: int in POINTS:
+			var u: float = float(k) / (POINTS - 1)
+			var t: float = maxf(now - tail * u, 0.0)
+			# It curls as it goes, a little to one side.
+			var at: Vector3 = _throws[i].rotated(Vector3.UP, 0.9 * t * (1.0 if i % 2 == 0 else -1.0)) * t
+			at.y -= 0.5 * FALLS * t * t
+			points.append(at * size)
+			# A drop at the head, drawn out thin behind it.
+			radii.append(_thick[i] * size * (0.62 if k == 0 else 1.0 - 0.88 * u) * lerpf(1.1, 0.7, age / LASTS))
+			# Blue as it breaks, white once it is in the air.
+			foam.append((0.9 if drop else 0.62) * clampf(age * 0.5, 0.0, 1.0) * (1.0 - smoothstep(0.06, 0.24, u)))
+		Bodies.along(_arms[i], points, radii, foam)
+		WaterFx.thin(_arms[i], Stepped.along([0.0, 0.0, 0.0, 0.12, 0.35, 0.62, 0.90], age))
 	if _rings != null:
-		_rings.scale = Vector3.ONE * size * lerpf(0.5, 1.15, clampf(age / 3.0, 0.0, 1.0))
-		(_rings.material_override as ShaderMaterial).set_shader_parameter(&"wear", clampf(age / 5.0, 0.0, 1.0))
+		_rings.scale = Vector3.ONE * size * lerpf(0.5, 1.25, clampf(age / 4.0, 0.0, 1.0))
+		(_rings.material_override as ShaderMaterial).set_shader_parameter(&"wear", clampf(age / LASTS, 0.0, 1.0))

@@ -24,7 +24,7 @@ func test_each_element_has_names_and_its_own_palette() -> void:
 const PALETTE: Dictionary = {
 	&"earth": ["7a6852", "c9b99f", "4c3f2f"],
 	&"water": ["1456c8", "eaf6ff", "0b2a6b"],
-	&"air": ["bce4ee", "f2fafc", "6f97ab"],
+	&"air": ["a6deee", "f7fdff", "5fb3d1"],
 	&"fire": ["f07a28", "ffd447", "9a2e14"],
 }
 

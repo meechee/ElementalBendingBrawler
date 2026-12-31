@@ -141,7 +141,7 @@ func test_no_stone_is_cut_during_a_fight() -> void:
 	wide.get_parent().free()
 
 
-func test_every_air_shape_carries_a_slate_edge() -> void:
+func test_every_air_shape_carries_a_blue_edge() -> void:
 	var air: ElementDef = _def(&"air")
 	for slot: StringName in [&"light", &"heavy", &"ranged"]:
 		var effect: Node3D = _effect(&"air", slot)
@@ -153,7 +153,7 @@ func test_every_air_shape_carries_a_slate_edge() -> void:
 			elif c.is_equal_approx(Color(air.main, 1.0)):
 				fills += 1
 		check(fills >= 1, "air %s draws something pale" % slot)
-		check(edges >= fills, "air %s: %d pale shapes but only %d slate edges" % [slot, fills, edges])
+		check(edges >= fills, "air %s: %d pale shapes but only %d blue edges" % [slot, fills, edges])
 		effect.free()
 
 

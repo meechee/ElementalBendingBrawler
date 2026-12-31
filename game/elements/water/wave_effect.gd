@@ -1,53 +1,40 @@
 extends Node3D
-## Sluice Gate: a waist-high swell with a lip that curls over in front,
-## rolling across the floor. It rises out of the floor as it leaves the
-## hands and throws up spray at both ends. It is the body of the shot, so it
-## is centred at chest height and hangs down to the floor from there.
+## Sluice Gate: a waist-high swell rolling across the floor, high in the
+## middle and running out to nothing at both ends, with a lip of white that
+## curls over in front. Two long ropes of water peel off its ends and trail
+## behind. It rises out of the floor as it leaves the hands. It is the body
+## of the shot, so it is centred at chest height and hangs down from there.
 
-const ACROSS: int = 13
+const ACROSS: int = 17
 ## Up the back of the swell, over the crest and down the inside of the lip:
-## how far forward (-Z) and how high each row is, in crest heights.
+## how far forward and how high each row is, in crest heights.
 const SHAPE: Array[Vector2] = [
-	Vector2(0.72, 0.32), Vector2(0.80, 0.50), Vector2(0.74, 0.72), Vector2(0.52, 0.90), Vector2(0.24, 1.0),
-	Vector2(-0.04, 0.99), Vector2(-0.34, 0.84), Vector2(-0.68, 0.58), Vector2(-1.06, 0.30), Vector2(-1.50, 0.02),
+	Vector2(0.86, 0.46), Vector2(0.88, 0.62), Vector2(0.76, 0.80), Vector2(0.52, 0.94), Vector2(0.24, 1.0),
+	Vector2(-0.06, 0.94), Vector2(-0.38, 0.76), Vector2(-0.74, 0.48), Vector2(-1.16, 0.20), Vector2(-1.70, 0.0),
 ]
-const FOAM: Array[float] = [0.95, 0.85, 0.62, 0.42, 0.22, 0.05, 0.0, 0.0, 0.10, 0.90]
-const TALL: float = 1.12
-## How unevenly the back of it runs out on the floor, metres.
-const HEM: Array[float] = [0.0, 0.30, 0.10, 0.42, 0.16]
+const FOAM: Array[float] = [0.95, 0.85, 0.55, 0.25, 0.05, 0.0, 0.0, 0.0, 0.0, 0.0]
+const TALL: float = 1.25
+const TRAILS: int = 4
+const LONG: int = 14
 
 var _half: float = 0.85
 var _born: int = 0
 var _body: MeshInstance3D
 var _inside: MeshInstance3D
-var _wake: MeshInstance3D
-var _spray: Array[MeshInstance3D] = []
+var _trails: Array[MeshInstance3D] = []
 var _picture: int = -1
 
 
 func setup(_def: ElementDef, data: MoveData) -> void:
-	_half = data.radius * 1.12
+	_half = data.radius * 1.35
 	_body = WaterFx.body(3, 6.5)
 	add_child(_body)
 	_inside = WaterFx.body(8, 6.5)
 	add_child(_inside)
-	# What it leaves behind on the floor: long foam lines.
-	var lines: Array[Dictionary] = []
-	for i: int in 6:
-		var x: float = lerpf(-_half, _half, (i + 0.5) / 6.0) * 1.02
-		var from: float = 1.2 + 0.5 * DrawnFx.rnd(i, 4)
-		lines.append({"points": PackedVector3Array([Vector3(x, 0, from), Vector3(x * 1.06, 0, from + 0.9), Vector3(x * 0.98, 0, from + 1.5 + DrawnFx.rnd(i, 9))]),
-			"width": 0.10 + 0.10 * DrawnFx.rnd(i, 2), "shape": Vector3(0.8, 1.0, 0.0)})
-	_wake = Paint.node(Paint.many(lines), Paint.stroke(WaterFx.FILM, 5, {&"lie_flat": 1.0, &"dry_from": 0.3, &"ragged": 0.6, &"bristles": 5.0}))
-	_wake.position.y = 0.035 - Fighter.CHEST
-	add_child(_wake)
-	for side: int in 2:
-		var x: float = 1.0 if side == 0 else -1.0
-		var spray: MeshInstance3D = Paint.node(Paint.splash(side + 1, 9, 0.62, 0.10, Vector3(x * 0.7, 0.9, 0.4), 60.0, 0.15),
-			Paint.stroke(WaterFx.SPRAY, side + 3, {&"dry_from": 0.65, &"ragged": 0.35, &"bristles": 4.0}))
-		spray.position = Vector3(x * _half * 0.92, 0.5 - Fighter.CHEST, 0.1)
-		add_child(spray)
-		_spray.append(spray)
+	for i: int in TRAILS:
+		var mi: MeshInstance3D = WaterFx.body(20 + i * 7, 8.0)
+		add_child(mi)
+		_trails.append(mi)
 
 
 func _ready() -> void:
@@ -60,6 +47,11 @@ func _process(_delta: float) -> void:
 		_draw()
 
 
+## How high it stands `u` of the way out to an end, -1 to 1.
+static func swell(u: float) -> float:
+	return pow(maxf(1.0 - u * u, 0.0), 0.62)
+
+
 func _draw() -> void:
 	_picture = Stepped.picture()
 	var age: float = Stepped.age(_born)
@@ -68,33 +60,35 @@ func _draw() -> void:
 	# behind it as it gets under way.
 	var ahead: float = Stepped.along([-1.0, -0.45, 0.0], age)
 	var back: float = Stepped.along([0.25, 0.55, 0.85, 1.0], age)
-	for part: Node3D in [_body, _inside]:
+	for part: Node3D in [_body, _inside] + _trails:
 		part.position.z = ahead
-	var rows: Array[PackedVector3Array] = []
-	for r: int in SHAPE.size():
-		var row := PackedVector3Array()
-		for k: int in ACROSS:
-			var u: float = float(k) / (ACROSS - 1) * 2.0 - 1.0
-			# Lower and later towards the ends, and never quite even.
-			var tall: float = high * (1.0 - 0.55 * pow(absf(u), 2.6)) * (1.0 + 0.07 * sin(k * 1.7 + _picture * 0.9))
-			var behind: float = 0.42 * u * u
-			row.append(Vector3(u * _half * (1.0 + 0.05 * SHAPE[r].y), SHAPE[r].y * tall - Fighter.CHEST,
-				(-SHAPE[r].x * tall * 0.78 + behind) * (back if SHAPE[r].x < 0.0 else 1.0) + (HEM[k % HEM.size()] * back if r == SHAPE.size() - 1 else 0.0)))
-		rows.append(row)
-	var foam := PackedFloat32Array(FOAM)
-	_body.mesh = Bodies.sheet(rows, foam, 0.55)
+	_body.mesh = Bodies.sheet(_rows(SHAPE, high, back), PackedFloat32Array(FOAM))
 	# The hollow under the lip, so it is a wave and not a wall.
-	var hollow: Array[PackedVector3Array] = []
-	for shape: Vector2 in [Vector2(0.74, 0.34), Vector2(0.44, 0.62), Vector2(0.10, 0.60), Vector2(-0.02, 0.30), Vector2(0.10, 0.02)]:
+	_inside.mesh = Bodies.sheet(_rows([Vector2(0.80, 0.48), Vector2(0.44, 0.70), Vector2(0.12, 0.62), Vector2(0.0, 0.30), Vector2(0.10, 0.0)], high * 0.98, back),
+		PackedFloat32Array([0.5, 0.0, 0.0, 0.0, 0.35]))
+	for i: int in TRAILS:
+		var x: float = 1.0 if i % 2 == 0 else -1.0
+		var outer: bool = i < 2
+		var line := PackedVector3Array()
+		for k: int in LONG:
+			var u: float = float(k) / (LONG - 1)
+			var from: float = 0.96 if outer else 0.42
+			var wave: float = sin(u * 6.5 - _picture * 0.75 + i * 1.7)
+			line.append(Vector3(x * (_half * from + (0.18 if outer else 0.10) * wave * (0.3 + u)),
+				0.12 + (0.34 if outer else 0.22) * absf(sin(u * 4.4 - _picture * 0.5 + i)) * (1.0 - 0.6 * u) - Fighter.CHEST,
+				lerpf(0.10 if outer else 0.9, (2.7 if outer else 2.3) * back + 0.4, u)))
+		Bodies.along(_trails[i], line, WaterFx.ribbon_radii(LONG, 0.24 if outer else 0.13, 0.25), WaterFx.tip_foam(LONG, 0.25, 0.75))
+
+
+func _rows(shape: Array[Vector2], high: float, back: float) -> Array[PackedVector3Array]:
+	var rows: Array[PackedVector3Array] = []
+	for at: Vector2 in shape:
 		var row := PackedVector3Array()
 		for k: int in ACROSS:
 			var u: float = float(k) / (ACROSS - 1) * 2.0 - 1.0
-			var tall: float = high * (1.0 - 0.55 * pow(absf(u), 2.6))
-			row.append(Vector3(u * _half * 0.98, shape.y * tall - Fighter.CHEST, -shape.x * tall * 0.78 + 0.42 * u * u))
-		hollow.append(row)
-	_inside.mesh = Bodies.sheet(hollow, PackedFloat32Array([0.5, 0.0, 0.0, 0.0, 0.55]))
-	for i: int in _spray.size():
-		_spray[i].scale = Vector3.ONE * (0.75 + 0.35 * DrawnFx.rnd(_picture, i))
-		_spray[i].position.z = 0.1 + ahead
-		_spray[i].rotation.y = 0.5 * (DrawnFx.rnd(_picture, i + 5) - 0.5)
-	_wake.visible = age > 1.0
+			# Never quite even, and later towards the ends.
+			var tall: float = high * swell(u) * (1.0 + 0.07 * sin(k * 1.1 + _picture * 0.9))
+			row.append(Vector3(u * _half, at.y * tall - Fighter.CHEST,
+				-at.x * tall * 0.72 * (back if at.x < 0.0 else 1.0) + 0.75 * u * u))
+		rows.append(row)
+	return rows

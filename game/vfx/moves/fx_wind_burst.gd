@@ -27,7 +27,7 @@ static func make(towards: Vector3, bows: int, big: float, any_seed: int) -> FxWi
 func _build() -> void:
 	drawings = OUT.size()
 	for i: int in count:
-		var mi: MeshInstance3D = WindFx.body(seed_value + i * 7, 9.0, 0.18, 3.0)
+		var mi: MeshInstance3D = WindFx.body(seed_value + i * 7, 9.0, 0.45)
 		add_child(mi)
 		_bows.append(mi)
 	basis = Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.95 else Vector3.RIGHT)
@@ -40,5 +40,5 @@ func _draw_age(age: float) -> void:
 		var roll: float = (rnd(seed_value, i) - 0.5) * 1.0 + (0.5 if i % 2 == 0 else -0.5)
 		_bows[i].rotation = Vector3(0, (rnd(seed_value, i + 9) - 0.5) * 0.5, roll)
 		_bows[i].position = Vector3(0, 0, -size * (0.25 + 1.15 * share * Stepped.along(OUT, late)))
-		WindFx.crescent(_bows[i], size * (0.55 + 0.75 * share) * Stepped.along(OPEN, late), size * 0.30, size * 0.16, 11, 0.5)
+		WindFx.crescent(_bows[i], size * (0.55 + 0.75 * share) * Stepped.along(OPEN, late), size * 0.30, size * 0.30, 11)
 		WindFx.wear(_bows[i], Stepped.along(WEAR, late))
