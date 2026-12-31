@@ -341,6 +341,18 @@ static func _signature(c: Dictionary[StringName, RigClip], r: RigPose) -> void:
 		"hand_l": v(-0.42, 0.10, 0.26), "aim_l": v(-0.8, 0.8, 0.4), "face_l": v(-0.7, 0, 0.7), "elbow_l": v(-0.4, -1, 0),
 		"hand_r": v(0.46, 0.04, 0.14), "aim_r": v(0.8, 0.8, 0.2), "face_r": v(0.9, 0, 0.4), "elbow_r": v(0.4, -1, 0), "grip_l": &"spread", "grip_r": &"spread", "expression": &"shout",
 	})
+	# While the tower runs the raised palm stirs it round, wider each time. The
+	# waist drives that: the hips wind one way and back under the arm, the
+	# standing knee gives, and the low palm and the lifted knee swing against it.
+	var stir: Callable = func(deg: float, wide: float, turn: float, high: float) -> RigPose:
+		var out: Vector3 = swung(v(0, 0, 1), deg)
+		var sway: float = (turn + 6.0) / 30.0
+		return p(still, {
+			"hip": v(-0.05 - 0.03 * out.x, high, 0.02 - 0.03 * out.z), "hip_rot": v(-2, turn, 3), "trunk": v(-6.0 + 8.0 * out.z, -10.0 + 0.5 * turn, -4.0 - 8.0 * out.x),
+			"foot_r": v(0.10 - 0.10 * sway, 0.44 + 0.05 * sway, 0.18), "step_r": v(36, -14.0 + 0.6 * turn, 0),
+			"hand_l": v(-0.04, 0.43, 0.06) + out * wide, "aim_l": v(0.0, 0.7, 0.0) + swung(out, 90),
+			"hand_r": v(0.26 + 0.06 * sway, -0.34 - 0.06 * sway, 0.10 - 0.16 * sway), "aim_r": v(0.7, 0.1, 0.6 - 0.6 * sway), "expression": &"grit",
+		})
 	# The hips go round a small circle and the body turns once on the way. One
 	# foot is always down, and it stays where it was put.
 	var a: Vector3 = v(0.16, 0, 0.16)
@@ -353,7 +365,9 @@ static func _signature(c: Dictionary[StringName, RigClip], r: RigPose) -> void:
 		.key(0.66, spun(walk, 160, {"hip": v(-0.04, 0.63, 0.22), "foot_l": v(0.02, 0.08, 0.10), "step_l": v(20, 140, 0), "foot_r": b, "step_r": v(4, 130, 0)}, 130)) \
 		.key(0.82, spun(gathered, 255, {"hip": v(-0.07, 0.54, 0.12), "foot_l": mid, "step_l": v(0, 260, 0), "foot_r": b, "step_r": v(22, 190, 0)}, 335)) \
 		.key(1, wound(still), SNAP) \
-		.key(1.5, wound(p(still, {"hip": v(-0.05, 0.88, 0.01), "hip_rot": v(-3, -2, 3), "trunk": v(-9, -14, -4), "hand_l": v(0.0, 0.505, 0.04), "hand_r": v(0.24, -0.42, 0.04)}))) \
+		.key(1.13, wound(stir.call(90.0, 0.18, 14.0, 0.82)), FLOW).key(1.26, wound(stir.call(180.0, 0.21, 32.0, 0.74)), FLOW) \
+		.key(1.39, wound(stir.call(270.0, 0.23, -8.0, 0.81)), FLOW).key(1.51, wound(stir.call(360.0, 0.25, -44.0, 0.88)), FLOW) \
+		.key(1.62, wound(stir.call(480.0, 0.26, 6.0, 0.80)), FLOW).key(1.71, wound(stir.call(590.0, 0.23, 26.0, 0.72)), FLOW) \
 		.key(1.8, wound(draw_in)).key(2, wound(throw_), SNAP) \
 		.key(2.3, wound(p(throw_, {"hip": v(0.02, 0.62, -0.18), "expression": &"fierce"}))).home(wound(r), 0.6) \
 		.event(0.30, &"dust", {"bone": &"foot_l", "size": 0.5}).event(0.52, &"dust", {"bone": &"foot_r", "size": 0.6}) \
