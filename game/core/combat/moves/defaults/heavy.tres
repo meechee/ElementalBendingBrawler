@@ -18,6 +18,6 @@ hit_pause = 7
 breaks_guard = true
 reach = 2.3
 arc_degrees = 100.0
-breath_cost = 20.0
+breath_cost = 15.0
 move_scale = 0.1
 pose = &"heavy"

@@ -9,6 +9,8 @@ uniform vec3 color_b : source_color = vec3(0.74, 0.69, 0.60);
 uniform vec3 shadow_tint : source_color = vec3(0.66, 0.64, 0.78);
 uniform float scale = 0.35;
 uniform float streak = 1.0;
+// A face the sun only grazes is painted as shade. See toon.gdshader.
+uniform float sun_graze = 0.3;
 // Floor markings: rings and six wedge joints, drawn only when floor_radius > 0.
 uniform float floor_radius = 0.0;
 uniform vec3 joint_color : source_color = vec3(0.60, 0.56, 0.50);
@@ -71,7 +73,8 @@ void fragment() {
 
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
-		float lit = smoothstep(0.42, 0.58, ATTENUATION) * step(-0.2, dot(NORMAL, LIGHT));
+		float lit = smoothstep(0.42, 0.58, ATTENUATION)
+			* smoothstep(sun_graze - 0.01, sun_graze + 0.01, dot(NORMAL, LIGHT));
 		DIFFUSE_LIGHT += mix(shadow_tint, vec3(1.0), lit);
 	} else {
 		// Two soft-edged bands of warm light around a flame, kept faint so the

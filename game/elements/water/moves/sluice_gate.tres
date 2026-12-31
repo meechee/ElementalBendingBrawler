@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://game/shared/move_data.gd" id="1"]
+[ext_resource type="Script" path="res://game/core/combat/moves/projectile_move.gd" id="2"]
+[ext_resource type="Script" path="res://game/elements/water/wave_effect.gd" id="3"]
+
+[resource]
+script = ExtResource("1")
+id = &"water_sluice_gate"
+display_name = "Sluice Gate"
+slot = &"heavy"
+behaviour = ExtResource("2")
+startup = 25
+active = 12
+recovery = 20
+damage = 12.0
+knockback = 14.0
+hitstun = 22
+hit_pause = 6
+breaks_guard = true
+reach = 6.0
+radius = 0.85
+speed = 11.0
+breath_cost = 15.0
+move_scale = 0.0
+pose = &"send"
+effect = ExtResource("3")
+params = {
+"count": 1
+}

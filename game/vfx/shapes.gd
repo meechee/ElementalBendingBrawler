@@ -112,6 +112,74 @@ static func crescent(radius: float, thickness: float, arc_degrees: float = 150.0
 	return st.commit()
 
 
+## A flat pointed tongue in the XZ plane: wide at z = 0, a point at -Z.
+## `lean` pushes the point sideways, for a flicker.
+static func tongue(length: float, width: float, lean: float = 0.0, segments: int = 6) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var prev_l := Vector3(-width * 0.5, 0, 0)
+	var prev_r := Vector3(width * 0.5, 0, 0)
+	for i: int in range(1, segments + 1):
+		var u: float = float(i) / segments
+		# Belly out a little before tapering to the point.
+		var w: float = width * 0.5 * (1.0 - u) * (1.0 + 0.9 * u)
+		var mid := Vector3(lean * u * u, 0, -length * u)
+		var l: Vector3 = mid + Vector3(-w, 0, 0)
+		var r: Vector3 = mid + Vector3(w, 0, 0)
+		for v: Vector3 in [prev_l, prev_r, r, prev_l, r, l]:
+			st.add_vertex(v)
+		prev_l = l
+		prev_r = r
+	return st.commit()
+
+
+## A flat ribbon in the XZ plane from z = 0 to -Z, swaying side to side and
+## tapering to a point. `phase` shifts the sway, for a new drawing.
+static func ribbon(length: float, width: float, sway: float, phase: float = 0.0,
+		segments: int = 14) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var prev_l := Vector3.ZERO
+	var prev_r := Vector3.ZERO
+	for i: int in segments + 1:
+		var u: float = float(i) / segments
+		var x: float = sin(u * TAU * 1.25 + phase) * sway * u
+		var w: float = width * 0.5 * (1.0 - u * 0.85)
+		var l := Vector3(x - w, 0, -length * u)
+		var r := Vector3(x + w, 0, -length * u)
+		if i > 0:
+			for v: Vector3 in [prev_l, prev_r, r, prev_l, r, l]:
+				st.add_vertex(v)
+		prev_l = l
+		prev_r = r
+	return st.commit()
+
+
+## An upright curved strip: a piece of a cylinder wall opening towards +Z,
+## from y = 0 up to `height`. `scallop` dips the top edge between crests.
+static func arc_wall(radius: float, height: float, arc_degrees: float = 140.0, scallop: float = 0.0,
+		segments: int = 12) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half: float = deg_to_rad(arc_degrees) * 0.5
+	var prev_low := Vector3.ZERO
+	var prev_high := Vector3.ZERO
+	for i: int in segments + 1:
+		var u: float = float(i) / segments
+		var a: float = lerpf(-half, half, u) - PI * 0.5
+		var d := Vector3(cos(a), 0, sin(a))
+		# Lower at the two ends, so it reads as a swell and not a fence.
+		var h: float = height * (0.35 + 0.65 * sin(u * PI)) - scallop * absf(sin(u * PI * 4.0))
+		var low: Vector3 = d * radius
+		var high: Vector3 = d * radius + Vector3(0, h, 0)
+		if i > 0:
+			for v: Vector3 in [prev_low, prev_high, high, prev_low, high, low]:
+				st.add_vertex(v)
+		prev_low = low
+		prev_high = high
+	return st.commit()
+
+
 static func _rock(radius: float, seed_value: int, squash: Vector3, roughness: float,
 		smooth: bool) -> ArrayMesh:
 	var sphere := SphereMesh.new()

@@ -25,7 +25,9 @@ func _ready() -> void:
 	var light := OmniLight3D.new()
 	light.light_color = Color(1.0, 0.6, 0.3)
 	light.light_energy = 4.0
-	light.omni_range = 7.0
+	# The warm ring ends about 3.5 m out, just short of the boulders, so its
+	# edge never cuts across a piece of cover.
+	light.omni_range = 4.5
 	light.position.y = 0.8
 	add_child(light)
 

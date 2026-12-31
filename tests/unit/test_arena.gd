@@ -14,10 +14,10 @@ func test_cover_counts() -> void:
 	var counts: Dictionary[Cover.Kind, int] = {}
 	for c: Cover in (b[0] as SimWorld).covers():
 		counts[c.kind] = counts.get(c.kind, 0) + 1
-	eq(counts.get(Cover.Kind.PILLAR, 0), 7, "six tall pillars and the brazier")
+	eq(counts.get(Cover.Kind.PILLAR, 0), 4, "three tall pillars and the brazier")
 	eq(counts.get(Cover.Kind.LOW_WALL, 0), 6, "low walls")
-	eq(counts.get(Cover.Kind.BOULDER, 0), 6, "boulders")
-	eq((b[0] as SimWorld).collision.obstacles.size(), 19, "every piece is in the collision world")
+	eq(counts.get(Cover.Kind.BOULDER, 0), 3, "boulders")
+	eq((b[0] as SimWorld).collision.obstacles.size(), 13, "every piece is in the collision world")
 	eq((b[0] as SimWorld).collision.arena_radius, 18.0, "36 m across")
 
 
@@ -39,17 +39,73 @@ func test_cover_numbers_match_the_bible() -> void:
 		check(not c.transient, "arena cover survives a round reset")
 
 
-func test_six_identical_wedges() -> void:
-	var b: Array = _build()
-	var obstacles: Array[CollisionWorld.Obstacle] = (b[0] as SimWorld).collision.obstacles
+## True when moving every piece of cover by `move` lands each on a piece of
+## the same shape and height: the arena looks the same afterwards.
+func _unchanged_by(obstacles: Array[CollisionWorld.Obstacle], move: Callable, what: String) -> void:
 	for o: CollisionWorld.Obstacle in obstacles:
-		var turned: Vector2 = o.center.rotated(TAU / 6.0)
+		var moved: Vector2 = move.call(o.center)
 		var found := false
 		for other: CollisionWorld.Obstacle in obstacles:
-			if other.shape == o.shape and other.center.distance_to(turned) < 0.001 \
-					and is_equal_approx(other.height, o.height):
-				found = true
-		check(found, "piece at %s has no twin one wedge round" % o.center)
+			if other.shape != o.shape or other.center.distance_to(moved) > 0.001 \
+					or not is_equal_approx(other.height, o.height):
+				continue
+			if o.shape == CollisionWorld.Shape.CIRCLE:
+				found = is_equal_approx(other.radius, o.radius)
+			else:
+				# A wall must also lie the same way: one end lands on an end.
+				var end: Vector2 = move.call(o.to_world(Vector2(o.half_extents.x, 0)))
+				found = end.distance_to(other.to_world(Vector2(other.half_extents.x, 0))) < 0.001 \
+					or end.distance_to(other.to_world(Vector2(-other.half_extents.x, 0))) < 0.001
+		check(found, "%s: piece at %s has no twin" % [what, o.center])
+
+
+func test_every_start_is_as_good_as_any_other() -> void:
+	var b: Array = _build()
+	var obstacles: Array[CollisionWorld.Obstacle] = (b[0] as SimWorld).collision.obstacles
+	var spawns: Array[Dictionary] = (b[1] as Arena).spawn_points(6)
+	# A third of a turn carries the arena onto itself...
+	_unchanged_by(obstacles, func(p: Vector2) -> Vector2: return p.rotated(TAU / 3.0), "a third of a turn")
+	# ...and so does a mirror through the piece of cover between two
+	# neighbours. Between them these carry any start onto any other.
+	var a: Vector2 = spawns[0]["position"]
+	var c: Vector2 = spawns[1]["position"]
+	var axis: Vector2 = (a + c).normalized()
+	var mirror: Callable = func(p: Vector2) -> Vector2: return axis * 2.0 * p.dot(axis) - p
+	_unchanged_by(obstacles, mirror, "mirror between neighbours")
+	check((mirror.call(a) as Vector2).distance_to(c) < 0.001, "the mirror swaps the two neighbours")
+	for s: Dictionary in spawns:
+		var p: Vector2 = s["position"]
+		var twin := false
+		for other: Dictionary in spawns:
+			twin = twin or (other["position"] as Vector2).distance_to(p.rotated(TAU / 3.0)) < 0.001
+		check(twin, "start at %s has no twin a third of a turn round" % p)
+
+
+func test_the_middle_is_open_floor() -> void:
+	var b: Array = _build()
+	for c: Cover in (b[0] as SimWorld).covers():
+		if c.name == &"Brazier":
+			continue
+		check(c.obstacle.center.length() >= 6.5, "%s stands in the middle, %s m out" % [c.name, c.obstacle.center.length()])
+
+
+func test_everyone_starts_behind_a_wall() -> void:
+	var b: Array = _build()
+	var c: CollisionWorld = (b[0] as SimWorld).collision
+	for s: Dictionary in (b[1] as Arena).spawn_points(6):
+		var p: Vector2 = s["position"]
+		check(not c.segment_clear(p, p + (s["facing"] as Vector2) * 5.0, Fighter.CHEST), "start at %s has no wall in front" % p)
+		check(c.segment_clear(p, p + (s["facing"] as Vector2) * 5.0, 1.6), "and it can be seen over")
+
+
+func test_walls_lie_across_the_way_to_the_centre() -> void:
+	var b: Array = _build()
+	for c: Cover in (b[0] as SimWorld).covers():
+		if c.kind != Cover.Kind.LOW_WALL:
+			continue
+		var o: CollisionWorld.Obstacle = c.obstacle
+		var along: Vector2 = (o.to_world(Vector2(1, 0)) - o.center).normalized()
+		near(along.dot(o.center.normalized()), 0.0, 0.001, "%s is square to the centre line" % c.name)
 
 
 func test_spawn_points_for_every_head_count() -> void:

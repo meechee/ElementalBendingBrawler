@@ -98,7 +98,8 @@ func test_light_strike_hits_an_enemy_in_front() -> void:
 
 
 func test_strike_misses_behind_and_out_of_reach() -> void:
-	for gap: Vector2 in [Vector2(0, 1.6), Vector2(0, -4.0), Vector2(2.2, 0.3)]:
+	# Behind, beyond the ribbon's 3.5 m reach, and off to one side of its arc.
+	for gap: Vector2 in [Vector2(0, 1.6), Vector2(0, -5.5), Vector2(2.2, 0.3)]:
 		var d: Array = _duel(&"water", gap)
 		script_of(d[1]).held.aim = Vector2(0, -1)
 		script_of(d[1]).tap(InputRecord.LIGHT)
@@ -322,7 +323,8 @@ func test_effect_state() -> void:
 
 
 func test_lift_launches_and_gravity_lands() -> void:
-	var d: Array = _duel()
+	# The Stonewright's heavy is the launcher: a slab erupting under the target.
+	var d: Array = _duel(&"earth")
 	var w: SimWorld = d[0]
 	var b: Fighter = d[2]
 	script_of(d[1]).tap(InputRecord.HEAVY)

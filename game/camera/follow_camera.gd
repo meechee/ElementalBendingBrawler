@@ -1,15 +1,39 @@
 class_name FollowCamera
 extends Camera3D
 ## Third-person camera: behind and a little above one fighter, widening as
-## the nearest opponent gets further away, and pulling in when cover is in
-## the way. Mouse or right stick turns it.
+## the nearest opponent gets further away. Mouse or right stick turns it.
+##
+## Cover behind the fighter never pushes the camera into a view that loses
+## them. Low cover (boulders, low walls) is looked over. For tall cover the
+## camera chooses, from a handful of boom angles and lengths, the one that
+## keeps the fighter in sight with the least change. Against the cistern wall
+## it ends up above the fighter looking down. Whatever the boom does, the
+## view is tilted so the fighter stays whole inside the frame.
 
 const MOUSE_SENSITIVITY: float = 0.0028
 const STICK_SPEED: float = 2.6
 const BASE_DISTANCE: float = 6.2
 const MAX_EXTRA: float = 4.5
-const HEIGHT: float = 2.3
+const MIN_DISTANCE: float = 2.6
+## The boom starts here above the fighter's feet, and the eye sits LIFT above
+## the end of the boom.
+const PIVOT_HEIGHT: float = 1.5
+const LIFT: float = 0.8
 const SHOULDER: float = 0.7
+## The view looks at a point this far ahead of the fighter, this high.
+const LOOK_AHEAD: float = 3.9
+const LOOK_HEIGHT: float = 0.65
+## An opponent this far ahead should stay on screen.
+const VIEW_AHEAD: float = 7.0
+## Room kept between the eye and any stone.
+const CLEARANCE: float = 0.35
+const HEAD: float = 1.9
+const MAX_ELEVATION: float = 1.2
+## Keep the fighter this far inside the top and bottom of the frame.
+const FRAME_MARGIN: float = 0.09
+## Boom angles and lengths tried each frame.
+const ELEVATION_STEPS: int = 8
+const DISTANCE_STEPS: int = 7
 
 var target: Fighter
 var world: SimWorld
@@ -19,6 +43,8 @@ var yaw: float = 0.0
 var pitch: float = -0.28
 
 var _distance: float = BASE_DISTANCE
+var _elevation: float = 0.28
+var _room: float = 100.0
 var _shake: float = 0.0
 
 
@@ -32,6 +58,7 @@ func follow(fighter: Fighter, sim_world: SimWorld) -> void:
 	target = fighter
 	world = sim_world
 	yaw = atan2(-fighter.facing.x, -fighter.facing.y)
+	_room = 100.0
 	_place(1.0)
 
 
@@ -65,6 +92,18 @@ func _process(delta: float) -> void:
 	_place(clampf(delta * 8.0, 0.0, 1.0))
 
 
+## Where a world point lands in the picture for a screen `aspect` (width over
+## height): x and y from -1 to 1 across the frame, z the distance in front of
+## the camera (negative when behind it).
+func frame_point(point: Vector3, aspect: float) -> Vector3:
+	var local: Vector3 = global_transform.affine_inverse() * point
+	var depth: float = -local.z
+	if depth <= 0.0001:
+		return Vector3(0, 0, depth)
+	var half: float = tan(deg_to_rad(fov) * 0.5)
+	return Vector3(local.x / depth / (half * aspect), local.y / depth / half, depth)
+
+
 func _place(blend: float) -> void:
 	var centre: Vector3 = target.get_global_transform_interpolated().origin if target.is_inside_tree() else target.pos
 	var want: float = BASE_DISTANCE
@@ -74,22 +113,112 @@ func _place(blend: float) -> void:
 			want += clampf((near.pos2().distance_to(target.pos2()) - 6.0) * 0.3, 0.0, MAX_EXTRA)
 	var back := Vector3(sin(yaw), 0, cos(yaw))
 	var right := Vector3(cos(yaw), 0, -sin(yaw))
-	var focus: Vector3 = centre + Vector3(0, 1.5, 0) + right * SHOULDER
-	var arm: Vector3 = (back * cos(pitch) + Vector3.UP * -sin(pitch)).normalized()
-	# Pull in if cover stands between the fighter and the camera.
+
+	var boom: Vector3 = _solve(centre, back, right, -pitch, want)
+	# Tighten quickly so nothing is ever clipped; relax gently.
+	var tighten: float = minf(1.0, blend * 2.5)
+	_elevation = lerpf(_elevation, boom.x, tighten if boom.x > _elevation else blend * 0.6)
+	_distance = lerpf(_distance, boom.y, tighten if boom.y < _distance else blend * 0.6)
+	# Stone the camera cannot see over stops it dead; it never passes through.
+	_room = boom.z if boom.z < _room else lerpf(_room, boom.z, blend * 0.6)
+	var reach: float = minf(_distance * cos(_elevation), _room)
+	# The over-the-shoulder offset closes up as the camera comes in.
+	var shoulder: float = SHOULDER * clampf(reach / 4.0, 0.0, 1.0)
+	var eye: Vector3 = centre + right * shoulder + back * reach \
+		+ Vector3.UP * (PIVOT_HEIGHT + _distance * sin(_elevation) + LIFT)
 	if world != null:
-		var from := Vector2(focus.x, focus.z)
-		var to: Vector2 = from + Vector2(arm.x, arm.z) * want
-		var hit: Dictionary = world.collision.sweep_circle(from, to, 0.35, focus.y)
-		if not hit.is_empty():
-			want = maxf(0.4, want * float(hit["t"]) - 0.15)
-	_distance = lerpf(_distance, want, blend) if want > _distance else want
-	# When squeezed against a wall or pillar, rise and look down instead of
-	# pushing through it.
-	var squeeze: float = clampf((BASE_DISTANCE - _distance) / BASE_DISTANCE, 0.0, 1.0)
-	var eye: Vector3 = focus + arm * _distance + Vector3(0, HEIGHT - 1.5 + squeeze * 2.4, 0)
+		# Never outside the cistern, never inside stone.
+		var flat := Vector2(eye.x, eye.z)
+		var limit: float = world.collision.arena_radius - CLEARANCE
+		if flat.length() > limit:
+			flat = flat.normalized() * limit
+		flat = world.collision.resolve_circle(flat, CLEARANCE * 0.6, eye.y - CLEARANCE)
+		eye.x = flat.x
+		eye.z = flat.y
+
+	# Aim: at a point ahead of the fighter, then tilted as far as it takes to
+	# keep the fighter's feet and head inside the frame.
+	var forward: Vector3 = -back
+	var look: Vector3 = centre + forward * LOOK_AHEAD + Vector3.UP * LOOK_HEIGHT
+	var tilt: float = _tilt_to(eye, look, forward)
+	var half: float = deg_to_rad(fov) * 0.5
+	var inside: float = atan(tan(half) * (1.0 - FRAME_MARGIN))
+	var feet: float = _tilt_to(eye, centre, forward)
+	var head: float = _tilt_to(eye, centre + Vector3.UP * HEAD, forward)
+	var lowest: float = maxf(head, feet) - inside
+	var highest: float = minf(head, feet) + inside
+	tilt = clampf(tilt, lowest, highest) if lowest <= highest else (lowest + highest) * 0.5
+	tilt = clampf(tilt, -1.54, 1.2)
 	if _shake > 0.0:
 		var d: int = Stepped.drawing()
 		eye += Vector3(float(hash([d, 1]) % 100) / 100.0 - 0.5, float(hash([d, 2]) % 100) / 100.0 - 0.5, 0) * _shake
 	global_position = eye
-	look_at(focus + Vector3(0, 0.25 - squeeze * 1.2, 0) - arm * 4.0)
+	look_at(eye + forward * cos(tilt) + Vector3.UP * sin(tilt))
+
+
+## Angle above the horizon from `eye` to `point`, measured in the upright
+## plane the camera looks along. Past straight down it keeps counting, so a
+## point underneath and slightly behind is still an angle and not a flip.
+static func _tilt_to(eye: Vector3, point: Vector3, forward: Vector3) -> float:
+	var off: Vector3 = point - eye
+	return atan2(off.y, off.dot(forward))
+
+
+## The boom to use: x is its angle above the horizon, y its length, z how
+## far back the eye may go before stone it cannot see over. Tries a handful
+## of angles and lengths and keeps the cheapest, where raising the boom,
+## shortening it, being stopped short and hiding the fighter's legs all cost
+## something.
+func _solve(centre: Vector3, back: Vector3, right: Vector3, wished: float, want: float) -> Vector3:
+	if world == null:
+		return Vector3(wished, want, want)
+	var col: CollisionWorld = world.collision
+	# The sight line runs from the fighter out to the eye over their shoulder.
+	var from := Vector2(centre.x, centre.z)
+	var back2 := Vector2(back.x, back.z)
+	var length: float = want + 1.0
+	var to: Vector2 = from + back2 * length + Vector2(right.x, right.z) * SHOULDER
+	var hits: Array[Array] = col.sweep_all(from, to, CLEARANCE)
+	hits.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	# Room behind the fighter before the cistern wall.
+	var wall_room: float = length
+	var wall: Dictionary = col.sweep_circle(from, to, CLEARANCE, 1000.0)
+	if not wall.is_empty():
+		wall_room = float(wall["t"]) * length
+	var best := Vector3(wished, want, wall_room)
+	var best_cost: float = INF
+	var half: float = deg_to_rad(fov) * 0.5
+	var inside: float = atan(tan(half) * (1.0 - FRAME_MARGIN))
+	for ei: int in ELEVATION_STEPS:
+		var e: float = minf(MAX_ELEVATION, wished + (MAX_ELEVATION - wished) * float(ei) / float(ELEVATION_STEPS - 1))
+		for di: int in DISTANCE_STEPS:
+			var d: float = maxf(MIN_DISTANCE, want * (1.0 - 0.1 * float(di)))
+			var reach: float = d * cos(e)
+			var eye_y: float = PIVOT_HEIGHT + d * sin(e) + LIFT
+			var cost: float = (want - d) * 0.8 + (e - wished) * 4.5
+			var room: float = wall_room
+			var held: float = minf(reach, room)
+			for hit: Array in hits:
+				var at: float = float(hit[0]) * length
+				if at >= held + CLEARANCE:
+					break
+				var top: float = (hit[1] as CollisionWorld.Obstacle).height
+				var along: float = clampf(at / maxf(held, 0.01), 0.0, 1.0)
+				# The sight line from the eye down to the top of the head,
+				# where it meets this piece of cover.
+				if minf(lerpf(HEAD, eye_y, along), eye_y) < top or eye_y < top + CLEARANCE:
+					# Cannot see over it: the eye stops in front of it.
+					room = maxf(0.0, at - 0.05)
+					held = minf(held, room)
+					break
+				# Seen over the top: only the legs may be hidden.
+				cost += maxf(0.0, top - lerpf(0.9, eye_y, along)) * 1.5
+			cost += (reach - held) * 1.2
+			# With the fighter kept in frame, how much of the fight ahead is
+			# cut off at the top? A low eye right above them sees very little.
+			var top_edge: float = atan2(-eye_y, held) + inside + half
+			cost += maxf(0.0, atan2(1.0 - eye_y, held + VIEW_AHEAD) - top_edge) * 12.0
+			if cost < best_cost:
+				best_cost = cost
+				best = Vector3(e, d, room)
+	return best

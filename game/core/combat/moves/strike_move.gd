@@ -1,7 +1,14 @@
 class_name StrikeMove
 extends MoveBehaviour
-## Generic melee: during the active ticks, hit each enemy once if they are in
-## reach, inside the arc in front, and not behind cover.
+## Generic close attack: during the active ticks, hit each enemy once if they
+## are in reach, inside the arc in front, and not behind cover. The reach and
+## arc are the element's shape (a ribbon, a jet, a ring), not the limb.
+##
+## On the first active tick it fires the "swing" cue, which the effects layer
+## turns into the move's drawn effect. A subclass can react to each hit in
+## on_hit().
+##
+## params: lunge (float, 2.0): metres a second stepped into the strike.
 
 var _already_hit: Array[int] = []
 
@@ -15,6 +22,9 @@ func on_tick() -> void:
 	if t <= data.startup or t > data.startup + data.active:
 		return
 	var w: SimWorld = fighter.world
+	if t == data.startup + 1:
+		w.fire_cue(&"swing", fighter.pos, fighter.element.id if fighter.element != null else &"",
+			{"data": data, "facing": fighter.facing, "slot": fighter.slot})
 	var half_arc: float = deg_to_rad(data.arc_degrees) * 0.5
 	for target: Fighter in w.fighters:
 		if not w.can_hit(fighter.slot, target) or _already_hit.has(target.slot):
@@ -25,7 +35,7 @@ func on_tick() -> void:
 			continue
 		if absf(target.pos.y - fighter.pos.y) > Fighter.HEIGHT:
 			continue
-		if dist > 0.05 and absf(fighter.facing.angle_to(off)) > half_arc:
+		if dist > 0.05 and half_arc < PI and absf(fighter.facing.angle_to(off)) > half_arc:
 			continue
 		if not w.collision.segment_clear(fighter.pos2(), target.pos2(), Fighter.CHEST):
 			continue
@@ -36,6 +46,12 @@ func on_tick() -> void:
 		if result != HitInfo.Result.IGNORED:
 			# The attacker freezes with the target: the hit pause.
 			fighter.add_hit_pause(data.hit_pause)
+			on_hit(target, result)
+
+
+## Called once for each enemy the strike lands on.
+func on_hit(_target: Fighter, _result: HitInfo.Result) -> void:
+	pass
 
 
 func control_velocity(inp: InputRecord) -> Vector2:

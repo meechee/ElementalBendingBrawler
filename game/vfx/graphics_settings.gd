@@ -56,11 +56,14 @@ static func apply(t: GraphicsTier, viewport: Viewport) -> void:
 	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if t.fxaa else Viewport.SCREEN_SPACE_AA_DISABLED
 	viewport.scaling_3d_scale = t.render_scale
 	RenderingServer.directional_shadow_atlas_set_size(t.shadow_size, true)
+	RenderingServer.directional_soft_shadow_filter_set_quality(
+		clampi(t.shadow_filter, 1, 5) as RenderingServer.ShadowQuality)
 	Engine.max_fps = t.max_fps
 
 
-## Set up a sun for the current tier.
-static func apply_to_sun(sun: DirectionalLight3D) -> void:
+## Set up a sun for the current tier. `reach` is how far the scene's camera
+## can ever see lit ground, in metres; the tier's own distance is the cap.
+static func apply_to_sun(sun: DirectionalLight3D, reach: float = 0.0) -> void:
 	if current == null or sun == null:
 		return
 	match current.shadow_splits:
@@ -70,7 +73,9 @@ static func apply_to_sun(sun: DirectionalLight3D) -> void:
 			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 		_:
 			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.directional_shadow_max_distance = current.shadow_distance
+	sun.directional_shadow_max_distance = current.shadow_distance if reach <= 0.0 \
+		else minf(current.shadow_distance, reach)
+	sun.directional_shadow_blend_splits = current.shadow_blend
 
 
 static func _ensure() -> void:

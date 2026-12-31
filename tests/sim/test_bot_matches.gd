@@ -62,10 +62,16 @@ func test_every_duel_pairing_finishes() -> void:
 func test_no_fighter_stands_idle_for_a_whole_round() -> void:
 	var m: BrawlMatch = make_match(bot_config([&"earth", &"water", &"air", &"fire", &"water", &"air"], 77))
 	var starts: Array[Vector2] = []
+	var furthest: Array[float] = []
 	for f: Fighter in m.world.fighters:
 		starts.append(f.pos2())
+		furthest.append(0.0)
 	for i: int in 900:
 		m.step()
+		if m.round_number == 1:
+			for f: Fighter in m.world.fighters:
+				furthest[f.slot] = maxf(furthest[f.slot], f.pos2().distance_to(starts[f.slot]))
+	# The furthest each one got from its start, not where it happens to stand
+	# at the end: a fight can carry a fighter back to where it began.
 	for f: Fighter in m.world.fighters:
-		check(f.pos2().distance_to(starts[f.slot]) > 1.0 or f.is_knocked_out() or m.round_number > 1,
-			"fighter %d has not moved in fifteen seconds" % f.slot)
+		check(furthest[f.slot] > 1.0, "fighter %d has not moved in fifteen seconds" % f.slot)

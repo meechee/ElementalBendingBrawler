@@ -203,9 +203,14 @@ func try_start(move_slot: StringName) -> bool:
 		if world != null:
 			world.fire_cue(&"no_breath", chest(), element.id if element != null else &"")
 		return false
+	if focus < b.data.focus_cost:
+		if world != null:
+			world.fire_cue(&"no_focus", chest(), element.id if element != null else &"")
+		return false
 	if cost > 0.0:
 		breath -= cost
 		_breath_delay = BREATH_DELAY
+	focus -= b.data.focus_cost
 	status = Status.MOVE
 	current = b
 	current_slot = move_slot
@@ -326,7 +331,7 @@ func sync_node() -> void:
 
 func _default_behaviour(move_slot: StringName) -> Script:
 	match move_slot:
-		Sim.SLOT_LIGHT, Sim.SLOT_HEAVY:
+		Sim.SLOT_LIGHT, Sim.SLOT_HEAVY, Sim.SLOT_SIGNATURE:
 			return StrikeMove
 		Sim.SLOT_RANGED:
 			return ProjectileMove

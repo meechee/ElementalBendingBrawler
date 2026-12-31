@@ -38,6 +38,14 @@ func _on_event(e: CombatEvent) -> void:
 func _on_cue(cue_name: StringName, at: Vector3, element_id: StringName, _data: Dictionary) -> void:
 	var def: ElementDef = ElementRegistry.get_element(element_id)
 	match cue_name:
+		&"swing":
+			_swing(at, def, _data)
+		&"dash":
+			add_child(DustRing.make(at, 1.1, Color(0.9, 0.86, 0.76)))
+		&"no_focus", &"no_breath":
+			# The button was pressed and the move could not start: a small grey
+			# puff, so the press never looks ignored.
+			add_child(ImpactBurst.make(at + Vector3(0, 0.9, 0), 0.4, Color(0.75, 0.75, 0.78), Color(0.6, 0.6, 0.64), 5))
 		&"stomp":
 			add_child(DustRing.make(at, 1.6, Color(0.6, 0.52, 0.44)))
 			_shake(0.12)
@@ -54,6 +62,46 @@ func _on_cue(cue_name: StringName, at: Vector3, element_id: StringName, _data: D
 			_shake(0.18)
 
 
+## The drawn effect of a close attack: the move's own effect script if it has
+## one, or a plain crescent so that no strike is ever invisible.
+func _swing(at: Vector3, def: ElementDef, info: Dictionary) -> void:
+	var move: MoveData = info.get("data") as MoveData
+	var facing: Vector2 = info.get("facing", Vector2(0, -1))
+	if move == null:
+		return
+	var effect: Node3D
+	if move.effect != null and def != null:
+		effect = move.effect.new()
+		if effect.has_method(&"setup"):
+			effect.call(&"setup", def, move)
+	else:
+		var plain := PlainSwing.new()
+		plain.setup(def, move)
+		effect = plain
+	effect.position = at
+	effect.rotation.y = atan2(-facing.x, -facing.y)
+	add_child(effect)
+
+
 func _shake(amount: float) -> void:
 	if camera != null and is_instance_valid(camera) and camera.has_method(&"add_shake"):
 		camera.call(&"add_shake", amount)
+
+
+## Fallback for a strike with no effect of its own.
+class PlainSwing extends SwingEffect:
+	var _arc: MeshInstance3D
+
+	func _build() -> void:
+		drawings = 2
+		var colour: Color = element.accent if element != null else Color(1.0, 0.97, 0.9)
+		var radius: float = maxf(0.6, data.reach * 0.75)
+		if data.arc_degrees >= 359.0:
+			_arc = flat_part(Shapes.ring(radius * 0.9, radius, 32), colour, Vector3(0, Fighter.CHEST, 0))
+		else:
+			_arc = flat_part(Shapes.crescent(radius, 0.22, minf(data.arc_degrees, 170.0)), colour,
+				Vector3(0, Fighter.CHEST, 0))
+			_arc.rotation = Vector3(0.35, PI, 0)
+
+	func _show(age: int) -> void:
+		_arc.scale = Vector3.ONE * (1.0 + age * 0.15)

@@ -1,15 +1,19 @@
 class_name Quarrelstone
 extends Arena
-## The Quarrelstone: a drained circular cistern, 36 m across, built from six
-## identical wedges so no starting place is better than another.
+## The Quarrelstone: a drained circular cistern, 36 m across. The middle is
+## open fighting floor around a brazier; the cover stands in two rings
+## outside it.
 ##
-## Each wedge has a tall pillar (never breaks), a low wall and a boulder
-## (both break). A brazier stands at the centre. Numbers are the design
-## bible's starting values.
+## Every fighter starts 3 m behind a low wall of their own. Between each pair
+## of neighbours stands one piece of tall cover, by turns a pillar (never
+## breaks) and a boulder (breaks, comes back). So each start has a pillar to
+## one side and a boulder to the other, and every start is the mirror image
+## of its neighbours: no starting place is better than another.
 
 const WEDGES: int = 6
 const SPAWN_RADIUS: float = 13.5
-const PILLAR_RING: float = 7.0
+## Pillars and boulders share one ring; nothing but the brazier is inside it.
+const STONE_RING: float = 7.5
 const PILLAR_RADIUS: float = 0.75
 const PILLAR_HEIGHT: float = 4.0
 const WALL_RING: float = 10.5
@@ -17,7 +21,6 @@ const WALL_HALF := Vector2(2.0, 0.4)
 const WALL_HEIGHT: float = 1.2
 const WALL_TOUGHNESS: float = 60.0
 const WALL_CRACKS_AT: float = 30.0
-const BOULDER_RING: float = 4.6
 const BOULDER_RADIUS: float = 0.95
 const BOULDER_HEIGHT: float = 1.8
 const BOULDER_TOUGHNESS: float = 40.0
@@ -56,21 +59,27 @@ func _build_cover(with_visuals: bool) -> void:
 	if with_visuals:
 		ArenaDressing.brazier(brazier, BRAZIER_RADIUS, BRAZIER_HEIGHT)
 	for w: int in WEDGES:
+		# `a` is the direction of this wedge's starting place.
 		var a: float = w * TAU / WEDGES
 		var mid: float = a + TAU / WEDGES * 0.5
-		var pillar: Cover = add_round_cover(Cover.Kind.PILLAR, _polar(PILLAR_RING, a),
-			PILLAR_RADIUS, PILLAR_HEIGHT)
-		pillar.name = "Pillar%d" % w
-		var wall: Cover = add_box_cover(Cover.Kind.LOW_WALL, _polar(WALL_RING, mid), WALL_HALF,
-			mid + PI * 0.5, WALL_HEIGHT, WALL_TOUGHNESS, WALL_CRACKS_AT)
+		# Turned to lie across the line from the start to the centre.
+		var wall: Cover = add_box_cover(Cover.Kind.LOW_WALL, _polar(WALL_RING, a), WALL_HALF,
+			-a, WALL_HEIGHT, WALL_TOUGHNESS, WALL_CRACKS_AT)
 		wall.name = "Wall%d" % w
-		var boulder: Cover = add_round_cover(Cover.Kind.BOULDER, _polar(BOULDER_RING, mid),
-			BOULDER_RADIUS, BOULDER_HEIGHT, BOULDER_TOUGHNESS, BOULDER_CRACKS_AT, BOULDER_RESPAWN)
-		boulder.name = "Boulder%d" % w
 		if with_visuals:
-			ArenaDressing.pillar(pillar, PILLAR_RADIUS, PILLAR_HEIGHT, STONE, STONE_SHADOW)
 			ArenaDressing.low_wall(wall, WALL_HALF, WALL_HEIGHT, STONE_DARK, STONE_SHADOW, w)
-			ArenaDressing.boulder(boulder, BOULDER_RADIUS, 100 + w, STONE_DARK.lerp(STONE, 0.4), STONE_SHADOW)
+		if w % 2 == 0:
+			var pillar: Cover = add_round_cover(Cover.Kind.PILLAR, _polar(STONE_RING, mid),
+				PILLAR_RADIUS, PILLAR_HEIGHT)
+			pillar.name = "Pillar%d" % w
+			if with_visuals:
+				ArenaDressing.pillar(pillar, PILLAR_RADIUS, PILLAR_HEIGHT, STONE, STONE_SHADOW)
+		else:
+			var boulder: Cover = add_round_cover(Cover.Kind.BOULDER, _polar(STONE_RING, mid),
+				BOULDER_RADIUS, BOULDER_HEIGHT, BOULDER_TOUGHNESS, BOULDER_CRACKS_AT, BOULDER_RESPAWN)
+			boulder.name = "Boulder%d" % w
+			if with_visuals:
+				ArenaDressing.boulder(boulder, BOULDER_RADIUS, 100 + w, STONE_DARK.lerp(STONE, 0.4), STONE_SHADOW)
 
 
 func _build_scenery() -> void:

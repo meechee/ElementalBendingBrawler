@@ -37,6 +37,8 @@ extends Resource
 
 @export_group("Cost and feel")
 @export var breath_cost: float = 0.0
+## Focus the move spends. A signature costs the whole bar (100).
+@export var focus_cost: float = 0.0
 ## Walk speed multiplier while the move runs.
 @export var move_scale: float = 0.25
 ## Pose family the character rig plays. See FighterVisual.
