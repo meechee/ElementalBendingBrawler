@@ -119,6 +119,12 @@ func flies() -> bool:
 	return false
 
 
+## How high off the floor the move itself holds the fighter right now, metres,
+## or less than nothing for a move that leaves that to their fall.
+func height() -> float:
+	return -1.0
+
+
 ## How much of a blow an ordinary guard takes off, 0 to 1. Asked of the guard
 ## slot's behaviour.
 func takes_off(_hit: HitInfo) -> float:

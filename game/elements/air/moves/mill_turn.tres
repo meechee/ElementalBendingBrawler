@@ -1,6 +1,7 @@
 [gd_resource type="Resource" script_class="MoveData" format=3]
 
 [ext_resource type="Script" path="res://game/shared/move_data.gd" id="1"]
+[ext_resource type="Script" path="res://game/elements/air/mill_turn.gd" id="2"]
 [ext_resource type="Script" path="res://game/elements/air/mill_ring_effect.gd" id="3"]
 
 [resource]
@@ -8,6 +9,7 @@ script = ExtResource("1")
 id = &"air_mill_turn"
 display_name = "Mill Turn"
 slot = &"heavy"
+behaviour = ExtResource("2")
 startup = 20
 active = 8
 recovery = 25
@@ -20,7 +22,7 @@ breaks_guard = true
 reach = 3.0
 arc_degrees = 360.0
 breath_cost = 15.0
-move_scale = 0.0
+move_scale = 0.5
 pose = &"sweep"
 effect = ExtResource("3")
 params = {

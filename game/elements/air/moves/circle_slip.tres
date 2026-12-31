@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://game/shared/move_data.gd" id="1"]
+[ext_resource type="Script" path="res://game/elements/air/circle_slip.gd" id="2"]
+[ext_resource type="Resource" path="res://game/elements/air/updraft.tres" id="3"]
+
+[resource]
+script = ExtResource("1")
+id = &"air_circle_slip"
+display_name = "Circle Slip"
+slot = &"mobility"
+behaviour = ExtResource("2")
+startup = 2
+active = 12
+recovery = 4
+reach = 5.0
+breath_cost = 20.0
+pose = &"dash"
+slips = Vector2i(2, 10)
+params = {
+"marks_within": 14.0,
+"steer": 60.0,
+"updraft": ExtResource("3")
+}

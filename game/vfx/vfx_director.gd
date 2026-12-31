@@ -15,6 +15,8 @@ var camera: Camera3D:
 var ground: GroundView
 ## Broken stone left on the floor.
 var rubble: RubbleField
+## The whirl in progress, for the stones it picks up.
+var _whirl: FxTowerWind
 
 
 func attach(sim_world: SimWorld, view: Camera3D) -> void:
@@ -155,6 +157,8 @@ func _felt(e: CombatEvent, def: ElementDef) -> void:
 		add_at(FxSplash.make(size * 0.85, world.tick * 13 + e.target, way, false), e.position - Vector3(0, 0.15, 0))
 	elif def != null and def.id == &"fire" and size > 0.3:
 		add_at(FxFlame.burst(way, 3 + int(strength * 3.0), size * 0.95, 34.0, world.tick * 13 + e.target), e.position)
+	elif def != null and def.id == &"air" and size > 0.3:
+		add_at(FxWindBurst.make(way, 2 + int(strength * 3.0), size * 0.95, world.tick * 13 + e.target), e.position)
 	elif size > 0.3:
 		add_at(FxStreaks.make(way, size, paints_of(def), world.tick * 13 + e.target), e.position)
 	if e.amount >= HEAVY_FROM:
@@ -222,6 +226,11 @@ func _on_cue(cue_name: StringName, at: Vector3, element_id: StringName, _data: D
 				add_at(FxDust.blown(Vector3(-going.x, 0, -going.y), 0.9, world.tick), Vector3(at.x, 0, at.z))
 				add_child(FxFlue.behind(who))
 				return
+			if element_id == &"air" and who != null:
+				add_at(FxDust.blown(Vector3(-going.x, 0, -going.y), 0.6, world.tick), Vector3(at.x, 0, at.z))
+				add_at(FxWindBurst.make(Vector3(-going.x, 0.1, -going.y), 2, 0.7, world.tick), at + Vector3(0, 0.8, 0))
+				_wind_behind(who, 20)
+				return
 			# The dust goes back, the way a sprinter's does.
 			add_at(FxDust.blown(Vector3(-going.x, 0, -going.y), 0.9, world.tick) if going != Vector2.ZERO \
 				else FxDust.make(0.8, world.tick), Vector3(at.x, 0, at.z))
@@ -263,6 +272,31 @@ func _on_cue(cue_name: StringName, at: Vector3, element_id: StringName, _data: D
 			add_at(FxFlame.make(fan, 0.62, world.tick, 0.35), at + Vector3(0, 1.0, 0))
 			_shake(0.15)
 			_light(at, FireFx.MAIN, 0.4)
+		&"updraft":
+			add_child(DustRing.make(at, 1.5, EarthFx.DUST))
+			add_at(FxDust.make(0.9, world.tick), at)
+			var up: MoveData = _data["data"]
+			add_at(FxUpdraft.make(up.reach, world.tick), at)
+		&"slips_behind":
+			var slipper: Fighter = world.fighter_in_slot(int(_data.get("slot", -1)))
+			if slipper != null:
+				add_at(FxWindBurst.make(Vector3(_data["facing"].x, 0.1, _data["facing"].y), 3, 0.9, world.tick), at + Vector3(0, 1.0, 0))
+				_wind_behind(slipper, 20, 14)
+		&"tower_rises":
+			var caller: Fighter = world.fighter_in_slot(int(_data.get("slot", -1)))
+			if caller != null and caller.current != null:
+				_whirl = FxTowerWind.over(caller)
+				add_child(_whirl)
+			add_child(DustRing.make(at, 3.0, EarthFx.DUST))
+			_shake(0.3)
+		&"stone_whirled":
+			if is_instance_valid(_whirl):
+				_whirl.carry(at)
+		&"tower_throws":
+			if is_instance_valid(_whirl):
+				_whirl.let_go()
+			add_child(DustRing.make(at, 6.5, EarthFx.DUST))
+			_shake(0.45)
 		&"dart_bursts":
 			add_at(FxFlame.burst(Vector3(_data["facing"].x, 0.0, _data["facing"].y), 6, 0.8, 90.0, world.tick), at)
 			_star(at, 0.6, FireFx.CORE, FireFx.MAIN, 6)
@@ -273,6 +307,8 @@ func _on_cue(cue_name: StringName, at: Vector3, element_id: StringName, _data: D
 				if guard != null:
 					round_.rotation.y = atan2(-guard.facing.x, -guard.facing.y)
 					add_at(round_, guard.pos)
+			elif element_id == &"air":
+				add_at(FxWindBurst.make(Vector3(_data["facing"].x, 0.05, _data["facing"].y), 3, 0.9, world.tick), at)
 		&"skip":
 			add_at(FxSplash.make(0.55, world.tick, Vector3.UP, false), at)
 		&"skid":
@@ -312,6 +348,8 @@ func _on_cue(cue_name: StringName, at: Vector3, element_id: StringName, _data: D
 			# A thrown stone leaves a kick of dust where it left the floor.
 			if element_id == &"earth":
 				add_child(DustRing.make(at, 0.7, EarthFx.DUST))
+			elif element_id == &"air":
+				_let_off(world.fighter_in_slot(int(_data.get("slot", -1))))
 		&"impact_cover" when element_id == &"water":
 			add_at(FxSplash.make(0.9, world.tick, Vector3.UP, false), at)
 		&"impact_cover":
@@ -343,6 +381,28 @@ func _on_cue(cue_name: StringName, at: Vector3, element_id: StringName, _data: D
 			_shake(0.3)
 		&"burned":
 			_star(at + Vector3(0, 0.25, 0), 0.32, def.accent, def.main, 5)
+
+
+## The air a palm pushes out ahead of what it throws.
+func _let_off(who: Fighter) -> void:
+	if who == null or who.current_slot not in [Sim.SLOT_LIGHT, Sim.SLOT_RANGED]:
+		return
+	var ahead := Vector3(who.facing.x, 0.05, who.facing.y)
+	var rig: FighterRig = MoveFx.rig_of(who)
+	var bone: StringName = &"hand_l" if who.current_slot == Sim.SLOT_LIGHT and who.string_step % 2 == 1 else &"hand_r"
+	add_at(FxWindBurst.make(ahead, 2, 0.75, world.tick), rig.point(bone) if rig != null else who.chest() + ahead * 0.6)
+
+
+## Lines of wind behind a Galewright who is going somewhere: off the head, a
+## shoulder and the heels, for as long as the dodge lasts or for `ticks`.
+func _wind_behind(who: Fighter, long: int, ticks: int = -1) -> void:
+	var trail: FxWindTrail = FxWindTrail.behind(who, PackedVector3Array([Vector3(-0.50, 1.30, 0.0), Vector3(0.46, 0.95, 0.12),
+		Vector3(0.10, 1.05, -0.36), Vector3(-0.30, 0.35, 0.20)]), 0.10, long, world.tick)
+	trail.spins = 0.40
+	trail.lasts = ticks
+	if ticks < 0:
+		trail.dodge_of = who
+	add_child(trail)
 
 
 ## Reach of a hit star at size 1, in metres, on its biggest drawing.

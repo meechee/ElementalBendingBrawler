@@ -360,8 +360,10 @@ func sim_step() -> void:
 				control = current.control_velocity(input)
 				var square: int = _cut_short() if still else SQUARE_TICKS
 				if square >= 0:
+					var ahead: int = links.head_start(current, _buffer_slot) if _buffer_ticks > 0 else 0
 					_end_move(square)
 					if _start_buffered():
+						current.t = ahead
 						control = current.control_velocity(input)
 		Status.FREE:
 			square_ticks = maxi(square_ticks - 1, 0)
@@ -491,6 +493,7 @@ func try_start(move_slot: StringName) -> bool:
 	glide = glide.limit_length(walk_speed() * run_scale())
 	landed = false
 	clean = false
+	round_ticks = 0
 	if move_slot == Sim.SLOT_LIGHT:
 		string_step = (string_step + 1) % b.blows() if string_ticks > 0 else 0
 	else:
@@ -847,7 +850,12 @@ func _integrate(control: Vector2) -> void:
 		horizontal += _footing(control)
 	else:
 		glide = Vector2.ZERO
-	if pos.y > 0.0 or vel.y > 0.0:
+	# Held up by a move, they are over the floor but not over the stones.
+	var held_at: float = current.height() if status == Status.MOVE and current != null else -1.0
+	if held_at >= 0.0:
+		vel.y = (held_at - pos.y) / Sim.DT
+		pos.y = held_at
+	elif pos.y > 0.0 or vel.y > 0.0:
 		vel.y -= GRAVITY * Sim.DT
 		pos.y += vel.y * Sim.DT
 		if pos.y <= 0.0:
@@ -860,7 +868,7 @@ func _integrate(control: Vector2) -> void:
 	var p: Vector2 = pos2() + horizontal * Sim.DT
 	if world != null:
 		var way: Vector2 = horizontal * Sim.DT
-		p = world.collision.move_circle(pos2(), way, RADIUS, pos.y, _passable())
+		p = world.collision.move_circle(pos2(), way, RADIUS, 0.0 if held_at >= 0.0 else pos.y, _passable())
 		if status == Status.HITSTUN and k >= SLAM_SPEED \
 				and (p - pos2()).dot(way) < way.length_squared() * 0.5:
 			set_pos2(p)

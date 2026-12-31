@@ -47,6 +47,12 @@ func leads_to(move: MoveBehaviour, next: StringName) -> bool:
 	return move.data.slot != Sim.SLOT_MOBILITY and Sim.STRENGTH.find(next) > Sim.STRENGTH.find(move.data.slot)
 
 
+## How many ticks of its wind-up `next` has behind it already when it comes
+## straight out of `move`.
+func head_start(_move: MoveBehaviour, _next: StringName) -> int:
+	return 0
+
+
 ## Whether anything can follow a blow that hit nobody. For bots.
 func flows_from_a_miss() -> bool:
 	return false

@@ -8,8 +8,9 @@ var dir: Vector2 = Vector2(0, -1)
 var speed: float = 20.0
 var radius: float = 0.3
 var ticks_left: int = 60
-## Radians a tick.
+## Radians a tick, and the ticks it goes on bending: 0 for as long as it flies.
 var curve: float = 0.0
+var bends_for: int = 0
 var hit: HitInfo
 var owner_slot: int = -1
 var element_id: StringName = &""
@@ -35,6 +36,8 @@ const CORE_RADIUS: float = 0.1
 ## Cover this near the shot at the throw counts as touched.
 const GRAZE_SLACK: float = 0.05
 const TOUCH: float = 0.02
+## How far the arena wall bows away from a shot thrown along it, metres.
+const EDGE_BOW: float = 0.5
 var _grazed: Array[CollisionWorld.Obstacle] = []
 var _grazed_edge: bool = false
 ## What this shot does to the floor (see GroundRules.touches), and how far it
@@ -107,6 +110,10 @@ func leave_no_mark() -> void:
 func sim_step() -> void:
 	if curve != 0.0:
 		dir = dir.rotated(curve)
+		if bends_for > 0:
+			bends_for -= 1
+			if bends_for == 0:
+				curve = 0.0
 	var a := Vector2(pos.x, pos.z)
 	var b: Vector2 = a + dir * speed * Sim.DT
 	var best_t: float = 2.0
@@ -223,14 +230,25 @@ func _skip(sweep: Dictionary, a: Vector2, b: Vector2) -> bool:
 
 ## Remember the cover and the arena edge the shot overlaps as it is thrown.
 func _note_grazed() -> void:
-	var c: CollisionWorld = world.collision
 	var at := Vector2(pos.x, pos.z)
-	var reach: float = radius + GRAZE_SLACK
-	_grazed.clear()
+	_grazed = _touched_from(world.collision, at, radius, pos.y)
+	_grazed_edge = at.length() > world.collision.arena_radius - radius - GRAZE_SLACK
+
+
+## The cover a shot `wide` metres in radius overlaps when thrown at `at`.
+static func _touched_from(c: CollisionWorld, at: Vector2, wide: float, y: float) -> Array[CollisionWorld.Obstacle]:
+	var out: Array[CollisionWorld.Obstacle] = []
 	for o: CollisionWorld.Obstacle in c.obstacles:
-		if o.blocks_at(pos.y) and c.touches(o, at, reach):
-			_grazed.append(o)
-	_grazed_edge = at.length() > c.arena_radius - reach
+		if o.blocks_at(y) and c.touches(o, at, wide + GRAZE_SLACK):
+			out.append(o)
+	return out
+
+
+## Whether a shot that wide, thrown straight at chest height, gets from one
+## place to another without meeting stone.
+static func flies_clear(c: CollisionWorld, from: Vector2, to: Vector2, wide: float) -> bool:
+	return c.sweep_circle(from, to, wide, Fighter.CHEST, _touched_from(c, from, wide, Fighter.CHEST),
+		minf(wide, CORE_RADIUS), from.length() > c.arena_radius - wide - GRAZE_SLACK).is_empty()
 
 
 ## Once the shot is clear of cover it was thrown beside, that cover stops it
@@ -241,7 +259,9 @@ func _drop_cleared(at: Vector2) -> void:
 	for i: int in range(_grazed.size() - 1, -1, -1):
 		if not c.touches(_grazed[i], at, reach):
 			_grazed.remove_at(i)
-	if _grazed_edge and at.length() <= c.arena_radius - reach:
+	# The wall curves back towards a shot thrown along it, so it has to be
+	# well out in the open first.
+	if _grazed_edge and at.length() <= c.arena_radius - reach - EDGE_BOW:
 		_grazed_edge = false
 
 
@@ -252,6 +272,7 @@ func state_bytes() -> PackedByteArray:
 	s.put_u16(ticks_left)
 	s.put_8(owner_slot)
 	s.put_8(skips)
+	s.put_float(curve)
 	return s.data_array
 
 

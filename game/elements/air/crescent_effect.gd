@@ -1,31 +1,49 @@
 extends Node3D
-## The Galewright's bent reed: three open arcs of wind, one behind another,
-## rocking as they fly. Sunny yellow and cream on a lavender edge.
+## Bent Reed: a crescent of wind as wide as a doorway, laid over into the
+## bend, a second one inside it, and two long lines off its horns that keep
+## the whole of its curve on show behind it.
 
-const EDGE: float = 0.05
+const OPEN: Array[float] = [0.40, 0.80, 1.0, 1.05]
+## How far over it lies in a bend, radians.
+const LEANS: float = 0.7
 
-var _arcs: Array[Node3D] = []
+var _parts: Array[MeshInstance3D] = []
+var _whole: Node3D
+var _wide: float = 1.2
+var _born: int = 0
+var _shown: float = -1.0
 
 
-func setup(def: ElementDef, data: MoveData) -> void:
+func setup(_def: ElementDef, data: MoveData) -> void:
+	_wide = data.radius * 2.0
+	_whole = Node3D.new()
+	add_child(_whole)
 	for i: int in 3:
-		var radius: float = data.radius * (1.0 - i * 0.22)
-		var thick: float = data.radius * (0.46 - i * 0.1)
-		var arc := Node3D.new()
-		arc.position = Vector3(0, (i - 1) * 0.12, i * 0.28)
-		arc.rotation.y = PI
-		add_child(arc)
-		for layer: int in 2:
-			var part := MeshInstance3D.new()
-			part.mesh = Shapes.crescent(radius, thick + (EDGE * 2.0 if layer == 0 else 0.0), 160.0)
-			var fill: Color = def.accent if i == 1 else def.main
-			part.material_override = Toon.flat(def.shadow if layer == 0 else fill)
-			part.position.y = layer * 0.015
-			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			arc.add_child(part)
-		_arcs.append(arc)
+		var mi: MeshInstance3D = WindFx.body(i * 13 + 4, 14.0, [0.42, 0.30, 0.20][i], [5.0, 4.0, 3.0][i])
+		WindFx.crescent(mi, _wide * [1.0, 0.72, 0.42][i], [0.52, 0.36, 0.20][i], [0.34, 0.20, 0.13][i], 15)
+		mi.position = Vector3(0, [0.0, 0.03, -0.02][i], [0.0, 0.34, 0.62][i])
+		_whole.add_child(mi)
+		_parts.append(mi)
+
+
+func _ready() -> void:
+	_born = Stepped.tick()
+	_show(0.0)
+	var root: Node3D = MoveFx.root_near(self)
+	if root != null:
+		root.add_child(FxWindTrail.behind(self, PackedVector3Array([Vector3(_wide * 0.48, 0, 0.45), Vector3(-_wide * 0.48, 0, 0.45),
+			Vector3(_wide * 0.22, 0.06, 0.5), Vector3(-_wide * 0.18, -0.05, 0.6)]), 0.09, 22, _born))
 
 
 func _process(_delta: float) -> void:
-	for i: int in _arcs.size():
-		_arcs[i].rotation.z = 0.35 * sin(Stepped.drawing() * 1.7 + i)
+	var age: float = Stepped.age(_born)
+	if age != _shown:
+		_show(age)
+
+
+func _show(age: float) -> void:
+	_shown = age
+	_whole.scale = Vector3.ONE * Stepped.along(OPEN, age)
+	var shot := get_parent() as Projectile
+	var bend: float = shot.curve if shot != null else 0.0
+	_whole.rotation.z = lerpf(_whole.rotation.z, -signf(bend) * LEANS if bend != 0.0 else 0.12 * sin(age * 1.4), 0.6)

@@ -35,7 +35,9 @@ const CUES: Dictionary[StringName, StringName] = {
 	&"cover_rubble": &"stone_break", &"cover_sent": &"rock_send", &"impact_cover": &"stone_hit",
 	&"stone_burst": &"stone_break", &"splash": &"water", &"steam": &"steam", &"fire_laid": &"fire",
 	&"fire_fed": &"fire", &"steam_cleared": &"air", &"skip": &"water_skip", &"column_lands": &"water_blast",
-	&"dart_bursts": &"fire_burst", &"tower_rises": &"air_blast",
+	&"dart_bursts": &"fire_burst", &"backdraft": &"fire_burst", &"flying_kick": &"fire_light", &"cone": &"fire_blast",
+	&"updraft": &"air_dash", &"slips_behind": &"air_dash", &"stone_whirled": &"rock_rise",
+	&"tower_rises": &"air_blast", &"tower_throws": &"air_heavy",
 }
 ## What an attack from each button is called in the bank, after the trade's
 ## own name: water_light, fire_blast. Earth's are named for what they do.
