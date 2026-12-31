@@ -157,6 +157,12 @@ func _tick_drawn(rig: FighterRig) -> bool:
 		for part: Node in fx.get_children():
 			var mi := part as MeshInstance3D
 			seen = seen or fx is FxSetStone or mi != null and mi.visible and mi.mesh != null
+	# A fighter's fire is one drawing that stays for as long as they do; what
+	# counts is whether anything burns in it.
+	for child: Node in rig.fighter.world.get_children():
+		if child is FlameField:
+			(child as FlameField).draw_now()
+			seen = seen or (child as FlameField).visible
 	return seen
 
 

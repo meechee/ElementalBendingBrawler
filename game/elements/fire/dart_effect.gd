@@ -17,8 +17,14 @@ func _ready() -> void:
 	_fire = FlameField.new()
 	_fire.once = true
 	var root: Node3D = MoveFx.root_near(self)
-	# What it left behind burns on when the dart itself is gone.
-	(root if root != null else get_parent()).add_child.call_deferred(_fire)
+	if root == null:
+		# Shown by itself, without a fight round it.
+		add_child(_fire)
+		_process(0.0)
+		_fire.draw_now()
+	else:
+		# What it left behind burns on when the dart itself is gone.
+		root.add_child.call_deferred(_fire)
 
 
 func _process(_delta: float) -> void:

@@ -56,6 +56,19 @@ static func of(who: Fighter, root: Node = null) -> FlameField:
 	return f
 
 
+## The fire an effect feeds: its fighter's, or one of its own when it is shown
+## without a fight round it.
+static func fed_by(effect: Node3D, who: Fighter) -> FlameField:
+	if who != null and is_instance_valid(who):
+		return of(who)
+	for child: Node in effect.get_children():
+		if child is FlameField:
+			return child
+	var f := FlameField.new()
+	effect.add_child(f)
+	return f
+
+
 func _init() -> void:
 	if _box == null:
 		_box = BoxMesh.new()
@@ -66,6 +79,7 @@ func _init() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_paint = ShaderMaterial.new()
 	_paint.shader = preload("res://game/vfx/paint/flame_field.gdshader")
+	_paint.set_shader_parameter(&"main_color", FireFx.MAIN)
 	_paint.set_shader_parameter(&"dark_color", FireFx.DARK)
 	_paint.set_shader_parameter(&"core_color", FireFx.CORE)
 	_paint.set_shader_parameter(&"hot_color", FireFx.HOT)

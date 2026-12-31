@@ -33,7 +33,7 @@ func _show(age: float) -> void:
 
 
 func _process(delta: float) -> void:
-	if fighter != null and is_instance_valid(fighter) and Stepped.tick() != _last and _at_tick < BURNS:
+	if Stepped.tick() != _last and _at_tick < BURNS:
 		_last = Stepped.tick()
 		_pour()
 		_at_tick += 1
@@ -41,7 +41,7 @@ func _process(delta: float) -> void:
 
 
 func _pour() -> void:
-	var fire: FlameField = FlameField.of(fighter)
+	var fire: FlameField = FlameField.fed_by(self, fighter)
 	var half: float = deg_to_rad(data.arc_degrees) * 0.5
 	var sweeping: bool = _at_tick < SWEEPS
 	var many: int = 6 if sweeping else 2

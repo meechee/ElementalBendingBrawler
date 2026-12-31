@@ -12,13 +12,22 @@ func _def(id: StringName) -> ElementDef:
 	return ElementRegistry.get_element(id)
 
 
-## The move's drawn effect, set up and on its first drawing.
+## The move's drawn effect, set up and on its first drawing. Fire is let go
+## over a few ticks: it is looked at when the blow lands on the fourth.
 func _effect(id: StringName, slot: StringName) -> Node3D:
 	var def: ElementDef = _def(id)
 	var move: MoveData = def.moves[slot]
 	var effect: Node3D = move.effect.new()
 	effect.call(&"setup", def, move)
 	add_child(effect)
+	if id == &"fire":
+		for t: int in range(1000, 1005):
+			Stepped.tick_override = t
+			effect._process(Sim.DT)
+		for part: Node in effect.get_children():
+			if part is FlameField:
+				part.call(&"draw_now")
+		Stepped.tick_override = -1
 	return effect
 
 

@@ -23,14 +23,14 @@ func _show(_age: float) -> void:
 
 
 func _process(delta: float) -> void:
-	if fighter != null and is_instance_valid(fighter) and Stepped.tick() != _last and _poured < POURS:
+	if Stepped.tick() != _last and _poured < POURS:
 		_last = Stepped.tick()
 		_pour()
 	super(delta)
 
 
 func _pour() -> void:
-	var fire: FlameField = FlameField.of(fighter)
+	var fire: FlameField = FlameField.fed_by(self, fighter)
 	var bone: StringName = [&"hand_l", &"hand_r", &"foot_r"][_blow]
 	var root: Vector3 = to_global(from_hand(bone, Vector3(-0.1 if _blow == 0 else 0.1, Fighter.CHEST + (0.1 if _blow == 2 else 0.0), -0.75)))
 	var kick: float = 1.25 if _blow == 2 else 1.0
@@ -39,7 +39,7 @@ func _pour() -> void:
 	var part: float = float(_poured) / POURS
 	var many: int = roundi(LICKS * (1.0 - 0.5 * part))
 	for i: int in many:
-		var n: int = _poured * 10 + i + _blow * 60 + int(fighter.pos.x * 7.0)
+		var n: int = _poured * 10 + i + _blow * 60 + int(global_position.x * 7.0)
 		var side: float = (DrawnFx.rnd(n, 1) - 0.5) * 2.0
 		var up: float = (DrawnFx.rnd(n, 2) - 0.4) * 1.4
 		# How far this one gets before the air has stopped it.
