@@ -130,6 +130,40 @@ func test_the_limb_that_strikes_is_the_one_that_burns() -> void:
 	Stepped.tick_override = -1
 
 
+func test_a_trail_dries_into_the_hand_and_never_hangs_behind() -> void:
+	Stepped.tick_override = 200
+	var w: SimWorld = make_world()
+	var f: Fighter = add_fighter(w, &"water", Vector2.ZERO, -1, Vector2(0, -1))
+	var rig := FighterRig.new()
+	rig.bind(f)
+	f.focus = Fighter.MAX_FOCUS
+	script_of(f).tap(InputRecord.SIGNATURE)
+	step(w)
+	var trail: FxHandTrail = FxHandTrail.behind(f)
+	add_child(trail)
+	var longest: int = 0
+	var drying: int = 0
+	while not trail.is_queued_for_deletion() and drying < 40:
+		step(w)
+		Stepped.tick_override += 1
+		rig.advance()
+		rig._process(0.0)
+		trail._process(0.0)
+		if trail.is_queued_for_deletion():
+			break
+		if trail._over >= 0:
+			drying += 1
+			for i: int in trail.bones.size():
+				var path: PackedVector3Array = trail._paths[i]
+				check(path.size() <= longest, "it only gets shorter")
+				check(path.is_empty() or path[-1].distance_to(rig.point(trail.bones[i])) < 0.01, "and still ends at the hand")
+		longest = trail._paths[0].size()
+	check(drying > 3, "it was seen drying (%d ticks)" % drying)
+	check(longest <= 4, "down to next to nothing (%d)" % longest)
+	trail.free()
+	Stepped.tick_override = -1
+
+
 func test_feet_throw_up_spray_on_wet_ground_and_dust_on_dry() -> void:
 	var w: SimWorld = make_world()
 	w.ground._add(Ground.Kind.WET, Vector2(4, 0), 1.5, 600, 0)

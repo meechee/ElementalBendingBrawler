@@ -65,9 +65,15 @@ func test_stone_in_the_way_goes_glassy_and_comes_back() -> void:
 		var drawn := MeshInstance3D.new()
 		drawn.mesh = BoxMesh.new()
 		c.add_child(drawn)
+	var line: MeshInstance3D = Shapes.hull_instance(BoxMesh.new(), Color.BLACK)
+	behind.get_child(-1).add_child(line)
 	var cam: FollowCamera = _camera(w, f)
 	near(cam.global_position.z, FollowCamera.BASE_DISTANCE, 0.3, "the camera stays where it was")
 	check(cam.global_position.y < 2.4, "and does not climb over")
+	for i: int in 2:
+		cam._see_through(1.0 / 60.0)
+	check((behind.get_child(-1) as MeshInstance3D).transparency < 0.3, "it has only begun to fade")
+	check(line.transparency >= 1.0, "and its dark shell is already gone, or it would turn black")
 	for i: int in 30:
 		cam._see_through(1.0 / 60.0)
 	check((behind.get_child(-1) as MeshInstance3D).transparency >= FollowCamera.GLASS, "the stone in the way goes glassy")

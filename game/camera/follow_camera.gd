@@ -87,6 +87,9 @@ const GLASS: float = 0.80
 ## this many metres in it fades the rest of the way.
 const FILLS_VIEW: float = 2.2
 const GLASS_SPEED: float = 8.0
+## The line round a stone is a dark shell behind it. Seen through the stone
+## the shell would turn it black, so the ink is gone well before the stone is.
+const INK_FIRST: float = 6.0
 ## Stone this close to the eye goes whether or not it stands before the
 ## fighter, or it is a wall of colour across half the picture: gone from the
 ## first distance, none of it from the second (metres).
@@ -269,7 +272,7 @@ func _see_through(delta: float) -> void:
 		var amount: float = move_toward(_glass[id], in_way.get(id, 0.0), delta * GLASS_SPEED)
 		_glass[id] = amount
 		for part: Node in stone.find_children("*", "GeometryInstance3D", true, false):
-			(part as GeometryInstance3D).transparency = amount
+			(part as GeometryInstance3D).transparency = amount if part.name != &"Line" else minf(1.0, amount * INK_FIRST)
 		if amount <= 0.0:
 			_glass.erase(id)
 
