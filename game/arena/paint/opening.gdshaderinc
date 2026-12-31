@@ -24,9 +24,10 @@ float opening(vec3 at, vec3 eye) {
 	float nearest = -dot(eye.xz, way / far);
 	float inside = OPENS_RING * OPENS_RING - out_ * out_ + nearest * nearest;
 	float ring = out_ > OPENS_RING ? nearest - sqrt(max(inside, 0.0)) : 0.0;
-	// And elbow room, whichever way it looks.
+	// And elbow room, whichever way it looks. Straight up and down, or the
+	// foot of a stone would be left hanging where its top is gone.
 	float room = min((out_ - OPENS_RING + 0.4) * 1.6, 4.2);
-	return max(ring - far, room - distance(at, eye));
+	return max(ring, room) - far;
 }
 
 // The seats are only as deep as the ring sees of them. Seen from behind the
@@ -37,8 +38,48 @@ float behind(float opened, vec3 at) {
 	return smoothstep(-4.5, -0.6, opened) * smoothstep(18.3, 18.9, length(at.xz));
 }
 
-// Columns and bowls stand on spots of their own and open as one. The bays
-// are modelled about the middle of the arena and open stone by stone.
-vec3 opens_at(vec3 at, vec3 origin) {
-	return length(origin.xz) > 1.0 ? vec3(origin.x, at.y, origin.z) : at;
+// The recesses the six fire bowls stand in: how far out a bowl is, how far
+// either side the recess reaches (radians), and where it ends.
+#define BOWL_AT 19.25
+#define RECESS 0.105
+#define RECESS_ENDS 20.8
+#define SOONER 2.6
+
+// The lowest seats, and whoever sits there, go this much sooner than the wall
+// before them. They are made to be seen over it, and end in the air below. Not
+// so beside the gates.
+float seats_sooner(vec3 at) {
+	float out_ = length(at.xz);
+	return SOONER * smoothstep(18.9, 19.3, out_) * step(out_, 21.6) * step(3.6, abs(at.x));
+}
+
+// The same for a spot on something built of stone that stands at `origin`.
+// Columns and bowls stand on spots of their own and open as one. The bays,
+// modelled about the middle of the arena, open stone by stone; only a recess
+// goes with its bowl, or it would hang there alone with the wall round it gone.
+float opening_of(vec3 at, vec3 origin, vec3 eye) {
+	if (opens < 0.5 || length(eye.xz) < OPENS_RING - 0.4) {
+		return -1000.0;
+	}
+	if (length(origin.xz) > 1.0) {
+		// A column is a metre through, so it goes a metre sooner.
+		return opening(origin, eye) + step(length(origin.xz), BOWL_AT - 0.1);
+	}
+	float opened = opening(at, eye);
+	float out_ = length(at.xz);
+	float sooner = seats_sooner(at);
+	if (out_ < RECESS_ENDS) {
+		// Every other bay has a bowl: 30, 90, 150 degrees and so on.
+		float bay = PI / 3.0;
+		float middle = (floor(atan(at.x, at.z) / bay) + 0.5) * bay;
+		vec3 bowl = vec3(sin(middle), 0.0, cos(middle));
+		// The recess too, and the wall up to it a metre later for each metre,
+		// so that the last of it goes in one piece and leaves no splinter.
+		float beside = abs(at.x * bowl.z - at.z * bowl.x) - RECESS * out_;
+		sooner = max(sooner, SOONER - max(beside, 0.0));
+		if (beside < 0.0) {
+			opened = max(opened, opening(bowl * BOWL_AT, eye));
+		}
+	}
+	return opened + sooner;
 }

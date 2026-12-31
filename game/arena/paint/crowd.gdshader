@@ -52,7 +52,7 @@ void vertex() {
 	float lean = sin(t * 1.3 + beat) * 0.030 + sin(t * 6.0 + beat) * 0.05 * up;
 	vec3 at = MODEL_MATRIX[3].xyz;
 	// Whoever would sit in the way of a camera in the stands is left out.
-	float opened = opening(at + vec3(0.0, 0.6, 0.0), CAMERA_POSITION_WORLD);
+	float opened = opening(at, CAMERA_POSITION_WORLD) + seats_sooner(at);
 	float size = length(MODEL_MATRIX[1].xyz) * step(opened, -1.6);
 	lit *= 1.0 - behind(opened - 1.0, at) * 0.8;
 	vec2 eye = normalize(CAMERA_POSITION_WORLD.xz - at.xz + vec2(0.0001, 0.0));

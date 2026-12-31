@@ -33,6 +33,8 @@ const LONG_HAIR: float = 0.20
 const RISE_FALLING: float = 0.04
 ## Speed kept from one tick to the next: lower hangs heavier.
 const DRAG: float = 0.925
+const DRAG_SETTLING: float = 0.70
+const SETTLES: int = 12
 const FALL := Vector3(0, -24.0, 0)
 ## The share of its modelled stiffness a strand springs back with each tick.
 const STIFF: float = 0.28
@@ -237,8 +239,15 @@ func swing(bones: Array[Transform3D], root: Transform3D, settle: bool) -> void:
 	_find(bones, _leg_joints, _leg_from, _leg_way)
 	_find(bones, _trunk_joints, _trunk_from, _trunk_way)
 	var pull: Vector3 = (FALL + push) * Sim.DT * Sim.DT
-	for pass_: int in (40 if settle else 1):
-		_fly(pull)
+	if settle:
+		# Through something thicker than air it comes to rest without swinging:
+		# nearer to it after these than after 40 like the ones in a fight, and
+		# all of them have to fit into one frame.
+		for pass_: int in SETTLES:
+			_fly(pull, DRAG_SETTLING)
+			_keep(bones)
+	else:
+		_fly(pull, DRAG)
 		_keep(bones)
 		_keep(bones)
 	if settle:
@@ -259,14 +268,14 @@ func _breeze() -> Vector3:
 	return Vector3(sin(t * 0.61) + 0.4, 0.12 * sin(t * 2.3), cos(t * 0.43)) * BREEZE * strong
 
 
-func _fly(pull: Vector3) -> void:
+func _fly(pull: Vector3, drag: float) -> void:
 	for c: int in _first.size():
 		var start: int = _start[c]
 		var stiff: float = _stiff[c]
 		_now[start] = _hangs[start]
 		for i: int in range(start + 1, start + _count[c] + 1):
 			var at: Vector3 = _now[i]
-			var moved: Vector3 = at + (at - _from[i]) * DRAG + pull
+			var moved: Vector3 = at + (at - _from[i]) * drag + pull
 			_from[i] = at
 			_now[i] = moved.lerp(_now[i - 1] + _hangs[i] - _hangs[i - 1], stiff)
 

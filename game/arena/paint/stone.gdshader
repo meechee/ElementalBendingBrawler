@@ -65,7 +65,7 @@ void vertex() {
 }
 
 void fragment() {
-	float opened = opening(opens_at(world_pos, MODEL_MATRIX[3].xyz), CAMERA_POSITION_WORLD);
+	float opened = opening_of(world_pos, MODEL_MATRIX[3].xyz, CAMERA_POSITION_WORLD);
 	if (opened > 0.0) {
 		discard;
 	}
