@@ -9,6 +9,10 @@ const PAPER := Color(0.97, 0.94, 0.86)
 const DIM := Color(0.36, 0.31, 0.36)
 const HURT := Color(0.93, 0.42, 0.27)
 
+## The strip under what is picked wears the colour of the trade the player
+## fights with, in every menu.
+static var accent: Color = Color("4c3f2f")
+
 ## Set by whoever plays sounds: called with &"move", &"tick", &"pick" or
 ## &"back" when something happens in a menu.
 static var on_sound: Callable

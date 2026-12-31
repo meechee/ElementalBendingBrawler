@@ -13,7 +13,8 @@ var choices: PackedStringArray = []
 var index: int = 0
 ## Draw the value as filled slabs and not as words.
 var as_amount: bool = false
-var accent: Color = Color(0.13, 0.46, 0.31)
+## Its own colour. Without one it takes the player's (UiKit.accent).
+var accent: Color = Color.TRANSPARENT
 
 
 static func make(name_of_it: String, options: PackedStringArray, at: int, on_change: Callable, amount: bool = false) -> ChoiceRow:
@@ -80,7 +81,7 @@ func _draw() -> void:
 	var on: bool = has_focus()
 	var middle: float = TALL * 0.5
 	if on:
-		UiKit.torn_strip(self, Vector2(size.x * 0.5, middle), size.x * 0.5, TALL * 0.46, accent, hash(title), false)
+		UiKit.torn_strip(self, Vector2(size.x * 0.5, middle), size.x * 0.5, TALL * 0.46, accent if accent.a > 0.0 else UiKit.accent, hash(title), false)
 	var ink: Color = UiKit.PAPER if on else UiKit.INK
 	var font: Font = UiKit.body_font()
 	draw_string(font, Vector2(26, middle + 12), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, ink)
