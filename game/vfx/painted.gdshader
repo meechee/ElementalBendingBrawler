@@ -2,12 +2,12 @@ shader_type spatial;
 render_mode ambient_light_disabled, specular_disabled;
 // Painted backdrop surface: soft mottled brushwork from layered noise, no
 // outline, lower contrast than the fighters. Cast shadows fall on it with a
-// hard edge and one warm-grey tint, the same one the arena's own shaders use
+// hard edge and one cool tint, the same one the arena's own shaders use
 // (SHADE_TINT in game/arena/paint/shade.gdshaderinc; a test keeps them equal).
 
 uniform vec3 color_a : source_color = vec3(0.86, 0.80, 0.68);
 uniform vec3 color_b : source_color = vec3(0.74, 0.69, 0.60);
-uniform vec3 shadow_tint : source_color = vec3(0.620, 0.565, 0.620);
+uniform vec3 shadow_tint : source_color = vec3(0.596, 0.620, 0.744);
 uniform float scale = 0.35;
 uniform float streak = 1.0;
 // A face the sun only grazes is painted as shade. See toon.gdshader.

@@ -55,7 +55,7 @@ void fragment() {
 
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
-		DIFFUSE_LIGHT += mix(SHADE_TINT * SHADE_TINT * vec3(1.25, 1.35, 1.35), vec3(1.0), sun_edge(ATTENUATION, dot(NORMAL, LIGHT), 0.1));
+		DIFFUSE_LIGHT += mix(SHADE * vec3(1.25, 1.35, 1.35), vec3(1.0), sun_edge(ATTENUATION, dot(NORMAL, LIGHT), 0.1));
 	} else {
 		DIFFUSE_LIGHT += LIGHT_COLOR * flame_bands(ATTENUATION) * 0.02;
 	}

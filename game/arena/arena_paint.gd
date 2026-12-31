@@ -42,8 +42,8 @@ static func make(shader: Shader, values: Dictionary = {}) -> ShaderMaterial:
 
 static func paving() -> ShaderMaterial:
 	return make(STONE, {
-		"dark": Color("d3b585"), "mid": Color("e1c797"), "pale": Color("eed8a9"),
-		"lip_light": Color("f8e8bf"), "lip_dark": Color("9a7e60"),
+		"dark": Color("cfaa78"), "mid": Color("e2c08d"), "pale": Color("efd3a0"),
+		"lip_light": Color("fae5b8"), "lip_dark": Color("987655"),
 		"floor_wear": 1.0, "dabs": 0.38, "broad": 0.46, "streaks": 0.26, "cracks": 0.42, "worn_rim": 0.34,
 		"growth": 0.8, "bounce": 0.0, "haze_most": 0.22,
 	})
@@ -51,17 +51,17 @@ static func paving() -> ShaderMaterial:
 
 static func masonry() -> ShaderMaterial:
 	return make(STONE, {
-		"dark": Color("c6a676"), "mid": Color("d8ba88"), "pale": Color("e6cb9b"),
-		"lip_light": Color("f3dfb2"), "lip_dark": Color("8b7056"),
-		"tide": 1.15, "bounce": 0.36,
+		"dark": Color("c79a69"), "mid": Color("d8ae7d"), "pale": Color("e6c190"),
+		"lip_light": Color("f6dcae"), "lip_dark": Color("85634a"),
+		"tide": 1.15, "bounce": 0.22,
 	})
 
 
 static func seating() -> ShaderMaterial:
 	return make(STONE, {
-		"dark": Color("bf9f73"), "mid": Color("d0b182"), "pale": Color("dfc392"),
-		"lip_light": Color("ecd6a8"), "lip_dark": Color("8f745a"),
-		"growth": 0.5, "bounce": 0.0, "dabs": 0.34,
+		"dark": Color("c39a6c"), "mid": Color("d3ab7c"), "pale": Color("e2bf8f"),
+		"lip_light": Color("f0d5a6"), "lip_dark": Color("8b694e"),
+		"growth": 0.5, "bounce": 0.0, "dabs": 0.34, "shade_lift": Vector3(1.62, 1.48, 1.22),
 	})
 
 
@@ -74,6 +74,14 @@ static func cover_stone() -> ShaderMaterial:
 		"dabs": 0.34, "broad": 0.16, "streaks": 0.22, "cracks": 0.45, "worn_rim": 0.30, "brush_scale": 0.38,
 		"bounce": 0.10, "sun_graze": 0.14, "haze_most": 0.20,
 	})
+
+
+## The brazier: old fire-darkened stone, so the flame is the bright thing.
+static func brazier_stone() -> ShaderMaterial:
+	var m: ShaderMaterial = cover_stone()
+	for entry: Array in [["dark", "7f6a55"], ["mid", "98816a"], ["pale", "b39b7e"], ["lip_light", "dcc6a0"], ["lip_dark", "54433a"]]:
+		m.set_shader_parameter(StringName(entry[0] as String), Color(entry[1] as String))
+	return m
 
 
 static func timber(near: bool = true) -> ShaderMaterial:

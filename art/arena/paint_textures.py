@@ -110,34 +110,47 @@ def brush():
 
 
 def clouds():
-    rng = np.random.default_rng(8)
+    """Heaped clouds with flat feet: R how sunlit, G where the heaps are,
+    B thin high streaks, kept apart so a second bank can use them alone."""
+    rng = np.random.default_rng(12)
     W, H = 2048, 512
     sun = np.full((H, W), 0.5)
-    cover = np.zeros((H, W))
-    puffs = [stamp((rng.uniform(50, 105), rng.uniform(40, 80)), rng, 3, 0.10) for _ in range(40)]
-    wisps = [stamp((rng.uniform(160, 420), rng.uniform(8, 22)), rng, 5, 0.6) for _ in range(20)]
-    for b in range(9):
-        cx = (b + rng.uniform(-0.3, 0.3)) / 9 * W
-        base = rng.uniform(300, 440)
-        wide, tall = rng.uniform(50, 120), rng.uniform(40, 170)
-        spots = []
-        for i in range(int(wide * 1.1)):
-            u = rng.normal(0, 0.45)
-            top = tall * np.exp(-u * u * 2.2) * rng.uniform(0.1, 1)
-            spots.append((cx + u * wide, base - top, top / tall))
-        spots.sort(key=lambda s: s[1], reverse=True)
-        for x, y, t in spots:
-            v = np.clip(0.25 + 0.75 * t - (x - cx) / wide * 0.22 + rng.normal(0, 0.1), 0, 1)
-            m = puffs[rng.integers(40)]
-            if y - m.shape[0] < 6:
-                continue
-            lay(sun, m, rng.normal(0, 0.4), x, y, v, 0.85, cover)
-    for i in range(46):
-        x, y = rng.random() * W, rng.uniform(60, 250)
-        lay(sun, wisps[rng.integers(20)], rng.normal(0, 0.05), x, y, 0.9, 0.8)
-        m = wisps[rng.integers(20)] * 0.45
-        lay(cover, m, rng.normal(0, 0.05), x, y, 1.0, 1.0)
-    return np.stack([sun, np.clip(cover, 0, 1), np.zeros_like(sun)], -1)
+    heaps = np.zeros((H, W))
+    yy, xx = np.mgrid[0:H, 0:W].astype(float)
+
+    def grain(size, seed):
+        g = np.random.default_rng(seed).normal(0, 1, (H, W))
+        g = gaussian_filter(g, size, mode="wrap")
+        return g / np.abs(g).max()
+
+    # Edges and tones are pushed about by the same noise a loaded brush makes.
+    big_x, big_y, fine = grain((12, 18), 1), grain((12, 18), 2), grain((3, 7), 3)
+    px, py = xx + big_x * 20 + fine * 9, yy + big_y * 16 + fine * 5
+    for b in range(8):
+        cx = (b + rng.uniform(-0.28, 0.28)) / 8 * W
+        foot = rng.uniform(330, 440)
+        wide, tall = rng.uniform(70, 165), rng.uniform(55, 150)
+        lobes = []
+        for i in range(int(8 + wide / 9)):
+            u = rng.uniform(-1, 1)
+            room = (1 - abs(u) ** 1.7) * tall
+            r = rng.uniform(0.26, 0.44) * tall * (1 - 0.45 * abs(u))
+            lobes.append((cx + u * wide, foot - rng.uniform(0.0, 1.0) * max(room - r, 0) - r * 0.4, r))
+        for x, y, r in sorted(lobes, key=lambda s: s[1]):
+            dx = (px - x + W / 2) % W - W / 2
+            dy = py - y
+            m = (np.hypot(dx, dy * 1.1) < r) & (py < foot + fine * 6)
+            up = np.clip((foot - yy) / tall, 0, 1)
+            sun[m] = np.clip(0.50 - (dx * 0.42 + dy * 0.62) / r * 0.52 + (up - 0.35) * 0.45 + fine * 0.16, 0, 1)[m]
+            heaps[m] = 1.0
+    heaps, sun = gaussian_filter(heaps, 1.0, mode="wrap"), gaussian_filter(sun, 0.9, mode="wrap")
+    streaks = np.zeros((H, W))
+    wisps = [stamp((rng.uniform(160, 420), rng.uniform(6, 16)), rng, 5, 0.6) for _ in range(20)]
+    for _ in range(9):  # combed into a few long bands, with clear sky between
+        x0, y0 = rng.random() * W, rng.uniform(60, 440)
+        for i in range(7):
+            lay(streaks, wisps[rng.integers(20)], rng.normal(-0.05, 0.03), x0 + rng.normal(0, 190), y0 + rng.normal(0, 15), 1.0, 0.75)
+    return np.stack([sun, heaps, np.clip(streaks, 0, 1)], -1)
 
 
 def save(img, path):

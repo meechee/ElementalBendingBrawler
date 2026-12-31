@@ -34,6 +34,8 @@ uniform float floor_wear = 0.0;
 uniform float sun_graze = 0.16;
 // Light bounced off the sunlit floor into the shade, strongest low down.
 uniform float bounce = 0.16;
+// Brighter shade for places light still filters into, like the stands.
+uniform vec3 shade_lift = vec3(1.0);
 uniform float haze_from = 14.0;
 uniform float haze_to = 70.0;
 uniform float haze_most = 0.34;
@@ -90,7 +92,7 @@ void fragment() {
 	// Tucked-away places, in two flat steps rather than a gradient.
 	float open_sky = COLOR.b + (b.r - 0.5) * 0.24;
 	float deep = (1.0 - smoothstep(0.50, 0.58, open_sky)) * 0.5 + (1.0 - smoothstep(0.26, 0.34, open_sky)) * 0.5;
-	col = mix(col, col * vec3(0.72, 0.64, 0.60), deep * tucked);
+	col = mix(col, col * vec3(0.72, 0.67, 0.63), deep * tucked);
 	col *= mix(0.30, 1.0, smoothstep(0.02, 0.16, COLOR.b));
 
 	float grow = COLOR.a * 0.9 + (wide.r - 0.5) * 0.75 + (b.r - 0.5) * 0.45 + rim * 0.10;
@@ -107,7 +109,7 @@ void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		float facing = dot(NORMAL, LIGHT);
 		float sun = sun_edge(ATTENUATION, facing, sun_graze);
-		vec3 shade = SHADE_TINT * SHADE_TINT * (1.0 + lift * vec3(1.75, 1.6, 1.25));
+		vec3 shade = SHADE * shade_lift * (1.0 + lift * vec3(1.5, 1.3, 1.0));
 		// A second, gentler step for faces the sun only half reaches.
 		float full = mix(0.90, 1.0, smoothstep(0.40, 0.44, facing));
 		DIFFUSE_LIGHT += mix(min(shade, vec3(1.0)), vec3(full), sun);

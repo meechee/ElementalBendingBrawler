@@ -49,9 +49,13 @@ void fragment() {
 		float s = min(UV.x, strip_count - UV.x);
 		float fan = atan(UV.y + 0.05, s * 0.75 + 0.05);
 		float reach = exp(-0.55 * length(vec2(s * 0.75, UV.y)));
-		float fold = smoothstep(0.15, 0.45, sin(fan * 17.0 + b.r * 1.5)) * smoothstep(0.12, 0.35, reach);
-		col = mix(col, col * 0.80, fold);
-		col = mix(col, stripe * 0.82, smoothstep(0.13, 0.10, UV.y));
+		float fold = smoothstep(0.15, 0.45, sin(fan * 17.0 + b.r * 1.5)) * smoothstep(0.08, 0.30, reach);
+		col = mix(col, col * 0.70, fold);
+		col = mix(col, min(col * 1.10, vec3(1.0)), smoothstep(0.5, 0.8, -sin(fan * 17.0 + b.r * 1.5)) * smoothstep(0.12, 0.35, reach));
+		// One stitched line above the hem.
+		col = mix(col, col * 0.66, step(UV.y, 0.05) * step(0.0, UV.y));
+		// The hem's own hanging folds.
+		col = mix(col, col * 0.84, smoothstep(0.2, 0.5, sin(UV.x * 9.0 + b.r * 2.0)) * step(UV.y, 0.0));
 	} else {
 		float fold = smoothstep(0.2, 0.5, sin(UV.x * 21.0 + UV.y * 3.0 + b.r)) * UV2.x;
 		col = mix(col, col * 0.80, fold);
@@ -64,11 +68,18 @@ void fragment() {
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		// From below the sun shows through the weave, warm and even.
-		vec3 through = vec3(0.60, 0.475, 0.365);
+		vec3 through = vec3(0.70, 0.55, 0.42);
 		float sun = smoothstep(0.42, 0.58, ATTENUATION);
-		vec3 top = mix(SHADE_TINT * SHADE_TINT, vec3(1.0), sun);
-		vec3 hung = mix(SHADE_TINT * SHADE_TINT, vec3(1.0), sun * smoothstep(0.1, 0.14, dot(NORMAL, LIGHT)));
-		DIFFUSE_LIGHT += awning > 0.5 ? mix(through, top, upper) : hung;
+		vec3 top = mix(SHADE, vec3(1.0), sun);
+		vec3 hung = mix(SHADE, vec3(1.0), sun * smoothstep(0.1, 0.14, dot(NORMAL, LIGHT)));
+		if (awning < 0.5) {
+			DIFFUSE_LIGHT += hung;
+		} else if (UV.y < 0.0) {
+			// The hem hangs: sunlit if it faces the sun, glowing if not.
+			DIFFUSE_LIGHT += mix(through, vec3(0.97), sun * smoothstep(0.1, 0.14, dot(NORMAL, LIGHT)));
+		} else {
+			DIFFUSE_LIGHT += mix(through, top, upper);
+		}
 	} else {
 		DIFFUSE_LIGHT += LIGHT_COLOR * flame_bands(ATTENUATION) * 0.016;
 	}

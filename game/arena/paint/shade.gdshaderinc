@@ -1,7 +1,9 @@
 // The one place for how the arena sits in light. A surface is either in the
-// sun or in shade with a hard edge between, as in a painted cel; shade is a
-// warm grey, never black, and never a different hue from the stone.
-#define SHADE_TINT vec3(0.620, 0.565, 0.620)
+// sun or in shade with a hard edge between, as in a painted cel. The stone is
+// warm, so shade is cool: that contrast is what makes the sun feel hot.
+#define SHADE_TINT vec3(0.596, 0.620, 0.744)
+// The same tint as light, for light(): what `source_color` would have done.
+#define SHADE (SHADE_TINT * (SHADE_TINT * (SHADE_TINT * 0.305306 + 0.682171) + 0.012523))
 
 // The air between the player and the far side: pale and warm, so what is far
 // steps back behind the fight.

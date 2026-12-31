@@ -73,15 +73,15 @@ def floor():
     radii = [5.05, 6.4, 7.8, 9.15, 10.6, 11.95, 13.45, 15.0]
     waves = []
     for i, r in enumerate(radii):
-        swing = 0.0 if i in (0, len(radii) - 1) else 0.17
-        parts = [(rng.integers(5, 26), rng.uniform(0.25, 0.6) * swing, rng.random() * TAU) for _ in range(5)]
+        swing = 0.0 if i in (0, len(radii) - 1) else 0.085
+        parts = [(rng.integers(9, 30), rng.uniform(0.25, 0.6) * swing, rng.random() * TAU) for _ in range(5)]
         waves.append(lambda t, r=r, parts=parts: r + sum(a * np.sin(n * t + p) for n, a, p in parts))
     for i in range(len(radii) - 1):
         lo, hi = waves[i], waves[i + 1]
         r = (radii[i] + radii[i + 1]) / 2
         widths = rng.uniform(0.62, 1.5, int(round(TAU * r / 1.55)))
         cuts = np.cumsum(widths) / widths.sum() * TAU + rng.random() * TAU
-        lean = rng.uniform(-0.24, 0.24, len(cuts)) / r
+        lean = rng.uniform(-0.15, 0.15, len(cuts)) / r
         for j in range(len(cuts)):
             a0, a1 = cuts[j - 1] - (TAU if j == 0 else 0.0), cuts[j]
             l0, l1 = lean[j - 1], lean[j]
@@ -131,7 +131,7 @@ def floor():
 
 
 # ----------------------------------------------------------------- wall ---
-COURSES = [0.62, 0.70, 0.60, 0.72, 0.58, 0.64, 0.60, 0.66]  # sums to 5.12
+COURSES = [0.90, 0.86, 0.94, 0.82, 0.88, 0.72]  # sums to 5.12
 
 
 def wall_field(k, mapper, holes, u0=PIER_HALF, u1=BAY_LEN - PIER_HALF, tone=0.5, recess=0.0):
@@ -140,11 +140,11 @@ def wall_field(k, mapper, holes, u0=PIER_HALF, u1=BAY_LEN - PIER_HALF, tone=0.5,
     v = 0.0
     top = sum(COURSES)
     for row, h in enumerate(COURSES):
-        u = u0 - rng.uniform(0.0, 0.7)
+        u = u0 - rng.uniform(0.0, 1.0)
         while u < u1:
-            w = rng.uniform(0.85, 1.85)
+            w = rng.uniform(1.05, 2.5)
             a, b = max(u, u0), min(u + w, u1)
-            if u1 - b < 0.35:
+            if u1 - b < 0.5:
                 b = u1; w = 9.0
             if b - a > 0.12:
                 cell = shp_box(a, v, b, v + h)
@@ -158,7 +158,7 @@ def wall_field(k, mapper, holes, u0=PIER_HALF, u1=BAY_LEN - PIER_HALF, tone=0.5,
                     c = np.array([(a + b) / 2, v + h / 2])
                     line = [(c[0] + s * 0.12 + rng.uniform(-0.05, 0.05), c[1] + s * h * 0.7) for s in np.linspace(-1, 1, 5)]
                     parts = list(split(cell, LineString(line)).geoms)
-                base = tone + rng.uniform(-0.24, 0.24)
+                base = tone + rng.uniform(-0.20, 0.20)
                 proud = rng.uniform(-0.02, 0.025)
                 for p in parts:
                     q = p.difference(holes) if holes is not None else p
@@ -168,7 +168,7 @@ def wall_field(k, mapper, holes, u0=PIER_HALF, u1=BAY_LEN - PIER_HALF, tone=0.5,
                         height = (v + h * 0.5) / top
                         k.pillow(outline(g, 0.008), mapper, tone=float(np.clip(base + rng.uniform(-0.05, 0.05), 0, 1)),
                                  proud=recess + proud, depth=0.1, chamfer=0.032, chip=0.09, step=0.42, wobble=0.012,
-                                 growth=float(max(0, 0.32 - height * 0.5) + (0.12 if rng.random() < 0.15 else 0)), light=(0.0, 1.0))
+                                 growth=float(max(0, 0.34 - height * 0.8) + (0.22 if row == len(COURSES) - 1 and rng.random() < 0.3 else 0)), light=(0.0, 1.0))
             u += w
         v += h
 
@@ -207,8 +207,8 @@ def pier(k, mapper, u, tone=0.55):
     v = 0.42
     i = 0
     while v < 5.35:
-        h = min(rng.uniform(0.58, 0.86), 5.45 - v)
-        if 5.45 - (v + h) < 0.35:
+        h = min(rng.uniform(0.74, 1.05), 5.45 - v)
+        if 5.45 - (v + h) < 0.5:
             h = 5.45 - v
         g = 0.22 if v < 1.5 else 0.05
         if i % 2 == 0:
@@ -248,18 +248,18 @@ def parapet(k, mapper, u0=PIER_HALF + 0.1, u1=BAY_LEN - PIER_HALF - 0.1):
         b = min(u + w, u1 + 0.25)
         if u1 + 0.25 - b < 0.5:
             b = u1 + 0.25
-        stone_uvd(k, mapper, u + 0.008, b - 0.008, top, top + 0.26, -0.3, 0.11, 0.55 + rng.uniform(-0.15, 0.15), 0.04)
+        stone_uvd(k, mapper, u + 0.008, b - 0.008, top, top + 0.2, -0.3, 0.12, 0.55 + rng.uniform(-0.15, 0.15), 0.04)
         u = b
         if u >= u1 + 0.24:
             break
     u = u0 - 0.1
     while True:
-        w = rng.uniform(1.15, 1.75)
+        w = rng.uniform(1.25, 2.1)
         b = min(u + w, u1 + 0.1)
         if u1 + 0.1 - b < 0.6:
             b = u1 + 0.1
         lift = rng.uniform(-0.03, 0.04)
-        stone_uvd(k, mapper, u + 0.012, b - 0.012, top + 0.26, WALL_TOP + lift, -0.55, 0.2, 0.68 + rng.uniform(-0.14, 0.14), 0.075, 0.025,
+        stone_uvd(k, mapper, u + 0.012, b - 0.012, top + 0.2, WALL_TOP + 0.06 + lift, -0.55, 0.27, 0.68 + rng.uniform(-0.14, 0.14), 0.075, 0.025,
                   growth=0.25 if rng.random() < 0.2 else 0.0)
         u = b
         if u >= u1 + 0.09:
@@ -445,7 +445,7 @@ def stands(seed, ruined=False):
             stone_uvd(k, mr, a + 0.01, b - 0.01, y - ROW_H, y, -ROW_DEEP, 0.0, 0.5 + rng.uniform(-0.13, 0.13), 0.05, 0.012)
     # The rear wall, five courses and a coping, with a pier at each end.
     base = ROW_Y0 + ROWS * ROW_H
-    courses = [0.6, 0.55, 0.62, 0.55]
+    courses = [0.82, 0.74, 0.76]
     top = base + sum(courses)
     broken = None
     if ruined:
@@ -456,7 +456,7 @@ def stands(seed, ruined=False):
     for h in courses:
         u = -rng.uniform(0, 0.7)
         while u < span:
-            b = u + rng.uniform(0.9, 1.7)
+            b = u + rng.uniform(1.3, 2.5)
             a, e = max(u, 0.0), min(b, span)
             if e - a > 0.2:
                 c = ((a + e) / 2, v + h / 2)
@@ -488,54 +488,75 @@ def stands(seed, ruined=False):
 # --------------------------------------------------------------- awning ---
 def awning():
     """One bay of canvas: tied to the rear wall and to a pole at each front
-    corner, hanging in a curve between them. UV2.x is how free the cloth is to
-    move, UV2.y runs 0 at the front hem to 1 at the back."""
+    corner, hanging deep between them, with a loose hem along the front.
+    UV2.x is how free the cloth is to move, UV2.y runs 0 at the front to 1 at
+    the back."""
     k = Kit(5)
-    cols, rows = 28, 10
-    a0, a1 = BAY * 0.045, BAY * 0.955
-    front_r, back_r = 18.95, BACK_R - 0.05
-    front_y, back_y = 8.35, 9.75
-    P = np.zeros((rows + 1, cols + 1, 3)); W = np.zeros((rows + 1, cols + 1)); UV = np.zeros((rows + 1, cols + 1, 2))
-    for i in range(rows + 1):
+    cols, rows, hem = 40, 14, 3
+    a0, a1 = BAY * 0.006, BAY * 0.994
+    front_r, back_r = 18.62, BACK_R - 0.05
+    front_y, back_y = 8.78, 9.72
+    total = rows + hem
+    P = np.zeros((total + 1, cols + 1, 3)); W = np.zeros((total + 1, cols + 1)); UV = np.zeros((total + 1, cols + 1, 2))
+    def spot(t, s):
+        a = a0 + (a1 - a0) * s
+        hang = 4 * s * (1 - s)
+        r = front_r + (back_r - front_r) * t + (1 - t) * 0.45 * hang
+        sag = 1.12 * hang ** 0.8 * (1 - t) ** 0.7 + 0.46 * np.sin(np.pi * t) * hang ** 0.6 + 0.12 * np.sin(np.pi * t)
+        y = front_y + (back_y - front_y) * t - sag
+        # Folds: pulled tight and deep at the poles, fanning out and fading.
+        for dist, flip in ((s, 1.0), (1 - s, -1.0)):
+            far = np.hypot(dist * 8.5, t * 4.0)
+            turn = np.arctan2(t * 4.0 + 0.05, dist * 8.5 + 0.05)
+            y += 0.13 * np.sin(turn * 13.0 + flip) * np.exp(-0.42 * far) * min(far * 1.6, 1.0)
+        return a, r, y, hang
+    for i in range(total + 1):
         for j in range(cols + 1):
-            t, s = i / rows, j / cols
-            a = a0 + (a1 - a0) * s
-            hang = 4 * s * (1 - s)
-            r = front_r + (back_r - front_r) * t + (1 - t) * 0.55 * hang  # the hem bows back
-            sag = 0.62 * hang * (1 - t) ** 0.8 + 0.42 * np.sin(np.pi * t) * hang ** 0.6 + 0.16 * np.sin(np.pi * t)
-            y = front_y + (back_y - front_y) * t - sag
-            # Folds that gather at the two poles.
-            for corner, dist in ((0, s), (1, 1 - s)):
-                y += 0.05 * np.sin(np.arctan2(t + 0.02, dist * 2 + 0.02) * 16) * np.exp(-2.2 * (dist * 2 + t)) * 2.0
+            s = j / cols
+            t = max(i - hem, 0) / rows
+            a, r, y, hang = spot(t, s)
+            free = hang * (1 - t * 0.75)
+            v = t * 4.2
+            if i < hem:  # the hem hangs straight down, uneven along its foot
+                d = (hem - i) / hem
+                y -= d * (0.30 + 0.07 * np.sin(s * 31.0) + 0.05 * np.sin(s * 13.0 + 1.0)) * min(1.0, hang * 6.0 + 0.25)
+                r -= 0.03 * np.sin(s * 47.0) * d
+                v = -d * 0.35
+                free = min(1.0, free + 0.15 * d)
             P[i, j] = (np.sin(a) * r, y, np.cos(a) * r)
-            W[i, j] = hang * (1 - t * 0.75)
-            UV[i, j] = (s * 9.0, t * 4.2)
-    dj = np.gradient(P, axis=1); di = np.gradient(P, axis=0)
-    N = np.cross(di, dj); N /= np.linalg.norm(N, axis=2)[..., None]
+            W[i, j] = free
+            UV[i, j] = (s * 9.0, v)
+    # The canvas faces up; the hem below it faces the floor's middle.
+    N = np.cross(np.gradient(P[hem:], axis=0), np.gradient(P[hem:], axis=1))
+    N /= np.linalg.norm(N, axis=2)[..., None]
     N[N[..., 1] < 0] *= -1
+    round_ = np.linspace(a0, a1, cols + 1)
+    inward = np.stack([-np.sin(round_), np.zeros(cols + 1), -np.cos(round_)], -1)
+    N = np.concatenate([np.repeat(inward[None], hem, 0), N])
     tris, nor, uv, uv2 = [], [], [], []
-    for i in range(rows):
+    for i in range(total):
         for j in range(cols):
             for tri in (((i, j), (i, j + 1), (i + 1, j + 1)), ((i, j), (i + 1, j + 1), (i + 1, j))):
-                tris.append([P[c] for c in tri]); nor.append([N[c] for c in tri]); uv.append([UV[c] for c in tri])
-                uv2.append([(W[c], c[0] / rows) for c in tri])
+                tris.append([P[c] for c in tri]); nor.append([inward[c[1]] if i < hem else N[c] for c in tri]); uv.append([UV[c] for c in tri])
+                uv2.append([(W[c], c[0] / total) for c in tri])
     k.tri(np.array(tris), np.array([0.0, 1.0, 0.0]), np.array([0.5, 0.5, 1.0, 0.0]), np.array(uv), np.array(uv2), normals=np.array(nor))
     return k
 
 
-def awning_frame():
+def awning_pole():
+    """One pole, standing on a pier cap at angle 0 and leaning out over the
+    floor, with its lashings and the rope that holds it back."""
     k = Kit(6)
-    for a in (BAY * 0.045, BAY * 0.955):
-        lean = 0.35
-        foot = np.array([np.sin(a) * 18.85, 5.9, np.cos(a) * 18.85])
-        head = np.array([np.sin(a) * (18.95 - lean * 0.2), 8.62, np.cos(a) * (18.95 - lean * 0.2)])
-        k.beam(foot, head, 0.17, tone=0.5, taper=0.8)
-        # Rope from the pole head back to the wall.
-        back = np.array([np.sin(a) * BACK_R, 9.85, np.cos(a) * BACK_R])
-        k.beam(head - [0, 0.12, 0], back, 0.035, tone=0.9)
-        for t in (0.35, 0.95):
-            p = foot + (head - foot) * t
-            k.beam(p - [0, 0.07, 0], p + [0, 0.07, 0], 0.24, tone=0.85)
+    foot = np.array([0.0, 6.1, 18.95])
+    head = np.array([0.0, 9.12, 18.56])
+    k.beam(foot, head, 0.27, tone=0.5, taper=0.82, chamfer=0.05)
+    way = (head - foot) / np.linalg.norm(head - foot)
+    for t, w in ((0.06, 0.36), (0.88, 0.31), (0.92, 0.33)):
+        p = foot + (head - foot) * t
+        k.beam(p - way * 0.05, p + way * 0.05, w, tone=0.95, up=(1, 0, 0), chamfer=0.03)
+    k.beam(head - way * 0.25, np.array([0.0, 9.9, BACK_R]), 0.045, tone=0.95)
+    for s in (-1, 1):
+        k.beam(head - way * 0.3, np.array([s * 1.0, 6.1, 19.3]), 0.035, tone=0.95)
     return k
 
 
@@ -917,13 +938,22 @@ def tree(seed):
     k = Kit(seed)
     rng = k.rng
     k.lathe([(0.32, 0.0), (0.24, 2.6)], 7, 0.0, ink=False)
-    n = 34
+    n = 40
     for i in range(n):
         y = 1 - 1.35 * (i + 0.5) / n
         a = i * 2.39996
         r = np.sqrt(max(1 - y * y, 0))
-        c = np.array([np.cos(a) * r * 2.5, 3.5 + y * 1.5, np.sin(a) * r * 2.5]) * rng.uniform(0.9, 1.06)
-        chunk(k, c, rng.uniform(0.65, 1.05), 0.2 + 0.55 * (y * 0.5 + 0.5), squash=0.8, points=16, chamfer=0.09, ink=False)
+        c = np.array([np.cos(a) * r * 2.5, 3.5 + y * 1.5, np.sin(a) * r * 2.5]) * rng.uniform(0.88, 1.08)
+        first = len(k.soup)
+        chunk(k, c, rng.uniform(0.55, 0.95), 0.2 + 0.55 * (y * 0.5 + 0.5), squash=0.85, points=22, chamfer=0.09, ink=False)
+        # Leaves have no facets: light each clump as one soft ball, leaning
+        # towards the shape of the whole crown.
+        for d in k.soup[first:]:
+            n1 = d[:, :3] - (c + [0, 0.3, 0]); n1 /= np.maximum(np.linalg.norm(n1, axis=1), 1e-6)[:, None]
+            n2 = d[:, :3] - [0, 3.2, 0]; n2 /= np.maximum(np.linalg.norm(n2, axis=1), 1e-6)[:, None]
+            m = n1 + n2 * 0.8
+            d[:, 3:6] = m / np.maximum(np.linalg.norm(m, axis=1), 1e-6)[:, None]
+            d[:, 7] = 0.5; d[:, 12] = 1.0
     return k
 
 
@@ -984,7 +1014,7 @@ def main():
     for name, k in seats.items():
         print(name); out.add(name, bake_open_sky(k.arrays()))
     out.add("Awning", awning().arrays())
-    out.add("AwningFrame", awning_frame().arrays())
+    out.add("AwningPole", awning_pole().arrays())
 
     def cover(name, k):
         d = k.arrays()

@@ -44,6 +44,10 @@ void vertex() {
 		centre += vec3(sin(t * 1.7 + who.x * 40.0) * 0.28 * age, age * 2.4, cos(t * 1.3 + who.x * 23.0) * 0.28 * age);
 		size *= 1.0 - age;
 	}
+	if (mode == DUST) {
+		// A mote drifting past the lens would fill the picture: thin it out.
+		size *= smoothstep(1.5, 5.0, distance(centre, CAMERA_POSITION_WORLD));
+	}
 	vec3 right = INV_VIEW_MATRIX[0].xyz;
 	vec3 up = mode == BIRDS || mode == SMOKE ? vec3(0.0, 1.0, 0.0) : INV_VIEW_MATRIX[1].xyz;
 	vec3 at = centre + (right * VERTEX.x + up * VERTEX.y) * size;

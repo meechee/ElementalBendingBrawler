@@ -19,6 +19,6 @@ void fragment() {
 
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
-		DIFFUSE_LIGHT += mix(SHADE_TINT * SHADE_TINT, vec3(1.0), smoothstep(0.42, 0.58, ATTENUATION));
+		DIFFUSE_LIGHT += mix(SHADE, vec3(1.0), smoothstep(0.42, 0.58, ATTENUATION));
 	}
 }

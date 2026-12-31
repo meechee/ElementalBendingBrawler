@@ -6,8 +6,8 @@ render_mode ambient_light_disabled, specular_disabled;
 
 #include "shade.gdshaderinc"
 
-uniform vec3 low : source_color = vec3(0.365, 0.290, 0.275);
-uniform vec3 high : source_color = vec3(0.560, 0.435, 0.355);
+uniform vec3 low : source_color = vec3(0.375, 0.310, 0.300);
+uniform vec3 high : source_color = vec3(0.560, 0.455, 0.385);
 // 0 a quiet round, 1 a knockout. Set by the game.
 uniform float cheer = 0.0;
 uniform float moving = 1.0;
@@ -43,6 +43,6 @@ void fragment() {
 
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
-		DIFFUSE_LIGHT += mix(vec3(0.70, 0.62, 0.60), vec3(1.0), smoothstep(0.42, 0.58, ATTENUATION));
+		DIFFUSE_LIGHT += mix(vec3(0.62, 0.60, 0.70), vec3(1.0), smoothstep(0.42, 0.58, ATTENUATION));
 	}
 }

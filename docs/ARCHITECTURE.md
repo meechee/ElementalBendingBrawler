@@ -92,7 +92,12 @@ Extend `InputSource` and return an `InputRecord` from `sample()`. Read the world
 
 Extend `Arena`, register cover in `_build_cover()` with `add_round_cover` and `add_box_cover`, and
 return spawn marks from `spawn_points()`. Draw cover as child nodes named `Whole`, `Cracked` and
-`Rubble`; `Cover` shows the right one.
+`Rubble`; `Cover` shows the right one. Ink lines are meshes named `Line` under the piece they outline.
+
+The Quarrelstone's own parts, all in `game/arena/`: `quarrelstone.gd` is the layout and collision,
+`arena_dressing.gd` puts models on it, `arena_paint.gd` is the colour of every surface, `arena_detail.gd`
+is what each graphics tier spends, `arena_life.gd` makes the crowd and the water answer the fight.
+The models and brush strokes are made in `art/arena/`; its README says how to change them.
 
 ### A test
 
@@ -114,7 +119,10 @@ would pass.
   side of the edge a pixel is on. Fighters use their own key light. Rim band and hit flash are uniforms.
 - `outline.gdshader`: inverted hull pushed out in screen space, so the line is a fixed number of pixels
   at 1080p and scales with window height. Faceted meshes need `Shapes.smooth_hull()`.
-- `painted.gdshader`: the backdrop. Mottled, mid-value, no line, hard-edged cool shadows.
+- `game/arena/paint/`: the arena. `stone.gdshader` lays brushwork over what each model corner carries
+  (tone, edge light, openness to the sky, moss); the rest are cloth, water, crowd, sky, flame, grass and
+  small drifting things. No ink on walls or floor. `shade.gdshaderinc` holds the one shade tint.
+- `painted.gdshader`: painted surfaces outside the arena's own, with the same shade tint.
 - `Stepped.drawing()` is the 12-a-second clock for poses and drawn effects.
 - `GraphicsSettings.apply()` sets MSAA, render scale, post-process AA, shadow size and shadow filter
   from the tier; `apply_to_sun()` sets the cascades, their blending and how far shadows reach for the

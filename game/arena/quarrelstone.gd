@@ -55,7 +55,7 @@ func _build_cover(with_visuals: bool) -> void:
 	var stone: ShaderMaterial = ArenaPaint.cover_stone() if with_visuals else null
 	var timber: ShaderMaterial = ArenaPaint.timber() if with_visuals else null
 	if with_visuals:
-		ArenaDressing.brazier(brazier, stone)
+		ArenaDressing.brazier(brazier)
 	for w: int in WEDGES:
 		# `a` is the direction of this wedge's starting place.
 		var a: float = w * TAU / WEDGES

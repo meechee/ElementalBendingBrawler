@@ -11,7 +11,7 @@ uniform vec3 horizon : source_color = vec3(0.985, 0.915, 0.745);
 uniform vec3 middle : source_color = vec3(0.800, 0.890, 0.880);
 uniform vec3 above : source_color = vec3(0.500, 0.720, 0.820);
 uniform vec3 cloud_sun : source_color = vec3(1.0, 0.975, 0.900);
-uniform vec3 cloud_shade : source_color = vec3(0.855, 0.835, 0.800);
+uniform vec3 cloud_shade : source_color = vec3(0.800, 0.825, 0.850);
 uniform vec3 shore_far : source_color = vec3(0.850, 0.825, 0.760);
 uniform vec3 shore_near : source_color = vec3(0.775, 0.735, 0.640);
 
@@ -28,17 +28,22 @@ void fragment() {
 	float dab = texture(brush, vec2(round_ * 6.0, up * 3.0)).r - 0.5;
 	vec3 col = mix(horizon, middle, smoothstep(0.02, 0.15, up + dab * 0.05));
 	col = mix(col, above, smoothstep(0.12, 0.50, up + dab * 0.09));
-	// Two banks of cloud at different heights and speeds.
 	float t = TIME * 0.0004;
+	// Thin streaks combed out high up.
+	vec2 high = vec2(round_ * 2.0 - t * 0.6, 1.0 - (up - 0.10) / 0.62);
+	if (high.y > 0.01 && high.y < 0.99) {
+		col = mix(col, cloud_sun, smoothstep(0.25, 0.6, texture(clouds, high).b) * 0.55);
+	}
+	// Two banks of heaped cloud: a far one, low and hazed, and a near one.
 	for (int i = 0; i < 2; i++) {
 		float k = float(i);
-		vec2 at = vec2(round_ * (2.0 + k) + t * (1.0 + k) + k * 0.37, 1.0 - (up - 0.02 - k * 0.10) / (0.42 + k * 0.10));
+		vec2 at = vec2(round_ * (4.0 - k * 2.0) + t * (1.0 + k) + 0.19 + k * 0.37, 1.0 - (up + 0.01) / (0.27 + k * 0.19));
 		if (at.y > 0.01 && at.y < 0.99) {
 			vec4 c = texture(clouds, at);
-			float there = smoothstep(0.35, 0.6, c.g) * mix(0.92, 0.45, k);
-			vec3 paint = mix(cloud_shade, cloud_sun, smoothstep(0.32, 0.62, c.r));
-			paint = mix(paint, horizon, smoothstep(0.30, 0.05, up) * 0.55);
-			col = mix(col, paint, there);
+			vec3 paint = mix(cloud_shade, cloud_sun, smoothstep(0.36, 0.50, c.r) * 0.6 + smoothstep(0.60, 0.70, c.r) * 0.4);
+			paint = mix(paint, mix(horizon, middle, 0.35), (1.0 - k) * 0.45);
+			paint = mix(paint, horizon, smoothstep(0.26, 0.04, up) * 0.5);
+			col = mix(col, paint, smoothstep(0.35, 0.6, c.g) * 0.95);
 		}
 	}
 	// Terraced cliffs where the sea used to end.

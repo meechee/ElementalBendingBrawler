@@ -35,7 +35,9 @@ This is the **foundation**, not the game. It is the part every later piece of wo
   shape has a lavender edge; fire burns coral with peach-white cores.
 - Rounds and matches for 2 to 6 fighters, with a placeholder practice bot.
 - The first pass of the look: two-tone cel shading, inverted-hull outlines, poses held at 12 drawings a
-  second, a painted backdrop without lines, and four graphics tiers.
+  second, and four graphics tiers.
+- The Quarrelstone painted: modelled stonework, running water, canvas, a crowd that answers the fight, and
+  the Basin beyond the rim. All of it is made by scripts in `art/arena/`.
 - 213 automated tests, a 200-match bot soak, a render check, a launch of the real game in every
   display choice, and Windows and macOS builds on every pull request.
 

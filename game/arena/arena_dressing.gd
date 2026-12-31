@@ -56,9 +56,9 @@ static func _state(cover: Cover, state: String) -> Node3D:
 
 static func _inked(parent: Node3D, model: StringName, material: Material, ink: Color,
 		line_px: float = Toon.LINE_SILHOUETTE) -> void:
-	piece(parent, model, material)
-	var line: MeshInstance3D = Shapes.hull_instance(ArenaModels.mesh(StringName(String(model) + "Line")), ink, line_px)
-	parent.add_child(line)
+	# The line hangs under its own piece, so every one can be called Line.
+	piece(parent, model, material).add_child(
+		Shapes.hull_instance(ArenaModels.mesh(StringName(String(model) + "Line")), ink, line_px))
 
 
 static func pillar(cover: Cover, style: int, stone: Material) -> void:
@@ -84,9 +84,9 @@ static func low_wall(cover: Cover, style: int, wedge: int, stone: Material, timb
 	_inked(_state(cover, "Rubble"), &"WallRubble", stone, ArenaPaint.STONE_INK, 2.0)
 
 
-static func brazier(cover: Cover, stone: Material) -> void:
+static func brazier(cover: Cover) -> void:
 	var whole: Node3D = _state(cover, "Whole")
-	_inked(whole, &"Brazier", stone, ArenaPaint.STONE_INK)
+	_inked(whole, &"Brazier", ArenaPaint.brazier_stone(), ArenaPaint.STONE_INK)
 	no_shadow(piece(whole, &"Coals", ArenaPaint.make(ArenaPaint.STONE, {
 		"dark": Color("5a1c22"), "mid": Color("c2412f"), "pale": Color("ff8a5c"), "lip_light": Color("ffd2b0"),
 		"lip_dark": Color("43151d"), "growth": 0.0, "tucked": 0.0, "cracks": 0.0, "brush_scale": 1.2, "bounce": 0.6})))
@@ -127,7 +127,7 @@ static func rim(parent: Node3D, detail: ArenaDetail) -> void:
 	var stone: ShaderMaterial = ArenaPaint.masonry()
 	var seats: ShaderMaterial = ArenaPaint.seating()
 	var timber: ShaderMaterial = ArenaPaint.timber()
-	var canvas: Array[Color] = [Color("dcc49a"), Color("d6b98c"), Color("e2cfa9"), Color("cfae84")]
+	var canvas: Array[Color] = [Color("e8cda2"), Color("dcbd92"), Color("ecd6ae"), Color("d8b488")]
 	var wall := Node3D.new()
 	wall.name = "CisternWall"
 	parent.add_child(wall)
@@ -138,16 +138,19 @@ static func rim(parent: Node3D, detail: ArenaDetail) -> void:
 		piece(wall, &"StandsRuined" if fallen else &"Stands", seats, "Stands%d" % i).rotation.y = turn
 		if i in SLUICES:
 			_sluice(wall, i * BAY)
+		# A pole on every pier that holds up a corner of canvas.
+		if not (fallen and (i + 11) % 12 in FALLEN):
+			var pole: MeshInstance3D = piece(wall, &"AwningPole", timber, "Pole%d" % i)
+			pole.rotation = Vector3(0, turn, 0.0)
 		if fallen:
 			continue
-		piece(wall, &"AwningFrame", timber, "Poles%d" % i).rotation.y = turn
 		var cloth: MeshInstance3D = piece(wall, &"Awning", ArenaPaint.cloth(canvas[i % 4], canvas[i % 4].darkened(0.16),
 			4.5 if i % 3 == 0 else 0.0, i * 0.83, true), "Awning%d" % i)
 		cloth.rotation.y = turn
 		cloth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 		cloth.extra_cull_margin = 0.5
 	for i: int in FALLEN:
-		_bunting(wall, (i - 0.5) * BAY - BAY * 0.045, i)
+		_bunting(wall, (i - 0.5) * BAY, i)
 	# A banner on each pier beside the two gates, above the heads of anyone
 	# fighting below.
 	for i: int in 4:
@@ -161,14 +164,14 @@ static func _bunting(parent: Node3D, from: float, seed_value: int) -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rope: ShaderMaterial = ArenaPaint.timber()
 	var flags: int = 13
-	var span: float = BAY * 1.09
+	var span: float = BAY
 	var last := Vector3.ZERO
 	var cord := SurfaceTool.new()
 	cord.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i: int in flags * 2 + 1:
 		var s: float = float(i) / (flags * 2)
 		var a: float = from + span * s
-		var p := Vector3(sin(a) * 18.93, 8.45 - 1.05 * 4.0 * s * (1.0 - s), cos(a) * 18.93)
+		var p := Vector3(sin(a) * 18.6, 8.75 - 1.15 * 4.0 * s * (1.0 - s), cos(a) * 18.6)
 		if i > 0:
 			for v: Vector3 in [last, p, p + Vector3(0, 0.035, 0), last, p + Vector3(0, 0.035, 0), last + Vector3(0, 0.035, 0)]:
 				cord.set_normal(Vector3.UP)
@@ -195,6 +198,8 @@ static func _bunting(parent: Node3D, from: float, seed_value: int) -> void:
 	var colour: Color = ArenaPaint.CLOTHS[[0, 4, 1, 3][seed_value % 4]]
 	node.material_override = ArenaPaint.cloth(colour, colour.darkened(0.2), 0.0, seed_value * 2.1, false)
 	node.extra_cull_margin = 0.5
+	# Their shadows would read as marks on the fighting floor.
+	no_shadow(node)
 	parent.add_child(node)
 
 
@@ -289,7 +294,7 @@ static func _crowd(parent: Node3D, detail: ArenaDetail) -> void:
 			# People sit in knots with gaps, never in an even row.
 			var a: float = (i + rng.randf_range(-0.25, 0.25)) / around * TAU
 			var knot: float = sin(a * 9.0 + row * 1.7) + sin(a * 23.0 + row * 4.1) * 0.6
-			if rng.randf() > (0.86 if knot > -0.35 else 0.18) * detail.crowd:
+			if rng.randf() > (0.72 if knot > 0.30 else 0.05) * detail.crowd:
 				continue
 			var turn: float = a + PI + rng.randf_range(-0.3, 0.3)
 			var size: float = rng.randf_range(0.88, 1.12)
@@ -325,7 +330,7 @@ static func skyline(parent: Node3D, _radius: float) -> void:
 	var root := Node3D.new()
 	root.name = "Skyline"
 	parent.add_child(root)
-	var timber: ShaderMaterial = ArenaPaint.far_away(Color("8a6446"), Color("a87f5a"), Color("c29a70"), 0.42)
+	var timber: ShaderMaterial = ArenaPaint.far_away(Color("8f623f"), Color("b08054"), Color("c99a6a"), 0.32)
 	var plaster: ShaderMaterial = ArenaPaint.far_away(Color("a98b68"), Color("dcc7a0"), Color("eedfbd"), 0.42)
 	var tile: ShaderMaterial = ArenaPaint.far_away(Color("a5664a"), Color("ba7b57"), Color("cc946b"), 0.42)
 	var brick: ShaderMaterial = ArenaPaint.far_away(Color("a7674c"), Color("bb7c5a"), Color("cd946c"), 0.40)
