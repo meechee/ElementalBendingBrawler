@@ -28,6 +28,13 @@ class Obstacle extends RefCounted:
 	func blocks_at(y: float) -> bool:
 		return enabled and y < height
 
+	## How far `p` is from its side, metres. Below 0 inside it.
+	func off(p: Vector2) -> float:
+		if shape == Shape.CIRCLE:
+			return p.distance_to(center) - radius
+		var past: Vector2 = to_local(p).abs() - half_extents
+		return past.max(Vector2.ZERO).length() + minf(maxf(past.x, past.y), 0.0)
+
 
 var arena_radius: float = 18.0
 ## How far past the wall a player's camera may back, in metres. Above 0 only
