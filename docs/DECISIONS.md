@@ -45,6 +45,15 @@ starting values unless noted, and every one is there to be tuned.
 | 35 | Steam and the player | Steam is opaque. A cloud the player stands in, or that comes between them and their camera, thins to a painted ring of mist on the floor. | The player must always see their own fighter and where the cloud ends. |
 | 36 | A sent rock flies at whoever is faced | Stomp and Send aims from where the rock stands to the enemy within 15 degrees of the way the Stonewright faces, not along the facing. A fighter hidden by steam is not picked. | One of the two has nearly always moved since the rock came up, so a rock sent along the facing flew past. In 10 bot duels against fire, 5 of 85 presses landed and earth won none; after the fix, and with the bot no longer waiting to send a rock that costs nothing, earth won 10 of 30. |
 | 37 | Raised stone is at least 1.3 m tall | The rules file sets a least height, and the slab uses it over its own number when that is lower. | At 1.1 m the top was exactly as high as a shot flies, so a slab stopped nothing. |
+| 38 | Free movement | By default the body faces where it walks and comes round at 22% of what is left each tick, 4 to 16 degrees: about a third of a second for an about-turn. Attacks and the guard snap to the aim in the rules; the drawn body swings after them at 36 degrees a tick and stays square for 14 ticks. One bit of the input record (`squared`) holds the body to the aim instead, for the lock and for a second stick. | Asked for after the first clips. Being always square to the opponent made every step a sidestep. |
+| 39 | Pace | 0.15 s to a walk, 0.1 s to stop. The same way for 24 ticks becomes a run, 36% faster. Being hit, guarding, a planted move or a throw over the shoulder ends it. A dash comes out running. | The design's feel targets ask for one second of running up; in a 36 m arena bots then hardly ever ran. |
+| 40 | Thrown into stone | Knocked into cover or the arena wall at 7 m/s or more: 4 damage, off your feet, 12 ticks longer dazed, and the stone takes 18. | The arena should take part in every exchange. |
+| 41 | Duel health 160 | Only in `MatchConfig.duel()`. | At 100 a round between good bots lasted under half a minute; the target is 40 to 60 s. |
+| 42 | Perfect guard | Raised 6 ticks or fewer before the blow: no damage, no breath, and the Stonewright's guard answers with a shoved wall. The guard must have been down for 20 ticks first. Heavies still break it. | So mashing the button does not earn one. |
+| 43 | Aim help | None behind you. In front, whoever is within 22 degrees of the middle of the view at arm's length, narrowing to 7 at ten metres. In the open the aim meets the middle of the view 12 m ahead, because the camera looks over one shoulder. | Light help was asked for. The mark on the display shows exactly where a throw goes. |
+| 44 | Glassy stone | Pillars and raised stone never move the follow camera. What stands between it and the fighter is drawn 72% see-through, and not at all while the eye is inside it. | With up to eight raised stones in a duel the camera spent much of it overhead. |
+| 45 | Slow motion | `DuelDirector` lowers the physics tick rate for the knockout and always puts it back. The rules count ticks, so nothing in them changes. | `time_scale` would also slow the menus, the camera and the display. |
+| 46 | Sound without files from outside | Noise, sines, struck-stone modes and plucked strings in numpy, packed as compressed `.res`. Not `.wav`, which this repository sends to Git LFS. | Everything stays our own, and a plain clone or zip has the sound in it. |
 
 ## Calls made for the arena's look
 
@@ -86,19 +95,18 @@ starting values unless noted, and every one is there to be tuned.
 - **Network:** only the path is proven. Two copies of the simulation stay identical trading inputs with
   a fixed input delay. Host authority, prediction, snapshots and correction are the lobby lane's work,
   and one test is written to fail on purpose once snapshots exist, as a reminder.
-- **Bot:** one placeholder level that chases, closes to its own trade's reach, strikes, shoots and
-  sometimes guards. It does not use cover on purpose and never uses the signature.
+- **Bots:** `DuelistBot` (three levels) is for the Stonewright mirror: it sees late, fights in moods, hides
+  behind stone and uses the signature. Custom matches use `SparringBot`, one simple level that does not
+  use cover on purpose.
 
 - **The fight changes the arena:** the marks, the reactions, a first drawing of each and bots that read
-  them. No sounds, nothing on the HUD to say "you are hidden", and guards and signatures leave no marks
+  them. Nothing on the HUD to say "you are hidden", and guards and signatures leave no marks
   until those moves are real. Six bots at the limits have been looked at from above; six players have not.
 
 ## Not built
 
-Knockdown and get-up invulnerability. Spectator
-pebbles. Teams in the menu (the core supports them and they are tested). A pause menu, key rebinding and
-any setting besides the graphics tier and the window. Sound. Real characters, faces, hair, clothing and animation. The
-character creator. Lobbies and codes.
+Spectator pebbles. Teams in the menu (the core supports them and they are tested). Key rebinding. Drawn
+fighters, signatures and duel rules for the other three trades. The character creator. Lobbies and codes.
 
 ## Things to check first on real hardware
 
