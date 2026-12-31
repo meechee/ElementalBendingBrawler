@@ -49,6 +49,10 @@ const LEAN_MOST: float = 17.0
 const JOLT_BEND: float = 0.62
 const JOLT_HIP: float = 0.0032
 const JOLT_MOST: float = 16.0
+## Ticks the body takes to turn half of the way it still has to go, and in a
+## clip.
+const TURN_FREE: float = 3.3
+const TURN_BLOW: float = 1.9
 ## Metres the feet stay behind when a blow bumps the body off the floor.
 const HANG: float = 0.12
 ## Metres the hips may give so that both feet stay on the floor.
@@ -416,13 +420,14 @@ func _catch_up() -> void:
 
 
 ## The rules turn a fighter to the aim in one tick. The body is seen swinging
-## round to it, fast at first.
+## round to it, fast at first, and faster still when there is a blow to throw
+## that way.
 func _turn() -> void:
 	var step: float = wrapf(facing - _facing_was, -180.0, 180.0)
 	_facing_was = facing
 	if absf(step) > 17.0:
 		_yaw_left = wrapf(_yaw_left - step, -180.0, 180.0)
-	_yaw_left = _ease_to(_yaw_left, _yaw_speed, 0.0, 1.9)
+	_yaw_left = _ease_to(_yaw_left, _yaw_speed, 0.0, TURN_FREE if _track == null else TURN_BLOW)
 	_yaw_speed = _sprung
 	_yaw = facing + _yaw_left
 
@@ -495,7 +500,9 @@ func _carry_on_legs(out: PackedVector3Array) -> void:
 
 func _place_feet(out: PackedVector3Array, walks: bool, on_floor: bool) -> void:
 	var clip_has_them: bool = _track != null and not walks and (not legs_free or clip_at < _track.length or not on_floor)
-	if clip_has_them:
+	if clip_has_them and cut:
+		feet.put(_spots(out), _toes(out), _heels(out))
+	elif clip_has_them:
 		feet.follow(_spots(out), _toes(out), _heels(out), vel, skating or not on_floor)
 	elif walks:
 		# Where the hips are about to be: what the pose says, with the lean and

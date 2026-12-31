@@ -75,8 +75,10 @@ var _stun_total: int = 0
 var _falls: float = Fighter.HARD_LANDING
 var _on_back: bool = false
 var _state_fx: Node3D
-## The scene being played (an entrance, a win), and what it brought with it.
+## The scene being played (an entrance, a win), the one that waits until the
+## fighter has time for it, and what a scene brought with it.
 var _scene: StringName = &""
+var _scene_next: StringName = &""
 var _props: Array[Node3D] = []
 var _pose := RigPose.new()
 var _drawn_tick: int = -1
@@ -220,6 +222,7 @@ func _clip_for_move() -> RigClip:
 ## while a round is being set up. False, and nothing changes, when the trade
 ## has no such scene.
 func perform(scene: StringName) -> bool:
+	_scene_next = &""
 	if scene == &"":
 		if _scene != &"":
 			_scene = &""
@@ -228,10 +231,37 @@ func perform(scene: StringName) -> bool:
 	var found: StringName = _scene_clip(scene)
 	if found == &"":
 		return false
+	if _has_time():
+		_begin_scene(found)
+	else:
+		_scene_next = found
+	return true
+
+
+## Standing on the floor, with nothing better to do than a scene.
+func _has_time() -> bool:
+	return fighter.status == Fighter.Status.FREE and not fighter.guarding and fighter.pos.y < 0.05 \
+			and Vector2(fighter.vel.x, fighter.vel.z).length() <= 0.6 and (_state in [&"", &"free"] or _state == _scene)
+
+
+func _begin_scene(found: StringName) -> void:
 	_end_scene()
 	_scene = found
 	_enter(found)
-	return true
+	if not _is_entrance(found):
+		return
+	# An entrance comes with a cut of the camera, and the picture of that very
+	# frame already has to show it.
+	motion.tick()
+	motion.seen()
+	_pose.read(motion.row)
+	_wear()
+	body.step(_pose, motion.root, true)
+	body.draw(_pose)
+
+
+static func _is_entrance(scene: StringName) -> bool:
+	return String(scene).begins_with("intro")
 
 
 ## Ticks a scene takes from its first pose to its last. 0 for none.
@@ -310,7 +340,7 @@ func _enter(state: StringName) -> void:
 			scale = maxf(float(_stun_total) / maxf(c.length, 1.0), SOONEST)
 		# Coming down from a throw, the body is still falling as the feet stop.
 		var carry: Vector3 = motion.vel * Sim.DT * 0.9 if state in LANDINGS else Vector3.ZERO
-		motion.play(c, Vector3i(10, 3, 12), scale, state == _scene, carry, 0.0, false, _limp_in(state))
+		motion.play(c, Vector3i(10, 3, 12), scale, state == _scene and _is_entrance(state), carry, 0.0, false, _limp_in(state))
 	_swap_state_fx()
 
 
@@ -401,13 +431,18 @@ func _watch_state() -> void:
 				want = &"crash"
 			elif Vector2(fighter.vel.x, fighter.vel.z).length() <= 0.6 and _scene != &"" and not _scene_over():
 				want = _scene
+			elif _scene_next != &"" and _has_time():
+				var next: StringName = _scene_next
+				_scene_next = &""
+				_begin_scene(next)
+				return
 			if _state != want:
 				_enter(want)
 
 
 ## An entrance is over when its last pose has been shown.
 func _scene_over() -> bool:
-	return String(_scene).begins_with("intro") and _since >= int(RigLibrary.clip(_trade, _scene).length)
+	return _is_entrance(_scene) and _since >= int(RigLibrary.clip(_trade, _scene).length)
 
 
 # ---- one tick -------------------------------------------------------------------
@@ -568,6 +603,7 @@ func reset() -> void:
 			prop.queue_free()
 	_props.clear()
 	_scene = &""
+	_scene_next = &""
 	_state = &"free"
 	_since = 0
 	_run_time = 0.0
