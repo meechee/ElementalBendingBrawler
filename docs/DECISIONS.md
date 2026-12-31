@@ -91,6 +91,7 @@ starting values unless noted, and every one is there to be tuned.
 | 81 | Told when hidden | The corner says "Hidden in steam" while no opponent can make the player out. | Steam hides a fighter from the other side only, so the player had no way to know it was working. |
 | 82 | The lock is on a spring | The locked view gathers speed after somebody who dashes past, on a critically damped spring with the same lag behind a steady turn as before. | It set off at full speed, up to 350 degrees a second, which was measured on the Windows machine. |
 | 83 | Nothing fills the lens | Wind, water and fire thin out within a couple of metres of the lens, pennants over the rim make way with the rim, and a stone's ink goes before the stone as it fades. | White slabs, a red rag along the top and black flashes were the ugliest single frames in whole fights. |
+| 84 | Played, not watched | Found by playing with keys and a free camera instead of watching bots (2026-12-31): the last blow lands in the player's own view for 0.15 s and then it is a cut to the side; whoever is held up by stone has the speed they really get on by; a press there is no breath or focus for is answered once, with the element fizzling out. | The swing to the side turned the view by up to 139 degrees in under 0.2 s. `vel` stayed at the wished speed against a wall, so the legs strode up to 0.8 m into the stone. The refusal was repeated on each of the 10 ticks a press is kept, and drawn as a hit star. |
 
 ## Calls made for the arena's look
 

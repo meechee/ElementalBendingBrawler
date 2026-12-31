@@ -897,7 +897,20 @@ func _integrate(control: Vector2) -> void:
 			set_pos2(p)
 			_slam(knock.normalized())
 			return
+		if k <= 0.0 and status != Status.HITSTUN and p.distance_squared_to(pos2() + way) > 0.000001:
+			_held_up((p - pos2()) / Sim.DT)
 	set_pos2(p)
+
+
+## Up against stone they are as fast as they get on, not as fast as they push,
+## or the legs go on running and stride into the wall.
+func _held_up(speed: Vector2) -> void:
+	vel.x = speed.x
+	vel.z = speed.y
+	if round_ticks <= 0:
+		glide = speed.limit_length(glide.length())
+	if speed.length() < walk_speed() * 0.6:
+		run_ticks = 0
 
 
 ## Thrown into something that does not give way.

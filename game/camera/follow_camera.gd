@@ -82,7 +82,7 @@ const EASE: float = 8.0
 const OFF_RIM: float = 0.85
 
 ## How glassy a stone in the way gets (0 to 1), and how fast (a second).
-const GLASS: float = 0.80
+const GLASS: float = 0.87
 ## The nearer a stone is to the eye the more of the picture it fills, so from
 ## this many metres in it fades the rest of the way.
 const FILLS_VIEW: float = 2.2
