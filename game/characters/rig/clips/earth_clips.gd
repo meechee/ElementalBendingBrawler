@@ -125,7 +125,7 @@ static func _light(c: Dictionary[StringName, RigClip], r: RigPose) -> void:
 	var held: RigPose = p(drive_lead, {"hip": v(-0.02, 0.515, 0.25), "hip_rot": v(8, -50, 0), "hand_l": v(0.04, -0.03, 0.47), "expression": &"fierce"})
 	c[&"earth_masons_three"] = RigClip.move(&"earth_masons_three").key(0, tap_up).key(0.5, tap_down, FLOW).key(1, drive_lead, HIT) \
 		.key(1.7, held, FLOW).home(r, 0.62) \
-		.event(0.5, &"cobble_pop", {"side": -1.0}).event(0.5, &"dust", {"bone": &"foot_l", "size": 0.8}).event(1, &"cobble_trail", {"side": -1.0})
+		.event(0.5, &"cobble_pop", {"side": -1.0}).event(0.5, &"dust", {"bone": &"foot_l", "size": 0.5}).event(1, &"cobble_trail", {"side": -1.0})
 
 	var tap2_up: RigPose = p(r, {"hip": v(-0.05, 0.62, 0.10), "hip_rot": v(4, -30, 0), "trunk": v(6, -10, 0),
 		"foot_l": v(-0.26, 0, 0.70), "step_l": v(0, 0, 0), "foot_r": v(0.38, 0.18, -0.24), "step_r": v(-18, -46, 0),
@@ -145,7 +145,7 @@ static func _light(c: Dictionary[StringName, RigClip], r: RigPose) -> void:
 	var held2: RigPose = p(drive_rear, {"hip": v(0, 0.53, 0.33), "hip_rot": v(12, 16, 0), "hand_r": v(-0.10, -0.03, 0.47), "expression": &"fierce"})
 	c[&"earth_masons_three:2"] = RigClip.move(&"earth_masons_three:2").key(0, tap2_up).key(0.5, tap2_down, FLOW).key(1, drive_rear, HIT) \
 		.key(1.7, held2, FLOW).home(r, 0.62) \
-		.event(0.5, &"cobble_pop", {"side": 1.0}).event(0.5, &"dust", {"bone": &"foot_r", "size": 0.8}).event(1, &"cobble_trail", {"side": 1.0})
+		.event(0.5, &"cobble_pop", {"side": 1.0}).event(0.5, &"dust", {"bone": &"foot_r", "size": 0.5}).event(1, &"cobble_trail", {"side": 1.0})
 
 	# The rear leg comes through: off both feet for a moment, both hands
 	# gathered in a circle, down into the long bow stance, and through it.
@@ -162,7 +162,7 @@ static func _light(c: Dictionary[StringName, RigClip], r: RigPose) -> void:
 	c[&"earth_masons_three:3"] = RigClip.move(&"earth_masons_three:3").key(0, hop).key(0.5, sit, FLOW).key(1, both, HIT) \
 		.key(1.7, held3, FLOW).home(r, 0.62) \
 		.event(0.5, &"cobble_pop", {"side": -1.0}).event(0.5, &"cobble_pop", {"side": 1.0}) \
-		.event(0.5, &"dust", {"bone": &"foot_l", "size": 0.7}).event(0.5, &"dust", {"bone": &"foot_r", "size": 0.9}) \
+		.event(0.5, &"dust", {"bone": &"foot_l", "size": 0.45}).event(0.5, &"dust", {"bone": &"foot_r", "size": 0.65}) \
 		.event(1, &"cobble_trail", {"side": -1.0}).event(1, &"cobble_trail", {"side": 1.0})
 
 
