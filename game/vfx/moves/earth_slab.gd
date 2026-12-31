@@ -28,7 +28,7 @@ func setup(def: ElementDef, data: MoveData) -> void:
 	lintel.position = Vector3(0.0, low + (_height - low) * 0.5, 0.0)
 	lintel.rotation.y = 0.04
 	_body.add_child(lintel)
-	_chips = EarthFx.chips(8, wide * 0.60, 0.075, seed_value, def)
+	_chips = EarthFx.chips(8, wide * 0.60, 0.075, seed_value, def, EarthFx.floor_under(self))
 	add_child(_chips)
 
 

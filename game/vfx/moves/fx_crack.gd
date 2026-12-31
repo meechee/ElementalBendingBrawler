@@ -36,9 +36,10 @@ static func make(crack_size: float, seed_number: int, def: ElementDef) -> FxCrac
 
 func _build() -> void:
 	drawings = EarthFx.LINGER
+	var ground: Array[Color] = EarthFx.floor_under(self)
 	var arms: int = 6 + int(size * 2.0)
 	# A pale lip beside every dark crack gives it a depth.
-	_edge = _ground(FxShapes.crack_node(FxShapes.crack(seed_value, arms, 0.091), EarthFx.PAVING_TONES[1]), Vector3(0.012, 0.018, 0.014), 1.15)
+	_edge = _ground(FxShapes.crack_node(FxShapes.crack(seed_value, arms, 0.091), ground[1]), Vector3(0.012, 0.018, 0.014), 1.15)
 	_cracks = _ground(FxShapes.crack_node(FxShapes.crack(seed_value, arms, 0.070), EarthFx.CRACK), Vector3(0, 0.026, 0), 1.15)
 	# The ground under the paving, and the dark at the bottom of it.
 	_earth = _ground(FxShapes.crack_node(FxShapes.pit(seed_value), EARTH), Vector3(0, 0.022, 0), EARTH_WIDE)
@@ -49,7 +50,8 @@ func _build() -> void:
 		var wide: float = size * (0.20 + 0.18 * rnd(seed_value, i + 15))
 		var holder := Node3D.new()
 		holder.rotation.y = -a
-		var stone: Node3D = EarthFx.flag(wide, 0.085 + 0.05 * rnd(seed_value, i + 25) * size, seed_value + i * 3)
+		var stone: Node3D = EarthFx.flag(wide, 0.085 + 0.05 * rnd(seed_value, i + 25) * size, seed_value + i * 3,
+			EarthFx.floor_at(to_global(Vector3(cos(a), 0.0, sin(a)) * size * 0.5)))
 		# Lying outwards from the heel, its far edge thrown up.
 		stone.rotation = Vector3(0, 0, deg_to_rad(20.0 + 38.0 * rnd(seed_value, i + 35)))
 		stone.rotate_object_local(Vector3.UP, rnd(seed_value, i + 45) * TAU)
@@ -61,7 +63,7 @@ func _build() -> void:
 		Paint.stroke(EarthFx.DUST_TONES, seed_value, {&"dry_from": 0.55, &"ragged": 0.35, &"bristles": 4.0, &"drag": 3.0}))
 	add_child(_splash)
 	for i: int in 5 + int(size * 6.0):
-		var bit: Node3D = EarthFx.shard(size * (0.035 + 0.065 * pow(rnd(seed_value, i + 65), 2.0)), seed_value + i * 5, element, i % 4 == 0, i % 4 != 0)
+		var bit: Node3D = EarthFx.shard(size * (0.035 + 0.065 * pow(rnd(seed_value, i + 65), 2.0)), seed_value + i * 5, element, i % 4 == 0, ground if i % 4 != 0 else ([] as Array[Color]))
 		var a: float = TAU * rnd(seed_value, i + 75)
 		var out: float = (0.7 + 1.5 * rnd(seed_value, i + 85)) * sqrt(size)
 		_throws.append(Vector3(cos(a) * out, (2.2 + 2.6 * rnd(seed_value, i + 95)) * sqrt(size), sin(a) * out))

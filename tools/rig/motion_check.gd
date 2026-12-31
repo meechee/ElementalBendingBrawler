@@ -66,7 +66,7 @@ func _measure(stage: MoveStage, rig: FighterRig, t: MoveTake) -> int:
 		for i: int in 2:
 			var f: RigFeet.Foot = rig.motion.feet.feet[i]
 			# A foot that has just come up for a hop is off the floor already.
-			if f.planted and down_was[i] and f.at.y < CLEAR and not rig.motion.sliding:
+			if f.planted and down_was[i] and f.at.y < CLEAR and not rig.motion.sliding and not rig.motion.catching_up():
 				var d: float = Vector2(f.at.x - foot_was[i].x, f.at.z - foot_was[i].z).length()
 				slides += 1 if d > CREEP else 0
 				if d > slid:

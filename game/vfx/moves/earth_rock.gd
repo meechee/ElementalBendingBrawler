@@ -28,7 +28,7 @@ func setup(def: ElementDef, data: MoveData) -> void:
 func rise() -> void:
 	_rising = true
 	_born = Stepped.tick()
-	_chips = EarthFx.chips(9, _radius * 1.25, 0.085, _seed, _element)
+	_chips = EarthFx.chips(9, _radius * 1.25, 0.085, _seed, _element, EarthFx.floor_under(self))
 	add_child(_chips)
 	var broken: FxCrack = FxCrack.make(1.15, _seed, _element)
 	add_child(broken)
