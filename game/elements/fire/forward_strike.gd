@@ -3,7 +3,8 @@ extends StrikeMove
 ## from the wind-up until the blow is over, and stops short of whoever is
 ## there. No stick can carry it backwards.
 ##
-## params: carries (float): metres the body goes.
+## params: carries (float): metres the body goes; carried_by (int): the tick it
+## has gone them by, when that is before the blow is over.
 
 ## How far apart it leaves the two of them, middle to middle.
 const STOPS_AT: float = 1.35
@@ -18,7 +19,7 @@ var _to: int = 0
 func begin(inp: InputRecord) -> void:
 	super(inp)
 	_from = data.startup / 3
-	_to = data.startup + data.active
+	_to = int(data.params.get("carried_by", data.startup + data.active))
 	var far: float = float(data.params["carries"])
 	var target: Fighter = fighter.in_front(far + data.reach, CLOSES_WITHIN)
 	if target != null:

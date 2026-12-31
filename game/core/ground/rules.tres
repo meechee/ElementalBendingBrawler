@@ -83,9 +83,9 @@ touches = Dictionary[StringName, Dictionary]({
 "radius": 0.75
 },
 &"air/light": {
-"where": "front",
-"at": 1.4,
-"radius": 0.8
+"where": "path",
+"spacing": 0.5,
+"radius": 0.6
 },
 &"air/heavy": {
 "where": "front",
@@ -97,6 +97,12 @@ touches = Dictionary[StringName, Dictionary]({
 "where": "path",
 "spacing": 0.5,
 "radius": 0.9,
+"feeds": true
+},
+&"air/signature": {
+"where": "front",
+"at": 0.0,
+"radius": 6.0,
 "feeds": true
 }
 })

@@ -29,6 +29,14 @@ float opening(vec3 at, vec3 eye) {
 	return max(ring - far, room - distance(at, eye));
 }
 
+// The seats are only as deep as the ring sees of them. Seen from behind the
+// wall they sink into the dark, the more the nearer the opening is. 1 is dark.
+#define UNDER_SEATS vec3(0.0130, 0.0095, 0.0070)
+
+float behind(float opened, vec3 at) {
+	return smoothstep(-4.5, -0.6, opened) * smoothstep(18.3, 18.9, length(at.xz));
+}
+
 // Columns and bowls stand on spots of their own and open as one. The bays
 // are modelled about the middle of the arena and open stone by stone.
 vec3 opens_at(vec3 at, vec3 origin) {

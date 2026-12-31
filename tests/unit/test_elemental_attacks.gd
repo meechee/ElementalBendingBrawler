@@ -96,7 +96,7 @@ func test_every_button_shows_something_for_every_trade() -> void:
 			script_of(a).tap(ATTACK_BUTTONS[slot])
 			step(w, 60)
 			var seen: bool = false
-			for c: StringName in [&"swing", &"launch", &"stomp", &"dash", &"rock_raised", &"column_rises", &"cone"]:
+			for c: StringName in [&"swing", &"launch", &"stomp", &"dash", &"rock_raised", &"column_rises", &"cone", &"tower_rises", &"updraft"]:
 				seen = seen or _cues.has(c)
 			check(seen, "%s %s drew nothing (cues: %s)" % [id, slot, _cues])
 			eq(events_of(w, CombatEvent.Type.MOVE_STARTED).size(), 1, "%s %s started" % [id, slot])
@@ -113,7 +113,7 @@ func test_light_lands_at_its_own_reach() -> void:
 		step(p[0], 45)
 		eq((p[2] as Fighter).health, Fighter.MAX_HEALTH - light.damage, "%s light at %s m" % [id, inside[id]])
 		(p[0] as SimWorld).free()
-		var far: float = light.reach + light.closes + 2.0
+		var far: float = light.reach + 2.0
 		p = _pair(id, far)
 		script_of(p[1]).tap(InputRecord.LIGHT)
 		step(p[0], 60)
@@ -194,8 +194,11 @@ func test_air_light_steps_around_the_target() -> void:
 	var b: Fighter = p[2]
 	# Pin the target so only the attacker's own step is measured.
 	var before: Vector2 = a.pos2() - b.pos2()
+	script_of(a).held.squared = true
 	script_of(a).tap(InputRecord.LIGHT)
-	step(w, 9)
+	for i: int in 11:
+		script_of(a).held.aim = (b.pos2() - a.pos2()).normalized()
+		step(w)
 	var after: Vector2 = a.pos2() - b.pos2()
 	eq(b.health, Fighter.MAX_HEALTH - 3.0, "the puff landed")
 	near(absf(rad_to_deg(before.angle_to(after))), 30.0, 6.0, "stepped thirty degrees around")
@@ -270,7 +273,7 @@ func test_signature_needs_full_focus() -> void:
 		check(_cues.has(&"no_focus"), "%s: the empty press still shows a fizzle" % id)
 		a.focus = Fighter.MAX_FOCUS
 		script_of(a).tap(InputRecord.SIGNATURE)
-		step(w, 60)
+		step(w, signature.startup + signature.active + 4)
 		eq(b.health, Fighter.MAX_HEALTH - signature.damage, "%s: the burst lands with full focus" % id)
 		check(a.focus <= Fighter.MAX_FOCUS * 0.5, "%s: and spends the focus (left %s)" % [id, a.focus])
 		w.free()

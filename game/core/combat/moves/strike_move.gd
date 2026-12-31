@@ -8,39 +8,19 @@ extends MoveBehaviour
 ## turns into the move's drawn effect. A subclass can react to each hit in
 ## on_hit().
 ##
-## Until the strike goes out it follows the aim, and it steps up to
-## data.closes metres to bring whoever is aimed at into reach, so a string
-## carries the fighter along with whoever it is driving back.
+## Until the strike goes out it follows the aim.
 ##
 ## params: lunge (float, 2.0): metres a second stepped into the strike.
 
-## The step ends this share of the reach away from them, not on their toes.
-const CLOSES_TO: float = 0.7
-## Only somebody within this angle of the aim is stepped towards.
+## Only somebody within this angle of the aim is gone after.
 const CLOSES_WITHIN: float = 40.0
 
 var _already_hit: Array[int] = []
-## Speed of the step in, metres a second, and the tick it starts.
-var _step_in: float = 0.0
-var _step_from: int = 0
 
 
 func begin(inp: InputRecord) -> void:
 	super(inp)
 	_already_hit.clear()
-	_step_in = 0.0
-	if data.closes <= 0.0:
-		return
-	var target: Fighter = fighter.in_front(data.reach + data.closes + Fighter.RADIUS, CLOSES_WITHIN)
-	if target == null:
-		return
-	var gap: float = target.pos2().distance_to(fighter.pos2()) - Fighter.RADIUS - data.reach * CLOSES_TO
-	_step_from = data.startup / 3
-	_step_in = clampf(gap, 0.0, data.closes) / ((data.startup - _step_from) * Sim.DT)
-
-
-func drives() -> bool:
-	return _step_in > 0.0 and t >= _step_from and t < data.startup
 
 
 func tracks_aim() -> bool:
@@ -92,8 +72,6 @@ func on_hit(_target: Fighter, _result: HitInfo.Result) -> void:
 
 func control_velocity(inp: InputRecord) -> Vector2:
 	var v: Vector2 = super(inp)
-	if drives():
-		return fighter.facing * _step_in
 	# A short step into the strike.
 	if t >= data.startup - 3 and t < data.startup + data.active:
 		v += fighter.facing * float(data.params.get("lunge", 2.0))

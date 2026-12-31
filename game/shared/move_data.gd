@@ -43,9 +43,6 @@ extends Resource
 ## file, property name -> new value; "params" is merged into the old ones.
 ## The blow after the last is the first one again.
 @export var string: Array[Dictionary] = []
-## How many metres a strike steps, at most, to bring someone who is just out
-## of reach into it.
-@export var closes: float = 0.0
 ## For a dodge: nothing hits from the first of these ticks up to the second.
 @export var slips: Vector2i = Vector2i.ZERO
 

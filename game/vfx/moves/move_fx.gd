@@ -117,7 +117,7 @@ static func rig_of(f: Fighter) -> FighterRig:
 static func root_near(node: Node) -> Node3D:
 	while node != null:
 		if node is SimWorld:
-			var root: Variant = node.get_meta(&"fx_root", null)
+			var root: Variant = node.get_meta(&"fx_root") if node.has_meta(&"fx_root") else null
 			return root as Node3D if is_instance_valid(root) else node as Node3D
 		node = node.get_parent()
 	return null
@@ -151,6 +151,10 @@ static func state_fx(rig: FighterRig, state: StringName) -> Node3D:
 			var flames := FxFireGuard.new()
 			rig.fighter.add_child(flames)
 			return flames
+		&"air":
+			var vane := FxWindGuard.new()
+			rig.fighter.add_child(vane)
+			return vane
 	return null
 
 

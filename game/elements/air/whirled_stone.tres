@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://game/shared/move_data.gd" id="1"]
+[ext_resource type="Script" path="res://game/elements/air/whirled_stone_effect.gd" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"air_whirled_stone"
+display_name = "Whirled stone"
+slot = &"signature"
+damage = 6.0
+knockback = 10.0
+hitstun = 18
+hit_pause = 4
+reach = 10.0
+radius = 0.45
+speed = 17.0
+effect = ExtResource("2")

@@ -80,6 +80,21 @@ func test_each_trade_has_its_own_voice() -> void:
 	check(s.played.has(&"water_guard"), "and the one who turned it aside answers in their own")
 
 
+func test_every_signature_is_heard_going_off() -> void:
+	# The Emberwright's was silent: its cue was new and nobody had listed it.
+	var loud: Dictionary[StringName, StringName] = {&"earth": &"quarry_ring", &"water": &"water_blast", &"fire": &"fire_blast", &"air": &"air_blast"}
+	for id: StringName in loud:
+		var s: ArenaSound = _arena(bot_config([id, &"earth"], 1))
+		var me: Fighter = s.world.fighters[0]
+		me.focus = Fighter.MAX_FOCUS
+		for f: Fighter in s.world.fighters:
+			f.input_source = ScriptedInputSource.new()
+			f.control_enabled = true
+		script_of(me).tap(InputRecord.SIGNATURE)
+		step(s.world, 90)
+		check(s.played.has(loud[id]), "%s: %s, out of %s" % [id, loud[id], s.played])
+
+
 func test_feet_are_heard_faster_at_a_run() -> void:
 	var s: ArenaSound = _arena()
 	var f: Fighter = s.world.fighters[0]

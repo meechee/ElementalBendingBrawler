@@ -42,6 +42,10 @@ static func behind(who: Fighter) -> FxHandTrail:
 		# Flame does not trail like a ribbon: it is short and comes to a point.
 		out._long = 9
 		out.width = 0.22
+	elif out._trade == &"air":
+		# Thin and long: it shows the whole of the turn that made it.
+		out._long = 18
+		out.width = 0.12
 	return out
 
 
@@ -57,6 +61,8 @@ func _ready() -> void:
 func _paint(i: int) -> ShaderMaterial:
 	if _trade == &"fire":
 		return FireFx.paint(i * 7 + _began, 6.0, 0.85, 1.7)
+	if _trade == &"air":
+		return WindFx.paint(i * 7 + _began, 5.0, 0.12, 2.5)
 	return WaterFx.paint(i * 7 + _began, 3.0, 0.14)
 
 
@@ -116,7 +122,8 @@ func _ribbon(mi: MeshInstance3D, path: PackedVector3Array) -> void:
 		var speed: float = path[k].distance_to(path[maxi(k - 1, 0)]) / Sim.DT if k > 0 else 0.0
 		points.append(path[k])
 		radii.append(width * 0.5 * clampf(speed / FULL_AT, 0.25, 1.0) * sqrt(maxf(1.0 - u, 0.0)) * (0.55 + 0.45 * minf(u * 5.0, 1.0)))
-		foam.append((0.9 if _trade == &"fire" else 0.35) * (1.0 - u))
+		# Wind thins out behind the hand; the others are fullest at it.
+		foam.append(0.8 * u * u if _trade == &"air" else (0.9 if _trade == &"fire" else 0.35) * (1.0 - u))
 	if _trade == &"fire":
 		# A flame's tip is what the hand left behind.
 		points.reverse()

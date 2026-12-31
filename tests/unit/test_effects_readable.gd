@@ -37,7 +37,9 @@ func _bounds(effect: Node3D) -> AABB:
 	var first: bool = true
 	var inverse: Transform3D = effect.global_transform.affine_inverse()
 	for part: MeshInstance3D in _parts(effect):
-		var local: AABB = (inverse * part.global_transform) * part.mesh.get_aabb()
+		# A body bent on the graphics card says itself how much room it takes.
+		var own: AABB = part.custom_aabb if part.custom_aabb.has_volume() else part.mesh.get_aabb()
+		var local: AABB = (inverse * part.global_transform) * own
 		box = local if first else box.merge(local)
 		first = false
 	return box
@@ -54,6 +56,9 @@ func _colours(effect: Node3D) -> Array[Color]:
 		if flame != null and flame.get_shader_parameter(&"core_color") != null:
 			out.append(flame.get_shader_parameter(&"main_color"))
 			out.append(flame.get_shader_parameter(&"core_color"))
+		if flame != null and flame.get_shader_parameter(&"edge_color") != null:
+			for paint: StringName in [&"main_color", &"line_color", &"edge_color"]:
+				out.append(flame.get_shader_parameter(paint))
 	return out
 
 
@@ -145,10 +150,10 @@ func test_every_air_shape_carries_a_slate_edge() -> void:
 		for c: Color in _colours(effect):
 			if c.is_equal_approx(Color(air.shadow, 1.0)):
 				edges += 1
-			elif c.is_equal_approx(Color(air.main, 1.0)) or c.is_equal_approx(Color(air.accent, 1.0)):
+			elif c.is_equal_approx(Color(air.main, 1.0)):
 				fills += 1
-		check(fills >= 1, "air %s draws something in yellow or cream" % slot)
-		check(edges >= fills, "air %s: %d yellow or cream shapes but only %d lavender edges" % [slot, fills, edges])
+		check(fills >= 1, "air %s draws something pale" % slot)
+		check(edges >= fills, "air %s: %d pale shapes but only %d slate edges" % [slot, fills, edges])
 		effect.free()
 
 

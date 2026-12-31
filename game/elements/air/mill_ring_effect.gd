@@ -1,50 +1,51 @@
 extends SwingEffect
-## Mill Turn: a ring of wind that opens out to the move's full reach, with
-## arches of wind standing round it and turning with it. Sunny yellow and
-## cream, every shape carried on a lavender edge.
+## Mill Turn: a flat ring of wind let out by one whole turn of the body. It
+## is broken by four gaps, opens to the reach of the blow and goes on round
+## a quarter of a circle as it thins; a smaller one turns above it, and dust
+## goes out along the floor under both.
 
-const ARCHES: int = 6
-const EDGE: float = 0.05
+const ARCS: int = 4
+const OUT: Array[float] = [0.42, 0.82, 1.0, 1.06, 1.09]
+const WEAR: Array[float] = [0.0, 0.0, 0.18, 0.50, 0.85]
+## How far round each piece runs, of the 90 degrees it has.
+const SWEEP: float = 68.0
+const POINTS: int = 14
 
-var _rings: Array[MeshInstance3D] = []
-var _inner: Array[MeshInstance3D] = []
-var _arches: Array[Node3D] = []
+var _ring: Array[MeshInstance3D] = []
+var _upper: Array[MeshInstance3D] = []
+var _sweeps: MeshInstance3D
 
 
 func _build() -> void:
-	drawings = 3
-	# Rings are built at radius 1 and scaled out. A faint ring on the floor
-	# under the main one gives its height away.
-	_rings.append(flat_part(Shapes.ring(0.86, 1.0, 40), Color(element.shadow, 0.45), Vector3(0, 0.04, 0)))
-	_rings.append(flat_part(Shapes.ring(0.84, 1.02, 40), element.shadow, Vector3(0, 0.9, 0)))
-	_rings.append(flat_part(Shapes.ring(0.87, 0.99, 40), element.main, Vector3(0, 0.915, 0)))
-	_inner.append(flat_part(Shapes.ring(0.6, 0.71, 36), element.shadow, Vector3(0, 0.8, 0)))
-	_inner.append(flat_part(Shapes.ring(0.625, 0.685, 36), element.accent, Vector3(0, 0.815, 0)))
-	for i: int in ARCHES:
-		var arch := Node3D.new()
-		add_child(arch)
-		var edge: MeshInstance3D = flat_part(Shapes.crescent(0.55, 0.22 + EDGE * 2.0, 176.0), element.shadow)
-		var fill: MeshInstance3D = flat_part(Shapes.crescent(0.55, 0.22, 170.0),
-			element.accent if i % 2 == 0 else element.main, Vector3(0, 0.015, 0))
-		for part: MeshInstance3D in [edge, fill]:
-			remove_child(part)
-			arch.add_child(part)
-		_arches.append(arch)
+	drawings = 5
+	for i: int in ARCS:
+		var low: MeshInstance3D = WindFx.body(i * 9 + 1, 16.0, 0.30, 5.0)
+		add_child(low)
+		_ring.append(low)
+		var high: MeshInstance3D = WindFx.body(i * 9 + 5, 16.0, 0.18, 3.0)
+		add_child(high)
+		_upper.append(high)
+	var lines: Array[Dictionary] = []
+	for i: int in 7:
+		lines.append({"points": Paint.arc(0.62 + 0.05 * (i % 3), i * 51.0, 40.0, 8, 0.0, 0.22), "width": 0.10, "shape": Vector3(0.1, 1.0, 0.1)})
+	_sweeps = Paint.node(Paint.many(lines), Paint.stroke(EarthFx.DUST_TONES, 3, {&"lie_flat": 1.0, &"ragged": 0.6, &"dry_from": 0.4}))
+	_sweeps.position.y = 0.04
+	add_child(_sweeps)
 
 
 func _show(age: float) -> void:
-	var r: float = data.reach * Stepped.along([0.45, 0.8, 1.0], age)
-	for ring: MeshInstance3D in _rings:
-		ring.scale = Vector3(r, 1, r)
-	for ring: MeshInstance3D in _inner:
-		ring.scale = Vector3(r, 1, r)
-		ring.visible = age < 2
-	for i: int in ARCHES:
-		# Each arch stands on the ring, facing outward, and the set turns a
-		# step with every drawing.
-		var a: float = TAU * i / ARCHES + age * 0.55
-		var arch: Node3D = _arches[i]
-		arch.position = Vector3(sin(a), 0, -cos(a)) * r * 0.93 + Vector3(0, 0.2, 0)
-		arch.rotation = Vector3(1.25, -a, 0.35)
-		arch.scale = Vector3.ONE * (0.8 + age * 0.35)
-		arch.visible = age < 2 or i % 2 == 0
+	var out: float = Stepped.along(OUT, age)
+	var worn: float = Stepped.along(WEAR, age)
+	var round_: float = -30.0 * age
+	for i: int in ARCS:
+		var from: float = i * 90.0 + round_
+		# Each piece climbs a little along its length, like the vanes of a mill.
+		Bodies.along(_ring[i], WindFx.arc(data.reach * out, from, SWEEP, 0.95, 0.22, -0.18 * out), WindFx.taper(POINTS, 0.46 * out, 0.3),
+			WindFx.thinning(POINTS, 0.5, 0.6), 0.45, Vector3.UP)
+		WindFx.wear(_ring[i], worn)
+		Bodies.along(_upper[i], WindFx.arc(data.reach * out * 0.66, from + 40.0 - round_ * 0.6, SWEEP * 0.8, 1.35, 0.18, -0.1), WindFx.taper(POINTS, 0.20, 0.3),
+			WindFx.thinning(POINTS, 0.4, 0.7), 0.5, Vector3.UP)
+		WindFx.wear(_upper[i], worn + 0.12)
+	_sweeps.scale = Vector3(data.reach * out, 1.0, data.reach * out)
+	_sweeps.rotation.y = deg_to_rad(12.0 * age)
+	(_sweeps.material_override as ShaderMaterial).set_shader_parameter(&"wear", 0.1 + 0.9 * age / drawings)

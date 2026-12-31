@@ -63,15 +63,17 @@ void fragment() {
 		}
 	}
 	float bristle = noise(vec2(p.x * 9.0 + p.y * 5.0, p.y * 16.0 - p.x * 4.0) + seed * 3.0);
-	float bite = (bristle - 0.5) * 0.07;
+	// The sides are dabbed on: a clean outline would make a stone of it.
+	float bite = (bristle - 0.5) * 0.15;
 	float cover = 1.0 - smoothstep(-0.018, 0.0, d + bite);
 	cover *= smoothstep(-0.98, -0.30, p.y + (bristle - 0.5) * 0.35);
 	cover *= 1.0 - smoothstep(0.55, 1.0, wear + (bristle - 0.5) * 0.4);
 	float lit = dot(on, normalize(vec2(0.45, 0.85))) + (bristle - 0.5) * 0.15;
 	vec3 col = mix(main_color, light_color, smoothstep(0.40, 0.48, lit));
-	col = mix(col, dark_color, 1.0 - smoothstep(-0.30, -0.18, lit));
+	col = mix(col, dark_color, (1.0 - smoothstep(-0.38, -0.22, lit)) * 0.45);
 	// A thin drawn edge, only where one lobe stands in front of the next.
-	col = mix(col, dark_color, smoothstep(-0.044, -0.026, d + bite) * smoothstep(-0.35, 0.1, p.y) * 0.55);
+	col = mix(col, dark_color, smoothstep(-0.044, -0.026, d + bite) * smoothstep(-0.35, 0.1, p.y) * 0.30);
 	ALBEDO = col;
-	ALPHA = cover * thick;
+	// Thickest at the crown, and the floor shows through what is under it.
+	ALPHA = cover * thick * mix(0.55, 1.0, smoothstep(-0.55, 0.15, lit)) * (1.0 - 0.35 * wear);
 }
