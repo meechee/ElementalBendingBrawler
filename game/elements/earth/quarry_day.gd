@@ -1,5 +1,5 @@
 extends MoveBehaviour
-## Quarry Day, the Stonewright's signature. Three stamps, then both fists go
+## Quarry Day, the Stonewright's signature. Two stamps, then both fists go
 ## into the floor and three rings of stone pillars come up, each further out
 ## than the last. A ring launches whoever stands on the ground it breaks; a
 ## fighter is caught by one ring at most. Some of the outer ring's pillars
@@ -16,7 +16,8 @@ extends MoveBehaviour
 ##   heights (Array of float): pillar height in each ring
 ##   standing (int): how many of the last ring stay as cover
 ##   standing_lifetime (int, ticks), standing_toughness (float)
-##   stamps (Array of int): ticks of the three stamps, for dust and sound
+##   stamps (Array of int): ticks of the stamps, for dust and sound: the
+##       same ones the clip in earth_clips.gd has its feet come down on
 
 var _hit: Array[int] = []
 var _ring: int = 0

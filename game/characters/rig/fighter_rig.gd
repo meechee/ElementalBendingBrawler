@@ -510,6 +510,7 @@ func _tell_motion() -> void:
 	motion.skating = false
 	motion.gazing = 0.0
 	motion.hopping = _state in REACTIONS
+	motion.adrift = _state == &"flung"
 	if walking_on:
 		motion.legs_free = _state != &"land" or _since > 4
 		# Pushed along by a blow or carried by the wind, not walking.

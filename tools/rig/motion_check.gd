@@ -9,12 +9,18 @@ extends SceneTree
 ## `kick` is the biggest change of speed from one tick to the next, metres a
 ## tick, and the tick it is on. A blow landing makes one. A big one anywhere
 ## else is a pop. `still` is the longest stretch in which nothing moved.
+## `held` is the longest one in a move in which the pose hardly changed: the
+## body waiting for its own effect to be over.
 
 const PARTS: Array[StringName] = [&"hips", &"head", &"hand_l", &"hand_r", &"foot_l", &"foot_r"]
 ## Metres above the floor from which a foot no longer drags on it.
 const CLEAR: float = 0.012
 ## Metres a planted foot may creep in a tick before it counts as sliding.
 const CREEP: float = 0.004
+## Metres a tick, seen from the body, below which a hand or a foot is only
+## drifting, and the most ticks a whole move may do no more than that.
+const DRIFT: float = 0.012
+const HELD: int = 24
 
 
 func _initialize() -> void:
@@ -59,6 +65,9 @@ func _measure(stage: MoveStage, rig: FighterRig, t: MoveTake) -> int:
 	var still: int = 0
 	var longest: int = 0
 	var longest_end: int = 0
+	var holding: int = 0
+	var held: int = 0
+	var held_end: int = 0
 	for k: int in t.length:
 		stage.advance(1)
 		for v: Vector3 in rig.motion.row:
@@ -76,8 +85,10 @@ func _measure(stage: MoveStage, rig: FighterRig, t: MoveTake) -> int:
 			down_was[i] = f.planted
 			foot_was[i] = ball
 		var fastest: float = 0.0
+		var in_pose: float = 0.0
 		for part: StringName in PARTS:
 			var now: Vector3 = rig.point(part)
+			in_pose = maxf(in_pose, (rig.motion.root.affine_inverse() * now - rig.motion.root_was.affine_inverse() * was[part]).length())
 			var v: Vector3 = now - was[part]
 			var kick: float = (v - speed[part]).length()
 			if kick > kicks[part].x:
@@ -89,10 +100,14 @@ func _measure(stage: MoveStage, rig: FighterRig, t: MoveTake) -> int:
 		if still > longest:
 			longest = still
 			longest_end = k + 1
+		holding = holding + 1 if in_pose < DRIFT and rig._state == &"move" and rig.fighter.hit_pause == 0 else 0
+		if holding > held:
+			held = holding
+			held_end = k + 1
 	var line: String = ""
 	for part: StringName in PARTS:
 		line += "  %s %.2f@%d" % [part, kicks[part].x, int(kicks[part].y)]
-	var fails: bool = not finite or slid > 0.03 or longest > 6
-	print("%s %-10s %3d ticks  slide %.3f@%d (%d)  still %d@%d  kick%s%s" % ["LOOK" if fails else "  ok", t.id, t.length,
-		slid, slid_on, slides, longest, longest_end, line, "" if finite else "  NOT A NUMBER"])
+	var fails: bool = not finite or slid > 0.03 or longest > 6 or held > HELD
+	print("%s %-10s %3d ticks  slide %.3f@%d (%d)  still %d@%d  held %d@%d  kick%s%s" % ["LOOK" if fails else "  ok", t.id, t.length,
+		slid, slid_on, slides, longest, longest_end, held, held_end, line, "" if finite else "  NOT A NUMBER"])
 	return 1 if fails else 0
