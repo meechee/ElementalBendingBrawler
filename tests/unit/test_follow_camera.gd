@@ -134,6 +134,24 @@ func test_the_lock_turns_the_view_to_the_opponent_and_back_off() -> void:
 	near(cam.yaw, yaw, 0.001, "the view is the player's again")
 
 
+func test_locked_on_at_arms_length_the_opponent_stands_beside_the_fighter() -> void:
+	# Straight ahead of each other, whoever is in front hides the other.
+	for gap: float in [1.4, 2.0, 3.0]:
+		var w: SimWorld = make_world()
+		var f: Fighter = add_fighter(w, &"earth", Vector2.ZERO)
+		var foe: Fighter = add_fighter(w, &"earth", Vector2(0, -gap))
+		var cam: FollowCamera = _camera(w, f)
+		cam.lock = true
+		for i: int in 120:
+			cam._process(1.0 / 60.0)
+		var mine: Vector3 = cam.frame_point(f.chest(), 16.0 / 9.0)
+		var theirs: Vector3 = cam.frame_point(foe.chest(), 16.0 / 9.0)
+		check(theirs.x - mine.x > 0.19, "at %.1f m they stand %.2f of half a screen to the right" % [gap, theirs.x - mine.x])
+		check(absf(theirs.x) < 0.6, "and well inside it, at %.2f" % theirs.x)
+		cam.free()
+		w.free()
+
+
 func test_a_staged_shot_takes_over_and_gives_back() -> void:
 	var w: SimWorld = make_world()
 	var f: Fighter = add_fighter(w, &"earth", Vector2.ZERO)

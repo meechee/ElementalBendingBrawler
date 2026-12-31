@@ -46,11 +46,18 @@ const FOV: float = 52.0
 ## widens to keep both the fighter and the fight ahead: fully WIDE with this
 ## little floor between eye and fighter (metres), plain FOV from the second.
 const WIDE_FOV: float = 74.0
+const WIDEST: float = 80.0
 const WIDE_AT: Vector2 = Vector2(0.7, 2.6)
 ## With the lock on, how fast the view turns to the opponent (share a second)
 ## and the pitch it settles at.
 const LOCK_TURN: float = 7.0
 const LOCK_PITCH: float = -0.10
+## Close in, the view swings this far round to the fighter's right (radians),
+## so an opponent at arm's length stands beside them in the picture and not
+## behind their back. Full from the first distance (metres), none from the
+## second.
+const LOCK_ASIDE: float = 0.40
+const ASIDE_AT: Vector2 = Vector2(2.2, 6.5)
 
 ## How glassy a stone in the way gets (0 to 1), and how fast (a second).
 const GLASS: float = 0.72
@@ -74,9 +81,8 @@ var stage_fov: float = FOV
 var _distance: float = BASE_DISTANCE
 var _elevation: float = 0.25
 var _room: float = 100.0
-var _shake: float = 0.0
-## A quick squeeze of the view on a heavy blow, in degrees.
-var _kick: float = 0.0
+## Shakes, knocks, trailing and the lens at speed.
+var feel := CameraFeel.new()
 ## Stone that is glassy now: its instance id -> how much.
 var _glass: Dictionary[int, float] = {}
 
@@ -92,6 +98,7 @@ func follow(fighter: Fighter, sim_world: SimWorld) -> void:
 	world = sim_world
 	yaw = atan2(-fighter.facing.x, -fighter.facing.y)
 	_room = 100.0
+	feel.rest()
 	_place(1.0)
 
 
@@ -105,11 +112,16 @@ func new_round() -> void:
 
 
 func add_shake(amount: float) -> void:
-	_shake = minf(0.6, _shake + amount * PlayerSettings.value(&"shake"))
+	feel.shake(amount * PlayerSettings.value(&"shake"))
+
+
+## A blow felt through the camera: the eye goes with it and swings back.
+func add_knock(way: Vector3, metres: float) -> void:
+	feel.knock(way, metres * PlayerSettings.value(&"shake"))
 
 
 func add_kick(degrees: float) -> void:
-	_kick = clampf(_kick + degrees, 0.0, 9.0)
+	feel.kick(degrees)
 
 
 # _input, not _unhandled_input: with the mouse captured the pointer sits in
@@ -159,7 +171,8 @@ func _follow_opponent(delta: float) -> void:
 	if off.length() < 0.6:
 		return
 	var turn: float = LOCK_TURN * clampf(off.length() / 4.0, 0.35, 1.0)
-	yaw = lerp_angle(yaw, atan2(-off.x, -off.y), clampf(delta * turn, 0.0, 1.0))
+	var aside: float = LOCK_ASIDE * (1.0 - smoothstep(ASIDE_AT.x, ASIDE_AT.y, off.length()))
+	yaw = lerp_angle(yaw, atan2(-off.x, -off.y) + aside, clampf(delta * turn, 0.0, 1.0))
 	pitch = lerpf(pitch, LOCK_PITCH, clampf(delta * 3.0, 0.0, 1.0))
 
 
@@ -175,10 +188,21 @@ func _process(delta: float) -> void:
 			yaw -= x * STICK_SPEED * PlayerSettings.value(&"look_speed") * delta
 		if absf(y) > 0.2:
 			pitch = clampf(pitch - y * STICK_SPEED * PlayerSettings.value(&"look_speed") * 0.6 * _upright() * delta, -0.9, 0.15)
-	_shake = maxf(0.0, _shake - delta * 1.8)
-	_kick = lerpf(_kick, 0.0, clampf(delta * 9.0, 0.0, 1.0))
+	_feel(delta)
 	_place(clampf(delta * 8.0, 0.0, 1.0))
 	_see_through(delta)
+
+
+func _feel(delta: float) -> void:
+	# The one who is thrown about must not take the camera along.
+	var free: bool = target.status in [Fighter.Status.FREE, Fighter.Status.MOVE]
+	var pace: float = target.walk_speed()
+	var speed: float = Vector2(target.vel.x, target.vel.z).length()
+	var gathering: bool = target.current_slot == Sim.SLOT_SIGNATURE and target.current != null \
+		and target.current.phase() == 0
+	feel.step(delta, target.vel if free else Vector3.ZERO,
+		(speed - pace) / maxf(pace * (Fighter.RUN_SCALE - 1.0), 0.1) if free else 0.0,
+		target.current_slot == Sim.SLOT_MOBILITY, gathering)
 
 
 ## Stone between the eye and the fighter goes glassy, and is gone altogether
@@ -262,7 +286,7 @@ func _place(blend: float) -> void:
 	# The over-the-shoulder offset closes up as the camera comes in.
 	var shoulder: float = SHOULDER * clampf(reach / 3.2, 0.0, 1.0)
 	var eye: Vector3 = centre + right * shoulder + back * reach \
-		+ Vector3.UP * (PIVOT_HEIGHT + _distance * sin(_elevation) + LIFT)
+		+ Vector3.UP * (PIVOT_HEIGHT + _distance * sin(_elevation) + LIFT) + feel.trail + feel.push
 	if world != null:
 		# Never outside the cistern, never inside stone.
 		var flat := Vector2(eye.x, eye.z)
@@ -279,7 +303,7 @@ func _place(blend: float) -> void:
 	var forward: Vector3 = -back
 	var look: Vector3 = centre + forward * LOOK_AHEAD + Vector3.UP * LOOK_HEIGHT
 	var tilt: float = _tilt_to(eye, look, forward)
-	var wide: float = lens(Vector2(eye.x - centre.x, eye.z - centre.z).dot(Vector2(back.x, back.z)))
+	var wide: float = lens(Vector2(eye.x - centre.x, eye.z - centre.z).dot(Vector2(back.x, back.z))) + feel.wider
 	var half: float = deg_to_rad(wide) * 0.5
 	var inside: float = atan(tan(half) * (1.0 - FRAME_MARGIN))
 	# The fighter is a body, not a line: from nearly overhead it is the back
@@ -295,11 +319,12 @@ func _place(blend: float) -> void:
 			highest = minf(highest, angle + inside)
 	tilt = clampf(tilt, lowest, highest) if lowest <= highest else (lowest + highest) * 0.5
 	tilt = clampf(tilt, -1.54, 1.2)
-	if _shake > 0.0:
-		var d: int = Stepped.drawing()
-		eye += Vector3(float(hash([d, 1]) % 100) / 100.0 - 0.5, float(hash([d, 2]) % 100) / 100.0 - 0.5, 0) * _shake
+	var turn: Vector3 = feel.tilt()
+	var shift: Vector2 = feel.shift()
+	eye += right * shift.x + Vector3.UP * shift.y
+	tilt += turn.x
 	var gaze: Vector3 = forward * cos(tilt) + Vector3.UP * sin(tilt)
-	var view: float = wide - _kick
+	var view: float = minf(wide, WIDEST) - feel.kicked - feel.closer
 	if stage > 0.0:
 		var share: float = smoothstep(0.0, 1.0, stage)
 		eye = eye.lerp(stage_eye, share)
@@ -308,6 +333,9 @@ func _place(blend: float) -> void:
 	fov = view
 	global_position = eye
 	look_at(eye + gaze)
+	if feel.rattle > 0.0:
+		rotate_object_local(Vector3.UP, turn.y)
+		rotate_object_local(Vector3.BACK, turn.z)
 
 
 ## The lens, in degrees, for an eye this far behind the fighter.

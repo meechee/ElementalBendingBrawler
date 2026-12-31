@@ -14,7 +14,7 @@ var _shown: int = -99
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_born = Stepped.drawing()
+	_born = Stepped.tick()
 	_wall = Node3D.new()
 	add_child(_wall)
 	# Three courses, staggered like dry-stone walling, bowed around the fighter.
@@ -32,7 +32,7 @@ func _ready() -> void:
 
 func leave() -> void:
 	if _leaving < 0:
-		_leaving = Stepped.drawing()
+		_leaving = Stepped.tick()
 
 
 func _process(_delta: float) -> void:
@@ -40,15 +40,15 @@ func _process(_delta: float) -> void:
 
 
 func _step() -> void:
-	var d: int = Stepped.drawing()
+	var d: int = Stepped.picture()
 	if d == _shown:
 		return
 	_shown = d
 	if _leaving >= 0:
-		var gone: int = d - _leaving
+		var gone: float = Stepped.age(_leaving)
 		if gone >= 2:
 			queue_free()
 			return
-		_wall.position.y = [-0.45, -0.85][gone]
+		_wall.position.y = Stepped.along([-0.45, -0.85], gone)
 		return
-	_wall.position.y = [-0.6, 0.06, 0.0][clampi(d - _born, 0, 2)]
+	_wall.position.y = Stepped.along([-0.6, 0.06, 0.0], Stepped.age(_born))

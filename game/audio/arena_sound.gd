@@ -206,6 +206,18 @@ func _on_cue(cue_name: StringName, where: Vector3, element: StringName, info: Di
 			at(&"throw" if element in [&"earth", &""] else element, where)
 		&"dash":
 			at(&"swell" if element == &"earth" else (element if element != &"" else &"cloth"), where)
+		&"skid":
+			at(&"step", where, 5.0, 0.8)
+		&"land":
+			at(&"fall" if float(info.get("speed", 0.0)) > 7.0 else &"step", where, 4.0)
+		&"tech":
+			at(&"cloth", where, 8.0)
+			at(&"step", where, 5.0)
+		&"near_miss":
+			# The blow going by, close to the ear.
+			at(&"air", where, 1.0, 1.35)
+		&"shrugged":
+			at(&"stone_hit", where, 2.0, 0.85)
 		&"stomp":
 			if not _heaving(where):
 				at(&"stomp", where)

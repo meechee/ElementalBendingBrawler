@@ -19,7 +19,7 @@ func begin(inp: InputRecord) -> void:
 	super(inp)
 	_dir = inp.move.normalized() if inp.move.length_squared() > 0.04 else fighter.facing
 	fighter.world.fire_cue(&"dash", fighter.pos, fighter.element.id if fighter.element != null else &"",
-		{"facing": _dir})
+		{"facing": _dir, "slot": fighter.slot})
 	fighter.world.ground.dash(fighter, data)
 
 

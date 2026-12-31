@@ -1,11 +1,17 @@
 class_name Stepped
 extends RefCounted
-## The 12-drawings-a-second clock. Anything that should move "on twos" asks
-## this for the current drawing number instead of animating every frame.
+## The clock drawn things keep. Effects are measured in drawings of
+## Sim.POSE_TICKS, twelve a second, and shown at twenty a second: every
+## FX_TICKS the picture changes, to wherever it is by then between one of
+## those drawings and the next. Bodies are smoother still (see part()).
+
+const FX_TICKS: int = 3
 
 ## Set to a tick count to drive the clock by hand (the move viewer does, so
 ## it can pause, slow down and step). -1 follows the engine.
 static var tick_override: int = -1
+## How far the hand-driven clock is from the tick before to this one, 0 to 1.
+static var part_override: float = 1.0
 
 
 static func tick() -> int:
@@ -14,3 +20,31 @@ static func tick() -> int:
 
 static func drawing() -> int:
 	return tick() / Sim.POSE_TICKS
+
+
+## How far the picture is between the last tick and this one. Bodies move
+## smoothly and are shown at exactly this moment; drawn effects are not.
+static func part() -> float:
+	return part_override if tick_override >= 0 else Engine.get_physics_interpolation_fraction()
+
+
+## Drawings since `born` (a tick), as shown now: 0, 0.6, 1.2 and so on.
+## Every effect counts from its own first tick, so its first drawing is
+## always held in full. Negative when the clock was turned back past it.
+static func age(born: int) -> float:
+	return floorf(float(tick() - born) / FX_TICKS) * FX_TICKS / Sim.POSE_TICKS
+
+
+## Which picture of the twenty a second is up, for things that only flicker.
+static func picture() -> int:
+	return tick() / FX_TICKS
+
+
+## The value `at` drawings into a list with one entry a drawing.
+static func along(values: Array, at: float) -> float:
+	var last: int = values.size() - 1
+	if at <= 0.0 or last <= 0:
+		return values[0]
+	if at >= last:
+		return values[last]
+	return lerpf(values[int(at)], values[int(at) + 1], at - floorf(at))
