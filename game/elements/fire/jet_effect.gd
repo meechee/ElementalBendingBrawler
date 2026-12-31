@@ -13,7 +13,7 @@ const WEAR: Array[float] = [0.0, 0.10, 0.48, 0.86]
 const SIDES: Array[Vector3] = [Vector3(20.0, 0.86, 0.70), Vector3(-19.0, 0.78, 0.64), Vector3(4.0, 0.66, 0.60)]
 
 ## Metres across at its broadest.
-const THICK: float = 0.86
+const THICK: float = 0.95
 
 var _wedge: MeshInstance3D
 var _heart: MeshInstance3D
@@ -24,21 +24,29 @@ var _root: Vector3 = Vector3.INF
 
 
 func _build() -> void:
-	drawings = 4
+	drawings = FxFlecks.LASTS
 	_blow = int(data.params.get("blow", 0))
-	_wedge = FireFx.body(_blow * 7 + 1, 11.0, 0.50, 1.0)
+	_wedge = FireFx.body(_blow * 7 + 1, 11.0, 0.50, 1.5)
 	add_child(_wedge)
 	for i: int in SIDES.size():
-		var s: MeshInstance3D = FireFx.body(_blow * 7 + 3 + i, 12.0, 0.75, 1.2)
+		var s: MeshInstance3D = FireFx.body(_blow * 7 + 3 + i, 12.0, 0.75, 1.9)
 		add_child(s)
 		_sides.append(s)
 	_heart = FireFx.body(_blow * 7 + 6, 14.0, 0.4, 1.3)
 	add_child(_heart)
 	_halo = FireFx.halo(3.4, 0.40)
 	add_child(_halo)
+	var flecks: FxFlecks = FxFlecks.make(Vector3(0, 0.10, -1), 8, 1.0, _blow * 11 + 5, 5.0, 46.0)
+	flecks.position = Vector3(0, Fighter.CHEST + 0.1, -data.reach * 0.62)
+	add_child(flecks)
 
 
 func _show(age: float) -> void:
+	if age >= WEAR.size():
+		# Only the sparks are left.
+		for mi: MeshInstance3D in _sides + [_wedge, _heart, _halo]:
+			mi.visible = false
+		return
 	# It starts where the fist or the foot is on the blow, and stays there
 	# when they draw back.
 	if _root == Vector3.INF or age <= 1.0:
@@ -56,7 +64,7 @@ func _show(age: float) -> void:
 	for i: int in SIDES.size():
 		var side: Vector3 = SIDES[i]
 		var off: Vector3 = way.rotated(Vector3.UP, deg_to_rad(side.x * (1.0 + 0.35 * age)))
-		FireFx.throw(_sides[i], from.lerp(to, 0.12), _root + off * Stepped.along(OUT, age) * side.y, THICK * side.z, rise * [1.3, 1.7, 3.0][i],
+		FireFx.throw(_sides[i], from.lerp(to, 0.12), _root + off * Stepped.along(OUT, age) * side.y, THICK * side.z, rise * [1.2, 1.5, 2.2][i],
 			Vector3.ZERO, 0.45, 0.8, 0.45)
 		FireFx.wear(_sides[i], worn + 0.10)
 	# The heart is hottest at the hand and the first to go.
