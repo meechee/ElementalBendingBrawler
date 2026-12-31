@@ -15,17 +15,19 @@ const CLOTH: Array[Color] = [
 	Color("c0606a"), Color("9a4a48"), Color("5a4a5e"), Color("3f4a5a"), Color("f2efe6"),
 ]
 const HAIR: Array[Color] = [
-	Color("2a2226"), Color("3b2a26"), Color("4f352a"), Color("6a4430"), Color("8a5a38"),
+	Color("231e1d"), Color("352822"), Color("4f352a"), Color("6a4430"), Color("8a5a38"),
 	Color("a8743c"), Color("c8964a"), Color("e0bc6a"), Color("ece0b0"), Color("d8d8d8"),
 	Color("a0a0a8"), Color("6a6a74"), Color("7a3a2a"), Color("a84a32"), Color("c86a3a"),
 	Color("3a4a5a"), Color("3a5a56"), Color("5a3a5a"), Color("8a3a4a"), Color("f4f0e8"),
 	# Ash blond, the Tidewright's own.
 	Color("cdb88e"),
 ]
-## Natural eye colours, dark brown to blue.
+## Natural eye colours, dark brown to blue, and grey.
 const EYES: Array[Color] = [
 	Color("4a2f20"), Color("6b4526"), Color("8a6a3c"), Color("a87a34"), Color("6f7f48"),
 	Color("5f8a56"), Color("7f8c94"), Color("5f88aa"), Color("437fb4"),
+	# Charcoal grey.
+	Color("4a484e"),
 ]
 
 

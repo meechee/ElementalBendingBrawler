@@ -65,7 +65,8 @@ void vertex() {
 }
 
 void fragment() {
-	if (opening(opens_at(world_pos, MODEL_MATRIX[3].xyz), CAMERA_POSITION_WORLD) > 0.0) {
+	float opened = opening(opens_at(world_pos, MODEL_MATRIX[3].xyz), CAMERA_POSITION_WORLD);
+	if (opened > 0.0) {
 		discard;
 	}
 	vec2 around = vec2(atan(world_pos.x, world_pos.z) * 18.4, world_pos.y);
@@ -148,7 +149,8 @@ void fragment() {
 
 	float far = clamp((length(VERTEX) - haze_from) / (haze_to - haze_from), 0.0, 1.0);
 	col = mix(col, HAZE_COLOR * HAZE_COLOR, far * haze_most);
-	ALBEDO = col * mix(1.0, 0.64, dusk * smoothstep(2.0, 7.5, world_pos.y));
+	col *= mix(1.0, 0.64, dusk * smoothstep(2.0, 7.5, world_pos.y));
+	ALBEDO = mix(col, UNDER_SEATS, behind(opened, world_pos) * 0.94);
 	lift = bounce * (1.0 - smoothstep(0.0, 4.5, world_pos.y)) + far * haze_most * 0.35;
 }
 

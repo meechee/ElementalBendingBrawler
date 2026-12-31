@@ -2,19 +2,20 @@ shader_type spatial;
 render_mode ambient_light_disabled, specular_disabled;
 // What lies under the broken rim: dark earth in the joints, and in a few
 // places embers that still glow through the cracks. `embers` lists them: x, z,
-// how far they reach. Behind the wall's face it is only the ground the stands
-// are built on, seen when they open up round a camera.
+// how far they reach. Behind the wall's face it is only the dark under the
+// stands, seen when they open up round a camera.
 
 #include "shade.gdshaderinc"
+#include "opening.gdshaderinc"
 
 uniform sampler2D brush : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec3 joint : source_color = vec3(0.150, 0.125, 0.100);
 uniform vec3 hot : source_color = vec3(1.000, 0.560, 0.130);
 uniform vec3 warm : source_color = vec3(0.820, 0.250, 0.060);
-uniform vec3 ground : source_color = vec3(0.330, 0.290, 0.215);
 uniform vec3 embers[8];
 
 varying vec3 world_pos;
+varying float under;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -22,9 +23,9 @@ void vertex() {
 
 void fragment() {
 	vec3 b = texture(brush, world_pos.xz * 0.42).rgb;
-	float under = step(18.42, length(world_pos.xz));
+	under = step(18.42, length(world_pos.xz));
 	ALBEDO = mix(joint, joint * 1.8, smoothstep(0.45, 0.6, b.r));
-	ALBEDO = mix(ALBEDO, mix(ground, ground * 0.78, smoothstep(0.42, 0.55, b.r)), under);
+	ALBEDO = mix(ALBEDO, mix(UNDER_SEATS, UNDER_SEATS * 1.5, smoothstep(0.42, 0.55, b.r)), under);
 	float heat = 0.0;
 	for (int i = 0; i < 8; i++) {
 		heat = max(heat, 1.0 - distance(world_pos.xz, embers[i].xy) / max(embers[i].z * 1.9, 0.01));
@@ -39,8 +40,8 @@ void fragment() {
 
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
-		DIFFUSE_LIGHT += mix(SHADE, vec3(1.0), sun_edge(ATTENUATION, dot(NORMAL, LIGHT), 0.1));
-	} else {
+		DIFFUSE_LIGHT += mix(SHADE, vec3(1.0), sun_edge(ATTENUATION, dot(NORMAL, LIGHT), 0.1) * (1.0 - under));
+	} else if (under < 0.5) {
 		DIFFUSE_LIGHT += LIGHT_COLOR * flame_pool(ATTENUATION) * 0.02;
 	}
 }
