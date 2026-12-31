@@ -158,6 +158,27 @@ func test_air_pushes_harder_than_fire() -> void:
 	check(pushed[&"air"] > pushed[&"fire"], "air %f, fire %f" % [pushed[&"air"], pushed[&"fire"]])
 
 
+func test_a_guard_held_through_the_first_shot_stops_the_rest() -> void:
+	# Nobody is locked in place by a whole volley because one of it landed.
+	for id: StringName in [&"fire", &"water"]:
+		var r: Array = _range(id, Vector2(0, -6))
+		var w: SimWorld = r[0]
+		var them: Fighter = r[2]
+		var results: Array[HitInfo.Result] = []
+		them.hit_received.connect(func(_h: HitInfo, result: HitInfo.Result) -> void: results.append(result))
+		script_of(them).held.aim = Vector2(0, 1)
+		script_of(r[1]).tap(InputRecord.RANGED)
+		for i: int in 150:
+			step(w)
+			script_of(them).held.buttons = InputRecord.GUARD if not results.is_empty() else 0
+		var shots: int = int((r[1] as Fighter).element.moves[Sim.SLOT_RANGED].params["count"])
+		eq(results.size(), shots, "%s: every shot arrives" % id)
+		eq(results[0], HitInfo.Result.HIT, "%s: the first lands" % id)
+		for i: int in range(1, results.size()):
+			eq(results[i], HitInfo.Result.GUARDED, "%s: shot %d meets a plain guard, not a perfect one" % [id, i + 1])
+		w.free()
+
+
 func test_ranged_costs_breath() -> void:
 	for id: StringName in ElementRegistry.ids():
 		var w: SimWorld = make_world()

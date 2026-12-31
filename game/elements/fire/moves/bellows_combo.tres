@@ -10,7 +10,7 @@ id = &"fire_bellows_combo"
 display_name = "Bellows Combo"
 slot = &"light"
 behaviour = ExtResource("2")
-startup = 10
+startup = 8
 active = 3
 recovery = 12
 damage = 5.0
@@ -23,16 +23,16 @@ move_scale = 0.5
 pose = &"strike"
 effect = ExtResource("3")
 params = {
-"carries": 1.5
+"carries": 2.2
 }
 string = Array[Dictionary]([{
 "params": {
-"carries": 1.0,
+"carries": 1.5,
 "blow": 1
 }
 }, {
 "arc_degrees": 30.0,
-"damage": 7.0,
+"damage": 8.0,
 "hit_pause": 5,
 "hitstun": 16,
 "knockback": 9.0,

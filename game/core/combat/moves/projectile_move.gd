@@ -4,7 +4,10 @@ extends MoveBehaviour
 ## the first on the last startup tick.
 ##
 ## params:
-##   count (int, 1), interval (int, 6)
+##   count (int, 1), interval (int, 6). Between two shots there has to be a
+##     tick free of the first one's daze, so that whoever is caught by one can
+##     hold up a guard against the rest.
+##   last_hitstun (int): the daze from the last of them, if that is another
 ##   curve_degrees (float, 0): degrees a second the shot bends, steered left
 ##     or right by the stick at the moment of release.
 
@@ -30,11 +33,18 @@ func on_tick() -> void:
 		var side: float = fighter.facing.orthogonal().dot(fighter.input.move)
 		if absf(side) > 0.3:
 			curve = deg_to_rad(bend) * Sim.DT * -signf(side)
-	var shot: Projectile = Projectile.launch(fighter, data, fighter.pos2(), fighter.facing, curve)
+	var shot: Projectile = Projectile.launch(fighter, data, fighter.pos2(), way(), curve)
 	if since / _interval() < _count() - 1:
 		# One mark on the floor for a whole volley: the last shot leaves it.
 		shot.leave_no_mark()
+	else:
+		shot.hit.hitstun = int(data.params.get("last_hitstun", data.hitstun))
 	released(shot)
+
+
+## Which way a shot goes as it leaves the hand.
+func way() -> Vector2:
+	return fighter.facing
 
 
 ## Called for each shot as it leaves the hand.
