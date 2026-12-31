@@ -23,6 +23,8 @@ var health: float = Fighter.MAX_HEALTH
 ## True when the camera should stay on the fighter and let the partner fall
 ## out of the picture: stance and footwork.
 var solo: bool = false
+## The fighter has its back to the partner.
+var turned: bool = false
 ## A scene the fighter plays instead of a move (see FighterRig.perform), and
 ## one for the partner. Nobody presses anything.
 var scene: StringName = &""
@@ -81,7 +83,7 @@ func last_press() -> int:
 
 ## Every take for a trade: its stance and footwork, its six buttons, what it
 ## looks like when it is the one being hit, and how it comes on and goes off. `partner` is the trade of the
-## sparring partner, whose attacks the last three takes use.
+## sparring partner, who does the attacking where this one is hit.
 static func all_for(def: ElementDef, partner: ElementDef) -> Array[MoveTake]:
 	var out: Array[MoveTake] = []
 	var first: int = 10
@@ -158,6 +160,9 @@ static func all_for(def: ElementDef, partner: ElementDef) -> Array[MoveTake]:
 		down.health = 2.0
 		if their_heavy != null:
 			out.append(make(&"hit_heavy", "Taking a heavy hit", "", clampf(their_heavy.reach, 1.6, 4.0)).tap(first, InputRecord.HEAVY, PARTNER))
+		var behind: MoveTake = make(&"hit_back", "Hit from behind", "", minf(their_light.reach * 0.88, 3.0)).tap(first, InputRecord.LIGHT, PARTNER)
+		behind.turned = true
+		out.append(behind)
 		out.append(down)
 
 	for scene_name: Array in [[&"intro", "Entrance", &"intro"], [&"win", "Winning", &"lose"], [&"lose", "Losing", &"win"]]:

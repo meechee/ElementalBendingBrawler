@@ -161,7 +161,8 @@ func restart() -> void:
 		if holder != null:
 			for n: Node in holder.get_children():
 				n.free()
-	fighter.reset_for_round(SPOT - axis * (take.gap * 0.5 + take.lead), axis)
+	var front: Vector2 = -axis if take.turned else axis
+	fighter.reset_for_round(SPOT - axis * (take.gap * 0.5 + take.lead), front)
 	partner.reset_for_round(SPOT + axis * take.gap * 0.5, -axis)
 	fighter.health = take.health
 	fighter.focus = take.focus
@@ -169,7 +170,7 @@ func restart() -> void:
 	for i: int in _hands.size():
 		_hands[i].reset()
 		_hands[i].held = InputRecord.new()
-		_hands[i].held.aim = axis if i == 0 else -axis
+		_hands[i].held.aim = front if i == 0 else -axis
 	for rig: FighterRig in _rigs:
 		rig.reset()
 	tick = 0

@@ -33,15 +33,17 @@ static func build() -> Dictionary[StringName, RigClip]:
 		.key(104, p(r, {"hip": v(-0.01, 0.55, 0.01), "hand_l": v(0.03, -0.035, 0.44), "hand_r": v(-0.09, -0.11, 0.32)}))
 	c[&"run"] = _tread(r)
 
-	# Guard, Terrace: a stamp, then both forearms up like a wall, elbows in.
-	var lift: RigPose = p(r, {"hip": v(0.04, 0.76, -0.04), "hip_rot": v(0, -8, 0), "trunk": v(-6, 0, 0), "foot_l": v(-0.30, 0.24, 0.26), "step_l": v(-16, 10, 0),
-		"hand_l": v(-0.06, -0.24, 0.20), "hand_r": v(0.06, -0.24, 0.20), "elbow_l": v(-1, 0, -0.4), "elbow_r": v(1, 0, -0.4), "grip_l": &"fist", "expression": &"grit"})
+	# Guard, Terrace: a stamp, and both palms push a wall up out of the
+	# floor in front of the face. Square on and as low as it goes.
+	var lift: RigPose = p(r, {"hip": v(0.04, 0.72, -0.05), "hip_rot": v(0, -10, 0), "trunk": v(4, 2, 0), "foot_l": v(-0.34, 0.20, 0.28), "step_l": v(-16, 10, 0),
+		"hand_l": v(0.02, -0.34, 0.22), "hand_r": v(-0.02, -0.34, 0.22), "aim_l": v(0.5, 0, 1), "aim_r": v(-0.5, 0, 1), "face_l": v(0, 1, 0.2), "face_r": v(0, 1, 0.2),
+		"elbow_l": v(-1, 0, -0.4), "elbow_r": v(1, 0, -0.4), "expression": &"grit"})
 	var wall: RigPose = p(r, {
-		"hip": v(0, 0.55, 0.02), "hip_rot": v(4, 0, 0), "trunk": v(12, 0, 0), "look": v(10, 0, 0),
-		"foot_l": v(-0.44, 0, 0.12), "step_l": v(0, 30, 0), "knee_l": v(-1, 0, 0.7), "foot_r": v(0.44, 0, -0.04), "step_r": v(0, -30, 0), "knee_r": v(1, 0, 0.7),
-		"hand_l": v(0.12, 0.02, 0.30), "aim_l": v(0, 1, 0.1), "face_l": v(0.2, 0, -1), "elbow_l": v(-0.2, -1, 0.1),
-		"hand_r": v(-0.12, 0.02, 0.30), "aim_r": v(0, 1, 0.1), "face_r": v(-0.2, 0, -1), "elbow_r": v(0.2, -1, 0.1),
-		"grip_l": &"fist", "grip_r": &"fist", "expression": &"grit",
+		"hip": v(0, 0.49, 0.0), "hip_rot": v(4, 0, 0), "trunk": v(8, 0, 0), "look": v(8, 0, 0),
+		"foot_l": v(-0.50, 0, 0.10), "step_l": v(0, 34, 0), "knee_l": v(-1, 0, 0.7), "foot_r": v(0.50, 0, -0.02), "step_r": v(0, -34, 0), "knee_r": v(1, 0, 0.7),
+		"hand_l": v(0.03, 0.10, 0.34), "aim_l": v(0.2, 1, 0.1), "face_l": v(0.05, 0.05, 1), "elbow_l": v(-1, -0.5, 0),
+		"hand_r": v(-0.03, 0.10, 0.34), "aim_r": v(-0.2, 1, 0.1), "face_r": v(-0.05, 0.05, 1), "elbow_r": v(1, -0.5, 0),
+		"expression": &"grit",
 	})
 	c[&"guard"] = RigClip.timed(&"guard", 15.0).key(0, lift).key(5, wall, HIT).key(10, wall, FLOW).event(5, &"dust", {"bone": &"foot_l", "size": 0.7})
 
@@ -100,68 +102,80 @@ static func _tread(r: RigPose) -> RigClip:
 
 
 ## Light, Mason's Three. A heel stamped beside the body pops a cobble out of
-## the floor; a short bridge hand on the same side drives it. Lead side
-## first, then the rear with the hips thrown square behind it, then both out
-## of the deepest stance. Each has one drawing to lift, one to sink and coil,
-## and then lands: nothing in between.
+## the floor and an open palm on the same side drives it off: the lead hand,
+## then the rear one with the hips thrown square behind it, then both at once
+## out of the long bow stance. One hand is always drawing back as the other
+## goes, so the three are one movement.
 static func _light(c: Dictionary[StringName, RigClip], r: RigPose) -> void:
-	var tap_up: RigPose = p(r, {"hip": v(0.05, 0.70, -0.06), "hip_rot": v(-2, -30, 0), "trunk": v(-4, 24, 0),
-		"foot_l": v(-0.32, 0.20, 0.32), "step_l": v(-24, 4, 0), "hand_r": v(0.02, -0.18, 0.26), "aim_r": v(0, 0.6, 1), "face_r": v(-1, 0, 0), "elbow_r": v(0.8, -1, 0),
-		"hand_l": v(-0.02, -0.12, 0.16), "elbow_l": v(-1, 0, -0.6), "aim_l": v(0.2, 0.6, 1), "face_l": v(1, 0, 0), "grip_l": &"fist", "expression": &"grit"})
-	var tap_down: RigPose = p(tap_up, {"hip": v(0.03, 0.52, -0.08), "hip_rot": v(8, -36, 0), "trunk": v(12, 44, 0),
-		"foot_l": v(-0.36, 0, 0.36), "step_l": v(0, 4, 0), "hand_l": v(-0.02, -0.24, -0.10), "elbow_l": v(-0.8, 0.2, -1), "aim_l": v(0, 0.1, 1), "face_l": v(0, 1, 0),
-		"hand_r": v(-0.04, -0.10, 0.36)})
+	var tap_up: RigPose = p(r, {"hip": v(0.06, 0.64, -0.08), "hip_rot": v(0, -34, 0), "trunk": v(-2, 22, 0),
+		"foot_l": v(-0.34, 0.20, 0.34), "step_l": v(-24, 4, 0),
+		"hand_l": v(0.0, -0.14, 0.18), "elbow_l": v(-1, -0.2, -0.6), "aim_l": v(0.4, 1, 0.3), "face_l": v(0.3, 0, 1),
+		"hand_r": v(-0.08, -0.04, 0.38), "expression": &"grit"})
+	var tap_down: RigPose = p(tap_up, {"hip": v(0.03, 0.49, -0.12), "hip_rot": v(8, -44, 0), "trunk": v(10, 40, 0),
+		"foot_l": v(-0.36, 0, 0.44), "step_l": v(0, 4, 0),
+		"hand_l": v(-0.06, -0.20, -0.02), "elbow_l": v(-0.8, 0, -1), "aim_l": v(0, 1, 0.5), "face_l": v(0.1, -0.4, 1),
+		"hand_r": v(-0.10, 0.0, 0.42)})
 	var drive_lead: RigPose = p(r, {
-		"hip": v(-0.02, 0.54, 0.20), "hip_rot": v(8, -62, 0), "trunk": v(6, -20, 8), "look": v(2, 4, 0),
-		"foot_l": v(-0.24, 0, 0.66), "step_l": v(0, 0, 0), "knee_l": v(-0.4, 0, 1), "foot_r": v(0.30, 0, -0.42), "step_r": v(0, -70, 0), "knee_r": v(1, 0, 0.5),
-		"hand_l": v(0.02, -0.02, 0.52), "aim_l": v(0, 0.02, 1), "face_l": v(1, 0, 0), "elbow_l": v(-0.8, -0.8, 0), "grip_l": &"fist",
-		"hand_r": v(0.10, -0.22, -0.22), "elbow_r": v(0.8, 0.4, -1), "aim_r": v(-0.1, 0.2, 1), "face_r": v(0, 1, 0),
+		"hip": v(-0.02, 0.50, 0.22), "hip_rot": v(8, -58, 0), "trunk": v(8, -14, 6), "look": v(2, 4, 0),
+		"foot_l": v(-0.26, 0, 0.70), "step_l": v(0, 0, 0), "knee_l": v(-0.4, 0, 1), "foot_r": v(0.34, 0, -0.44), "step_r": v(0, -70, 0), "knee_r": v(1, 0, 0.5),
+		"hand_l": v(0.03, 0.0, 0.505), "aim_l": v(0.08, 1, 0.12), "face_l": v(0, 0, 1), "elbow_l": v(-0.8, -0.8, 0),
+		"hand_r": v(0.08, -0.24, -0.06), "elbow_r": v(0.8, 0.1, -1), "aim_r": v(-0.2, 0.7, 1), "face_r": v(0, -0.7, 1),
 		"expression": &"shout",
 	})
-	var held: RigPose = p(drive_lead, {"hip": v(-0.02, 0.55, 0.22), "expression": &"fierce"})
+	var held: RigPose = p(drive_lead, {"hip": v(-0.02, 0.515, 0.25), "hip_rot": v(8, -50, 0), "hand_l": v(0.04, -0.03, 0.47), "expression": &"fierce"})
 	c[&"earth_masons_three"] = RigClip.move(&"earth_masons_three").key(0, tap_up).key(0.5, tap_down, FLOW).key(1, drive_lead, HIT) \
 		.key(1.7, held, FLOW).home(r, 0.62) \
 		.event(0.5, &"cobble_pop", {"side": -1.0}).event(0.5, &"dust", {"bone": &"foot_l", "size": 0.8}).event(1, &"cobble_trail", {"side": -1.0})
 
-	var tap2_up: RigPose = p(r, {"hip": v(-0.06, 0.68, 0.06), "hip_rot": v(2, -20, 0), "trunk": v(4, -8, 0),
-		"foot_r": v(0.38, 0.20, -0.22), "step_r": v(-20, -46, 0), "hand_r": v(0.10, -0.14, 0.06), "elbow_r": v(1, 0, -0.6), "aim_r": v(-0.2, 0.7, 1), "face_r": v(-1, 0, 0),
-		"hand_l": v(0.08, -0.06, 0.40), "grip_l": &"fist", "expression": &"grit"})
-	var tap2_down: RigPose = p(tap2_up, {"hip": v(0.02, 0.51, -0.06), "hip_rot": v(8, -52, 0), "trunk": v(10, -34, 0),
-		"foot_r": v(0.42, 0, -0.30), "step_r": v(0, -56, 0), "hand_r": v(0.08, -0.24, -0.22), "elbow_r": v(0.7, 0.3, -1), "aim_r": v(0, 0.1, 1), "face_r": v(0, 1, 0),
-		"hand_l": v(0.10, 0.0, 0.42), "aim_l": v(0.4, 0.8, 0.5)})
+	var tap2_up: RigPose = p(r, {"hip": v(-0.05, 0.62, 0.10), "hip_rot": v(4, -30, 0), "trunk": v(6, -10, 0),
+		"foot_l": v(-0.26, 0, 0.70), "step_l": v(0, 0, 0), "foot_r": v(0.38, 0.18, -0.24), "step_r": v(-18, -46, 0),
+		"hand_r": v(0.10, -0.16, 0.06), "elbow_r": v(1, -0.1, -0.7), "aim_r": v(-0.3, 1, 0.4), "face_r": v(-0.2, 0, 1),
+		"hand_l": v(0.06, -0.04, 0.44), "expression": &"grit"})
+	var tap2_down: RigPose = p(tap2_up, {"hip": v(0.03, 0.48, -0.04), "hip_rot": v(8, -56, 0), "trunk": v(10, -30, 0),
+		"foot_r": v(0.38, 0, -0.50), "step_r": v(0, -56, 0),
+		"hand_r": v(0.10, -0.20, -0.14), "elbow_r": v(0.7, 0.1, -1), "aim_r": v(-0.1, 1, 0.6), "face_r": v(-0.1, -0.5, 1),
+		"hand_l": v(0.08, 0.0, 0.46)})
 	var drive_rear: RigPose = p(r, {
-		"hip": v(0.0, 0.57, 0.28), "hip_rot": v(12, 24, 0), "trunk": v(14, 30, -4), "look": v(0, 0, 0),
-		"foot_l": v(-0.28, 0, 0.62), "step_l": v(0, 6, 0), "knee_l": v(-0.4, 0, 1), "foot_r": v(0.30, 0, -0.56), "step_r": v(26, -34, 0), "knee_r": v(0.4, -0.3, 1),
-		"hand_r": v(-0.10, -0.02, 0.52), "aim_r": v(0, 0.02, 1), "face_r": v(-1, 0, 0), "elbow_r": v(0.8, -0.7, 0),
-		"hand_l": v(-0.06, -0.22, -0.18), "aim_l": v(0.1, 0.2, 1), "face_l": v(0, 1, 0), "elbow_l": v(-0.8, 0.4, -1), "grip_l": &"fist",
+		"hip": v(0.0, 0.52, 0.30), "hip_rot": v(12, 22, 0), "trunk": v(14, 26, -4), "look": v(0, 0, 0),
+		"foot_l": v(-0.26, 0, 0.70), "step_l": v(0, 0, 0), "knee_l": v(-0.4, 0, 1), "foot_r": v(0.34, 0, -0.56), "step_r": v(26, -34, 0), "knee_r": v(0.4, -0.3, 1),
+		"hand_r": v(-0.10, 0.0, 0.50), "aim_r": v(-0.08, 1, 0.12), "face_r": v(0, 0, 1), "elbow_r": v(0.8, -0.7, 0),
+		"hand_l": v(-0.06, -0.24, -0.04), "aim_l": v(0.2, 0.7, 1), "face_l": v(0, -0.7, 1), "elbow_l": v(-0.8, 0.1, -1),
 		"expression": &"shout",
 	})
-	var held2: RigPose = p(drive_rear, {"hip": v(0, 0.58, 0.30), "expression": &"fierce"})
+	var held2: RigPose = p(drive_rear, {"hip": v(0, 0.53, 0.33), "hip_rot": v(12, 16, 0), "hand_r": v(-0.10, -0.03, 0.47), "expression": &"fierce"})
 	c[&"earth_masons_three:2"] = RigClip.move(&"earth_masons_three:2").key(0, tap2_up).key(0.5, tap2_down, FLOW).key(1, drive_rear, HIT) \
 		.key(1.7, held2, FLOW).home(r, 0.62) \
 		.event(0.5, &"cobble_pop", {"side": 1.0}).event(0.5, &"dust", {"bone": &"foot_r", "size": 0.8}).event(1, &"cobble_trail", {"side": 1.0})
 
-	# Square on: a hop off both feet, down on both heels, both arms.
-	var hop: RigPose = p(r, {"hip": v(0, 0.92, 0), "hip_rot": v(-6, 0, 0), "trunk": v(-10, 0, 0), "look": v(6, 0, 0),
-		"foot_l": v(-0.30, 0.26, -0.02), "step_l": v(24, 18, 0), "foot_r": v(0.30, 0.22, -0.06), "step_r": v(24, -18, 0), "knee_l": v(-0.8, 0, 1), "knee_r": v(0.8, 0, 1),
-		"hand_l": v(-0.22, 0.10, 0.04), "hand_r": v(0.22, 0.10, 0.04), "grip_l": &"fist", "aim_l": v(0, 1, 0.2), "aim_r": v(0, 1, 0.2), "face_l": v(0.2, 0, 1), "face_r": v(-0.2, 0, 1),
-		"elbow_l": v(-1, -0.5, -0.4), "elbow_r": v(1, -0.5, -0.4), "expression": &"grit"})
-	var sit: RigPose = p(hop, {"hip": v(0, 0.44, -0.08), "hip_rot": v(10, 0, 0), "trunk": v(16, 0, 0), "look": v(10, 0, 0),
-		"foot_l": v(-0.50, 0, 0.10), "step_l": v(0, 30, 0), "knee_l": v(-1, 0, 0.8), "foot_r": v(0.50, 0, 0.02), "step_r": v(0, -30, 0), "knee_r": v(1, 0, 0.8),
-		"hand_l": v(-0.04, -0.26, -0.18), "hand_r": v(0.04, -0.26, -0.18), "aim_l": v(0, 0.1, 1), "aim_r": v(0, 0.1, 1), "face_l": v(0, 1, 0), "face_r": v(0, 1, 0),
-		"elbow_l": v(-1, 0.3, -1), "elbow_r": v(1, 0.3, -1)})
-	var both: RigPose = p(sit, {
-		"hip": v(0, 0.50, 0.16), "hip_rot": v(8, 0, 0), "trunk": v(18, 0, 0), "look": v(2, 0, 0),
-		"hand_l": v(0.06, -0.02, 0.52), "hand_r": v(-0.06, -0.02, 0.52), "aim_l": v(0, 0.02, 1), "aim_r": v(0, 0.02, 1),
-		"face_l": v(1, 0, 0), "face_r": v(-1, 0, 0), "elbow_l": v(-1, -0.4, 0), "elbow_r": v(1, -0.4, 0),
-		"expression": &"shout",
-	})
-	var held3: RigPose = p(both, {"expression": &"fierce"})
+	# The rear leg comes through: off both feet for a moment, both hands
+	# gathered in a circle, down into the long bow stance, and through it.
+	var hop: RigPose = p(r, {"hip": v(0, 0.80, 0.04), "hip_rot": v(-2, 6, 0), "trunk": v(-10, 4, 0), "look": v(4, 0, 0),
+		"foot_l": v(-0.28, 0.17, 0.02), "step_l": v(30, 20, 0), "foot_r": v(0.26, 0.36, 0.26), "step_r": v(-6, -10, 0), "knee_l": v(-0.6, 0, 1), "knee_r": v(0.5, 0.5, 1),
+		"hand_l": v(-0.22, 0.16, 0.22), "hand_r": v(0.22, 0.16, 0.22), "aim_l": v(-0.3, 1, 0.2), "aim_r": v(0.3, 1, 0.2), "face_l": v(0.3, 0, 1), "face_r": v(-0.3, 0, 1),
+		"elbow_l": v(-1, -0.4, -0.2), "elbow_r": v(1, -0.4, -0.2), "expression": &"grit"})
+	var sit: RigPose = p(hop, {"hip": v(0, 0.47, 0.0), "hip_rot": v(8, 14, 0), "trunk": v(10, 0, 0), "look": v(6, 0, 0),
+		"foot_l": v(-0.34, 0, -0.52), "step_l": v(8, 40, 0), "knee_l": v(-0.8, 0, 0.8), "foot_r": v(0.26, 0, 0.72), "step_r": v(0, -8, 0), "knee_r": v(0.5, 0, 1),
+		"hand_l": v(-0.05, -0.16, 0.02), "hand_r": v(0.05, -0.16, 0.02), "aim_l": v(0.1, 1, 0.4), "aim_r": v(-0.1, 1, 0.4), "face_l": v(0.1, -0.2, 1), "face_r": v(-0.1, -0.2, 1),
+		"elbow_l": v(-1, 0, -1), "elbow_r": v(1, 0, -1)})
+	var both: RigPose = p(bow(r), {"expression": &"shout"})
+	var held3: RigPose = p(both, {"hip": v(0.01, 0.53, 0.32), "hand_l": v(0.05, -0.05, 0.44), "hand_r": v(-0.04, -0.02, 0.47), "expression": &"fierce"})
 	c[&"earth_masons_three:3"] = RigClip.move(&"earth_masons_three:3").key(0, hop).key(0.5, sit, FLOW).key(1, both, HIT) \
 		.key(1.7, held3, FLOW).home(r, 0.62) \
 		.event(0.5, &"cobble_pop", {"side": -1.0}).event(0.5, &"cobble_pop", {"side": 1.0}) \
-		.event(0.5, &"dust", {"bone": &"foot_l", "size": 0.7}).event(0.5, &"dust", {"bone": &"foot_r", "size": 0.7}) \
+		.event(0.5, &"dust", {"bone": &"foot_l", "size": 0.7}).event(0.5, &"dust", {"bone": &"foot_r", "size": 0.9}) \
 		.event(1, &"cobble_trail", {"side": -1.0}).event(1, &"cobble_trail", {"side": 1.0})
+
+
+## The two-palm push out of the long bow stance: Mitch's picture of this
+## fighter, and the pose the last light and every send end in.
+static func bow(r: RigPose) -> RigPose:
+	return p(r, {
+		"hip": v(0.01, 0.52, 0.28), "hip_rot": v(12, 16, 0), "trunk": v(8, -12, 0), "look": v(2, 0, 0),
+		"foot_r": v(0.26, 0, 0.72), "step_r": v(0, -8, 0), "knee_r": v(0.4, 0, 1), "foot_l": v(-0.34, 0, -0.52), "step_l": v(8, 40, 0), "knee_l": v(-0.6, -0.2, 1),
+		"hand_l": v(0.06, 0.0, 0.47), "aim_l": v(0.08, 1, 0.12), "face_l": v(0.02, 0, 1), "elbow_l": v(-1, -0.7, 0),
+		"hand_r": v(-0.05, 0.03, 0.505), "aim_r": v(-0.08, 1, 0.12), "face_r": v(-0.02, 0, 1), "elbow_r": v(1, -0.7, 0),
+		"grip_l": &"palm", "grip_r": &"palm",
+	})
 
 
 ## Heavy, Heave the Lintel. Open the chest, drop, get both claws under the
@@ -169,14 +183,14 @@ static func _light(c: Dictionary[StringName, RigClip], r: RigPose) -> void:
 static func _heavy(c: Dictionary[StringName, RigClip], r: RigPose) -> void:
 	var horse: RigPose = p(r, {
 		"hip": v(0, 0.60, 0), "hip_rot": v(4, 0, 0), "trunk": v(4, 0, 0), "look": v(6, 0, 0),
-		"foot_l": v(-0.48, 0, 0.06), "step_l": v(0, 30, 0), "knee_l": v(-1, 0, 0.7), "foot_r": v(0.48, 0, 0.06), "step_r": v(0, -30, 0), "knee_r": v(1, 0, 0.7),
+		"foot_l": v(-0.52, 0, 0.06), "step_l": v(0, 30, 0), "knee_l": v(-1, 0, 0.7), "foot_r": v(0.52, 0, 0.06), "step_r": v(0, -30, 0), "knee_r": v(1, 0, 0.7),
 		"hand_l": v(0.04, -0.18, 0.26), "hand_r": v(-0.04, -0.18, 0.26), "aim_l": v(0.3, 0.2, 1), "aim_r": v(-0.3, 0.2, 1),
 		"face_l": v(0, -1, 0), "face_r": v(0, -1, 0), "elbow_l": v(-1, -0.4, -0.2), "elbow_r": v(1, -0.4, -0.2),
 		"grip_l": &"claw", "grip_r": &"claw",
 	})
 	var open: RigPose = p(horse, {
 		"hip": v(0, 0.74, -0.06), "hip_rot": v(-6, 0, 0), "trunk": v(-16, 0, 0), "look": v(2, 0, 0),
-		"foot_l": v(-0.44, 0.10, 0.10), "step_l": v(-14, 24, 0),
+		"foot_l": v(-0.46, 0.14, 0.12), "step_l": v(-14, 24, 0),
 		"hand_l": v(-0.40, 0.16, 0.02), "hand_r": v(0.40, 0.16, 0.02), "aim_l": v(-1, 0.6, 0.2), "aim_r": v(1, 0.6, 0.2),
 		"face_l": v(0.2, -0.2, 1), "face_r": v(-0.2, -0.2, 1), "elbow_l": v(-0.4, -1, -0.4), "elbow_r": v(0.4, -1, -0.4), "expression": &"grit",
 	})
@@ -187,7 +201,7 @@ static func _heavy(c: Dictionary[StringName, RigClip], r: RigPose) -> void:
 	})
 	var scoop: RigPose = p(horse, {
 		"hip": v(0, 0.40, -0.10), "hip_rot": v(20, 0, 0), "trunk": v(38, 0, 0), "look": v(14, 0, 0),
-		"foot_l": v(-0.54, 0, 0.06), "foot_r": v(0.54, 0, 0.06),
+		"foot_l": v(-0.52, 0, 0.06), "foot_r": v(0.52, 0, 0.06),
 		"hand_l": v(0.10, -0.46, 0.20), "hand_r": v(-0.10, -0.46, 0.20), "aim_l": v(0.2, -0.5, 1), "aim_r": v(-0.2, -0.5, 1),
 		"face_l": v(0.2, 0.8, 0.5), "face_r": v(-0.2, 0.8, 0.5), "elbow_l": v(-1, 0.2, -0.2), "elbow_r": v(1, 0.2, -0.2), "expression": &"grit",
 	})
@@ -196,7 +210,7 @@ static func _heavy(c: Dictionary[StringName, RigClip], r: RigPose) -> void:
 		"hand_l": v(0.08, -0.49, 0.20), "hand_r": v(-0.08, -0.49, 0.20), "expression": &"shout"})
 	var heave: RigPose = p(horse, {
 		"hip": v(0, 0.80, 0.04), "hip_rot": v(-10, 0, 0), "trunk": v(-24, 0, 0), "look": v(-8, 0, 0),
-		"foot_l": v(-0.46, 0, 0.04), "foot_r": v(0.46, 0, 0.04), "step_l": v(22, 26, 0), "step_r": v(22, -26, 0),
+		"foot_l": v(-0.52, 0, 0.06), "foot_r": v(0.52, 0, 0.06), "step_l": v(22, 26, 0), "step_r": v(22, -26, 0),
 		"hand_l": v(-0.02, 0.34, 0.36), "hand_r": v(0.02, 0.34, 0.36), "aim_l": v(-0.1, 1, 0.4), "aim_r": v(0.1, 1, 0.4),
 		"face_l": v(0, 0.5, 1), "face_r": v(0, 0.5, 1), "elbow_l": v(-1, -0.4, 0.2), "elbow_r": v(1, -0.4, 0.2),
 		"expression": &"shout",
@@ -204,7 +218,7 @@ static func _heavy(c: Dictionary[StringName, RigClip], r: RigPose) -> void:
 	# Ends the way it began, sunk in the horse, the lintel's weight still in
 	# both hands.
 	var held: RigPose = p(horse, {
-		"hip": v(0, 0.56, 0.02), "hip_rot": v(2, 0, 0), "trunk": v(-4, 0, 0), "look": v(-2, 0, 0), "foot_l": v(-0.50, 0, 0.06), "foot_r": v(0.50, 0, 0.06),
+		"hip": v(0, 0.56, 0.02), "hip_rot": v(2, 0, 0), "trunk": v(-4, 0, 0), "look": v(-2, 0, 0), "foot_l": v(-0.52, 0, 0.06), "foot_r": v(0.52, 0, 0.06),
 		"hand_l": v(-0.16, 0.24, 0.24), "hand_r": v(0.16, 0.24, 0.24), "aim_l": v(-0.3, 1, 0.1), "aim_r": v(0.3, 1, 0.1),
 		"face_l": v(0.1, 0.4, 1), "face_r": v(-0.1, 0.4, 1), "elbow_l": v(-1, -0.6, 0), "elbow_r": v(1, -0.6, 0), "expression": &"grit",
 	})
@@ -217,7 +231,7 @@ static func _heavy(c: Dictionary[StringName, RigClip], r: RigPose) -> void:
 
 ## Special, Stomp and Send. The first press: lean back, bring the knee as
 ## high as it goes, wait there, and drop the heel like a pile driver. The
-## second: wind up until the back shows, set the palm on the standing rock,
+## second: wind up until the back shows, set both palms on the standing rock,
 ## and go through it with the whole body.
 static func _special(c: Dictionary[StringName, RigClip], r: RigPose) -> void:
 	var gather: RigPose = p(r, {
@@ -248,27 +262,24 @@ static func _special(c: Dictionary[StringName, RigClip], r: RigPose) -> void:
 		.key(1, stamp, HIT).key(2, sunk, FLOW).key(2.7, follow, FLOW).home(r, 0.35) \
 		.event(1, &"crack", {"bone": &"foot_r", "size": 1.2})
 
+	# Both hands draw back past the hip with the whole body wound behind
+	# them, then the rear leg comes through.
 	var coil: RigPose = p(r, {
-		"hip": v(0.02, 0.56, -0.20), "hip_rot": v(8, -74, 0), "trunk": v(10, -40, 0), "look": v(6, 20, 0),
-		"foot_l": v(-0.20, 0, 0.36), "step_l": v(0, -20, 0), "foot_r": v(0.30, 0, -0.42), "step_r": v(0, -86, 0), "knee_l": v(-0.3, 0, 1), "knee_r": v(1, 0, 0.1),
-		"hand_r": v(0.16, -0.16, -0.34), "aim_r": v(0.5, 1, -0.2), "face_r": v(0, 0, 1), "elbow_r": v(1, 0.2, -0.8), "grip_r": &"palm",
-		"hand_l": v(0.22, 0.02, 0.36), "aim_l": v(0.5, 1, 0.2), "face_l": v(0.6, 0, 1), "elbow_l": v(-0.6, -1, 0), "grip_l": &"palm", "expression": &"grit",
+		"hip": v(0.04, 0.50, -0.22), "hip_rot": v(8, -70, 0), "trunk": v(8, -34, 0), "look": v(4, 14, 0),
+		"foot_l": v(-0.22, 0, 0.34), "step_l": v(0, -16, 0), "foot_r": v(0.32, 0, -0.44), "step_r": v(0, -86, 0), "knee_l": v(-0.3, 0, 1), "knee_r": v(1, 0, 0.1),
+		"hand_r": v(0.14, -0.18, -0.20), "aim_r": v(0.3, 1, 0.2), "face_r": v(0.1, -0.2, 1), "elbow_r": v(1, 0.2, -0.8),
+		"hand_l": v(0.24, -0.14, 0.16), "aim_l": v(0.4, 1, 0.1), "face_l": v(0.3, 0, 1), "elbow_l": v(-0.6, -1, 0), "expression": &"grit",
 	})
-	# The palm is on the rock and the rock has not moved yet.
+	# The palms are on the rock and the rock has not moved yet.
 	var press: RigPose = p(r, {
-		"hip": v(0.0, 0.50, 0.10), "hip_rot": v(14, -10, 0), "trunk": v(20, 0, 0), "look": v(-4, 0, 0),
-		"foot_l": v(-0.30, 0, -0.30), "step_l": v(16, 30, 0), "knee_l": v(-0.8, 0, 1), "foot_r": v(0.22, 0.03, 0.40), "step_r": v(-10, -6, 0), "knee_r": v(0.4, 0, 1),
-		"hand_r": v(0.0, -0.04, 0.30), "aim_r": v(0.1, 1, 0.05), "face_r": v(0, 0, 1), "elbow_r": v(1, -0.5, -0.4), "grip_r": &"palm",
-		"hand_l": v(-0.10, -0.18, 0.02), "aim_l": v(0, 0.4, 1), "face_l": v(1, 0, 0), "elbow_l": v(-1, 0, -0.8), "grip_l": &"fist", "expression": &"grit",
+		"hip": v(0.0, 0.48, 0.08), "hip_rot": v(14, -6, 0), "trunk": v(16, 4, 0), "look": v(-4, 0, 0),
+		"foot_l": v(-0.32, 0, -0.32), "step_l": v(12, 34, 0), "knee_l": v(-0.8, 0, 1), "foot_r": v(0.24, 0.03, 0.42), "step_r": v(-10, -6, 0), "knee_r": v(0.4, 0, 1),
+		"hand_r": v(-0.02, -0.04, 0.28), "aim_r": v(0, 1, 0.05), "face_r": v(0, 0, 1), "elbow_r": v(1, -0.5, -0.4),
+		"hand_l": v(0.02, -0.08, 0.26), "aim_l": v(0, 1, 0.05), "face_l": v(0, 0, 1), "elbow_l": v(-1, -0.5, -0.4), "expression": &"grit",
 	})
-	var drive: RigPose = p(r, {
-		"hip": v(0.0, 0.53, 0.33), "hip_rot": v(18, 34, 0), "trunk": v(23, 26, -4), "look": v(-4, 0, 0),
-		"foot_r": v(0.24, 0, 0.72), "step_r": v(0, -8, 0), "knee_r": v(0.4, 0, 1), "foot_l": v(-0.30, 0, -0.52), "step_l": v(22, 34, 0), "knee_l": v(-0.4, -0.3, 1),
-		"hand_r": v(-0.04, 0.03, 0.635), "aim_r": v(0.1, 1, 0.25), "face_r": v(0, 0, 1), "elbow_r": v(0.5, -1.0, 0), "grip_r": &"spread",
-		"hand_l": v(-0.34, 0.02, -0.34), "aim_l": v(-0.6, -0.2, -1), "face_l": v(0, -1, 0), "elbow_l": v(-0.6, 0.8, 0.2), "grip_l": &"fist",
-		"expression": &"shout",
-	})
-	var held: RigPose = p(drive, {"hip": v(0, 0.53, 0.35), "hand_r": v(-0.04, 0.02, 0.53)})
+	var drive: RigPose = p(bow(r), {"hip": v(0.01, 0.50, 0.32), "hip_rot": v(16, 14, 0), "trunk": v(14, -12, 0), "foot_r": v(0.26, 0, 0.76), "foot_l": v(-0.34, 0, -0.58), "step_l": v(18, 38, 0),
+		"grip_l": &"spread", "grip_r": &"spread", "expression": &"shout"})
+	var held: RigPose = p(drive, {"hip": v(0.01, 0.51, 0.36), "hand_l": v(0.06, -0.02, 0.44), "hand_r": v(-0.05, 0.01, 0.475)})
 	c[&"earth_stomp_and_send:send"] = RigClip.move(&"earth_stomp_and_send:send").key(0, coil).key(0.5, press, FLOW).key(1, drive, HIT) \
 		.key(1.7, held, FLOW).home(r, 0.66).event(1, &"palm_burst", {"bone": &"hand_r"})
 

@@ -58,7 +58,7 @@ func _add_flight(side: float, size: float) -> void:
 		_lines.append(line)
 
 
-## Which strike of the string the thrower is on, as its body shows it.
+## Which strike of the string the thrower is on.
 func _string() -> int:
 	var shot: Projectile = get_parent() as Projectile
 	if shot == null:
@@ -66,7 +66,7 @@ func _string() -> int:
 	var world: SimWorld = shot.get_parent() as SimWorld
 	if world == null or shot.owner_slot < 0 or shot.owner_slot >= world.fighters.size():
 		return 0
-	return int(world.fighters[shot.owner_slot].get_meta(&"light_string", 0))
+	return world.fighters[shot.owner_slot].string_step
 
 
 func _place(u: float) -> void:

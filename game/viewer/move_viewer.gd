@@ -33,6 +33,7 @@ const WHAT_IT_SHOWS: Dictionary[StringName, String] = {
 	&"guard": "Guard held while the partner throws a light attack at it.",
 	&"hit": "A light attack landing on this fighter.",
 	&"hit_heavy": "A heavy attack landing on this fighter.",
+	&"hit_back": "A light attack landing from behind.",
 	&"knockdown": "The hit that ends a round.",
 }
 ## How much floor the picture keeps either side of the two fighters, metres.
