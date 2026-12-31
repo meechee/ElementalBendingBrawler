@@ -40,6 +40,10 @@ uniform float scales = 0.0;
 // Places on the rim that still smoulder: x, z, reach.
 uniform vec3 embers[8];
 uniform float burnt = 0.0;
+// How strongly fire lights it.
+uniform float firelit = 0.036;
+// How far the light of day has gone at the top of the stands.
+uniform float dusk = 0.0;
 uniform float sun_graze = 0.16;
 // Light bounced off the sunlit floor into the shade, strongest low down.
 uniform float bounce = 0.16;
@@ -119,11 +123,18 @@ void fragment() {
 		heat += (b.r - 0.5) * 0.55 + (wide.r - 0.5) * 0.4;
 		col = mix(col, rust_deep, smoothstep(0.24, 0.30, heat) * 0.62 * burnt);
 		col = mix(col, vec3(0.012, 0.008, 0.007), smoothstep(0.52, 0.60, heat) * 0.86 * burnt);
+		// The broken edges of the slabs catch the fire from the cracks, so it
+		// shows from where a player stands and not only from above.
+		float lick = smoothstep(0.55, 0.90, rim + (b.r - 0.5) * 0.5) * smoothstep(0.05, 0.50, heat);
+		float beat = 0.82 + 0.18 * sin(DRAWING * 0.4 + world_pos.x * 1.7);
+		EMISSION = mix(vec3(0.62, 0.075, 0.010), vec3(1.0, 0.30, 0.035), smoothstep(0.45, 0.85, heat)) * lick * beat * burnt;
 	}
 
-	// Edges: the side that catches light, and the side that falls away.
-	col = mix(col, lip_light, smoothstep(0.56, 0.85, COLOR.g - (0.55 - b.r) * (1.0 - edges)) * edges);
-	col = mix(col, lip_dark, (1.0 - smoothstep(0.12, 0.44, COLOR.g)) * 0.80);
+	// Edges: the side that catches light, and the side that falls away. Far
+	// off a painter leaves most of them out.
+	float close = mix(0.30, 1.0, 1.0 - smoothstep(14.0, 40.0, length(VERTEX)));
+	col = mix(col, lip_light, smoothstep(0.56, 0.85, COLOR.g - (0.55 - b.r) * (1.0 - edges)) * edges * close);
+	col = mix(col, lip_dark, (1.0 - smoothstep(0.12, 0.44, COLOR.g)) * 0.80 * close);
 
 	// Tucked-away places, in two flat steps rather than a gradient.
 	float open_sky = COLOR.b + (b.r - 0.5) * 0.24;
@@ -137,7 +148,7 @@ void fragment() {
 
 	float far = clamp((length(VERTEX) - haze_from) / (haze_to - haze_from), 0.0, 1.0);
 	col = mix(col, HAZE_COLOR * HAZE_COLOR, far * haze_most);
-	ALBEDO = col;
+	ALBEDO = col * mix(1.0, 0.64, dusk * smoothstep(2.0, 7.5, world_pos.y));
 	lift = bounce * (1.0 - smoothstep(0.0, 4.5, world_pos.y)) + far * haze_most * 0.35;
 }
 
@@ -150,6 +161,6 @@ void light() {
 		float full = mix(0.90, 1.0, smoothstep(0.40, 0.44, facing));
 		DIFFUSE_LIGHT += mix(min(shade, vec3(1.0)), vec3(full), sun);
 	} else {
-		DIFFUSE_LIGHT += LIGHT_COLOR * flame_pool(ATTENUATION) * 0.036 * (0.45 + 0.55 * max(dot(NORMAL, LIGHT), 0.0));
+		DIFFUSE_LIGHT += LIGHT_COLOR * flame_pool(ATTENUATION) * firelit * (0.45 + 0.55 * max(dot(NORMAL, LIGHT), 0.0));
 	}
 }

@@ -45,9 +45,9 @@ const SUN_TURN: float = 1.92
 const SUN_HEIGHT: float = 0.98
 const BLUR: float = 1.5
 
-const COVER_LINE: float = 2.0
-const RIM_LINE: float = 1.2
-const TOWN_LINE: float = 0.9
+const COVER_LINE: float = 1.6
+const RIM_LINE: float = 0.9
+const TOWN_LINE: float = 0.8
 
 
 static func piece(parent: Node3D, model: StringName, material: Material, piece_name: String = "") -> MeshInstance3D:
@@ -69,7 +69,10 @@ static func no_shadow(mi: GeometryInstance3D) -> GeometryInstance3D:
 static func inked(parent: Node3D, model: StringName, material: Material, ink: Color,
 		line_px: float = COVER_LINE, piece_name: String = "") -> MeshInstance3D:
 	var mi: MeshInstance3D = piece(parent, model, material, piece_name)
-	mi.add_child(Shapes.hull_instance(ArenaModels.mesh(StringName(String(model) + "Line")), ink, line_px))
+	var line: MeshInstance3D = Shapes.hull_instance(ArenaModels.mesh(StringName(String(model) + "Line")), ink, line_px)
+	if line_px == RIM_LINE:
+		(line.material_override as ShaderMaterial).set_shader_parameter(&"thins", 1.0)
+	mi.add_child(line)
 	return mi
 
 
@@ -93,7 +96,7 @@ static func pillar(cover: Cover, style: int, stone: Material, lacquer: Material)
 static func boulder(cover: Cover, style: int, stone: Material) -> void:
 	inked(_state(cover, "Whole"), StringName("Boulder%d" % style), stone, ArenaPaint.STONE_INK)
 	inked(_state(cover, "Cracked"), StringName("BoulderCracked%d" % style), stone, ArenaPaint.STONE_INK)
-	inked(_state(cover, "Rubble"), &"BoulderRubble", stone, ArenaPaint.STONE_INK, 2.0)
+	inked(_state(cover, "Rubble"), &"BoulderRubble", stone, ArenaPaint.STONE_INK)
 
 
 ## A length of the old rim, broken off. The one in front of each of the two
@@ -104,7 +107,7 @@ static func low_wall(cover: Cover, style: int, wedge: int, stone: Material) -> v
 	if wedge % 3 == 0:
 		inked(whole, &"WallCloth", ArenaPaint.drape(Color("8a2f26"), wedge * 1.3), ArenaPaint.LACQUER_INK)
 	inked(_state(cover, "Cracked"), StringName("LowWallCracked%d" % style), stone, ArenaPaint.STONE_INK)
-	inked(_state(cover, "Rubble"), &"WallRubble", stone, ArenaPaint.STONE_INK, 2.0)
+	inked(_state(cover, "Rubble"), &"WallRubble", stone, ArenaPaint.STONE_INK)
 
 
 ## One of the six bowls that stand in the rim, with its fire.
@@ -146,9 +149,30 @@ static func ground(parent: Node3D, radius: float) -> void:
 			if i < 3:
 				wisps.append(at)
 	parent.add_child(cards("Smoulder", 0, wisps, 0.30, 0.46, {"tone_a": Color("6b5f54"), "tone_b": Color("4f463f"), "thick": 0.30}, 6, true))
-	parent.add_child(cards("Sparks", 3, sparks, 0.012, 0.026, {"tone_a": Color("ffd98a"), "tone_b": Color("ff7a26")}, 8))
+	parent.add_child(cards("Sparks", 3, sparks, 0.018, 0.042, {"tone_a": Color("ffd98a"), "tone_b": Color("ff7a26")}, 8))
+	parent.add_child(_smoulder_light())
 	inked(parent, &"Scatter", ArenaPaint.masonry(), ArenaPaint.STONE_INK, RIM_LINE)
 	no_shadow(piece(parent, &"Grass", ArenaPaint.make(ArenaPaint.GRASS)))
+
+
+## The glow over each of those places, so that a player across the sand can
+## tell the rim is still hot. Eight cards, one draw.
+static func _smoulder_light() -> MultiMeshInstance3D:
+	var quad := QuadMesh.new()
+	quad.size = Vector2(3.0, 1.7)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = quad
+	mm.instance_count = ArenaPaint.EMBERS.size()
+	for i: int in ArenaPaint.EMBERS.size():
+		var a: float = deg_to_rad(ArenaPaint.EMBERS[i].x)
+		var r: float = ArenaPaint.EMBERS[i].y
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(sin(a) * r, 0.34, cos(a) * r)))
+	var node := MultiMeshInstance3D.new()
+	node.name = "SmoulderLight"
+	node.multimesh = mm
+	node.material_override = ArenaPaint.make(ArenaPaint.GLOW, {"warm": Color(1.0, 0.36, 0.10), "strength": 0.55, "seed": 2.0})
+	return no_shadow(node)
 
 
 # -------------------------------------------------------------------- rim ---
@@ -224,7 +248,7 @@ static func _crowd(parent: Node3D, detail: ArenaDetail) -> void:
 			var fire: float = 0.0
 			if BAYS[bay] == &"BayBowl":
 				fire = clampf(1.0 - Vector2(from_middle, (r - BOWL_AT) * 1.2).length() / 5.0, 0.0, 1.0)
-			var lit: float = lerpf(0.86, 0.42, float(row) / (ROWS - 1)) * rng.randf_range(0.78, 1.1) + fire * 0.35
+			var lit: float = lerpf(0.72, 0.28, float(row) / (ROWS - 1)) * rng.randf_range(0.82, 1.08) + fire * 0.42
 			_seat(seats, looks, rng, a, r + rng.randf_range(-0.10, 0.10), y - 0.03, lit)
 	for gate: float in [0.0, PI]:
 		for i: int in 9:

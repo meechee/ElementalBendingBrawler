@@ -17,6 +17,8 @@ render_mode unshaded, cull_front;
 
 uniform vec3 line_color : source_color = vec3(0.1);
 uniform float width_px = 3.0;
+// 1 for scenery: its lines get finer with distance, as a painter's do.
+uniform float thins = 0.0;
 // Height of the floor the shape stands on, in world space.
 uniform float floor_height = 0.0;
 
@@ -34,7 +36,7 @@ void vertex() {
 	vec2 n_clip = (PROJECTION_MATRIX * vec4(n_view, 0.0)).xy;
 	float len = length(n_clip);
 	if (len > 0.00001) {
-		float px = width_px * VIEWPORT_SIZE.y / 1080.0;
+		float px = width_px * VIEWPORT_SIZE.y / 1080.0 * mix(1.0, 0.35, thins * smoothstep(8.0, 36.0, -view_pos.z));
 		vec2 push = n_clip / len * px * 2.0 / VIEWPORT_SIZE * clip.w;
 		clip.xy += push;
 		pushed_view.xy += vec2(push.x / PROJECTION_MATRIX[0][0], push.y / PROJECTION_MATRIX[1][1]);
