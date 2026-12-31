@@ -37,6 +37,23 @@ func build(tier: GraphicsTier) -> void:
 	_place()
 
 
+## Who the two of them are: the nearer one, and the one across from them.
+func cast(near: StringName, far: StringName) -> void:
+	var who: Array[StringName] = [near, far]
+	for i: int in 2:
+		var f: Fighter = scene.world.fighters[i]
+		var look: LookRecord = SeatLooks.look(who[i], 1 if i == 1 and far == near else 0)
+		if f.element != null and f.element.id == who[i] and f.look != null and f.look.equals(look):
+			continue
+		for child: Node in f.get_children():
+			if child is FighterVisual:
+				f.remove_child(child)
+				child.queue_free()
+		f.set_element(ElementRegistry.get_element(who[i]))
+		f.look = look
+		RigFactory.for_fighter(f).bind(f)
+
+
 func _process(delta: float) -> void:
 	if camera == null:
 		return

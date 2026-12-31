@@ -60,7 +60,7 @@ Start the game and choose **Fight**. Under it is the foundation every later piec
 - Rounds and matches for 2 to 6 fighters (**Custom match**), with a simpler practice bot.
 - The first pass of the look: two-tone cel shading, inverted-hull outlines, poses held at 12 drawings a
   second, a painted backdrop without lines, and four graphics levels, picked in the menu and remembered.
-- 400 automated tests, a 200-match bot soak, a render check, a launch of the real game in every
+- 402 automated tests, a 200-match bot soak, a render check, a launch of the real game in every
   display choice, and Windows and macOS builds on every pull request.
 
 What it is **not** yet: only the Stonewright has a drawn fighter, clips and a real signature; there is
@@ -81,6 +81,7 @@ Or from a terminal in the repo folder:
 godot --path .
 godot --path . -- --demo              # skip the menu, watch six bots
 godot --path . -- --duel=normal       # straight into a duel: easy, normal or hard
+godot --path . -- --duel=hard --trades=fire,water   # and who fights: yours first
 godot --path . -- --tier=ultra        # ultra, high, medium or low
 godot --path . -- --window=1920x1080  # a window of that size, for this run only
 godot --path . -- --display=windowed  # fullscreen, exclusive or windowed, for this run only
