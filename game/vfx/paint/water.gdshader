@@ -157,7 +157,9 @@ void fragment() {
 	if (full > 0.02 || worn > 0.05) {
 		vec2 at = vec2(along * 0.55 + UV.x * 3.0, sheet ? side * 2.6 : side * 1.35 + 9.0) + seed;
 		vec2 curl = curls(at * vec2(1.35, 1.0));
-		float crowd = full * 1.5 - mix(0.25 + 0.55 * hair, curl.x, curling) * 0.60 - 0.26;
+		// The middle of a curl counts for no more than its rim, or one alone
+		// ahead of the rest is a ringed dot, and a wave with a dot has an eye.
+		float crowd = full * 1.5 - mix(0.25 + 0.55 * hair, max(curl.x, 0.36), curling) * 0.60 - 0.26;
 		float fine = max(fwidth(crowd), 0.002);
 		float white = smoothstep(-fine, fine, crowd);
 		col = mix(col, foam_color, white);
