@@ -38,7 +38,7 @@ static func _opens(ready: RigPose) -> RigClip:
 		"hand_r": v(0.02, -0.02, 0.32), "aim_r": v(-0.9, 0.1, 0.4), "face_r": v(0, -1, 0), "hand_l": v(0.20, -0.32, 0.22), "aim_l": v(0.9, 0, 0.4), "face_l": v(0, 1, 0),
 	})
 	var step: RigPose = p(ready, {
-		"hip": v(0.06, 0.78, -0.10), "foot_l": v(-0.12, 0.0, 0.26), "step_l": v(-14, 4, 0), "hand_l": v(0.14, -0.14, 0.36), "hand_r": v(0.08, -0.16, 0.22), "grip_r": &"palm",
+		"hip": v(0.04, 0.66, -0.08), "foot_l": v(-0.16, 0.0, 0.48), "step_l": v(-14, 4, 0), "hand_l": v(0.14, -0.14, 0.36), "hand_r": v(0.08, -0.16, 0.22), "grip_r": &"palm",
 	})
 	return RigClip.timed(&"intro", 105.0).key(0, s).key(30, float_).key(52, settle).key(70, ball).key(88, step).key(105, ready, FLOW)
 
@@ -71,7 +71,7 @@ static func _closes() -> RigClip:
 ## Down onto the back heel, one palm to the floor, the breath going in and out.
 static func _sinks(ready: RigPose) -> RigClip:
 	var sway: RigPose = p(ready, {
-		"hip": v(0.03, 0.74, -0.14), "hip_rot": v(-6, -10, 0), "trunk": v(-8, 10, 4), "look": v(-8, 8, 5),
+		"hip": v(0.03, 0.62, -0.12), "hip_rot": v(-6, -10, 0), "trunk": v(-8, 10, 4), "look": v(-8, 8, 5),
 		"hand_l": v(-0.24, -0.18, 0.24), "hand_r": v(0.26, -0.24, 0.10), "grip_l": &"loose", "grip_r": &"loose", "expression": &"pain",
 	})
 	var knee: RigPose = p(ready, {
