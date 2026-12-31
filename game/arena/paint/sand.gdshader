@@ -18,8 +18,8 @@ uniform vec3 dark : source_color = vec3(0.775, 0.575, 0.365);
 uniform vec3 mid : source_color = vec3(0.845, 0.655, 0.430);
 uniform vec3 pale : source_color = vec3(0.890, 0.730, 0.515);
 uniform vec3 scuff : source_color = vec3(0.920, 0.790, 0.595);
-uniform vec3 skid : source_color = vec3(0.600, 0.395, 0.215);
-uniform vec3 skid_deep : source_color = vec3(0.420, 0.262, 0.150);
+uniform vec3 skid : source_color = vec3(0.560, 0.365, 0.200);
+uniform vec3 skid_deep : source_color = vec3(0.360, 0.222, 0.130);
 uniform vec3 pebble : source_color = vec3(0.215, 0.168, 0.135);
 uniform vec3 pebble_lit : source_color = vec3(0.400, 0.325, 0.245);
 
@@ -113,7 +113,7 @@ void fragment() {
 
 	ALBEDO = col;
 	// Firelight tells on the sand by the rim, and hardly on the pale plaster.
-	glow = mix(0.014, 0.052, smoothstep(5.0, 9.0, r));
+	glow = mix(0.014, 0.080, smoothstep(5.0, 9.0, r));
 }
 
 void light() {

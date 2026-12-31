@@ -6,6 +6,8 @@ extends Node3D
 
 ## How far the pool of light reaches, in metres.
 var light_range: float = 5.2
+## How strongly the air round it glows.
+var glow: float = 0.30
 var _light: OmniLight3D
 var _cards: Array[ShaderMaterial] = []
 
@@ -26,6 +28,18 @@ func _ready() -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.extra_cull_margin = 1.5
 		add_child(mi)
+	var halo := MeshInstance3D.new()
+	halo.name = "Glow"
+	var round_ := QuadMesh.new()
+	round_.size = Vector2.ONE * light_range * 0.95
+	halo.mesh = round_
+	halo.position.y = 0.55
+	var air: ShaderMaterial = ArenaPaint.make(ArenaPaint.GLOW, {"seed": global_position.x + global_position.z * 0.7, "strength": glow})
+	air.render_priority = -1
+	halo.material_override = air
+	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_cards.append(air)
+	add_child(halo)
 	var spots: Array[Transform3D] = []
 	for i: int in 12:
 		spots.append(Transform3D(Basis.IDENTITY, Vector3(sin(i * 2.4) * 0.3, 0.8, cos(i * 2.4) * 0.3)))

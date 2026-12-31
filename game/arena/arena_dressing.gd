@@ -109,14 +109,16 @@ static func low_wall(cover: Cover, style: int, wedge: int, stone: Material) -> v
 
 ## The great fire bowl in the middle of the disc.
 static func brazier(cover: Cover) -> void:
-	fire_bowl(_state(cover, "Whole"), ArenaPaint.bronze(), ArenaPaint.coals(), COVER_LINE, 5.2)
+	fire_bowl(_state(cover, "Whole"), ArenaPaint.bronze(), ArenaPaint.coals(), COVER_LINE, 5.2, 0.16)
 
 
-static func fire_bowl(parent: Node3D, bronze: Material, coals: Material, line_px: float, light_range: float) -> void:
+static func fire_bowl(parent: Node3D, bronze: Material, coals: Material, line_px: float, light_range: float, glow: float) -> void:
 	inked(parent, &"FireBowl", bronze, ArenaPaint.BRONZE_INK, line_px)
 	no_shadow(piece(parent, &"Coals", coals))
 	var flame := BrazierFlame.new()
+	flame.name = "Fire"
 	flame.light_range = light_range
+	flame.glow = glow
 	flame.position.y = 1.06
 	parent.add_child(flame)
 
@@ -178,7 +180,7 @@ static func rim(parent: Node3D, detail: ArenaDetail) -> void:
 		elif BAYS[i] == &"BayBowl":
 			var bowl: Node3D = _stand(wall, BOWL_AT, i * 30.0)
 			bowl.name = "Bowl%d" % i
-			fire_bowl(bowl, bronze, coals, RIM_LINE, 7.5)
+			fire_bowl(bowl, bronze, coals, RIM_LINE, 7.5, 0.34)
 		# A column between each pair of bays. The dragons are carved in pairs,
 		# so the two either side of a gate mirror each other.
 		var column: Node3D = _stand(wall, COLUMN_AT, rad_to_deg(turn))

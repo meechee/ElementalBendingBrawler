@@ -146,6 +146,6 @@ void light() {
 		float full = mix(0.90, 1.0, smoothstep(0.40, 0.44, facing));
 		DIFFUSE_LIGHT += mix(min(shade, vec3(1.0)), vec3(full), sun);
 	} else {
-		DIFFUSE_LIGHT += LIGHT_COLOR * flame_pool(ATTENUATION) * 0.022 * (0.45 + 0.55 * max(dot(NORMAL, LIGHT), 0.0));
+		DIFFUSE_LIGHT += LIGHT_COLOR * flame_pool(ATTENUATION) * 0.036 * (0.45 + 0.55 * max(dot(NORMAL, LIGHT), 0.0));
 	}
 }

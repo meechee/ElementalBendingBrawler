@@ -74,6 +74,6 @@ void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		DIFFUSE_LIGHT += vec3(1.0);
 	} else {
-		DIFFUSE_LIGHT += LIGHT_COLOR * smoothstep(0.0, 0.6, ATTENUATION) * 0.05;
+		DIFFUSE_LIGHT += LIGHT_COLOR * smoothstep(0.0, 0.6, ATTENUATION) * 0.08;
 	}
 }
