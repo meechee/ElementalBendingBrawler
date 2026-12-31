@@ -205,6 +205,17 @@ func see_out() -> void:
 	_drawn_as(&"thin_out").call(&"thin_out", 1.0 - left)
 
 
+## It was a stone standing there until now. The drawing takes over from that
+## one.
+func torn_from(stood: Cover, glow: float) -> void:
+	var drawing: Node = _drawn_as(&"torn_from")
+	if drawing == null:
+		return
+	var tall: float = stood.obstacle.height
+	drawing.call(&"torn_from", stood.get_node_or_null(^"Whole"), stood.global_position + Vector3.UP * tall * 0.5,
+		stood.global_rotation.y, minf(stood.obstacle.radius, tall * 0.55), glow)
+
+
 ## Its drawing, if that can do `what`.
 func _drawn_as(what: StringName) -> Node:
 	for child: Node in get_children():

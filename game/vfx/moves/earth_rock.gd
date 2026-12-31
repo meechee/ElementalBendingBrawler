@@ -8,6 +8,9 @@ extends Node3D
 const PEBBLES: int = 9
 ## It drags dust up off the floor every so many ticks.
 const DUST_EACH: int = 9
+## Ticks in which a stone that was standing there gets to where it flies, and
+## one that was bigger loses its shell.
+const COMES_LOOSE: float = 7.0
 
 var _born: int = -1
 var _rising: bool = false
@@ -23,6 +26,10 @@ var _seed: int = 0
 ## The tick it was thrown.
 var _left: int = 0
 var _way := Traced.new()
+## How it stood before: how much bigger, how much lower and which way round.
+var _was_big: float = 1.0
+var _was_at := Vector3.ZERO
+var _was_turned: float = 0.0
 var _next_dust: int = 0
 
 
@@ -49,6 +56,48 @@ func rise() -> void:
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	StoneWear.watch(self, _body, _radius, _element)
+
+
+## The stone that flies is the one that stood there a moment ago, `middle` in
+## the world and turned by `turned`. One this move raised is the very same
+## stone; an arena boulder sheds its shell in one burst and goes on as what was
+## inside it. A stone that glowed glows on.
+func torn_from(stood: Node3D, middle: Vector3, turned: float, big: float, glow: float) -> void:
+	var same: bool = stood != null and stood.get_script() == get_script()
+	if same:
+		_seed = stood.get(&"_seed")
+		middle = (stood.get(&"_body") as Node3D).global_position
+		_body.free()
+		_body = EarthFx.stone(_radius, _seed, Vector3(1, 1.06, 1))
+		add_child(_body)
+	var shot := get_parent() as Node3D
+	_was_big = 1.0 if same else maxf(big / _radius, 1.0)
+	_was_at = shot.global_transform.affine_inverse() * middle
+	_was_turned = turned - shot.global_rotation.y
+	if glow > 0.0:
+		var paint := ShaderMaterial.new()
+		paint.shader = GroundView.STONE_STATE
+		paint.set_shader_parameter(&"seed", float(_seed % 97))
+		GroundView.dress_stone(paint, true, Stepped.drawing(), glow)
+		GroundView.paint_parts(_body, paint)
+	_loosen(0.0)
+	var root: Node3D = MoveFx.root_near(self)
+	if root == null:
+		return
+	if same:
+		# What broke open when it came up stays behind when it goes.
+		for left: Node in stood.get_children():
+			if left is FxCrack or left is FxDust:
+				left.reparent(root)
+	else:
+		var shell: FxShatter = FxShatter.make(_element, _seed, big * 0.5, Vector3.UP * 0.6 + shot.global_basis.z)
+		root.add_child(shell)
+		shell.global_position = middle
+
+
+func _loosen(part: float) -> void:
+	_body.scale = Vector3.ONE * lerpf(_was_big, 1.0, part)
+	_body.position = _was_at * (1.0 - part)
 
 
 ## What goes with it: pebbles, near ones level with the rock and small ones
@@ -111,7 +160,8 @@ func _process(_delta: float) -> void:
 		# Thrown: the stone and what flies with it tumble smoothly.
 		var n: float = Stepped.age(_left) * Sim.POSE_TICKS / Stepped.FX_TICKS
 		var way: float = global_position.distance_to(_from)
-		_body.rotation = Vector3(n * 0.54, n * 0.22, 0)
+		_body.basis = Basis.from_euler(Vector3(n * 0.54, n * 0.22, 0)) * Basis(Vector3.UP, _was_turned)
+		_loosen(Stepped.opens(_left, COMES_LOOSE))
 		for i: int in _pebbles.size():
 			_pebbles[i].position = _pebble_at(i, n, way)
 			_pebbles[i].rotation = Vector3(n * (0.5 + 0.5 * rnd(i + 250)) + i, i * 1.7, n * 0.23)

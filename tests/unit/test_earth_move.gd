@@ -168,6 +168,48 @@ func test_sends_a_nearby_arena_boulder_when_it_has_no_rock() -> void:
 	eq(a.breath, Fighter.MAX_BREATH, "for free")
 
 
+## What flies is the stone that stood there: at the same place, as big and
+## turned the same way in the first picture, and still aglow if it glowed.
+func test_a_sent_stone_is_the_one_that_stood_there() -> void:
+	for boulder: bool in [false, true]:
+		var s: Array = _setup()
+		var w: SimWorld = s[0]
+		var stood_at := Vector3.ZERO
+		var big: float = 0.0
+		if boulder:
+			var c: Cover = Cover.spawn_raised(w, Vector2(0, -1.8), 0.9, 1.8, 40.0, 6000, 1)
+			c.heat(300)
+			stood_at = Vector3(0, 0.9, -1.8)
+			big = 0.9
+		else:
+			script_of(s[1]).tap(InputRecord.RANGED)
+			step(w, 60)
+			var body: Node3D = _raised(w)[0].get_node(^"Whole").get(&"_body")
+			stood_at = body.global_position
+			big = (s[1] as Fighter).element.moves[Sim.SLOT_RANGED].radius
+		script_of(s[1]).tap(InputRecord.RANGED)
+		var shot: Projectile = null
+		for i: int in 40:
+			step(w)
+			var shots: Array = w.get_children().filter(func(n: Node) -> bool: return n is Projectile)
+			if not shots.is_empty():
+				shot = shots[0]
+				break
+		check(shot != null, "it is sent")
+		var stone: Node3D = shot.get_child(0).get(&"_body")
+		# The shot has already come a tick's way.
+		var come: Vector3 = shot.pos - Vector3(stood_at.x, Fighter.CHEST, stood_at.z)
+		near(stone.global_position.distance_to(stood_at + come), 0.0, 0.03, "it starts where it stood")
+		var size: float = stone.global_basis.get_scale().x * float(shot.get_child(0).get(&"_radius"))
+		near(size, big, 0.05, "as big as it was")
+		var hot: Array = stone.find_children("*", "MeshInstance3D", true, false).filter(
+			func(n: Node) -> bool: return (n as MeshInstance3D).material_overlay != null)
+		if stone is MeshInstance3D and (stone as MeshInstance3D).material_overlay != null:
+			hot.append(stone)
+		eq(not hot.is_empty(), boulder, "it glows on if it glowed")
+		w.free()
+
+
 func test_raised_earth_is_capped() -> void:
 	# Three for each fighter: their own oldest goes. Eight in the arena: the
 	# oldest of all goes.
