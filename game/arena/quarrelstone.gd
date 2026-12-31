@@ -34,10 +34,6 @@ const SPAWN_WEDGES: Dictionary[int, Array] = {
 	2: [0, 3], 3: [0, 2, 4], 4: [0, 1, 3, 4], 5: [0, 1, 2, 3, 4], 6: [0, 1, 2, 3, 4, 5],
 }
 
-const STONE := Color(0.80, 0.74, 0.64)
-const STONE_SHADOW := Color(0.50, 0.46, 0.52)
-const STONE_DARK := Color(0.66, 0.60, 0.53)
-
 
 func _init() -> void:
 	radius = 18.0
@@ -56,8 +52,10 @@ func spawn_points(count: int) -> Array[Dictionary]:
 func _build_cover(with_visuals: bool) -> void:
 	var brazier: Cover = add_round_cover(Cover.Kind.PILLAR, Vector2.ZERO, BRAZIER_RADIUS, BRAZIER_HEIGHT)
 	brazier.name = "Brazier"
+	var stone: ShaderMaterial = ArenaPaint.cover_stone() if with_visuals else null
+	var timber: ShaderMaterial = ArenaPaint.timber() if with_visuals else null
 	if with_visuals:
-		ArenaDressing.brazier(brazier, BRAZIER_RADIUS, BRAZIER_HEIGHT)
+		ArenaDressing.brazier(brazier, stone)
 	for w: int in WEDGES:
 		# `a` is the direction of this wedge's starting place.
 		var a: float = w * TAU / WEDGES
@@ -67,25 +65,32 @@ func _build_cover(with_visuals: bool) -> void:
 			-a, WALL_HEIGHT, WALL_TOUGHNESS, WALL_CRACKS_AT)
 		wall.name = "Wall%d" % w
 		if with_visuals:
-			ArenaDressing.low_wall(wall, WALL_HALF, WALL_HEIGHT, STONE_DARK, STONE_SHADOW, w)
+			ArenaDressing.low_wall(wall, w % 3, w, stone, timber)
 		if w % 2 == 0:
 			var pillar: Cover = add_round_cover(Cover.Kind.PILLAR, _polar(STONE_RING, mid),
 				PILLAR_RADIUS, PILLAR_HEIGHT)
 			pillar.name = "Pillar%d" % w
 			if with_visuals:
-				ArenaDressing.pillar(pillar, PILLAR_RADIUS, PILLAR_HEIGHT, STONE, STONE_SHADOW)
+				ArenaDressing.pillar(pillar, w / 2, stone)
 		else:
 			var boulder: Cover = add_round_cover(Cover.Kind.BOULDER, _polar(STONE_RING, mid),
 				BOULDER_RADIUS, BOULDER_HEIGHT, BOULDER_TOUGHNESS, BOULDER_CRACKS_AT, BOULDER_RESPAWN)
 			boulder.name = "Boulder%d" % w
 			if with_visuals:
-				ArenaDressing.boulder(boulder, BOULDER_RADIUS, 100 + w, STONE_DARK.lerp(STONE, 0.4), STONE_SHADOW)
+				ArenaDressing.boulder(boulder, w / 2, stone)
 
 
 func _build_scenery() -> void:
-	ArenaDressing.cistern(self, radius)
-	ArenaDressing.skyline(self, radius)
+	var detail: ArenaDetail = ArenaDetail.for_tier(GraphicsSettings.current)
 	ArenaDressing.light_and_sky(self)
+	ArenaDressing.ground(self, radius)
+	ArenaDressing.rim(self, detail)
+	ArenaDressing.skyline(self, radius)
+	ArenaDressing.air(self, detail)
+	var life := ArenaLife.new()
+	life.name = "Life"
+	add_child(life)
+	life.attach(world, self)
 
 
 static func _polar(r: float, angle: float) -> Vector2:
