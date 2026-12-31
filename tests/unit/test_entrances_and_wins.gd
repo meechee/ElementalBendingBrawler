@@ -130,3 +130,89 @@ func test_a_held_win_is_alive() -> void:
 			check(maxf(far[3], far[4]) < 0.01, "%s at %.1f: the feet stay (%.3f, %.3f)" % [trade, health, far[3], far[4]])
 			check(most < 0.012, "%s at %.1f: and nothing jumps (%.3f)" % [trade, health, most])
 		check(heaves[1] > heaves[0] * 1.5, "%s: out of breath the head goes %.3f up and down, fresh %.3f" % [trade, heaves[1], heaves[0]])
+
+
+## What the scenes have drawn round the fighters, still there. Dust and a
+## cracked floor are the arena's.
+func _drawn_by(rig: FighterRig) -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for child: Node in rig.fighter.world.get_children():
+		if child is FxHandTrail or child is FxCoil or child is FxSetStone or child is FxSand:
+			if not child.is_queued_for_deletion():
+				out.append(child as Node3D)
+	return out
+
+
+## One tick of the scene and of what it draws. True when any of it can be
+## seen.
+func _tick_drawn(rig: FighterRig) -> bool:
+	_tick(rig)
+	Stepped.tick_override += 1
+	var seen: bool = false
+	for fx: Node3D in _drawn_by(rig):
+		fx._process(0.0)
+		if fx.is_queued_for_deletion():
+			continue
+		for part: Node in fx.get_children():
+			var mi := part as MeshInstance3D
+			seen = seen or fx is FxSetStone or mi != null and mi.visible and mi.mesh != null
+	return seen
+
+
+## Whoever comes on, and whoever wins, does it with their element, and it
+## does not outstay the scene: not when it runs to its end, and not when it is
+## cut short.
+func test_everyone_comes_on_and_wins_with_their_element() -> void:
+	Stepped.tick_override = 300
+	for trade: StringName in TRADES:
+		for scene: StringName in [&"intro", &"win"]:
+			var rig: FighterRig = _body(trade)
+			for i: int in 10:
+				_tick_drawn(rig)
+			rig.perform(scene)
+			var long: int = int(RigLibrary.clip(trade, scene).length)
+			var seen: int = 0
+			for i: int in long:
+				seen += int(_tick_drawn(rig))
+			check(seen >= 35, "%s, %s: its element is there for %d ticks" % [trade, scene, seen])
+			for i: int in 60:
+				_tick_drawn(rig)
+			var left: Array[Node3D] = _drawn_by(rig)
+			check(left.all(func(fx: Node3D) -> bool: return fx is FxSetStone), "%s, %s: %d things outstay it" % [trade, scene, left.size()])
+			rig.perform(&"")
+			for i: int in 10:
+				_tick_drawn(rig)
+			# Again, and this time it is broken off while it burns.
+			rig.perform(scene)
+			for i: int in long:
+				if _tick_drawn(rig) and _drawn_by(rig).any(func(fx: Node3D) -> bool: return fx is FxHandTrail or fx is FxCoil):
+					break
+			rig.perform(&"")
+			for i: int in 40:
+				_tick_drawn(rig)
+			left = _drawn_by(rig)
+			check(left.is_empty(), "%s, %s: broken off, %d things stay behind" % [trade, scene, left.size()])
+	Stepped.tick_override = -1
+
+
+## Sand off the hands falls to the floor and is gone in it. Nothing of it
+## hangs in front of the fighter.
+func test_sand_off_the_hands_falls() -> void:
+	Stepped.tick_override = 300
+	var sand: FxSand = FxSand.make(1.0, 4, 1.1)
+	add_child(sand)
+	var ticks: int = 0
+	var was: float = 0.1
+	while ticks < 120:
+		Stepped.tick_override += Stepped.FX_TICKS
+		ticks += Stepped.FX_TICKS
+		sand._process(0.0)
+		if sand.is_queued_for_deletion():
+			break
+		var at: float = (sand.get_child(0) as Node3D).position.y
+		check(at < was, "it goes on falling, %.2f after %.2f" % [at, was])
+		was = at
+	check(was < -1.1, "down to the floor, %.2f" % was)
+	check(ticks < 50, "in %d ticks" % ticks)
+	sand.free()
+	Stepped.tick_override = -1

@@ -62,7 +62,8 @@ static func _mason_starts(ready: RigPose) -> RigClip:
 	return RigClip.timed(&"intro", 105.0).key(0, apart).key(5, clap, FLOW).key(10, rub, FLOW).key(15, rub_back, FLOW).key(20, apart, FLOW).key(25, clap, FLOW).key(30, brush, FLOW) \
 		.key(40, easy, SLOW).key(55, roll_r, SLOW).key(65, roll_l, SLOW).key(75, lift, FLOW).key(80, lift, FLOW).key(85, p(horse, {"hip": v(0, 0.48, 0)}), FLOW).key(90, horse, FLOW) \
 		.key(95, bridge, FLOW).key(100, ready, FLOW).key(105, ready, FLOW) \
-		.event(5, &"puff", {"bone": &"hand_l", "size": 0.34}).event(25, &"puff", {"bone": &"hand_r", "size": 0.42}).event(85, &"crack", {"bone": &"foot_l", "size": 0.8})
+		.event(5, &"puff", {"bone": &"hand_l", "size": 0.07}).event(5, &"sand", {"bone": &"hand_l"}).event(12, &"sand", {"bone": &"hand_r", "size": 0.8}).event(18, &"sand", {"bone": &"hand_l", "size": 0.8}) \
+		.event(25, &"puff", {"bone": &"hand_r", "size": 0.09}).event(25, &"sand", {"bone": &"hand_r", "size": 1.2}).event(85, &"crack", {"bone": &"foot_l", "size": 0.8})
 
 
 ## The porter comes on with a block on the shoulder pad, bends the knees under

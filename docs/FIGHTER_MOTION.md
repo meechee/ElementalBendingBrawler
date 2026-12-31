@@ -26,12 +26,26 @@ Three rules hold everywhere, so that a clip never has to think about them:
   where it is in the arena while the body goes over it, in a run and in a
   clip alike. When the body has left it behind, or the clip wants it
   somewhere else, it is lifted, carried and put down. Each foot keeps its own
-  time, so a run can start out of any pose. The exceptions ride along with
-  the body on purpose (`RigMotion.skating`): a dash, a hard shove, and
-  anything faster than legs can go.
+  time, so a run can start out of any pose. A foot that waits for a clip to
+  need it waits only where a leg can reach it, and one that would be dragged
+  along the floor (`RigMotion.DRAG`) is picked up at once. The exceptions
+  ride along with the body on purpose (`RigMotion.skating`): a dash, a hard
+  shove, and anything faster than legs can go. Behind a dash the feet trail.
 - **No step is longer than the legs.** The hips stay where the pose has them.
 - **A knee and an elbow keep their side.** The clip says where they should
   point; they get there over a few ticks and never flip across.
+
+Three more things are the body's own business and not a clip's:
+
+- **It breathes**, more slowly at the start of a round than after a long
+  exchange. Below 40% health the breath gets short and deep and the shoulders
+  hang (`RigMotion.weary`); a clip that plays keeps about a third of that.
+- **A last pose is not a photograph.** When a scene's clip is over, its last
+  pose is held but goes on breathing and looks round a little. Hands that
+  rest on a hip or a knee stay on it.
+- **Thrown bodies tumble.** Off the floor with nothing to push against
+  (`RigMotion.adrift`) the whole body rolls over in the air, and is the right
+  way up again when it lands.
 
 You write **clips**. You never write a transition: a clip starts from
 wherever the body is, whatever it was doing, and what comes after it starts
@@ -151,6 +165,34 @@ c[&"water_x"] = RigClip.move(&"water_x") \
 
 Events set off effects from the body on the tick they belong to. The kinds
 are in `game/vfx/moves/move_fx.gd`.
+
+Whatever the effect of a move does, the body does something for it. A move
+that throws three rings of stone has an effort for each of them; one pose
+held while the effect goes on looks as if somebody else had done it.
+`motion_check.gd` prints how long a clip stands still (`held`).
+
+## Entrances, wins and losses
+
+`intro`, `win` and `lose` are clips on ticks, `RigClip.timed(&"win", 200.0)`,
+and nobody steers the body while they play. `FighterRig.perform(&"win")`
+starts one. An entrance starts at once, because the camera cuts to it; a win
+or a loss waits until the fighter is done with the last blow and stands, so
+write its first key as a plain stance. A second player of the same trade gets
+`intro:second` and `win:second` where they exist.
+
+The fighter's element has to be in it. It is part of the scene and not of a
+move, so it is put on with an event:
+
+| Event | What it does |
+| --- | --- |
+| `element_on` | `bones`, `for` ticks, `size`: a flame that sits on the fist or streams off the leg, water or wind drawn along behind the hands. |
+| `element_round` | `for` ticks, `size`, `high`, `turns`: water or wind wound round the body. |
+| `splash` | `ahead`, `side`, `size`: water coming down on the floor. |
+| `sand` | `bone`, `size`: grains that fall from a hand to the floor. |
+| `puff` | `bone`, `size`: a little dust off a hand. `"blown": true` sends it ahead, like smoke off a breath. |
+
+Keep the element off the face, and let it be gone before the stance is taken.
+Both go by themselves when the scene is cut short.
 
 ## Looking at it
 

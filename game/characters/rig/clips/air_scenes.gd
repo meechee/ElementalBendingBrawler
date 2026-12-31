@@ -46,7 +46,7 @@ static func _turns_in(ready: RigPose) -> RigClip:
 		.key(82, AirClips.spun(press, 200, {"hip": v(0, 0.66, 0), "foot_l": v(0.08, 0.08, -0.06), "step_l": v(20, 220, 0), "foot_r": v(-0.02, 0, 0.16), "step_r": v(14, 190, 0)}, 300)) \
 		.key(91, AirClips.wound(p(ready, {"hip": v(0, 0.66, -0.02), "hand_l": v(0.10, -0.06, 0.40)}))).key(98, AirClips.wound(ready)).key(105, AirClips.wound(ready)) \
 		.event(74, &"dust", {"bone": &"foot_r", "size": 0.5}).event(90, &"dust", {"bone": &"foot_l", "size": 0.6}) \
-		.event(28, &"element_on", {"bones": [&"hand_l", &"hand_r"], "for": 62}).event(40, &"element_round", {"for": 46})
+		.event(28, &"element_on", {"bones": [&"hand_l", &"hand_r"], "for": 36}).event(40, &"element_round", {"for": 46})
 
 
 ## Wins: the last of the wind comes down with the palms, and the hands go
@@ -74,7 +74,7 @@ static func _lets_it_settle() -> RigClip:
 	return RigClip.timed(&"win", 200.0).key(0, gather).key(16, over).key(44, down, SLOW).key(56, aside).key(68, easy, SLOW).key(90, breath).key(112, away, SLOW) \
 		.key(136, p(away, {"trunk": v(-2, 8, 3)})).key(160, easy).key(180, breath).key(200, easy, SLOW) \
 		.event(44, &"dust", {"ahead": 0.1, "size": 0.7}) \
-		.event(0, &"element_on", {"bones": [&"hand_l", &"hand_r"], "for": 54, "size": 1.2}).event(0, &"element_round", {"for": 36, "high": 1.1})
+		.event(0, &"element_on", {"bones": [&"hand_l", &"hand_r"], "for": 54, "size": 0.65}).event(0, &"element_round", {"for": 36, "high": 1.1})
 
 
 ## Loses: a last half turn that runs out, and down to sit back on the heels.
