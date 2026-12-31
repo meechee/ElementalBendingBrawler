@@ -51,6 +51,7 @@ func setup(match_config: MatchConfig, sim_world: SimWorld, match_arena: Arena) -
 		f.display_name = c.display_name if c.display_name != "" else "P%d" % (i + 1)
 		f.look = c.look
 		f.input_source = c.input_source if c.input_source != null else InputSource.new()
+		f.max_health = config.health
 		f.set_element(ElementRegistry.get_element(c.element_id))
 		world.add_fighter(f)
 		wins[c.team] = 0
@@ -118,11 +119,12 @@ func _begin_round() -> void:
 		world.fighters[i].reset_for_round(spawn["position"], spawn["facing"])
 	_set_control(false)
 	round_ticks_left = config.round_ticks
-	phase_ticks_left = config.warmup_ticks
+	phase_ticks_left = config.first_warmup_ticks if round_number == 1 and config.first_warmup_ticks > 0 \
+		else config.warmup_ticks
 	_set_phase(Phase.WARMUP)
 	world.emit_event(CombatEvent.Type.ROUND_STARTED, -1, -1, float(round_number))
 	round_started.emit(round_number)
-	if config.warmup_ticks <= 0:
+	if phase_ticks_left <= 0:
 		_set_control(true)
 		_set_phase(Phase.FIGHT)
 

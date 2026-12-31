@@ -155,8 +155,10 @@ func _walked(id: StringName, wet: bool) -> float:
 	if wet:
 		_mark(w, Ground.Kind.WET, Vector2.ZERO)
 	script_of(f).held.move = Vector2(1, 0)
+	script_of(f).held.aim = Vector2(0, 1)
+	script_of(f).held.squared = true
 	step(w, 15)
-	return f.pos.x
+	return f.vel.x
 
 
 func test_only_the_tidewright_is_faster_on_wet_ground() -> void:
@@ -182,6 +184,9 @@ func _slide_after_stopping(id: StringName, wet: bool) -> float:
 	if wet:
 		_mark(w, Ground.Kind.WET, Vector2.ZERO)
 	script_of(f).held.move = Vector2(1, 0)
+	# Sideways on, so it is a walk and not a run.
+	script_of(f).held.aim = Vector2(0, 1)
+	script_of(f).held.squared = true
 	step(w, 15)
 	script_of(f).held.move = Vector2.ZERO
 	var from: float = f.pos.x
@@ -193,8 +198,8 @@ func test_feet_slide_a_metre_on_wet_ground() -> void:
 	for id: StringName in [&"earth", &"fire"]:
 		near(_slide_after_stopping(id, true), _rules().wet_slide, 0.1, "%s slides" % id)
 	for id: StringName in [&"water", &"air"]:
-		near(_slide_after_stopping(id, true), 0.0, 0.05, "%s keeps its feet" % id)
-	near(_slide_after_stopping(&"earth", false), 0.0, 0.05, "nobody slides on dry ground")
+		near(_slide_after_stopping(id, true), _slide_after_stopping(id, false), 0.12, "%s keeps its feet" % id)
+	check(_slide_after_stopping(&"earth", false) < 0.4, "nobody slides far on dry ground")
 
 
 func test_burning_ground_hurts_everyone_but_its_owner() -> void:

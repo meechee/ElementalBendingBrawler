@@ -4,7 +4,9 @@ extends Camera3D
 ## the nearest opponent gets further away. Mouse or right stick turns it.
 ##
 ## Cover behind the fighter never pushes the camera into a view that loses
-## them. Low cover (boulders, low walls) is looked over. For tall cover the
+## them. Low cover (boulders, low walls) is looked over. Pillars and the
+## stone fighters raise never move the camera: whichever stands in the way
+## goes glassy instead. For anything else that is tall the
 ## camera chooses, from a handful of boom angles and lengths, the one that
 ## keeps the fighter in sight with the least change. Against the cistern wall
 ## it ends up above the fighter looking down. Whatever the boom does, the
@@ -12,17 +14,19 @@ extends Camera3D
 
 const MOUSE_SENSITIVITY: float = 0.0028
 const STICK_SPEED: float = 2.6
-const BASE_DISTANCE: float = 6.2
-const MAX_EXTRA: float = 4.5
-const MIN_DISTANCE: float = 2.6
+const BASE_DISTANCE: float = 3.6
+const MAX_EXTRA: float = 1.2
+const MIN_DISTANCE: float = 2.4
 ## The boom starts here above the fighter's feet, and the eye sits LIFT above
 ## the end of the boom.
 const PIVOT_HEIGHT: float = 1.5
-const LIFT: float = 0.8
-const SHOULDER: float = 0.7
+const LIFT: float = 0.05
+## To the right of the fighter, so they stand left of the middle and the
+## opponent is not behind their back.
+const SHOULDER: float = 0.95
 ## The view looks at a point this far ahead of the fighter, this high.
-const LOOK_AHEAD: float = 3.9
-const LOOK_HEIGHT: float = 0.65
+const LOOK_AHEAD: float = 4.5
+const LOOK_HEIGHT: float = 1.15
 ## An opponent this far ahead should stay on screen.
 const VIEW_AHEAD: float = 7.0
 ## Room kept between the eye and any stone.
@@ -37,22 +41,48 @@ const FRAME_MARGIN: float = 0.09
 ## Boom angles and lengths tried each frame.
 const ELEVATION_STEPS: int = 8
 const DISTANCE_STEPS: int = 7
+const FOV: float = 52.0
+## With stone at the fighter's back the camera can only go up, so the lens
+## widens to keep both the fighter and the fight ahead: fully WIDE with this
+## little floor between eye and fighter (metres), plain FOV from the second.
+const WIDE_FOV: float = 74.0
+const WIDE_AT: Vector2 = Vector2(0.7, 2.6)
+## With the lock on, how fast the view turns to the opponent (share a second)
+## and the pitch it settles at.
+const LOCK_TURN: float = 7.0
+const LOCK_PITCH: float = -0.10
+
+## How glassy a stone in the way gets (0 to 1), and how fast (a second).
+const GLASS: float = 0.72
+const GLASS_SPEED: float = 6.0
 
 var target: Fighter
 var world: SimWorld
 ## Gamepad index that turns the camera, or -1 for the mouse.
 var pad: int = -1
 var yaw: float = 0.0
-var pitch: float = -0.28
+var pitch: float = -0.10
+## Turn to the opponent by itself. A player switches it with Tab, the middle
+## mouse button or the right stick; a bot's camera always has it on.
+var lock: bool = false
+## A staged shot (see DuelDirector) takes over by this much, 0 to 1.
+var stage: float = 0.0
+var stage_eye: Vector3 = Vector3.ZERO
+var stage_look: Vector3 = Vector3.ZERO
+var stage_fov: float = FOV
 
 var _distance: float = BASE_DISTANCE
-var _elevation: float = 0.28
+var _elevation: float = 0.25
 var _room: float = 100.0
 var _shake: float = 0.0
+## A quick squeeze of the view on a heavy blow, in degrees.
+var _kick: float = 0.0
+## Stone that is glassy now: its instance id -> how much.
+var _glass: Dictionary[int, float] = {}
 
 
 func _ready() -> void:
-	fov = 62.0
+	fov = FOV
 	far = 400.0
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
@@ -75,33 +105,127 @@ func new_round() -> void:
 
 
 func add_shake(amount: float) -> void:
-	_shake = minf(0.6, _shake + amount)
+	_shake = minf(0.6, _shake + amount * PlayerSettings.value(&"shake"))
+
+
+func add_kick(degrees: float) -> void:
+	_kick = clampf(_kick + degrees, 0.0, 9.0)
 
 
 # _input, not _unhandled_input: with the mouse captured the pointer sits in
 # the middle of the screen, and a HUD control there must not eat the look.
 func _input(event: InputEvent) -> void:
+	if _wants_lock(event):
+		lock = not lock
+		return
 	if pad >= 0 or not (event is InputEventMouseMotion):
 		return
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
 	var motion := event as InputEventMouseMotion
-	yaw -= motion.relative.x * MOUSE_SENSITIVITY
-	pitch = clampf(pitch - motion.relative.y * MOUSE_SENSITIVITY, -0.9, 0.15)
+	var fast: float = MOUSE_SENSITIVITY * PlayerSettings.value(&"look_speed")
+	yaw -= motion.relative.x * fast
+	pitch = clampf(pitch - motion.relative.y * fast * _upright(), -0.9, 0.15)
+
+
+## 1, or -1 for a player who likes up and down the other way round.
+func _upright() -> float:
+	return -1.0 if PlayerSettings.value(&"invert") > 0.5 else 1.0
+
+
+func _wants_lock(event: InputEvent) -> bool:
+	if not event.is_pressed() or event.is_echo():
+		return false
+	if pad >= 0:
+		return event is InputEventJoypadButton and event.device == pad and event.button_index == JOY_BUTTON_RIGHT_STICK
+	return (event is InputEventKey and event.keycode == KEY_TAB) \
+		or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_MIDDLE)
+
+
+## Whoever the lock is on, or null when the player looks about freely.
+func locked_on() -> Fighter:
+	if not lock or world == null or target == null or not is_instance_valid(target):
+		return null
+	return world.nearest_enemy(target, true)
+
+
+## Turn towards whoever the fighter faces off with. Close in, small sideways
+## steps swing the bearing a lot, so the turn is gentler there.
+func _follow_opponent(delta: float) -> void:
+	var enemy: Fighter = world.nearest_enemy(target, true) if world != null else null
+	if enemy == null:
+		return
+	var off: Vector2 = enemy.pos2() - target.pos2()
+	if off.length() < 0.6:
+		return
+	var turn: float = LOCK_TURN * clampf(off.length() / 4.0, 0.35, 1.0)
+	yaw = lerp_angle(yaw, atan2(-off.x, -off.y), clampf(delta * turn, 0.0, 1.0))
+	pitch = lerpf(pitch, LOCK_PITCH, clampf(delta * 3.0, 0.0, 1.0))
 
 
 func _process(delta: float) -> void:
 	if target == null or not is_instance_valid(target):
 		return
+	if lock:
+		_follow_opponent(delta)
 	if pad >= 0:
 		var x: float = Input.get_joy_axis(pad, JOY_AXIS_RIGHT_X)
 		var y: float = Input.get_joy_axis(pad, JOY_AXIS_RIGHT_Y)
 		if absf(x) > 0.2:
-			yaw -= x * STICK_SPEED * delta
+			yaw -= x * STICK_SPEED * PlayerSettings.value(&"look_speed") * delta
 		if absf(y) > 0.2:
-			pitch = clampf(pitch - y * STICK_SPEED * 0.6 * delta, -0.9, 0.15)
+			pitch = clampf(pitch - y * STICK_SPEED * PlayerSettings.value(&"look_speed") * 0.6 * _upright() * delta, -0.9, 0.15)
 	_shake = maxf(0.0, _shake - delta * 1.8)
+	_kick = lerpf(_kick, 0.0, clampf(delta * 9.0, 0.0, 1.0))
 	_place(clampf(delta * 8.0, 0.0, 1.0))
+	_see_through(delta)
+
+
+## Stone between the eye and the fighter goes glassy, and is gone altogether
+## while the eye is inside it. It clears once it is out of the way. Staged
+## shots pick a spot with a clear view, so there it all turns solid.
+func _see_through(delta: float) -> void:
+	if world == null:
+		return
+	var in_way: Dictionary[int, float] = {}
+	if stage <= 0.0:
+		in_way = in_the_way()
+	for id: int in in_way:
+		if not _glass.has(id):
+			_glass[id] = 0.0
+	for id: int in _glass.keys():
+		var stone := instance_from_id(id) as Cover
+		if stone == null:
+			_glass.erase(id)
+			continue
+		var amount: float = move_toward(_glass[id], in_way.get(id, 0.0), delta * GLASS_SPEED)
+		_glass[id] = amount
+		for part: Node in stone.find_children("*", "GeometryInstance3D", true, false):
+			(part as GeometryInstance3D).transparency = amount
+		if amount <= 0.0:
+			_glass.erase(id)
+
+
+## The stones that have to go glassy for the fighter to be seen from here:
+## the cover's instance id -> how glassy.
+func in_the_way() -> Dictionary[int, float]:
+	var out: Dictionary[int, float] = {}
+	var eye := Vector2(global_position.x, global_position.z)
+	for hit: Array in world.collision.sweep_all(eye, target.pos2(), 0.3):
+		var o: CollisionWorld.Obstacle = hit[1]
+		if not _goes_glassy(o):
+			continue
+		var sight: float = lerpf(global_position.y, Fighter.CHEST * 0.7, clampf(float(hit[0]), 0.0, 1.0))
+		if sight < o.height + 0.15:
+			out[o.owner.get_instance_id()] = 1.0 if float(hit[0]) <= 0.0 else GLASS
+	return out
+
+
+## Pillars and raised stone. The brazier counts as a pillar in the rules, but
+## it is low enough to look over.
+static func _goes_glassy(o: CollisionWorld.Obstacle) -> bool:
+	var c := o.owner as Cover
+	return c != null and (c.kind == Cover.Kind.RAISED or c.kind == Cover.Kind.PILLAR and o.height > HEAD)
 
 
 ## Where a world point lands in the picture for a screen `aspect` (width over
@@ -122,20 +246,21 @@ func _place(blend: float) -> void:
 	if world != null:
 		var near: Fighter = world.nearest_enemy(target, true)
 		if near != null:
-			want += clampf((near.pos2().distance_to(target.pos2()) - 6.0) * 0.3, 0.0, MAX_EXTRA)
+			want += clampf((near.pos2().distance_to(target.pos2()) - 5.0) * 0.2, 0.0, MAX_EXTRA)
 	var back := Vector3(sin(yaw), 0, cos(yaw))
 	var right := Vector3(cos(yaw), 0, -sin(yaw))
 
 	var boom: Vector3 = _solve(centre, back, right, -pitch, want)
 	# Tighten quickly so nothing is ever clipped; relax gently.
 	var tighten: float = minf(1.0, blend * 2.5)
-	_elevation = lerpf(_elevation, boom.x, tighten if boom.x > _elevation else blend * 0.6)
-	_distance = lerpf(_distance, boom.y, tighten if boom.y < _distance else blend * 0.6)
+	var relax: float = 1.0 if blend >= 1.0 else blend * 0.6
+	_elevation = lerpf(_elevation, boom.x, tighten if boom.x > _elevation else relax)
+	_distance = lerpf(_distance, boom.y, tighten if boom.y < _distance else relax)
 	# Stone the camera cannot see over stops it dead; it never passes through.
-	_room = boom.z if boom.z < _room else lerpf(_room, boom.z, blend * 0.6)
+	_room = boom.z if boom.z < _room else lerpf(_room, boom.z, relax)
 	var reach: float = minf(_distance * cos(_elevation), _room)
 	# The over-the-shoulder offset closes up as the camera comes in.
-	var shoulder: float = SHOULDER * clampf(reach / 4.0, 0.0, 1.0)
+	var shoulder: float = SHOULDER * clampf(reach / 3.2, 0.0, 1.0)
 	var eye: Vector3 = centre + right * shoulder + back * reach \
 		+ Vector3.UP * (PIVOT_HEIGHT + _distance * sin(_elevation) + LIFT)
 	if world != null:
@@ -144,7 +269,8 @@ func _place(blend: float) -> void:
 		var limit: float = world.collision.arena_radius - CLEARANCE
 		if flat.length() > limit:
 			flat = flat.normalized() * limit
-		flat = world.collision.resolve_circle(flat, CLEARANCE * 0.6, eye.y - CLEARANCE)
+		flat = world.collision.resolve_circle(flat, CLEARANCE * 0.6, eye.y - CLEARANCE,
+			world.collision.obstacles.filter(_goes_glassy))
 		eye.x = flat.x
 		eye.z = flat.y
 
@@ -153,7 +279,8 @@ func _place(blend: float) -> void:
 	var forward: Vector3 = -back
 	var look: Vector3 = centre + forward * LOOK_AHEAD + Vector3.UP * LOOK_HEIGHT
 	var tilt: float = _tilt_to(eye, look, forward)
-	var half: float = deg_to_rad(fov) * 0.5
+	var wide: float = lens(Vector2(eye.x - centre.x, eye.z - centre.z).dot(Vector2(back.x, back.z)))
+	var half: float = deg_to_rad(wide) * 0.5
 	var inside: float = atan(tan(half) * (1.0 - FRAME_MARGIN))
 	# The fighter is a body, not a line: from nearly overhead it is the back
 	# of the shoulders that leaves the bottom of the frame first, and the toes
@@ -171,8 +298,21 @@ func _place(blend: float) -> void:
 	if _shake > 0.0:
 		var d: int = Stepped.drawing()
 		eye += Vector3(float(hash([d, 1]) % 100) / 100.0 - 0.5, float(hash([d, 2]) % 100) / 100.0 - 0.5, 0) * _shake
+	var gaze: Vector3 = forward * cos(tilt) + Vector3.UP * sin(tilt)
+	var view: float = wide - _kick
+	if stage > 0.0:
+		var share: float = smoothstep(0.0, 1.0, stage)
+		eye = eye.lerp(stage_eye, share)
+		gaze = gaze.slerp((stage_look - stage_eye).normalized(), share).normalized()
+		view = lerpf(view, stage_fov, share)
+	fov = view
 	global_position = eye
-	look_at(eye + forward * cos(tilt) + Vector3.UP * sin(tilt))
+	look_at(eye + gaze)
+
+
+## The lens, in degrees, for an eye this far behind the fighter.
+static func lens(away: float) -> float:
+	return lerpf(WIDE_FOV, FOV, smoothstep(WIDE_AT.x, WIDE_AT.y, away))
 
 
 ## Angle above the horizon from `eye` to `point`, measured in the upright
@@ -197,7 +337,8 @@ func _solve(centre: Vector3, back: Vector3, right: Vector3, wished: float, want:
 	var back2 := Vector2(back.x, back.z)
 	var length: float = want + 1.0
 	var to: Vector2 = from + back2 * length + Vector2(right.x, right.z) * SHOULDER
-	var hits: Array[Array] = col.sweep_all(from, to, CLEARANCE)
+	var hits: Array[Array] = col.sweep_all(from, to, CLEARANCE).filter(
+		func(hit: Array) -> bool: return not _goes_glassy(hit[1]))
 	hits.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
 	# Room behind the fighter before the cistern wall.
 	var wall_room: float = length
@@ -206,8 +347,6 @@ func _solve(centre: Vector3, back: Vector3, right: Vector3, wished: float, want:
 		wall_room = float(wall["t"]) * length
 	var best := Vector3(wished, want, wall_room)
 	var best_cost: float = INF
-	var half: float = deg_to_rad(fov) * 0.5
-	var inside: float = atan(tan(half) * (1.0 - FRAME_MARGIN))
 	for ei: int in ELEVATION_STEPS:
 		var e: float = minf(MAX_ELEVATION, wished + (MAX_ELEVATION - wished) * float(ei) / float(ELEVATION_STEPS - 1))
 		for di: int in DISTANCE_STEPS:
@@ -231,11 +370,24 @@ func _solve(centre: Vector3, back: Vector3, right: Vector3, wished: float, want:
 					held = minf(held, room)
 					break
 				# Seen over the top: only the legs may be hidden.
-				cost += maxf(0.0, top - lerpf(0.9, eye_y, along)) * 1.5
+				cost += maxf(0.0, top - lerpf(0.75, eye_y, along)) * 4.5
 			cost += (reach - held) * 1.2
 			# With the fighter kept in frame, how much of the fight ahead is
 			# cut off at the top? A low eye right above them sees very little.
+			var half: float = deg_to_rad(lens(held)) * 0.5
+			var inside: float = atan(tan(half) * (1.0 - FRAME_MARGIN))
 			var top_edge: float = atan2(-eye_y, held) + inside + half
+			if held < 2.2:
+				# Close in or overhead: does the whole body fit the lens?
+				var low: float = INF
+				var high: float = -INF
+				for tall: float in [0.0, SHOULDERS, HEAD]:
+					for along: float in [-BODY, BODY]:
+						var angle: float = atan2(tall - eye_y, held + along)
+						low = minf(low, angle)
+						high = maxf(high, angle)
+				cost += maxf(0.0, high - low - inside * 2.0) * 60.0
+				top_edge = minf(top_edge, low + inside + half)
 			cost += maxf(0.0, atan2(1.0 - eye_y, held + VIEW_AHEAD) - top_edge) * 12.0
 			if cost < best_cost:
 				best_cost = cost

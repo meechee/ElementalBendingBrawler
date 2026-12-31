@@ -5,6 +5,10 @@ extends Control
 ## belongs to later lanes; this exists so the game is playable today.
 
 signal start_requested(config: MatchConfig)
+## The move viewer was asked for (game/viewer, the animation lane's).
+signal viewer_requested
+## Back to the title screen.
+signal back_requested
 
 const INK := Color(0.16, 0.13, 0.17)
 const PAPER := Color(0.95, 0.91, 0.82)
@@ -35,7 +39,7 @@ func _ready() -> void:
 	centre.add_child(col)
 
 	col.add_child(_text(GameInfo.TITLE.to_upper(), 84))
-	col.add_child(_text("Foundation build: one arena, placeholder fighters, four elemental attacks per trade.", 20))
+	col.add_child(_text("Custom match: up to six fighters, any trade. Only the Stonewright is fully drawn yet.", 20))
 	col.add_child(HSeparator.new())
 
 	var elements: Array[StringName] = ElementRegistry.ids()
@@ -101,16 +105,36 @@ func _ready() -> void:
 	start.add_theme_font_size_override(&"font_size", 28)
 	start.pressed.connect(_on_start)
 	col.add_child(start)
+	var viewer := Button.new()
+	viewer.name = "Viewer"
+	viewer.text = "Move viewer: watch every move, slowed down and step by step"
+	viewer.custom_minimum_size = Vector2(0, 48)
+	viewer.add_theme_font_size_override(&"font_size", 22)
+	viewer.pressed.connect(func() -> void: viewer_requested.emit())
+	col.add_child(viewer)
 	_problems = _text("", 20)
 	_problems.add_theme_color_override(&"font_color", Color(0.7, 0.2, 0.2))
 	col.add_child(_problems)
 	col.add_child(_text(
-		"Keyboard: WASD move, mouse look, left click light, right click heavy, E special, Q signature, Shift guard, Space dash.\n"
+		"Keyboard: WASD move, mouse look, left click light, right click heavy, E special, Q signature, Shift guard, Space dash, Tab lock on.\n"
 		+ "Gamepad: left stick move, right stick look, X light, Y heavy, RT special, B signature, LT guard, A dash.\n"
 		+ "Every attack is your trade's element. Your own buttons and move names stay on screen in a match (F1 hides them).\n"
-		+ "Esc returns here. F11 switches between fullscreen and a window.", 18))
+		+ "Esc pauses a match. F11 switches between fullscreen and a window.", 18))
+	var back := Button.new()
+	back.name = "Back"
+	back.text = "Back to the title"
+	back.custom_minimum_size = Vector2(0, 48)
+	back.add_theme_font_size_override(&"font_size", 22)
+	back.pressed.connect(func() -> void: back_requested.emit())
+	col.add_child(back)
 	_refresh()
 	start.grab_focus()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"ui_cancel"):
+		get_viewport().set_input_as_handled()
+		back_requested.emit()
 
 
 func selected_tier() -> GraphicsTier:
@@ -147,8 +171,9 @@ func build_config() -> MatchConfig:
 		else:
 			humans += 1
 			c.display_name = "P%d" % humans
-		c.look = LookRecord.randomised(1000 + cfg.combatants.size() * 77 + (seat["what"] as OptionButton).selected)
 		cfg.combatants.append(c)
+	# Until the character creator exists, every seat wears its trade's own look.
+	SeatLooks.dress(cfg)
 	cfg.rounds_to_win = 3
 	cfg.seed_value = int(Time.get_ticks_usec() % 100000) + 1
 	return cfg

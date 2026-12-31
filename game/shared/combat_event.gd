@@ -13,6 +13,7 @@ enum Type {
 	ROUND_STARTED,
 	ROUND_OVER,
 	MATCH_OVER,
+	PERFECT_GUARD,
 }
 
 var type: Type = Type.HIT

@@ -33,13 +33,15 @@ func _in_frame(cam: FollowCamera, f: Fighter, what: String) -> bool:
 
 
 ## True when the straight line from the eye to the top of the fighter's head
-## passes through no cover.
+## passes through no cover, or only through stone the camera turns glassy.
 func _head_in_sight(w: SimWorld, cam: FollowCamera, f: Fighter) -> bool:
 	var eye: Vector3 = cam.global_position
 	var head: Vector3 = f.pos + Vector3.UP * Fighter.HEIGHT
+	var glassy: Dictionary[int, float] = cam.in_the_way()
 	for i: int in 41:
 		var p: Vector3 = eye.lerp(head, float(i) / 40.0)
-		if w.collision.obstacle_at(Vector2(p.x, p.z), 0.0, p.y) != null:
+		var met: CollisionWorld.Obstacle = w.collision.obstacle_at(Vector2(p.x, p.z), 0.0, p.y)
+		if met != null and not (met.owner is Cover and glassy.has(met.owner.get_instance_id())):
 			return false
 	return true
 
@@ -47,7 +49,34 @@ func _head_in_sight(w: SimWorld, cam: FollowCamera, f: Fighter) -> bool:
 func _eye_is_free(w: SimWorld, cam: FollowCamera) -> bool:
 	var eye: Vector3 = cam.global_position
 	var flat := Vector2(eye.x, eye.z)
-	return flat.length() <= w.collision.arena_radius and w.collision.obstacle_at(flat, 0.2, eye.y) == null
+	if flat.length() > w.collision.arena_radius:
+		return false
+	var met: CollisionWorld.Obstacle = w.collision.obstacle_at(flat, 0.2, eye.y)
+	# Inside a pillar is fine as long as the pillar is not drawn.
+	return met == null or met.owner is Cover and cam.in_the_way().get(met.owner.get_instance_id(), 0.0) >= 1.0
+
+
+func test_stone_in_the_way_goes_glassy_and_comes_back() -> void:
+	var w: SimWorld = make_world()
+	var f: Fighter = add_fighter(w, &"earth", Vector2.ZERO)
+	var behind: Cover = Cover.spawn_raised(w, Vector2(0.4, 2.2), 0.6, 1.6, 30.0, 720, 0)
+	var beside: Cover = Cover.spawn_raised(w, Vector2(-3.0, 0.5), 0.6, 1.6, 30.0, 720, 0)
+	for c: Cover in [behind, beside]:
+		var drawn := MeshInstance3D.new()
+		drawn.mesh = BoxMesh.new()
+		c.add_child(drawn)
+	var cam: FollowCamera = _camera(w, f)
+	near(cam.global_position.z, FollowCamera.BASE_DISTANCE, 0.3, "the camera stays where it was")
+	check(cam.global_position.y < 2.4, "and does not climb over")
+	for i: int in 30:
+		cam._see_through(1.0 / 60.0)
+	near((behind.get_child(-1) as MeshInstance3D).transparency, FollowCamera.GLASS, 0.01, "the stone in the way goes glassy")
+	near((beside.get_child(-1) as MeshInstance3D).transparency, 0.0, 0.001, "the one beside does not")
+	cam.yaw = PI * 0.5
+	cam._place(1.0)
+	for i: int in 30:
+		cam._see_through(1.0 / 60.0)
+	near((behind.get_child(-1) as MeshInstance3D).transparency, 0.0, 0.001, "out of the way it is stone again")
 
 
 func test_open_floor_is_the_classic_view() -> void:
@@ -56,14 +85,68 @@ func test_open_floor_is_the_classic_view() -> void:
 	var cam: FollowCamera = _camera(w, f)
 	_in_frame(cam, f, "open floor")
 	var eye: Vector3 = cam.global_position
-	near(eye.z, 6.0, 0.5, "six metres behind")
-	check(eye.y > 3.0 and eye.y < 5.0, "above head height, at %s" % eye.y)
+	near(eye.z, FollowCamera.BASE_DISTANCE, 0.5, "close behind")
+	check(eye.y > 1.7 and eye.y < 2.4, "about head height, at %s" % eye.y)
+	var tall: float = cam.frame_point(f.pos + Vector3.UP * Fighter.HEIGHT, 1.0).y - cam.frame_point(f.pos, 1.0).y
+	check(tall * 0.5 > 0.38 and tall * 0.5 < 0.55, "the fighter fills %.0f%% of the height" % (tall * 50.0))
 	check(eye.x > 0.3, "over the right shoulder")
 	# The fighter sits in the lower half, leaving the fight ahead in view.
 	var chest: Vector3 = cam.frame_point(f.chest(), 16.0 / 9.0)
 	check(chest.y < 0.0 and chest.y > -0.7, "fighter in the lower half, at %s" % chest.y)
 	var ahead: Vector3 = cam.frame_point(Vector3(0, 1.0, -8.0), 16.0 / 9.0)
 	check(ahead.z > 0.0 and absf(ahead.y) < 0.8, "an opponent eight metres ahead is on screen")
+
+
+func test_the_opponent_is_not_behind_your_own_back() -> void:
+	var w: SimWorld = make_world()
+	var f: Fighter = add_fighter(w, &"earth", Vector2.ZERO)
+	var cam: FollowCamera = _camera(w, f)
+	for aspect: float in ASPECTS:
+		var me: Vector3 = cam.frame_point(f.chest(), aspect)
+		check(me.x < -0.1 and me.x > -0.45, "you stand left of the middle, at %.2f" % me.x)
+		for gap: float in [3.0, 5.0, 9.0]:
+			var head: Vector3 = cam.frame_point(Vector3(0, 1.65, -gap), aspect)
+			var my_shoulder: Vector3 = cam.frame_point(f.pos + Vector3(Fighter.RADIUS * 0.8, 1.4, 0), aspect)
+			var my_head: Vector3 = cam.frame_point(f.pos + Vector3(0, 1.85, 0), aspect)
+			check(head.x > my_shoulder.x or head.y > my_head.y, "at %.0f m their head shows (%s, mine %s)" % [gap, head, my_head])
+
+
+func test_the_lock_turns_the_view_to_the_opponent_and_back_off() -> void:
+	var w: SimWorld = make_world()
+	var f: Fighter = add_fighter(w, &"earth", Vector2.ZERO)
+	var foe: Fighter = add_fighter(w, &"earth", Vector2(6, 0))
+	var cam: FollowCamera = _camera(w, f)
+	var key := InputEventKey.new()
+	key.keycode = KEY_TAB
+	key.pressed = true
+	cam._input(key)
+	check(cam.lock, "Tab switches it on")
+	for i: int in 90:
+		cam._process(1.0 / 60.0)
+	var seen: Vector3 = cam.frame_point(foe.chest(), 16.0 / 9.0)
+	check(seen.z > 0.0 and absf(seen.x) < 0.3, "the opponent is near the middle, at %s" % seen)
+	cam._input(key)
+	check(not cam.lock, "and off again")
+	var yaw: float = cam.yaw
+	foe.set_pos2(Vector2(-6, 0))
+	for i: int in 30:
+		cam._process(1.0 / 60.0)
+	near(cam.yaw, yaw, 0.001, "the view is the player's again")
+
+
+func test_a_staged_shot_takes_over_and_gives_back() -> void:
+	var w: SimWorld = make_world()
+	var f: Fighter = add_fighter(w, &"earth", Vector2.ZERO)
+	var cam: FollowCamera = _camera(w, f)
+	var home: Vector3 = cam.global_position
+	cam.stage_eye = Vector3(3, 1, -3)
+	cam.stage_look = f.chest()
+	cam.stage = 1.0
+	cam._process(1.0 / 60.0)
+	check(cam.global_position.distance_to(Vector3(3, 1, -3)) < 0.01, "the shot has the camera")
+	cam.stage = 0.0
+	cam._process(1.0 / 60.0)
+	check(cam.global_position.distance_to(home) < 0.05, "and gives it back where it was")
 
 
 func test_back_against_the_cistern_wall() -> void:
@@ -102,7 +185,7 @@ func test_low_wall_behind_is_looked_over() -> void:
 	var cam: FollowCamera = _camera(w, f)
 	_in_frame(cam, f, "low wall")
 	check(_head_in_sight(w, cam, f), "seen over the wall")
-	near(cam.global_position.z, 6.0, 0.6, "and the camera did not come in for it")
+	near(cam.global_position.z, FollowCamera.BASE_DISTANCE, 0.6, "and the camera did not come in for it")
 
 
 func test_everywhere_on_the_quarrelstone() -> void:

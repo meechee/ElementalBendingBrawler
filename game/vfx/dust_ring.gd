@@ -1,34 +1,27 @@
 class_name DustRing
 extends Node3D
-## A flat ring on the floor that steps outward for four drawings: the crack
-## and dust of a stamp, or the mark where cover broke.
+## The dust a stamp, a dash or a fall throws off the floor, painted: billows
+## that roll out and thin over a few dry strokes along the ground. `colour`
+## is the ground it came off; dust is paler than that.
 
-var _born: int = 0
-var _mesh: MeshInstance3D
-var _size: float = 1.0
+const PALE := Color(0.96, 0.93, 0.83)
+
+var _dust: FxDust
 
 
 static func make(at: Vector3, size: float, colour: Color) -> DustRing:
 	var d := DustRing.new()
-	d.position = Vector3(at.x, 0.03, at.z)
-	d._size = size
-	d._mesh = MeshInstance3D.new()
-	d._mesh.mesh = Shapes.ring(0.72, 1.0, 20)
-	d._mesh.material_override = Toon.flat(colour)
-	d._mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	d.add_child(d._mesh)
+	d.position = Vector3(at.x, 0.0, at.z)
+	# Drawn in the ground's own colour it would read as a stain, not as
+	# something in the air.
+	var main: Color = colour.lerp(PALE, 0.55)
+	main.a = 1.0
+	var tones: Array[Color] = [main, main.lerp(PALE, 0.65), Color.from_hsv(main.h, minf(1.0, main.s * 1.15 + 0.03), main.v * 0.88)]
+	d._dust = FxDust.make(size * 0.66, int(absf(at.x) * 131.0 + absf(at.z) * 71.0 + size * 17.0), tones)
+	d.add_child(d._dust)
 	return d
 
 
-func _ready() -> void:
-	_born = Stepped.drawing()
-	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_mesh.scale = Vector3.ONE * _size * 0.4
-
-
 func _process(_delta: float) -> void:
-	var age: int = Stepped.drawing() - _born
-	if age >= 4:
+	if not is_instance_valid(_dust):
 		queue_free()
-		return
-	_mesh.scale = Vector3.ONE * _size * (0.4 + age * 0.3)

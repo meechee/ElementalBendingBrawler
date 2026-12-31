@@ -94,6 +94,7 @@ func test_the_fire_heavy_stands_in_front_of_the_fighter() -> void:
 
 func test_stone_is_warm_grey_with_a_malachite_band() -> void:
 	eq(EarthStone.STONE.to_html(false), "8c8172", "the bible's stone colour")
+	eq(EarthFx.STONE.to_html(false), "8c8172", "and the drawn effects use the same one")
 	var earth: ElementDef = _def(&"earth")
 	var mesh: ArrayMesh = Shapes.banded_rock(0.5, 7)
 	eq(mesh.get_surface_count(), 2, "a banded rock has stone faces and band faces")
@@ -101,14 +102,16 @@ func test_stone_is_warm_grey_with_a_malachite_band() -> void:
 		var effect: Node3D = _effect(&"earth", slot)
 		var stones: int = 0
 		for part: MeshInstance3D in _parts(effect):
-			if part.mesh.get_surface_count() != 2:
+			# The stone shader paints the rock and cuts the band through it.
+			var stone: ShaderMaterial = part.material_override as ShaderMaterial
+			if stone == null or stone.get_shader_parameter(&"band_color") == null:
 				continue
 			stones += 1
-			var stone: ShaderMaterial = part.get_surface_override_material(0) as ShaderMaterial
-			var band: ShaderMaterial = part.get_surface_override_material(1) as ShaderMaterial
-			check(stone != null and (stone.get_shader_parameter(&"base_color") as Color).is_equal_approx(EarthStone.STONE),
-				"earth %s: the rock itself is stone-coloured" % slot)
-			check(band != null and (band.get_shader_parameter(&"base_color") as Color).is_equal_approx(earth.main),
+			var base: Color = stone.get_shader_parameter(&"base_color")
+			# Courses of one wall are a shade apart, never another colour.
+			check(absf(base.h - EarthStone.STONE.h) < 0.02 and absf(base.v - EarthStone.STONE.v) < 0.12,
+				"earth %s: the rock itself is stone-coloured, got %s" % [slot, base.to_html(false)])
+			check((stone.get_shader_parameter(&"band_color") as Color).is_equal_approx(earth.main),
 				"earth %s: its band is malachite" % slot)
 		check(stones >= 1, "earth %s draws banded stone" % slot)
 		effect.free()

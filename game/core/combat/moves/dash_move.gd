@@ -15,7 +15,10 @@ func begin(inp: InputRecord) -> void:
 	fighter.world.ground.dash(fighter, data)
 
 
-func control_velocity(_inp: InputRecord) -> Vector2:
+func control_velocity(inp: InputRecord) -> Vector2:
 	if t >= data.startup and t < data.startup + data.active:
 		return _dir * (data.reach / (maxi(data.active, 1) * Sim.DT))
+	if t >= data.startup + data.active:
+		# It comes out running, not standing.
+		return inp.move * fighter.walk_speed() * Fighter.RUN_SCALE
 	return Vector2.ZERO

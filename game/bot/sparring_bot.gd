@@ -126,7 +126,7 @@ func _mind_the_floor(fighter: Fighter, world: SimWorld, enemy_off: Vector2) -> v
 		_plan.move = away.normalized() if away.length() > 0.05 else fighter.facing.orthogonal()
 		_plan.buttons = 0
 		return
-	if fighter.health < Fighter.MAX_HEALTH * 0.35 and enemy_off.length() > 4.0:
+	if fighter.health < fighter.max_health * 0.35 and enemy_off.length() > 4.0:
 		for m: Ground.Mark in world.ground.of_kind(Ground.Kind.STEAM):
 			var to: Vector2 = m.at - fighter.pos2()
 			if to.length() < 7.0 and to.length() > 0.8:

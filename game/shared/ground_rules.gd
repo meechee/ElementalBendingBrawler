@@ -11,6 +11,8 @@ extends Resource
 ## Raised stone is never lower than this, so that it stops shots. They fly
 ## at chest height, 1.1 m.
 @export var stone_least_height: float = 1.3
+## A slab is this wide and this thick.
+@export var slab_size := Vector2(2.0, 0.6)
 @export var stones_per_fighter: int = 3
 @export var stones_in_arena: int = 8
 ## Water turns a raised stone to mud once: this share of its durability and

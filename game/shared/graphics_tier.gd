@@ -33,5 +33,7 @@ extends Resource
 @export var extra_shadow_lights: int = 0
 ## Harmless physics debris and other optional extras.
 @export var debris: bool = true
+## Big blows light up what is around them.
+@export var blast_lights: bool = true
 ## Frame cap. 0 leaves it to v-sync.
 @export var max_fps: int = 0

@@ -12,12 +12,17 @@ const MOBILITY: int = 16
 const SIGNATURE: int = 32
 const BUTTON_MASK: int = 63
 const _HAS_AIM: int = 64
+const _SQUARED: int = 128
 const BYTES: int = 5
 
 ## Desired movement. Fighters treat anything longer than 1 as 1.
 var move: Vector2 = Vector2.ZERO
-## Aim direction, unit length, or zero for "face where I walk".
+## Aim direction, unit length, or zero for "the way I walk". Attacks and the
+## guard go this way; the body itself faces where it walks.
 var aim: Vector2 = Vector2.ZERO
+## Stay square to the aim while walking too, stepping sideways and backwards:
+## the lock is on, or a second stick is held.
+var squared: bool = false
 ## Bitmask of the six buttons, held state.
 var buttons: int = 0
 
@@ -44,6 +49,8 @@ func encode() -> PackedByteArray:
 	if aim.length_squared() > 0.0001:
 		angle = roundi(fposmod(aim.angle(), TAU) / TAU * 65536.0) % 65536
 		flags |= _HAS_AIM
+	if squared:
+		flags |= _SQUARED
 	b.encode_u16(2, angle)
 	b[4] = flags
 	return b
@@ -56,6 +63,7 @@ static func decode(b: PackedByteArray, offset: int = 0) -> InputRecord:
 	r.move = Vector2(b.decode_s8(offset) / 127.0, b.decode_s8(offset + 1) / 127.0)
 	var flags: int = b[offset + 4]
 	r.buttons = flags & BUTTON_MASK
+	r.squared = flags & _SQUARED != 0
 	if flags & _HAS_AIM:
 		r.aim = Vector2.from_angle(b.decode_u16(offset + 2) / 65536.0 * TAU)
 	return r
@@ -71,5 +79,6 @@ func copy() -> InputRecord:
 	var r := InputRecord.new()
 	r.move = move
 	r.aim = aim
+	r.squared = squared
 	r.buttons = buttons
 	return r
