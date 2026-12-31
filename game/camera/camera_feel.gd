@@ -1,8 +1,7 @@
 class_name CameraFeel
 extends RefCounted
-## The give in the third-person camera: it trails a fighter who sets off,
-## opens up on a run or a dash, is knocked by blows and draws in while a
-## signature gathers. It only ever adds a little to what FollowCamera works
+## The give in the third-person camera: it opens up on a run or a dash, is
+## knocked by blows and draws in while a signature gathers. It only ever adds a little to what FollowCamera works
 ## out, and everything in it comes back to rest by itself.
 
 ## Shaking dies away this fast. What is seen is the square of it, so a light
@@ -16,10 +15,6 @@ const SHAKE_HERTZ: Vector2 = Vector2(13.0, 21.0)
 ## and how quickly the swinging stops (1 is without any).
 const SPRING: float = 21.0
 const DAMPING: float = 0.62
-## The eye stays this many seconds of travel behind, at most this far.
-const TRAIL_SECONDS: float = 0.06
-const TRAIL_MOST: float = 0.45
-const TRAIL_SPEED: float = 7.0
 ## Degrees the lens opens for a run and for a dash, and closes for a gather.
 const RUN_WIDER: float = 5.0
 const DASH_WIDER: float = 9.0
@@ -27,12 +22,12 @@ const GATHER_CLOSER: float = 6.0
 
 ## 0 to 1, how much a blow has rattled the camera.
 var rattle: float = 0.0
-var trail: Vector3 = Vector3.ZERO
 var push: Vector3 = Vector3.ZERO
 ## Degrees added to the lens by speed, taken off by a gather and by a kick.
 var wider: float = 0.0
 var closer: float = 0.0
 var kicked: float = 0.0
+var _kick: float = 0.0
 var _push_speed: Vector3 = Vector3.ZERO
 var _time: float = 0.0
 
@@ -48,27 +43,26 @@ func knock(way: Vector3, metres: float) -> void:
 
 
 func kick(degrees: float) -> void:
-	kicked = clampf(kicked + degrees, 0.0, 9.0)
+	_kick = clampf(_kick + degrees, 0.0, 9.0)
 
 
 func rest() -> void:
 	rattle = 0.0
 	kicked = 0.0
+	_kick = 0.0
 	wider = 0.0
 	closer = 0.0
-	trail = Vector3.ZERO
 	push = Vector3.ZERO
 	_push_speed = Vector3.ZERO
 
 
 ## `haste` is how far from a walk (0) to a full run (1) the fighter goes.
-func step(delta: float, velocity: Vector3, haste: float, dashing: bool, gathering: bool) -> void:
+func step(delta: float, haste: float, dashing: bool, gathering: bool) -> void:
 	_time += delta
 	rattle = maxf(0.0, rattle - delta * CALM)
-	kicked = lerpf(kicked, 0.0, _share(9.0, delta))
-	var behind: Vector3 = (-velocity * TRAIL_SECONDS).limit_length(TRAIL_MOST)
-	behind.y *= 0.5
-	trail = trail.lerp(behind, _share(TRAIL_SPEED, delta))
+	_kick = lerpf(_kick, 0.0, _share(9.0, delta))
+	# Three frames to get there: a punch, and not a cut.
+	kicked = lerpf(kicked, _kick, _share(40.0, delta))
 	var open: float = DASH_WIDER if dashing else RUN_WIDER * clampf(haste, 0.0, 1.0)
 	wider = lerpf(wider, open, _share(7.0 if open > wider else 3.0, delta))
 	closer = lerpf(closer, GATHER_CLOSER if gathering else 0.0, _share(5.0 if gathering else 14.0, delta))

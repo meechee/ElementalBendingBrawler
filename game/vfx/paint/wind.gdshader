@@ -61,7 +61,9 @@ void fragment() {
 	float streak = noise(vec2(along * 0.16, lane)) * 0.64 + noise(vec2(along * 0.34 + 9.0, lane * 2.1 + 3.0)) * 0.36;
 	// In front of the eye it opens up, so that it never hides the fight.
 	float close = 1.0 - smoothstep(near_eye.x, near_eye.y, length(VERTEX));
-	float gone = clamp(max(max(wear * 1.05, COLOR.r), close * 0.8), 0.0, 1.0);
+	// And so it does across the face of whoever it is wound round.
+	float across_them = before_them(VERTEX, VIEW_MATRIX);
+	float gone = clamp(max(max(wear * 1.05, COLOR.r), max(close * 0.8, across_them * 0.72)), 0.0, 1.0);
 	// The band itself, and the light spilling over its edge.
 	float width = 0.80 * (1.0 - 0.45 * gone);
 	float in_it = 1.0 - smoothstep(width - 0.05, width, out_to);
@@ -78,5 +80,5 @@ void fragment() {
 	col = mix(col, line_color, bright);
 	float body = mix(tint + 0.22 * (1.0 - smoothstep(0.18, 0.42, streak)), 0.97, bright) * left;
 	ALBEDO = mix(main_color, col, in_it);
-	ALPHA = mix(spill, body, in_it);
+	ALPHA = mix(spill, body, in_it) * (1.0 - 0.72 * across_them);
 }

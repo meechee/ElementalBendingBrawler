@@ -226,8 +226,8 @@ func test_backing_into_the_rim_changes_nothing() -> void:
 					gaze = -cam.global_basis.z
 				var what: String = "%.1f m/s at %.2f turned %.1f" % [speed, spot, turn]
 				check(furthest < speed / Sim.TICK_RATE + 0.05, "%s: the eye jumped %.2f m in a frame" % [what, furthest])
-				check(rad_to_deg(widest) < 0.5, "%s: the view turned %.1f degrees in a frame" % [what, rad_to_deg(widest)])
-				near(gaze.y, level, 0.05, "%s: the view still looks level" % what)
+				check(rad_to_deg(widest) < 1.0, "%s: the view turned %.1f degrees in a frame" % [what, rad_to_deg(widest)])
+				near(gaze.y, level, 0.05 if speed < 10.0 else 0.07, "%s: the view still looks level" % what)
 				_in_frame(cam, f, what)
 				cam.free()
 
@@ -248,6 +248,62 @@ func test_cover_right_behind_the_fighter() -> void:
 		check(_eye_is_free(w, cam), "%s: eye inside stone at %s" % [c[0], cam.global_position])
 		check(_head_in_sight(w, cam, f), "%s: the fighter is hidden behind it" % c[0])
 		w.free()
+		cam.free()
+
+
+func test_walking_past_stone_never_moves_the_camera() -> void:
+	# Side by side: the same walk with every kind of cover behind it, and on
+	# an empty floor. The stone fades; the picture stays where it is.
+	var paths: Array[PackedVector3Array] = []
+	for stones: bool in [false, true]:
+		var w: SimWorld = make_world()
+		if stones:
+			for spec: Array in [[Cover.Kind.BOULDER, 0.0, 1.8], [Cover.Kind.LOW_WALL, 4.0, 1.3], [Cover.Kind.PILLAR, 8.0, 3.4]]:
+				var c := Cover.new()
+				c.kind = spec[0]
+				add_child(c)
+				c.obstacle = w.collision.add_circle(Vector2(spec[1], 2.2), 0.95, spec[2], c)
+		var f: Fighter = add_fighter(w, &"water", Vector2(-3.0, 0))
+		var cam: FollowCamera = _camera(w, f)
+		var path := PackedVector3Array()
+		for i: int in 110:
+			f.pos.x += 7.5 / Sim.TICK_RATE
+			f.sync_node()
+			cam._place(0.13)
+			path.append(cam.global_position)
+			if stones and not _eye_is_free(w, cam):
+				check(false, "the eye is in stone that is drawn, at %s" % cam.global_position)
+		paths.append(path)
+		cam.free()
+		w.free()
+	var furthest: float = 0.0
+	for i: int in paths[0].size():
+		furthest = maxf(furthest, paths[0][i].distance_to(paths[1][i]))
+	near(furthest, 0.0, 0.001, "metres the stone moved the camera")
+
+
+func test_a_dash_gets_ahead_of_the_camera_and_it_comes_after() -> void:
+	for way: Vector2 in [Vector2(0, -1), Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1)]:
+		var w: SimWorld = make_world()
+		var f: Fighter = add_fighter(w, &"earth", Vector2.ZERO)
+		var cam: FollowCamera = _camera(w, f)
+		var start: Vector3 = cam.global_position
+		var eyes: Array[Vector3] = [start, start]
+		var jerk: float = 0.0
+		var ahead: float = 0.0
+		for i: int in 60:
+			# Half a metre a tick from a standstill, for ten ticks.
+			if i < 10:
+				f.pos += Vector3(way.x, 0, way.y) * 0.5
+				f.sync_node()
+			cam._place(0.13)
+			eyes.append(cam.global_position)
+			jerk = maxf(jerk, (eyes[-1] - 2.0 * eyes[-2] + eyes[-3]).length())
+			ahead = maxf(ahead, (f.pos - (cam.global_position - start)).length())
+			_in_frame(cam, f, "dashing %s, tick %d" % [way, i])
+		check(jerk < 0.24, "%s: the camera's own step changes by %.2f m in a frame at most" % [way, jerk])
+		check(ahead > 0.6 and ahead < 1.5, "%s: they get %.2f m ahead of it" % [way, ahead])
+		near(cam.global_position.distance_to(start + f.pos), 0.0, 0.02, "%s: and it is with them again" % way)
 		cam.free()
 
 

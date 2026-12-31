@@ -41,7 +41,7 @@ func test_the_camera_shakes_without_jumping_and_comes_to_rest() -> void:
 	var worst: float = 0.0
 	var furthest: float = 0.0
 	for i: int in 160:
-		feel.step(1.0 / 160.0, Vector3.ZERO, 0.0, false, false)
+		feel.step(1.0 / 160.0, 0.0, false, false)
 		worst = maxf(worst, feel.shift().distance_to(before))
 		before = feel.shift()
 		furthest = maxf(furthest, feel.push.length())
@@ -58,7 +58,7 @@ func test_the_knock_is_the_same_at_any_frame_rate() -> void:
 		feel.knock(Vector3.RIGHT, 0.3)
 		var most: float = 0.0
 		for i: int in rate:
-			feel.step(1.0 / rate, Vector3.ZERO, 0.0, false, false)
+			feel.step(1.0 / rate, 0.0, false, false)
 			most = maxf(most, feel.push.length())
 		reached.append(most)
 	check(absf(reached[0] - reached[2]) < 0.06, "%.3f, %.3f and %.3f m" % reached)
@@ -67,11 +67,10 @@ func test_the_knock_is_the_same_at_any_frame_rate() -> void:
 func test_the_lens_opens_on_a_run_and_closes_for_a_signature() -> void:
 	var feel := CameraFeel.new()
 	for i: int in 60:
-		feel.step(1.0 / 60.0, Vector3(7, 0, 0), 1.0, false, false)
+		feel.step(1.0 / 60.0, 1.0, false, false)
 	near(feel.wider, CameraFeel.RUN_WIDER, 0.2, "degrees wider at a run")
-	_between(feel.trail.length(), 0.3, CameraFeel.TRAIL_MOST, "metres behind at a run")
 	for i: int in 30:
-		feel.step(1.0 / 60.0, Vector3.ZERO, 0.0, false, true)
+		feel.step(1.0 / 60.0, 0.0, false, true)
 	_between(feel.closer, 4.0, CameraFeel.GATHER_CLOSER, "degrees closer half a second into the gather")
 
 
@@ -91,7 +90,7 @@ func test_only_the_two_in_it_feel_a_blow_in_the_camera() -> void:
 		e.amount = 14.0
 		m.world.fighters[1].blow_dir = Vector2.RIGHT
 		vfx._on_event(e)
-		cam.feel.step(0.03, Vector3.ZERO, 0.0, false, false)
+		cam.feel.step(0.03, 0.0, false, false)
 		eq(cam.feel.push.length() > 0.01, seat < 2, "seat %d" % seat)
 		vfx.free()
 		cam.free()

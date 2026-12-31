@@ -64,3 +64,27 @@ void path_bend(inout vec3 at, inout vec3 normal, inout vec2 uv, vec2 end, inout 
 	colour.r = mix(path_foam[k], path_foam[k + 1], clamp(u - float(k), 0.0, 1.0));
 	uv.x *= path_long;
 }
+
+// Somebody the drawing must not hide: from the top of what is kept clear to
+// the bottom of it, in the world, and how far round that, metres (0 for no
+// one). See Bodies.keep_clear().
+uniform vec4 clear_top = vec4(0.0);
+uniform vec3 clear_low = vec3(0.0);
+
+// How much a spot, given as the camera sees it, is in front of them: 0 not at
+// all, 1 right across.
+float before_them(vec3 at, mat4 view) {
+	if (clear_top.w <= 0.0) {
+		return 0.0;
+	}
+	vec3 top = (view * vec4(clear_top.xyz, 1.0)).xyz;
+	vec3 low = (view * vec4(clear_low, 1.0)).xyz;
+	// Both ends and the spot, as they lie in the picture at their distance.
+	vec2 a = top.xy;
+	vec2 b = low.xy * (top.z / min(low.z, -0.1));
+	vec2 p = at.xy * (top.z / min(at.z, -0.1));
+	vec2 run = b - a;
+	float u = clamp(dot(p - a, run) / max(dot(run, run), 0.0001), 0.0, 1.0);
+	float off = distance(p, a + run * u);
+	return (1.0 - smoothstep(clear_top.w * 0.7, clear_top.w * 1.25, off)) * smoothstep(0.0, 0.15, at.z - mix(top.z, low.z, u));
+}

@@ -46,6 +46,8 @@ func _show(age: float) -> void:
 		Bodies.along(_upper[i], WindFx.arc(data.reach * out * 0.66, from + 40.0 - round_ * 0.6, SWEEP * 0.8, 1.35, 0.18, -0.1), WindFx.taper(POINTS, 0.40, 0.4),
 			WindFx.thinning(POINTS, 0.4, 0.7))
 		WindFx.wear(_upper[i], worn + 0.12)
+		for band: MeshInstance3D in [_ring[i], _upper[i]]:
+			Bodies.keep_clear(band, fighter, 2.0, 0.36)
 	_sweeps.scale = Vector3(data.reach * out, 1.0, data.reach * out)
 	_sweeps.rotation.y = deg_to_rad(12.0 * age)
 	(_sweeps.material_override as ShaderMaterial).set_shader_parameter(&"wear", 0.1 + 0.9 * age / drawings)

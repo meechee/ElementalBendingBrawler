@@ -194,7 +194,8 @@ what each attack does to the floor, by `<element>/<slot>`. A new attack needs a 
   and lengths against the cover behind the fighter and keeps the cheapest, then tilts the view so the
   fighter's feet and head are inside the frame. `frame_point()` says where a world point lands on a
   screen of a given shape; the tests use it.
-  Pillars and raised stone are left out of that: `in_the_way()` lists the ones to draw glassy instead.
+  Cover is left out of that: `in_the_way()` lists the stones to draw glassy instead. The rim of the
+  Quarrelstone opens up round the eye (`camera_room`), or the eye slides along the inside of it.
   With the back to the rim the eye goes past the wall by up to `CollisionWorld.camera_room` metres, and
   the arena's shaders leave out what would stand in its way (`game/arena/paint/opening.gdshaderinc`).
   `lock` turns the view to the opponent and makes `LocalInputSource` hold the body square.
