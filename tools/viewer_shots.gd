@@ -34,13 +34,17 @@ func _initialize() -> void:
 	var out_dir: String = args[0] if args.size() > 0 else "build/shots/viewer"
 	var opt: Dictionary[String, String] = {"trade": "earth", "take": "heavy", "every": "5", "view": "side",
 		"from": "0", "to": "-1", "tier": "medium", "turn": "", "tilt": "", "distance": "", "solo": "",
-		"seat": "0", "partner": "-1", "drawings": str(FighterRig.drawings), "slow": "1"}
+		"seat": "0", "partner": "-1", "drawings": str(FighterRig.drawings), "slow": "1",
+		"seed": "1"}
 	for a: String in args:
 		var eq: int = a.find("=")
 		if eq > 0:
 			opt[a.substr(0, eq)] = a.substr(eq + 1)
 	GraphicsSettings.apply(GraphicsSettings.tier(StringName(opt["tier"])), root)
 	FighterRig.drawings = int(opt["drawings"])
+	# The same stones and the same dust every time, so that a part of a take
+	# can be filmed again and fits the rest.
+	seed(int(opt["seed"]))
 	var stage := MoveStage.new()
 	stage.seat = int(opt["seat"])
 	stage.partner_seat = int(opt["partner"])
