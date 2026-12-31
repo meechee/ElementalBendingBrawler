@@ -5,9 +5,10 @@ extends Node3D
 ## leaps when the fight gives the crowd a reason to (see ArenaLife).
 
 ## How far the pool of light reaches, in metres.
-var light_range: float = 5.2
+const LIGHT_RANGE: float = 7.5
 ## How strongly the air round it glows.
-var glow: float = 0.30
+const GLOW: float = 0.34
+
 var _light: OmniLight3D
 var _cards: Array[ShaderMaterial] = []
 
@@ -21,7 +22,7 @@ func _ready() -> void:
 		var mi := MeshInstance3D.new()
 		mi.name = "Flame%d" % i
 		mi.mesh = card
-		var paint: ShaderMaterial = ArenaPaint.make(ArenaPaint.FLAME, {"seed": i * 3.7 + fposmod(global_position.x * 1.7 + global_position.z, 9.0)})
+		var paint: ShaderMaterial = ArenaPaint.make(ArenaPaint.FLAME, {"opens": 1.0, "seed": i * 3.7 + fposmod(global_position.x * 1.7 + global_position.z, 9.0)})
 		paint.render_priority = i
 		mi.material_override = paint
 		_cards.append(paint)
@@ -31,10 +32,10 @@ func _ready() -> void:
 	var halo := MeshInstance3D.new()
 	halo.name = "Glow"
 	var round_ := QuadMesh.new()
-	round_.size = Vector2.ONE * light_range * 0.95
+	round_.size = Vector2.ONE * LIGHT_RANGE * 0.95
 	halo.mesh = round_
 	halo.position.y = 0.55
-	var air: ShaderMaterial = ArenaPaint.make(ArenaPaint.GLOW, {"seed": global_position.x + global_position.z * 0.7, "strength": glow})
+	var air: ShaderMaterial = ArenaPaint.make(ArenaPaint.GLOW, {"opens": 1.0, "seed": global_position.x + global_position.z * 0.7, "strength": GLOW})
 	air.render_priority = -1
 	halo.material_override = air
 	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -44,11 +45,11 @@ func _ready() -> void:
 	for i: int in 12:
 		spots.append(Transform3D(Basis.IDENTITY, Vector3(sin(i * 2.4) * 0.3, 0.8, cos(i * 2.4) * 0.3)))
 	add_child(ArenaDressing.cards("Embers", 3, spots, 0.018, 0.042,
-		{"tone_a": Color("ffe9a0"), "tone_b": Color("ff8a2e")}, 12))
+		{"tone_a": Color("ffe9a0"), "tone_b": Color("ff8a2e"), "opens": 1.0}, 12))
 	_light = OmniLight3D.new()
 	_light.light_color = Color(1.0, 0.56, 0.22)
 	_light.light_energy = 4.0
-	_light.omni_range = light_range
+	_light.omni_range = LIGHT_RANGE
 	_light.position.y = 0.55
 	add_child(_light)
 

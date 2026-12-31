@@ -7,6 +7,7 @@ render_mode ambient_light_disabled, specular_disabled, cull_disabled;
 // a reason. INSTANCE_CUSTOM: drawing, colours, spirit, how much light it gets.
 
 #include "shade.gdshaderinc"
+#include "opening.gdshaderinc"
 
 uniform sampler2D people : repeat_disable, filter_linear_mipmap_anisotropic;
 // 0 a quiet round, 1 a knockout. Set by the game.
@@ -50,7 +51,8 @@ void vertex() {
 	float hop = abs(sin(t * 5.5 + beat)) * 0.15 * up;
 	float lean = sin(t * 1.3 + beat) * 0.030 + sin(t * 6.0 + beat) * 0.05 * up;
 	vec3 at = MODEL_MATRIX[3].xyz;
-	float size = length(MODEL_MATRIX[1].xyz);
+	// Whoever would sit in the way of a camera in the stands is left out.
+	float size = length(MODEL_MATRIX[1].xyz) * step(opening(at + vec3(0.0, 0.6, 0.0), CAMERA_POSITION_WORLD), -1.6);
 	vec2 eye = normalize(CAMERA_POSITION_WORLD.xz - at.xz + vec2(0.0001, 0.0));
 	vec3 right = vec3(eye.y, 0.0, -eye.x);
 	float x = VERTEX.x * (who.z > 0.5 ? 1.0 : -1.0) + lean * VERTEX.y;

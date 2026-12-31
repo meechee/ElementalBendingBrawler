@@ -121,14 +121,14 @@ func test_next_round_resets_the_world() -> void:
 	(cfg.combatants[0].input_source as ScriptedInputSource).tap(InputRecord.RANGED)
 	for i: int in 25:
 		m.step()
-	check(m.world.covers().size() == 14, "a raised rock joined the 13 pieces of cover")
+	check(m.world.covers().size() == 13, "a raised rock joined the 12 pieces of cover")
 	var wall: Cover = m.world.covers().filter(func(c: Cover) -> bool: return c.kind == Cover.Kind.LOW_WALL)[0]
 	wall.take_damage(999.0, 0)
 	m.world.fighters[0].breath = 5.0
 	_down(m, 1)
 	_run_until(m, BrawlMatch.Phase.WARMUP)
 	eq(m.round_number, 2, "round two")
-	eq(m.world.covers().size(), 13, "raised earth is cleared")
+	eq(m.world.covers().size(), 12, "raised earth is cleared")
 	eq(wall.state, Cover.State.WHOLE, "broken cover is rebuilt")
 	for f: Fighter in m.world.fighters:
 		eq(f.health, Fighter.MAX_HEALTH, "health restored")

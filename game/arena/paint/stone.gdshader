@@ -7,6 +7,7 @@ render_mode ambient_light_disabled, specular_disabled;
 // one texture over that. Ink lines are separate meshes, never painted here.
 
 #include "shade.gdshaderinc"
+#include "opening.gdshaderinc"
 
 uniform sampler2D brush : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec3 dark : source_color = vec3(0.80, 0.67, 0.48);
@@ -60,6 +61,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (opening(opens_at(world_pos, MODEL_MATRIX[3].xyz), CAMERA_POSITION_WORLD) > 0.0) {
+		discard;
+	}
 	vec2 around = vec2(atan(world_pos.x, world_pos.z) * 18.4, world_pos.y);
 	vec2 place = abs(world_normal.y) > 0.6 ? world_pos.xz : around;
 	vec3 b = texture(brush, UV * brush_scale).rgb;

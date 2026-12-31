@@ -24,7 +24,7 @@ starting values unless noted, and every one is there to be tuned.
 | 14 | Title | "Elemental Combat" lives in `GameInfo.TITLE`. `project.godot` and `export_presets.cfg` repeat it and must be changed by hand. | A public release may need a subtitle. |
 | 15 | `main` branch | Started with a short README and `.gitignore` so pull requests have a base. | The repo was empty. |
 | 16 | Git LFS | Set up for binaries under `game/`. Nothing uses it yet; the arena's models stay out of it, see A2. | The first binary asset that does will need `git lfs install`. |
-| 17 | Arena layout | 13 pieces of cover: the brazier, six low walls 3 m in front of the starts, and a ring at 7.5 m with three pillars and three boulders by turns. Nothing else within 6.5 m of the centre. | The first layout (19 pieces, two rings near the middle) left no open floor. Fairness is by mirror: a third of a turn and the mirror between neighbours both leave the arena unchanged, and a test checks it. |
+| 17 | Arena layout | 12 pieces of cover: six low walls 3 m in front of the starts, and a ring at 7.5 m with three pillars and three boulders by turns. Nothing within 6.5 m of the centre (there was a brazier until A14). | The first layout (19 pieces, two rings near the middle) left no open floor. Fairness is by mirror: a third of a turn and the mirror between neighbours both leave the arena unchanged, and a test checks it. |
 | 18 | Follow camera | It tries a handful of boom angles and lengths each frame and keeps the cheapest: low cover is looked over, cover it cannot see over stops the eye in front of it, and the view always tilts to keep the whole fighter in frame. | The first camera pulled in and rose for any cover at chest height, and lost the fighter off the bottom of the screen. Tested at about 2,000 places on the floor in 16:9 and 21:9. |
 | 19 | Shared camera and HUD | The clock and round line sit in the band of cards along the top. The shared camera fits everyone standing below that band. | They used to sit over the fighters. |
 | 20 | Window | Fullscreen at the screen's own resolution by default; borderless, exclusive or a window from the menu, F11 to flip. The choice is saved twice: `settings.cfg` for the game, and `window.cfg`, which the engine itself reads at start-up (`project_settings_override`), so a saved window opens as a window with no flash of fullscreen. For one run: `-- --window=WxH` or `-- --display=<id>`. | Asked for after the first play test. The first version promised that the engine's `--windowed` and `--resolution` would win for a run. They cannot: the engine hides its own switches from scripts, `--windowed` does nothing in a running game (`main.cpp`: `if (init_windowed) { //do none..`), and `--resolution` is ignored when the project opens fullscreen. A real launch on Windows showed it; the unit test had fed the switches in by hand. `tools/check_display.sh` now launches the real game 13 ways. |
@@ -72,7 +72,7 @@ starting values unless noted, and every one is there to be tuned.
 | A1 | Models from code | The stonework is modelled by Python in `art/arena/` and painted by shaders. No image generator, no downloaded models, no paid tools. | Every stone can be changed and rebuilt in a minute, and there is no question about who owns it. |
 | A2 | No Git LFS for the models | The packed meshes (about 6 MB) are a plain file in git. | A computer without git-lfs checks out a text pointer, and the arena would be empty. Revisit if the file starts changing every week. |
 | A3 | A new look | Mitch replaced the sandstone cistern with a picture on 2026-12-30: packed sand, a black and white disc, fire bowls, full stands, red dragon columns, torn banners, green roofs, blue sky. | "Use this as the baseline for our premium arena now." |
-| A4 | Same fight | Size, starts, cover spots and collision did not change. The brazier became a great fire bowl on the disc, the pillars red column stumps, the low walls lengths of broken rim. | The duel was tuned on this layout. |
+| A4 | Same fight | Size, starts, cover spots and collision did not change, but for the middle (A14). The pillars became red column stumps, the low walls lengths of broken rim. | The duel was tuned on this layout. |
 | A5 | Fire bowls in the wall | The picture stands its six bowls on the sand. Ours stand in alcoves in the rim. | On the sand each would be a new piece of cover. |
 | A6 | Our own marks | Banners carry three balanced stones. The picture's emblem, and anything from a show or another game, stays out. | The game must be original. |
 | A7 | Sun | Higher than before (56 degrees), from the side of the first start. One warm shade tint, `SHADE_TINT` in `game/arena/paint/shade.gdshaderinc`, the same in `game/vfx/painted.gdshader`. | The picture is lit so, and the sand stays clear of the rim's shadow. |
@@ -82,6 +82,8 @@ starting values unless noted, and every one is there to be tuned.
 | A11 | Crowd | About 1,000 painted cut-outs in one draw, darker towards the back, on the 12-a-second clock. A few are restless; they jump for a big hit and roar at a knockout, and the fires leap with them. | Full stands, quieter than the fight and cheap. |
 | A12 | What the tiers change | Only how full the stands are, whether they move, and the dust. | Two players on different settings must see the same fight. |
 | A13 | No light shafts, fog volumes or reflections | Left out on purpose. | They would lay soft gradients over a look made of hard-edged paint, and cost the most on weak machines. |
+| A14 | Nothing in the middle | The fire bowl on the disc, which had been the brazier, is gone. | Mitch asked for an open middle and the picture has one. The bowl also hid the player for half a second whenever they ran behind it. Over 60 duels between hard bots a round still lasts 45 seconds (46 before), and 68% fall in the 40 to 60 second target (63% before). |
+| A15 | The camera backs into the stands | With the back to the rim the follow camera goes on back past the wall, up to 4.4 m, and whatever of the rim lies between it and the ring is left out of that camera's picture (`paint/opening.gdshaderinc`). It goes less far the more it looks along the wall. | It used to climb to 4.9 m and look 64 degrees down, turning up to 23 degrees in one frame as a fighter was thrown at the wall. Now the view does not change at all there. An arena with `camera_room` 0 keeps the old way. |
 
 ## Built in part
 
@@ -105,7 +107,6 @@ starting values unless noted, and every one is there to be tuned.
 - **Spark Volley:** four darts on one press. The fourth does not burst.
 - **Cover:** durability and three drawn states. Boulders do not roll or get pushed. Broken boulders
   return after 30 seconds, and wait if a fighter stands on the spot.
-- **Brazier:** drawn, and unbreakable cover. It gives no bonus. The first map's water channel is gone.
 - **Network:** only the path is proven. Two copies of the simulation stay identical trading inputs with
   a fixed input delay. Host authority, prediction, snapshots and correction are the lobby lane's work,
   and one test is written to fail on purpose once snapshots exist, as a reminder.
@@ -133,7 +134,7 @@ shadows and floor outlines are clean, and no frame is over 30 ms after the loadi
 2. The redrawn light and heavy attacks from the player's camera, in motion: can the element be told
    from the hit star at a glance?
 3. Attacks from beside cover on the real build (Sluice Gate from (-2.5, 5.5) was the failing case).
-4. The follow camera with the back against a pillar or the cistern wall, and at the start of a round.
+4. The follow camera with the back against a pillar or the rim, and at the start of a round.
 5. Clean 1% lows with nothing else using the graphics card, and frame rate on High, Medium and Low.
 6. Mouse look and soft lock feel right with real hands.
 7. Frame rate with every mark at its limit (six wet, six burning, three clouds, eight stones). It has only

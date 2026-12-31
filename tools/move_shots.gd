@@ -75,7 +75,7 @@ func _shoot(id: StringName, slot: StringName, tier: GraphicsTier, out_dir: Strin
 	var them: Fighter = scene.world.fighters[1]
 	var shot: Array = SHOTS[slot]
 	var move: MoveData = me.element.moves[slot]
-	# A lane of open floor between the brazier and the ring of pillars and
+	# A lane of open floor inside the ring of pillars and
 	# boulders, with nothing within two metres of it, and the target just
 	# inside the move's reach (the special is thrown from further off).
 	var gap: float = 7.0 if slot == Sim.SLOT_RANGED else clampf(move.reach * 0.9, 1.7, 7.0)

@@ -49,7 +49,7 @@ func _head_in_sight(w: SimWorld, cam: FollowCamera, f: Fighter) -> bool:
 func _eye_is_free(w: SimWorld, cam: FollowCamera) -> bool:
 	var eye: Vector3 = cam.global_position
 	var flat := Vector2(eye.x, eye.z)
-	if flat.length() > w.collision.arena_radius:
+	if flat.length() > w.collision.arena_radius + w.collision.camera_room:
 		return false
 	var met: CollisionWorld.Obstacle = w.collision.obstacle_at(flat, 0.2, eye.y)
 	# Inside a pillar is fine as long as the pillar is not drawn.
@@ -167,7 +167,7 @@ func test_a_staged_shot_takes_over_and_gives_back() -> void:
 	check(cam.global_position.distance_to(home) < 0.05, "and gives it back where it was")
 
 
-func test_back_against_the_cistern_wall() -> void:
+func test_back_against_a_solid_wall() -> void:
 	var w: SimWorld = make_world()
 	var f: Fighter = add_fighter(w, &"water", Vector2(0, w.collision.arena_radius - Fighter.RADIUS))
 	var cam: FollowCamera = _camera(w, f)
@@ -177,12 +177,52 @@ func test_back_against_the_cistern_wall() -> void:
 	check(ahead.z > 0.0 and absf(ahead.y) < 1.0, "and still sees six metres ahead (%s)" % ahead)
 
 
+func test_backing_into_the_rim_changes_nothing() -> void:
+	# The Quarrelstone's stands open up round the camera, so a fighter who
+	# backs against the rim, on foot or thrown, keeps the same view: it never
+	# climbs overhead, never turns, and the eye moves only as they do.
+	var w: SimWorld = make_world()
+	var arena := Quarrelstone.new()
+	add_child(arena)
+	arena.build(w, false)
+	var f: Fighter = add_fighter(w, &"earth", Vector2.ZERO)
+	for speed: float in [5.5, 16.0]:
+		for spot: float in [0.0, 0.26, 0.52, 0.79]:
+			for turn: float in [-0.7, 0.0, 0.7]:
+				var out := Vector2(sin(spot), cos(spot))
+				var r: float = 13.2
+				f.reset_for_round(out * r, -out)
+				var cam: FollowCamera = _camera(w, f)
+				cam.yaw = spot + turn
+				for i: int in 90:
+					cam._place(0.13)
+				var eye: Vector3 = cam.global_position
+				var gaze: Vector3 = -cam.global_basis.z
+				var level: float = gaze.y
+				var furthest: float = 0.0
+				var widest: float = 0.0
+				while r < w.collision.arena_radius - Fighter.RADIUS:
+					r += speed / Sim.TICK_RATE
+					f.reset_for_round(out * r, -out)
+					cam._place(0.13)
+					furthest = maxf(furthest, eye.distance_to(cam.global_position))
+					widest = maxf(widest, gaze.angle_to(-cam.global_basis.z))
+					eye = cam.global_position
+					gaze = -cam.global_basis.z
+				var what: String = "%.1f m/s at %.2f turned %.1f" % [speed, spot, turn]
+				check(furthest < speed / Sim.TICK_RATE + 0.05, "%s: the eye jumped %.2f m in a frame" % [what, furthest])
+				check(rad_to_deg(widest) < 0.5, "%s: the view turned %.1f degrees in a frame" % [what, rad_to_deg(widest)])
+				near(gaze.y, level, 0.05, "%s: the view still looks level" % what)
+				_in_frame(cam, f, what)
+				cam.free()
+
+
 func test_cover_right_behind_the_fighter() -> void:
 	# [what, radius, height, metres behind]
 	var cases: Array[Array] = [
 		["pillar close", 0.75, 4.0, 1.4], ["pillar", 0.75, 4.0, 3.0], ["pillar far", 0.75, 4.0, 5.5],
 		["boulder close", 0.95, 1.8, 1.5], ["boulder", 0.95, 1.8, 3.2],
-		["raised rock", 0.6, 1.6, 1.2], ["brazier", 0.9, 1.3, 2.0],
+		["raised rock", 0.6, 1.6, 1.2], ["low round stone", 0.9, 1.3, 2.0],
 	]
 	for c: Array in cases:
 		var w: SimWorld = make_world()
