@@ -45,6 +45,14 @@ float behind(float opened, vec3 at) {
 #define RECESS_ENDS 20.8
 #define SOONER 2.6
 
+// The lowest seats, and whoever sits there, go this much sooner than the wall
+// before them. They are made to be seen over it, and end in the air below. Not
+// so beside the gates.
+float seats_sooner(vec3 at) {
+	float out_ = length(at.xz);
+	return SOONER * smoothstep(18.9, 19.3, out_) * step(out_, 21.6) * step(3.6, abs(at.x));
+}
+
 // The same for a spot on something built of stone that stands at `origin`.
 // Columns and bowls stand on spots of their own and open as one. The bays,
 // modelled about the middle of the arena, open stone by stone; only a recess
@@ -59,9 +67,7 @@ float opening_of(vec3 at, vec3 origin, vec3 eye) {
 	}
 	float opened = opening(at, eye);
 	float out_ = length(at.xz);
-	// The lowest seats go this much sooner than the wall before them. They are
-	// made to be seen over it, and end in the air below. Not so beside the gates.
-	float sooner = SOONER * smoothstep(18.9, 19.3, out_) * step(out_, 21.6) * step(3.6, abs(at.x));
+	float sooner = seats_sooner(at);
 	if (out_ < RECESS_ENDS) {
 		// Every other bay has a bowl: 30, 90, 150 degrees and so on.
 		float bay = PI / 3.0;
