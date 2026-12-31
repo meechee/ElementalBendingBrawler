@@ -18,6 +18,8 @@ const HIT_FLASH := Color(1.0, 0.95, 0.80)
 const LANDING: int = 16
 ## What a blow does to the body, by the clip it plays.
 const REACTIONS: Array[StringName] = [&"hit", &"hit_heavy", &"hit_back"]
+## How much faster than its even speed a body goes as the blow lands on it.
+const RECOIL: float = 1.3
 ## The ways a throw can end.
 const LANDINGS: Array[StringName] = [&"land", &"crash", &"down"]
 ## Whoever will come down slower than this, metres a second, was only bumped
@@ -367,15 +369,16 @@ func _enter(state: StringName) -> void:
 			scale = maxf(float(_stun_total) / maxf(c.length, 1.0), SOONEST)
 		# Coming down from a throw, the body is still falling as the feet stop.
 		var carry: Vector3 = motion.vel * Sim.DT * 0.9 if state in LANDINGS else Vector3.ZERO
-		motion.play(c, Vector3i(10, 3, 12), scale, state == _scene and _is_entrance(state), carry, 0.0, false, _limp_in(state))
+		motion.play(c, Vector3i(10, 3, 12), scale, state == _scene and _is_entrance(state), carry, 0.0, false, _limp_in(state), RECOIL if state in REACTIONS or state == &"flung" else 0.0)
 	_swap_state_fx()
 
 
-## What of the body has no say in it: the arms of whoever is hit, and coming
-## down from a fall the chest and the head too, while the legs meet the floor.
+## What of the body has no say in it: the arms of whoever is hit or comes down
+## on their back, and coming down on the feet the chest and the head too, while
+## the legs meet the floor.
 static func _limp_in(state: StringName) -> Array[int]:
 	var limp: Array[int] = []
-	if state in REACTIONS or state in [&"flung", &"land"]:
+	if state in REACTIONS or state in [&"flung", &"land", &"crash", &"down"]:
 		limp.assign(RigMotion.ARMS)
 	if state == &"land":
 		limp.append_array([RigPose.HIP_ROT, RigPose.TRUNK, RigPose.LOOK])
@@ -485,6 +488,7 @@ func _physics_process(_delta: float) -> void:
 func advance() -> void:
 	if fighter == null or body == null or body.model == null:
 		return
+	motion.facing = rad_to_deg(atan2(-fighter.facing.x, -fighter.facing.y))
 	_watch_state()
 	_tell_motion()
 	motion.tick()
@@ -528,7 +532,6 @@ func _blink() -> void:
 
 func _tell_motion() -> void:
 	motion.at = fighter.pos
-	motion.facing = rad_to_deg(atan2(-fighter.facing.x, -fighter.facing.y))
 	motion.vel = fighter.vel
 	# Getting up they can walk off as soon as they are let go.
 	var walking_on: bool = _state in [&"free", &"guard", &"land"] or _state == &"crash" and fighter.status == Fighter.Status.FREE
@@ -550,7 +553,7 @@ func _tell_motion() -> void:
 	elif _state == &"move" and _move != null:
 		var speed: float = Vector2(fighter.vel.x, fighter.vel.z).length()
 		var lets_go: bool = _move.move_scale() > 0.2 and fighter.current_slot != Sim.SLOT_MOBILITY \
-			and (clip == null or not clip.own_legs)
+			and (clip == null or not clip.own_legs and not clip.spins())
 		motion.legs_free = lets_go and (speed > STRIDE_SPEED or motion.feet.walking and speed > 0.6)
 		motion.sliding = not lets_go and speed > 1.0
 		# A dodge rides over the floor. A blow steps.
@@ -570,7 +573,10 @@ func _tell_motion() -> void:
 	if _state == &"move" and _move != null:
 		# A blow that lands holds everyone still for a moment. The body goes
 		# on by a hair, so that it is strain and not a photograph.
-		_run_time = minf(_run_time + 0.09, float(_move.t) + 0.9) if fighter.hit_pause > 0 and _run_time >= float(_move.t) else float(_move.t)
+		# When it lets go again the tick it had got to is still to come, and it
+		# does not go back for that.
+		var due: float = float(_move.t)
+		_run_time = minf(_run_time + 0.09, due + 0.9) if _run_time > due or fighter.hit_pause > 0 and _run_time >= due else due
 	elif _state == &"flung":
 		# Rising, over the top, and coming down, read off how fast the fighter
 		# still goes up or already comes down: a high throw or a low one, the
