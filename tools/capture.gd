@@ -59,10 +59,14 @@ func _initialize() -> void:
 	var saved: int = 0
 	for shot: int in SHOTS:
 		RenderingServer.render_loop_enabled = false
+		# On Vulkan the engine keeps drawing all the same, so the world is
+		# taken out of the picture as well.
+		root.disable_3d = true
 		while scene.world.tick < shot:
 			scene.brawl.step()
 			await physics_frame
 		RenderingServer.render_loop_enabled = true
+		root.disable_3d = false
 		for i: int in 4:
 			await process_frame
 		await RenderingServer.frame_post_draw
