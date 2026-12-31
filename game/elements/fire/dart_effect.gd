@@ -14,17 +14,28 @@ func setup(_def: ElementDef, data: MoveData) -> void:
 
 
 func _ready() -> void:
-	_fire = FlameField.new()
-	_fire.once = true
-	var root: Node3D = MoveFx.root_near(self)
-	if root == null:
+	if MoveFx.root_near(self) == null:
 		# Shown by itself, without a fight round it.
-		add_child(_fire)
+		_light(self)
 		_process(0.0)
 		_fire.draw_now()
 	else:
-		# What it left behind burns on when the dart itself is gone.
-		root.add_child.call_deferred(_fire)
+		# Made only when it can be put in: a fight that closes first would
+		# leave a flame nobody owns.
+		_light_beside.call_deferred()
+
+
+## What a dart leaves behind burns on when the dart itself is gone.
+func _light_beside() -> void:
+	var root: Node3D = MoveFx.root_near(self)
+	if root != null and not is_queued_for_deletion():
+		_light(root)
+
+
+func _light(under: Node) -> void:
+	_fire = FlameField.new()
+	_fire.once = true
+	under.add_child(_fire)
 
 
 func _process(_delta: float) -> void:

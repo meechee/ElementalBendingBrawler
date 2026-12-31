@@ -124,6 +124,8 @@ func hold(at: Vector3, way: Vector3, size: float, hot: float) -> void:
 
 func let_go() -> void:
 	_held = Vector4.ZERO
+	# Let go before it was ever drawn: it still has to end.
+	_seen = true
 
 
 func _process(_delta: float) -> void:
