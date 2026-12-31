@@ -89,6 +89,8 @@ starting values unless noted, and every one is there to be tuned.
 | 79 | Behind the wall | The walk goes on under the stands as paved stone, in shade, and stone within two metres of the lens fades whether or not it stands before the fighter. | With the camera at the rim up to a third of the picture was near black, and a column passing the lens covered half of it. |
 | 80 | Blows in the hands | A gamepad shakes for blows given, blows taken (lower and longer), guards, slams and the knockout, and only for that player's own. It can be turned down or off. | Every blow was seen and heard and none was felt. How it feels in a real pad is unverified. |
 | 81 | Told when hidden | The corner says "Hidden in steam" while no opponent can make the player out. | Steam hides a fighter from the other side only, so the player had no way to know it was working. |
+| 82 | The lock is on a spring | The locked view gathers speed after somebody who dashes past, on a critically damped spring with the same lag behind a steady turn as before. | It set off at full speed, up to 350 degrees a second, which was measured on the Windows machine. |
+| 83 | Nothing fills the lens | Wind, water and fire thin out within a couple of metres of the lens, pennants over the rim make way with the rim, and a stone's ink goes before the stone as it fades. | White slabs, a red rag along the top and black flashes were the ugliest single frames in whole fights. |
 
 ## Calls made for the arena's look
 

@@ -66,7 +66,9 @@ void fragment() {
 	float streak = noise(vec2(along * 0.24, lane)) * 0.62 + noise(vec2(along * 0.55 + 9.0, lane * 2.0 + 3.0)) * 0.38;
 	// Breaking up, it goes to threads first, then the threads to drops.
 	float drops = noise(vec2(UV.x * 1.5 - now * 1.5, lane * 0.8 + seed * 3.0));
-	float gone = wear * 1.10 - (streak * 0.62 + drops * 0.38);
+	// Right before the eye it comes apart too, or it is a blue wall.
+	float worn = max(wear, 1.0 - smoothstep(0.7, 1.7, length(VERTEX)));
+	float gone = worn * 1.10 - (streak * 0.62 + drops * 0.38);
 	if (gone > 0.0) {
 		discard;
 	}
@@ -82,6 +84,6 @@ void fragment() {
 	col = mix(col, dark_color, 1.0 - smoothstep(line - 0.03, line + 0.03, face));
 	float froth = noise(vec2(UV.x * 5.0 + now * flow * 0.6, lane * 2.6)) * 0.55 + streak * 0.45;
 	float foam = step(1.0 - COLOR.r, froth + COLOR.r * 0.22);
-	foam = max(foam, step(-0.035, gone) * step(0.02, wear));
+	foam = max(foam, step(-0.035, gone) * step(0.02, worn));
 	ALBEDO = mix(col, foam_color, foam);
 }
