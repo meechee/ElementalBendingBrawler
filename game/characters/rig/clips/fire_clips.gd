@@ -277,9 +277,15 @@ static func _heavy(c: Dictionary[StringName, RigClip], r: RigPose) -> void:
 		"foot_l": v(-0.05, 0, 0.26), "step_l": v(0, -4, 0), "foot_r": v(0.24, 0, -0.46), "step_r": v(6, -64, 0),
 		"hand_l": v(-0.10, -0.06, 0.42), "hand_r": v(0.26, -0.10, -0.32), "grip_l": &"palm", "expression": &"fierce",
 	})
-	var sunk: RigPose = p(set_down, {"hip": v(0.02, 0.47, -0.05), "hip_rot": v(8, -52, -4), "trunk": v(14, 14, -4), "turn": -360.0})
+	# The turn is not spent when the foot lands. It runs on up through the
+	# hips into the arms, which go round once more and close like the door.
+	var sunk: RigPose = p(set_down, {"hip": v(0.03, 0.45, -0.10), "hip_rot": v(10, -62, -5), "trunk": v(18, -22, -6), "look": v(2, 22, 0), "turn": -360.0,
+		"hand_l": v(-0.34, -0.20, 0.18), "aim_l": v(-0.5, 0.2, 0.8), "face_l": v(0, -1, 0.3), "hand_r": v(0.34, 0.10, -0.26), "elbow_r": v(0.6, 0.2, -1)})
+	var swing: RigPose = p(sunk, {"hip": v(-0.02, 0.50, 0.08), "hip_rot": v(9, -18, 0), "trunk": v(15, 30, 2), "look": v(2, -8, 0),
+		"foot_l": v(-0.10, 0.05, 0.44), "step_l": v(-8, -4, 0), "step_r": v(20, -46, 0),
+		"hand_l": v(-0.10, -0.22, 0.06), "elbow_l": v(-1, 0, -0.5), "aim_l": v(0.2, 0.4, 1), "face_l": v(0.4, 0.8, 0), "hand_r": v(-0.06, 0.02, 0.42), "elbow_r": v(1, -0.5, 0), "aim_r": v(-0.4, 0.9, 0.3), "face_r": v(0, 0, 1), "grip_r": &"palm"})
 	c[&"fire_kiln_door"] = RigClip.move(&"fire_kiln_door").key(0, wind).key(0.35, step_in, FLOW).key(0.65, chamber, FLOW).key(0.85, reach_out, FLOW) \
-		.key(1, heel, FLOW).key(1.3, past, FLOW).key(1.62, set_down, FLOW).key(2.15, sunk, FLOW).home(r, 0.6).with_legs() \
+		.key(1, heel, FLOW).key(1.3, past, FLOW).key(1.62, set_down, FLOW).key(2.0, sunk, FLOW).key(2.45, swing, FLOW).home(r, 0.7).with_legs() \
 		.event(1, &"flame_sweep", {"bone": &"foot_r"}).event(1.62, &"dust", {"bone": &"foot_r", "size": 0.7})
 
 
@@ -412,7 +418,19 @@ static func _signature(c: Dictionary[StringName, RigClip], r: RigPose) -> void:
 
 static func _day(named: StringName, poses: Array[RigPose], hang: float, fall: float, land: float) -> RigClip:
 	var sat: RigPose = p(poses[6], {"hip": v(0.04, 0.345, -0.17), "trunk": v(21, 10, -8)})
+	# The fire goes over, and the body draws what is left of it back in: a low
+	# scoop round the front, up through the middle, and out into the stance.
+	var scoop: RigPose = p(sat, {
+		"hip": v(-0.02, 0.38, 0.02), "hip_rot": v(18, -20, 2), "trunk": v(30, 26, 4), "look": v(-8, -10, 0), "step_l": v(0, -8, 0), "step_r": v(26, -50, 0), "knee_l": v(-0.4, 0.3, 1),
+		"hand_l": v(-0.36, -0.22, 0.10), "aim_l": v(-0.7, -0.2, 0.6), "face_l": v(0.2, -1, 0), "elbow_l": v(-0.7, 0.3, -0.8),
+		"hand_r": v(0.04, -0.34, 0.34), "aim_r": v(-0.5, -0.1, 1), "face_r": v(-0.3, 1, 0.2), "elbow_r": v(1, -0.2, -0.3),
+	})
+	var draw_in: RigPose = p(scoop, {
+		"hip": v(0.01, 0.50, -0.05), "hip_rot": v(8, -50, -2), "trunk": v(8, -8, -2), "look": v(2, 6, 0), "foot_l": v(-0.14, 0, 0.54), "foot_r": v(0.22, 0.05, -0.38), "step_r": v(16, -60, 0),
+		"hand_l": v(0.10, -0.10, 0.24), "aim_l": v(0.4, 0.9, 0.2), "face_l": v(0, 0, -1), "elbow_l": v(-1, -0.6, 0),
+		"hand_r": v(-0.10, -0.02, 0.28), "aim_r": v(-0.4, 0.9, 0.2), "face_r": v(0, 0, -1), "elbow_r": v(1, -0.6, 0), "grip_r": &"fist", "expression": &"calm",
+	})
 	return RigClip.move(named).key(0.18, poses[0]).key(0.52, poses[1], FLOW).key(0.8, poses[2], FLOW).key(1, poses[3], HIT).key(hang, poses[4], FLOW).key(fall, poses[5], FLOW) \
-		.key(land, poses[6], HIT).key(2.45, sat, FLOW).with_legs() \
+		.key(land, poses[6], HIT).key(lerpf(land, 2.36, 0.4), sat, FLOW).key(2.36, scoop, FLOW).key(2.68, draw_in, FLOW).with_legs() \
 		.event(0.55, &"dust", {"bone": &"hips", "size": 0.8}).event(0.8, &"flame_jet", {"bone": &"foot_l"}).event(1, &"flame_cone", {"bone": &"foot_r"}) \
 		.event(land, &"dust", {"bone": &"foot_r", "size": 0.8})
