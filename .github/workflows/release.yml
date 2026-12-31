@@ -1,0 +1,178 @@
+# Makes a downloadable version of the game.
+#
+#   git tag -a v0.2.0-preview.1 -m "What is new, in a sentence or two"
+#   git push origin v0.2.0-preview.1
+#
+# builds that commit, tests it, starts both downloads on real Windows and Mac
+# machines, and only then publishes them on the Releases page. The tag's message
+# opens the notes; the rest is docs/release/notes.md. A tag with a dash in it
+# (v0.2.0-preview.1) is marked as a pre-release. A pull request that touches this
+# file or the notes does everything except publish.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - docs/release/**
+      - tools/export.sh
+      - export_presets.cfg
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0-test' }}
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: tools/ci/install_godot.sh
+      - run: tools/run_tests.sh
+
+  build:
+    name: Build both downloads
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: tools/ci/install_godot.sh --templates
+      - name: Write the version into the game
+        run: |
+          [[ "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-[0-9A-Za-z.-]+)?$ ]] || { echo "Tag $TAG is not like v1.2.3 or v1.2.3-preview.1"; exit 1; }
+          v="${BASH_REMATCH[1]}"
+          sed -i -E "s/^(config\/version=).*/\1\"$v\"/" project.godot
+          sed -i -E "s/^(const VERSION: String = ).*/\1\"$v\"/" game/shared/game_info.gd
+          sed -i -E "s/^(application\/(short_)?version=).*/\1\"$v\"/; s/^(application\/(file|product)_version=).*/\1\"$v.0\"/" export_presets.cfg
+          git diff --stat
+      - run: tools/export.sh
+      - name: Pack
+        run: |
+          mkdir -p out
+          sed -e "s|@TAG@|$TAG|g" -e "s|@REPO@|$GITHUB_REPOSITORY|g" docs/release/notes.md > "READ ME FIRST.txt"
+          cp build/macos/ElementalCombat.zip out/ElementalCombat-Mac.zip
+          zip -q out/ElementalCombat-Mac.zip "READ ME FIRST.txt" CREDITS.md
+          cp "READ ME FIRST.txt" CREDITS.md build/windows/
+          (cd build/windows && zip -q "$GITHUB_WORKSPACE/out/ElementalCombat-Windows.zip" ElementalCombat.exe "READ ME FIRST.txt" CREDITS.md)
+          (cd out && sha256sum *.zip | tee SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: downloads
+          path: out/
+          if-no-files-found: error
+
+  mac:
+    name: Start it on a Mac (${{ matrix.os }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: downloads
+      - name: Unpack and check the signature
+        run: |
+          shasum -a 256 -c SHA256SUMS.txt
+          ditto -x -k ElementalCombat-Mac.zip game
+          sw_vers; uname -m
+          codesign --verify --deep --strict --verbose=2 "game/Elemental Combat.app"
+          lipo -archs "game/Elemental Combat.app/Contents/MacOS/Elemental Combat"
+      - name: Play 300 ticks without a window
+        run: |
+          perl -e 'alarm 180; exec @ARGV' "game/Elemental Combat.app/Contents/MacOS/Elemental Combat" \
+            --headless --fixed-fps 60 -- --selfcheck 2>&1 | tee selfcheck.log
+          grep -q "^SELFCHECK PASSED" selfcheck.log
+      # The machine's screen and graphics are virtual, so this step informs and never blocks.
+      - name: Open a fight in a window and take pictures
+        continue-on-error: true
+        run: |
+          mkdir -p shots
+          "game/Elemental Combat.app/Contents/MacOS/Elemental Combat" -- --duel=normal --trades=fire,water --window=1280x720 > shots/window.log 2>&1 &
+          pid=$!
+          for t in 15 30 45; do sleep 15; screencapture -x "shots/$t.png" || true; done
+          if kill -0 $pid; then echo "still running after 45 s"; kill $pid; else echo "::warning::The game's window closed by itself"; fi
+          head -40 shots/window.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: started-on-${{ matrix.os }}
+          path: |
+            shots/
+            selfcheck.log
+
+  windows:
+    name: Start it on Windows
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: downloads
+      - name: Play 300 ticks without a window
+        shell: pwsh
+        run: |
+          Expand-Archive ElementalCombat-Windows.zip game
+          $p = Start-Process game/ElementalCombat.exe -PassThru -ArgumentList "--headless --fixed-fps 60 --log-file $PWD/selfcheck.log -- --selfcheck"
+          $null = $p.Handle
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "The game did not finish in 3 minutes" }
+          Get-Content selfcheck.log
+          if (-not (Select-String -Path selfcheck.log -Pattern "^SELFCHECK PASSED" -Quiet)) { throw "The self-check did not pass" }
+      # There is no graphics card here, so this step informs and never blocks.
+      - name: Open a fight in a window and take pictures
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory shots | Out-Null
+          $p = Start-Process game/ElementalCombat.exe -PassThru -ArgumentList "--log-file $PWD/shots/window.log -- --duel=normal --trades=fire,water --window=1280x720 --tier=low"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          foreach ($t in 15, 30, 45) {
+            Start-Sleep 15
+            $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $b = New-Object System.Drawing.Bitmap $s.Width, $s.Height
+            [System.Drawing.Graphics]::FromImage($b).CopyFromScreen($s.Location, [System.Drawing.Point]::Empty, $s.Size)
+            $b.Save("$PWD/shots/$t.png")
+          }
+          if ($p.HasExited) { Write-Host "::warning::The game's window closed by itself" } else { Write-Host "still running after 45 s"; $p.Kill() }
+          Get-Content shots/window.log -TotalCount 40
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: started-on-windows
+          path: |
+            shots/
+            selfcheck.log
+
+  publish:
+    name: Publish
+    if: github.ref_type == 'tag'
+    needs: [test, mac, windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: downloads
+          path: out
+      - name: Put the downloads on the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # checkout keeps only the commit a tag points at, so ask for the tag itself.
+          git fetch -q --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          { git tag -l --format='%(contents)' "$TAG"; echo; sed -e "s|@TAG@|$TAG|g" -e "s|@REPO@|$GITHUB_REPOSITORY|g" docs/release/notes.md; } > notes.md
+          pre=""; [[ "$TAG" == *-* ]] && pre="--prerelease"
+          gh release create "$TAG" out/* --verify-tag $pre --title "Elemental Combat ${TAG#v}" --notes-file notes.md

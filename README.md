@@ -66,6 +66,12 @@ gap and every call that was made.
 
 ## Run it
 
+**Just want to play?** Download the newest Windows or Mac build from
+[Releases](https://github.com/meechee/ElementalBendingBrawler/releases); its notes say how to open it the first
+time. To publish a new one, push a tag: `git tag -a v0.2.0-preview.1 -m "What is new"`, then
+`git push origin v0.2.0-preview.1`. `.github/workflows/release.yml` tests it, builds it, starts it on real Windows
+and Mac machines and publishes it.
+
 ### On Windows (first target)
 
 1. Install [Godot 4.8 stable](https://godotengine.org/download/archive/4.8-stable/) (the standard build,
