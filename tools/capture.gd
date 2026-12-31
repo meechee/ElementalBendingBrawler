@@ -29,8 +29,7 @@ func _initialize() -> void:
 	var cfg: MatchConfig = MatchConfig.free_for_all(
 		[&"earth", &"water", &"air", &"fire", &"earth", &"fire"], &"bot")
 	cfg.seed_value = 11
-	for i: int in cfg.combatants.size():
-		cfg.combatants[i].look = LookRecord.randomised(500 + i * 13)
+	SeatLooks.dress(cfg)
 	var scene := MatchScene.new()
 	root.add_child(scene)
 	var problems: PackedStringArray = scene.start(cfg, tier)

@@ -13,6 +13,12 @@ var curve: float = 0.0
 var hit: HitInfo
 var owner_slot: int = -1
 var element_id: StringName = &""
+## A sent rock: it breaks any raised stone it hits, however tough.
+var smashes: bool = false
+## Beyond this many metres it lands with only far_scale of its damage.
+## 0: the same at any distance.
+var far_from: float = 0.0
+var far_scale: float = 1.0
 
 ## How much of a shot's width counts against cover it was already touching
 ## when it was thrown. A wide wave cast from beside a boulder is not stopped
@@ -40,6 +46,8 @@ static func launch(owner: Fighter, data: MoveData, origin: Vector2, direction: V
 	p.curve = bend
 	p.ticks_left = maxi(1, ceili(data.reach / (data.speed * Sim.DT)))
 	p.hit = HitInfo.from_move(data, owner, p.dir)
+	p.far_from = float(data.params.get("far_from", 0.0))
+	p.far_scale = float(data.params.get("far_scale", 1.0))
 	p.owner_slot = owner.slot
 	p.element_id = owner.element.id if owner.element != null else &""
 	p.pos = Vector3(origin.x, Fighter.CHEST, origin.y)
@@ -96,13 +104,19 @@ func sim_step() -> void:
 		if struck != null:
 			var h: HitInfo = hit.copy()
 			h.direction = dir
+			if far_from > 0.0 and _flown > far_from:
+				h.damage *= far_scale
 			h.position = pos
 			struck.receive_hit(h)
 			world.fire_cue(&"impact", pos, element_id, {"move": hit.move_id})
 		else:
 			var o: CollisionWorld.Obstacle = sweep.get("obstacle")
 			if o != null and o.owner is Cover:
-				(o.owner as Cover).take_damage(hit.damage, owner_slot)
+				var stone := o.owner as Cover
+				if smashes and stone.kind == Cover.Kind.RAISED:
+					stone.smash(owner_slot)
+				else:
+					stone.take_damage(hit.damage, owner_slot)
 			world.fire_cue(&"impact_cover", pos, element_id, {"move": hit.move_id})
 		# After the hit itself: a spark damages the stone, then heats it.
 		world.ground.shot_ended(_touch, element_id, point, owner_slot)

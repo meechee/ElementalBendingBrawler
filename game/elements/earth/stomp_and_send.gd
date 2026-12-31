@@ -44,6 +44,12 @@ func on_tick() -> void:
 		_launch()
 
 
+## Raising a rock takes a planted foot. Sending one that is already loose is
+## done in stride.
+func move_scale() -> float:
+	return float(data.params.get("launch_move_scale", 0.0)) if _mode == Mode.LAUNCH else data.move_scale
+
+
 func tracks_aim() -> bool:
 	return _mode == Mode.LAUNCH
 
@@ -71,12 +77,16 @@ func _find_launchable() -> Cover:
 	var reach: float = float(data.params["grab_range"])
 	var best: Cover = null
 	var best_d: float = reach
+	# Where they aim, which is where they will be facing once they send it.
+	var ahead: Vector2 = fighter.input.aim if fighter.input.aim != Vector2.ZERO else fighter.facing
+	# Any loose rock will do: an arena boulder, or one the other Stonewright
+	# raised and has not sent yet.
 	for c: Cover in fighter.world.covers():
-		if c.kind != Cover.Kind.BOULDER or not c.is_solid():
+		if not c.is_solid() or c.rooted or c.kind not in [Cover.Kind.BOULDER, Cover.Kind.RAISED]:
 			continue
 		var off: Vector2 = c.obstacle.center - fighter.pos2()
 		var d: float = off.length() - c.obstacle.radius
-		if d <= best_d and fighter.facing.dot(off) > 0.0:
+		if d <= best_d and ahead.dot(off) > 0.0:
 			best_d = d
 			best = c
 	return best
@@ -140,3 +150,4 @@ func _launch() -> void:
 	var sent: Projectile = Projectile.launch(fighter, data, origin, _way_from(origin))
 	if glowing:
 		sent.hit.damage += fighter.world.ground.rules.glow_sent_damage
+	sent.smashes = true

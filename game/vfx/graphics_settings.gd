@@ -5,6 +5,9 @@ extends RefCounted
 ## rather than inventing their own quality switches.
 
 const TIER_DIR: String = "res://game/vfx/tiers"
+## Suns that have been set up, so a change of tier in the middle of a match
+## reaches them.
+const SUNS: StringName = &"tier_suns"
 const ORDER: Array[StringName] = [&"ultra", &"high", &"medium", &"low"]
 
 ## Where the choice is kept. A variable so tests can use a scratch file.
@@ -67,6 +70,8 @@ static func apply(t: GraphicsTier, viewport: Viewport) -> void:
 static func apply_to_sun(sun: DirectionalLight3D, reach: float = 0.0) -> void:
 	if current == null or sun == null:
 		return
+	sun.add_to_group(SUNS)
+	sun.set_meta(&"reach", reach)
 	match current.shadow_splits:
 		1:
 			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL

@@ -62,11 +62,12 @@ func remove(o: Obstacle) -> void:
 
 
 ## Push a circle out of every obstacle it overlaps and back inside the arena.
-func resolve_circle(p: Vector2, r: float, y: float) -> Vector2:
+## Obstacles in `through` do not count.
+func resolve_circle(p: Vector2, r: float, y: float, through: Array[Obstacle] = []) -> Vector2:
 	for _pass: int in 4:
 		var moved := false
 		for o: Obstacle in obstacles:
-			if not o.blocks_at(y):
+			if not o.blocks_at(y) or through.has(o):
 				continue
 			var fixed: Vector2 = _push_out(o, p, r)
 			if fixed != p:
@@ -82,14 +83,14 @@ func resolve_circle(p: Vector2, r: float, y: float) -> Vector2:
 
 
 ## Move a circle by `delta`, sliding along whatever it meets.
-func move_circle(p: Vector2, delta: Vector2, r: float, y: float) -> Vector2:
+func move_circle(p: Vector2, delta: Vector2, r: float, y: float, through: Array[Obstacle] = []) -> Vector2:
 	var dist: float = delta.length()
 	if dist <= 0.000001:
-		return resolve_circle(p, r, y)
+		return resolve_circle(p, r, y, through)
 	var steps: int = maxi(1, ceili(dist / (r * 0.5)))
 	var step: Vector2 = delta / steps
 	for _i: int in steps:
-		p = resolve_circle(p + step, r, y)
+		p = resolve_circle(p + step, r, y, through)
 	return p
 
 

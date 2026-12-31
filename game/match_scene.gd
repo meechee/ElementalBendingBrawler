@@ -7,6 +7,11 @@ extends Node3D
 
 signal finished
 
+## Set before start() to follow a fighter that a bot plays, from behind.
+var follow_seat: int = -1
+## The stages around a duel, or null in any other match.
+var director: DuelDirector
+
 var config: MatchConfig
 var world: SimWorld
 var arena: Arena
@@ -14,6 +19,7 @@ var brawl: BrawlMatch
 var camera: Camera3D
 var hud: Hud
 var vfx: VfxDirector
+var sound: ArenaSound
 var _locals: Array[LocalInputSource] = []
 ## Loading curtain: frames still to draw behind it, then it fades.
 var _curtain: CanvasLayer
@@ -58,7 +64,11 @@ func start(match_config: MatchConfig, tier: GraphicsTier = null, with_hud: bool 
 			&"gamepad":
 				c.input_source = LocalInputSource.new(LocalInputSource.Device.GAMEPAD, c.device)
 			&"bot":
-				c.input_source = SparringBot.new(config.seed_value * 31 + i * 7919 + 1)
+				# 0 is the simple sparring bot, 1 to 3 the duellist at easy,
+				# normal and hard.
+				var bot_seed: int = config.seed_value * 31 + i * 7919 + 1
+				c.input_source = SparringBot.new(bot_seed) if c.device <= 0 \
+					else DuelistBot.new(bot_seed, clampi(c.device - 1, 0, 2) as DuelistBot.Level)
 		if c.input_source is LocalInputSource:
 			_locals.append(c.input_source as LocalInputSource)
 			human_seats.append(i)
@@ -70,21 +80,26 @@ func start(match_config: MatchConfig, tier: GraphicsTier = null, with_hud: bool 
 	if not problems.is_empty():
 		return problems
 	for f: Fighter in world.fighters:
-		Mannequin.new().bind(f)
+		RigFactory.for_fighter(f).bind(f)
 
 	# One local player gets the third-person camera. Otherwise everyone
 	# shares one view of the whole floor.
-	if human_seats.size() == 1:
+	var seat: int = human_seats[0] if human_seats.size() == 1 else follow_seat
+	if human_seats.size() > 1:
+		seat = -1
+	if seat >= 0:
 		var follow := FollowCamera.new()
-		var local: LocalInputSource = _locals[0]
-		follow.pad = local.pad if local.device == LocalInputSource.Device.GAMEPAD else -1
+		var local: LocalInputSource = _locals[0] if not _locals.is_empty() else null
+		follow.pad = local.pad if local != null and local.device == LocalInputSource.Device.GAMEPAD else -1
+		follow.lock = local == null
 		add_child(follow)
-		follow.follow(world.fighters[human_seats[0]], world)
+		follow.follow(world.fighters[seat], world)
 		# Each round starts looking at the middle from behind the fighter.
 		brawl.round_started.connect(func(_number: int) -> void: follow.new_round())
-		local.aim_mode = LocalInputSource.AimMode.CAMERA
 		camera = follow
-		if local.device == LocalInputSource.Device.KEYBOARD_MOUSE and DisplayServer.get_name() != "headless":
+		if local != null:
+			local.aim_mode = LocalInputSource.AimMode.CAMERA
+		if local != null and local.device == LocalInputSource.Device.KEYBOARD_MOUSE and DisplayServer.get_name() != "headless":
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	else:
 		var overview := OverviewCamera.new()
@@ -104,14 +119,30 @@ func start(match_config: MatchConfig, tier: GraphicsTier = null, with_hud: bool 
 	vfx = VfxDirector.new()
 	add_child(vfx)
 	vfx.attach(world, camera)
+	sound = ArenaSound.new()
+	add_child(sound)
+	sound.attach(brawl, world.fighters[human_seats[0]] if human_seats.size() == 1 else null)
+	var is_duel: bool = config.combatants.size() == 2 and camera is FollowCamera
+	if is_duel:
+		director = DuelDirector.new()
+		add_child(director)
+		director.attach(brawl, camera as FollowCamera, world.fighters[seat])
 	if with_hud:
-		hud = Hud.new()
+		if is_duel:
+			var duel := DuelHud.new()
+			duel.for_player(world.fighters[seat])
+			duel.director = director
+			hud = duel
+		else:
+			hud = Hud.new()
 		add_child(hud)
-		hud.attach(brawl, "Esc: back to the menu")
+		hud.attach(brawl, "Esc: pause")
 		if human_seats.size() == 1:
 			# One player at this machine: their own buttons stay on screen.
 			hud.show_controls(world.fighters[human_seats[0]],
 				_locals[0].device == LocalInputSource.Device.GAMEPAD)
+			if hud is DuelHud:
+				(hud as DuelHud).show_aim(_locals[0], camera)
 	brawl.match_ended.connect(func(_team: int) -> void: finished.emit())
 	if curtain and DisplayServer.get_name() != "headless":
 		raise_curtain()

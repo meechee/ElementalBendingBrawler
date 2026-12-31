@@ -13,6 +13,8 @@ var camera: Camera3D:
 			ground.camera = value
 ## The marks on the floor and the state of the stones.
 var ground: GroundView
+## Broken stone left on the floor.
+var rubble: RubbleField
 
 
 func attach(sim_world: SimWorld, view: Camera3D) -> void:
@@ -23,6 +25,9 @@ func attach(sim_world: SimWorld, view: Camera3D) -> void:
 	ground = GroundView.new()
 	ground.attach(world, camera)
 	add_child(ground)
+	rubble = RubbleField.new()
+	rubble.attach(world)
+	add_child(rubble)
 
 
 ## Put one of every effect in the scene, out of sight under the floor, and
@@ -82,15 +87,32 @@ func _on_event(e: CombatEvent) -> void:
 			# the third-person camera.
 			_star(e.position, hit_size(e.amount), first, second)
 			_shake(0.05 + e.amount * 0.012)
+			if e.amount >= BLAST_FROM:
+				_light(e.position, second, e.amount / 35.0)
 		CombatEvent.Type.GUARD:
 			_star(e.position, 0.6, Color(0.9, 0.95, 1.0), Color(0.7, 0.8, 0.95), 4)
+		CombatEvent.Type.PERFECT_GUARD:
+			_star(e.position, 1.0, Color.WHITE, Color(0.75, 0.92, 1.0), 8)
+			_shake(0.12)
 		CombatEvent.Type.GUARD_BREAK:
 			_star(e.position, 1.5, first, Color.WHITE, 9)
 			_shake(0.3)
+			_light(e.position, second, 0.4)
 		CombatEvent.Type.KNOCKOUT:
 			_star(e.position + Vector3(0, 1.2, 0), 1.7, first, second, 11)
 			add_child(DustRing.make(e.position, 2.4, Color(0.95, 0.9, 0.8)))
 			_shake(0.5)
+			_light(e.position, second, 1.0)
+
+
+## Damage from which a blow lights up its surroundings.
+const BLAST_FROM: float = 12.0
+
+
+func _light(at: Vector3, colour: Color, size: float) -> void:
+	var light: BlastLight = BlastLight.make(at, colour, size)
+	if light != null:
+		add_child(light)
 
 
 func _on_cue(cue_name: StringName, at: Vector3, element_id: StringName, _data: Dictionary) -> void:
@@ -107,6 +129,13 @@ func _on_cue(cue_name: StringName, at: Vector3, element_id: StringName, _data: D
 		&"stomp":
 			add_child(DustRing.make(at, 1.6, EarthStone.dust(def).darkened(0.25)))
 			_shake(0.12)
+		&"slam":
+			# Thrown into something hard: dust all round and a jolt.
+			add_child(DustRing.make(at * Vector3(1, 0, 1), 1.8, Color(0.9, 0.86, 0.76)))
+			_star(at, 1.0, Color(0.97, 0.94, 0.86), Color(0.8, 0.74, 0.62), 9)
+			_shake(0.3)
+		&"quarry_ring":
+			_light(at, def.main if def != null else Color.WHITE, 0.8)
 		&"rock_raised":
 			add_child(DustRing.make(at, 1.0, EarthStone.dust(def)))
 		&"launch":

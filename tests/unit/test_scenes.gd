@@ -21,8 +21,8 @@ func test_main_scene_boots_to_the_menu() -> void:
 	var main: Node = packed.instantiate()
 	add_child(main)
 	await _frames(2)
-	var menus: Array[Node] = main.get_children().filter(func(n: Node) -> bool: return n is SetupMenu)
-	eq(menus.size(), 1, "the setup menu is showing")
+	var titles: Array[Node] = main.get_children().filter(func(n: Node) -> bool: return n is TitleScreen)
+	eq(titles.size(), 1, "the title screen is showing")
 	eq(ProjectSettings.get_setting("application/config/name"), GameInfo.TITLE, "window title matches the game title")
 	eq(ProjectSettings.get_setting("application/run/main_scene"), "res://game/main.tscn", "main scene setting")
 

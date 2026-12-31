@@ -165,5 +165,27 @@ what each attack does to the floor, by `<element>/<slot>`. A new attack needs a 
   and lengths against the cover behind the fighter and keeps the cheapest, then tilts the view so the
   fighter's feet and head are inside the frame. `frame_point()` says where a world point lands on a
   screen of a given shape; the tests use it.
+  Pillars and raised stone are left out of that: `in_the_way()` lists the ones to draw glassy instead.
+  `lock` turns the view to the opponent and makes `LocalInputSource` hold the body square.
+- `DuelDirector` takes the follow camera over for the introductions, the knockout and the winner, through
+  its `stage` share, and gives it back.
 - `OverviewCamera` (everyone else): fixed direction, and the nearest eye position from which every
   standing fighter fits below the HUD band (`Hud.BAND_HEIGHT`) and inside the other edges.
+
+## Sound
+
+- `ArenaSound` (one per match) listens to the same cues and events the effects are drawn from and plays
+  each where it happened. A new cue needs a line in `CUES`, or a case in `_on_cue`, and a level.
+- `HouseSound` (one, in `main.gd`) has the music and the menu sounds and outlives every screen. A mood is
+  how loud each of the theme's four layers is; `ArenaSound` asks for moods and for the music to make room.
+- `SoundBank` finds every file in `game/audio/bank/` by name. `hit_light_1` to `_4` are takes of
+  `hit_light`, and no take plays twice running.
+- To change a sound: edit `tools/sound/build_sounds.py` or `build_music.py`, run it, then
+  `tools/sound/pack_sounds.gd`. The same script always makes the same sound.
+- Buses: `Effects` and `Music` under `Master`, made in code by `PlayerSettings`, with a limiter on `Master`.
+
+## Screens
+
+`main.gd` owns which screen is up: `TitleScreen`, `SetupMenu` (custom match), `MatchScene`, `MoveViewer`,
+and over a match `PauseMenu` or `DuelResult`. Each only emits what was asked for. `UiKit` has the fonts,
+colours and torn-paper shapes they share. `tools/menu_shots.gd` takes a picture of every one.

@@ -86,19 +86,65 @@ func test_gamepad_stick_has_a_deadzone_and_follows_the_camera() -> void:
 	_axis(3, JOY_AXIS_LEFT_X, 0.0)
 
 
-func test_camera_aim_soft_locks_onto_a_target_near_the_centre() -> void:
+func test_camera_aim_is_helped_a_little() -> void:
 	var w: SimWorld = make_world()
 	var f: Fighter = add_fighter(w, &"water", Vector2.ZERO)
-	var near_centre: Fighter = add_fighter(w, &"fire", Vector2(1.5, -10))
+	var foe: Fighter = add_fighter(w, &"fire", Vector2(1.0, -10))
 	add_fighter(w, &"air", Vector2(10, 0))
 	var src := LocalInputSource.new(LocalInputSource.Device.GAMEPAD, 1)
 	src.aim_mode = LocalInputSource.AimMode.CAMERA
 	src.camera = _camera(0.0)
+	var r: InputRecord = src.sample(f, w)
+	check(r.aim.distance_to(foe.pos2().normalized()) < 0.001, "aims at whoever is near the middle of the view")
+	eq(src.aimed_at, foe, "and says so")
+	check(not r.squared, "but the body is free")
+	foe.set_pos2(Vector2(2.5, -10))
+	r = src.sample(f, w)
+	check(r.aim.distance_to(Vector2(0, -1)) < 0.001, "14 degrees off at ten metres is a miss, got %s" % r.aim)
+	eq(src.aimed_at, null, "nobody there")
+	foe.set_pos2(Vector2(0.6, -2.0))
+	check(src.sample(f, w).aim.distance_to(foe.pos2().normalized()) < 0.001, "17 degrees off at arm's length is close enough")
+	foe.set_pos2(Vector2(0, 3))
+	check(src.sample(f, w).aim.distance_to(Vector2(0, -1)) < 0.001, "never at someone behind")
+
+
+func _follow(f: Fighter, w: SimWorld) -> FollowCamera:
+	var cam := FollowCamera.new()
+	add_child(cam)
+	cam.follow(f, w)
+	return cam
+
+
+func test_the_aim_meets_the_middle_of_the_view() -> void:
+	var w: SimWorld = make_world()
+	var f: Fighter = add_fighter(w, &"earth", Vector2.ZERO)
+	var foe: Fighter = add_fighter(w, &"earth", Vector2(8, 8))
+	var src := LocalInputSource.new(LocalInputSource.Device.GAMEPAD, 1)
+	src.camera = _follow(f, w)
 	var aim: Vector2 = src.sample(f, w).aim
-	check(aim.distance_to((near_centre.pos2() - f.pos2()).normalized()) < 0.001, "aims at the fighter near the middle of the view")
-	near_centre.set_pos2(Vector2(9, -10))
-	aim = src.sample(f, w).aim
-	check(aim.distance_to(Vector2(0, -1)) < 0.001, "nobody near the centre: aim straight ahead, got %s" % aim)
+	var at: Vector2 = f.pos2() + aim * LocalInputSource.MEETS_AT
+	var there: Vector3 = src.camera.call(&"frame_point", Vector3(at.x, Fighter.CHEST, at.y), 16.0 / 9.0)
+	check(absf(there.x) < 0.02, "a shot into the open crosses the middle of the view, %.3f off" % there.x)
+	# Someone standing in the middle of the view is hit, near or far.
+	for away: float in [2.0, 5.0, 9.0, 16.0]:
+		var eye := Vector2(src.camera.global_position.x, src.camera.global_position.z)
+		foe.set_pos2(Vector2(eye.x, -away))
+		check(src.sample(f, w).aim.distance_to(foe.pos2().normalized()) < 0.001, "%.0f m ahead" % away)
+
+
+func test_the_lock_keeps_the_body_square() -> void:
+	var w: SimWorld = make_world()
+	var f: Fighter = add_fighter(w, &"earth", Vector2.ZERO)
+	var foe: Fighter = add_fighter(w, &"earth", Vector2(6, 2))
+	var src := LocalInputSource.new(LocalInputSource.Device.GAMEPAD, 1)
+	var cam: FollowCamera = _follow(f, w)
+	src.camera = cam
+	check(not cam.lock, "off until the player asks for it")
+	check(not src.sample(f, w).squared, "free")
+	cam.lock = true
+	var r: InputRecord = src.sample(f, w)
+	check(r.squared and r.aim.distance_to(foe.pos2().normalized()) < 0.001, "locked: square to them wherever the view is")
+	eq(src.aimed_at, foe, "and marked")
 
 
 func test_shared_camera_gamepad_aims_at_the_nearest_enemy() -> void:
@@ -111,4 +157,5 @@ func test_shared_camera_gamepad_aims_at_the_nearest_enemy() -> void:
 	check(src.sample(f, w).aim.distance_to(foe.pos2().normalized()) < 0.001, "auto-aim within 14 m")
 	_axis(1, JOY_AXIS_RIGHT_X, -1.0)
 	check(src.sample(f, w).aim.distance_to(Vector2(-1, 0)) < 0.01, "the right stick overrides it")
+	check(src.sample(f, w).squared, "and holds the body to it")
 	_axis(1, JOY_AXIS_RIGHT_X, 0.0)

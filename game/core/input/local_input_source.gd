@@ -6,18 +6,28 @@ extends InputSource
 
 enum Device { KEYBOARD_MOUSE, GAMEPAD }
 enum AimMode {
-	CAMERA,   ## Third person: aim where the camera looks, with a soft lock.
+	CAMERA,   ## Third person: aim at the middle of the view, with a little help.
 	POINTER,  ## Shared camera: aim at the mouse, or with the right stick.
 }
 
 const DEADZONE: float = 0.25
-const SOFT_LOCK_DEGREES: float = 22.0
-const SOFT_LOCK_RANGE: float = 26.0
+## How far off the middle of the view someone may be and still be the one
+## aimed at, in degrees: generous at arm's length, slight across the arena.
+const HELP_NEAR: float = 22.0
+const HELP_FAR: float = 7.0
+## Distances from the fighter those two belong to, and the longest of all.
+const HELP_FROM: Vector2 = Vector2(2.5, 10.0)
+const HELP_RANGE: float = 26.0
+## With nobody there the aim meets the middle of the view this far ahead: the
+## camera looks over one shoulder, so the two are not the same line.
+const MEETS_AT: float = 12.0
 
 var device: Device = Device.KEYBOARD_MOUSE
 var pad: int = 0
 var aim_mode: AimMode = AimMode.CAMERA
 var camera: Camera3D
+## Whoever the aim is on right now, for the mark on the display.
+var aimed_at: Fighter
 
 
 func _init(device_kind: Device = Device.KEYBOARD_MOUSE, pad_index: int = 0) -> void:
@@ -64,12 +74,20 @@ func sample(fighter: Fighter, world: SimWorld) -> InputRecord:
 		right = Vector2(-forward.y, forward.x)
 	r.move = (right * stick.x + forward * stick.y).limit_length(1.0)
 
+	aimed_at = null
 	if aim_mode == AimMode.CAMERA:
-		r.aim = _soft_lock(fighter, world, forward)
+		var locked: Fighter = (camera as FollowCamera).locked_on() if camera is FollowCamera else null
+		if locked != null:
+			aimed_at = locked
+			r.aim = (locked.pos2() - fighter.pos2()).normalized()
+			r.squared = true
+		else:
+			r.aim = _view_aim(fighter, world, forward)
 	elif device == Device.KEYBOARD_MOUSE:
 		r.aim = _pointer_aim(fighter)
 	elif look.length() > 0.4:
 		r.aim = (right * look.x + forward * look.y).normalized()
+		r.squared = true
 	else:
 		var near: Fighter = world.nearest_enemy(fighter, true)
 		if near != null and near.pos2().distance_to(fighter.pos2()) < 14.0:
@@ -77,22 +95,30 @@ func sample(fighter: Fighter, world: SimWorld) -> InputRecord:
 	return r
 
 
-## The enemy nearest the centre of the view, if one is close to it.
-func _soft_lock(fighter: Fighter, world: SimWorld, forward: Vector2) -> Vector2:
-	var best: Vector2 = forward
-	var best_angle: float = deg_to_rad(SOFT_LOCK_DEGREES)
+## Towards whatever is in the middle of the view: the enemy nearest to it if
+## one is close enough, or else a spot MEETS_AT metres on.
+func _view_aim(fighter: Fighter, world: SimWorld, forward: Vector2) -> Vector2:
+	var me: Vector2 = fighter.pos2()
+	var eye: Vector2 = me
+	if camera is FollowCamera:
+		eye = Vector2(camera.global_position.x, camera.global_position.z)
+	var behind: float = (me - eye).dot(forward)
+	var best: Vector2 = (eye + forward * (behind + MEETS_AT) - me).normalized()
+	var best_share: float = 1.0
 	for enemy: Fighter in world.enemies_of(fighter):
-		var off: Vector2 = enemy.pos2() - fighter.pos2()
+		var off: Vector2 = enemy.pos2() - me
 		var d: float = off.length()
-		if d < 0.3 or d > SOFT_LOCK_RANGE:
+		if d < 0.3 or d > HELP_RANGE or off.dot(forward) < 0.0:
 			continue
 		if world.ground.hides(enemy, fighter):
 			# The aim must not point at someone the steam hides.
 			continue
-		var angle: float = absf(forward.angle_to(off))
-		if angle < best_angle:
-			best_angle = angle
+		var help: float = lerpf(HELP_NEAR, HELP_FAR, smoothstep(HELP_FROM.x, HELP_FROM.y, d))
+		var share: float = absf(forward.angle_to(enemy.pos2() - eye)) / deg_to_rad(help)
+		if share < best_share:
+			best_share = share
 			best = off / d
+			aimed_at = enemy
 	return best
 
 

@@ -244,7 +244,7 @@ func _stones(at: Vector2, radius: float) -> Array[Cover]:
 	var out: Array[Cover] = []
 	for c: Cover in world.covers():
 		if c.is_solid() and c.kind in [Cover.Kind.RAISED, Cover.Kind.BOULDER] \
-				and c.obstacle.center.distance_to(at) <= radius + c.obstacle.radius:
+				and world.collision.touches(c.obstacle, at, radius):
 			out.append(c)
 	return out
 
