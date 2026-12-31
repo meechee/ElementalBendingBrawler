@@ -1,8 +1,8 @@
 class_name FxCrack
 extends DrawnFx
 ## The floor giving way under a stamp. Paving stones are thrown up round the
-## heel like a crown, cracks run out from under them, a splash of dust goes
-## up in points, and splinters fly and fall. The stones and splinters stay
+## heel like a crown, cracks run out from under them, sand leaps up all round
+## and curls over, and splinters fly and fall. The stones and splinters stay
 ## where they came down for a few seconds before the floor takes them back.
 
 const EARTH := Color("8f6f47")
@@ -59,7 +59,7 @@ func _build() -> void:
 		holder.add_child(stone)
 		add_child(holder)
 		_flags.append(holder)
-	_splash = Paint.node(Paint.splash(seed_value, 10 + int(size * 4.0), 1.10 * size, 0.09 * size, Vector3.UP, 70.0, 0.16, 0.0, Paint.LEAF),
+	_splash = Paint.node(Paint.crown(seed_value, 9 + int(size * 5.0), 0.30 * size, 0.85 * size, 0.62 * sqrt(size), 0.10 * sqrt(size)),
 		Paint.stroke(EarthFx.DUST_TONES, seed_value, Paint.CLEAN))
 	add_child(_splash)
 	for i: int in 5 + int(size * 6.0):
@@ -93,7 +93,7 @@ func _draw_age(age: float) -> void:
 		_flags[i].scale = Vector3.ONE * Stepped.along([0.8, 1.05, 1.0, 1.0], age)
 	_splash.visible = age < 3
 	if age < 3:
-		_splash.scale = Vector3.ONE * Stepped.along([0.70, 1.05, 1.22, 1.30], age)
+		_splash.scale = Vector3(1, 0, 1) * Stepped.along([0.72, 1.05, 1.24, 1.34], age) + Vector3.UP * Stepped.along([0.75, 1.08, 1.02, 0.80], age)
 		(_splash.material_override as ShaderMaterial).set_shader_parameter(&"full", Stepped.along([1.0, 0.85, 0.42, 0.10], age))
 	var t: float = (age + 1) * TICK
 	for i: int in _bits.size():
