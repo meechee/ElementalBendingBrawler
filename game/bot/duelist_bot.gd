@@ -36,6 +36,8 @@ const REST_LEAST: Array[int] = [90, 60, 42]
 const REST_MOST: Array[int] = [200, 150, 115]
 ## With no blow landed either way for this long it goes on the attack.
 const PATIENCE: int = 330
+## How long someone is taken to be open after running into a perfect guard.
+const LEFT_OPEN: int = 24
 ## Arm's length: where a string of lights is thrown from.
 const CLOSE: float = 2.9
 ## The same for a trade whose lights reach further than an arm.
@@ -113,6 +115,9 @@ var _dodge_way: Vector2 = Vector2.ZERO
 ## it makes up its mind once: the ticks they began.
 var _followed: int = -1
 var _fell: int = -1
+## The perfect guard already made use of, and until when it leaves them open.
+var _met: int = -1000
+var _open_until: int = -1
 
 
 func _init(seed_value: int = 1, difficulty: Level = Level.NORMAL) -> void:
@@ -148,6 +153,8 @@ func reset() -> void:
 	_dodge_at = -1
 	_followed = -1
 	_fell = -1
+	_met = -1000
+	_open_until = -1
 
 
 func sample(f: Fighter, w: SimWorld) -> InputRecord:
@@ -168,6 +175,7 @@ func sample(f: Fighter, w: SimWorld) -> InputRecord:
 	var lag: int = w.tick - g.tick
 	var at: Vector2 = _where_now(g, lag)
 	_turn_to(f, at)
+	_make_it_count(f, w, at)
 	_watch_for_attacks(f, target, w, g, lag, at)
 	if f.status == Fighter.Status.MOVE and f.current_slot == Sim.SLOT_MOBILITY and not f.clean:
 		_kick_out_of_it(f, w, at)
@@ -244,6 +252,19 @@ func _guard_the_rest(f: Fighter, target: Fighter, w: SimWorld) -> void:
 	_guard_from = w.tick + _reaction / 2
 	_guard_until = w.tick + target.current.settles_at() - target.current.t + 10
 	_next_think = maxi(_next_think, _guard_until)
+
+
+## A perfect guard up close leaves them open, and it knows so without having
+## to see it: the guard comes down and a blow goes out.
+func _make_it_count(f: Fighter, w: SimWorld, at: Vector2) -> void:
+	if f.met_tick <= _met:
+		return
+	_met = f.met_tick
+	if f.pos2().distance_to(at) > CLOSE or rng.randf() > FOLLOWS[level]:
+		return
+	_open_until = w.tick + LEFT_OPEN
+	_guard_until = w.tick + 1
+	_next_think = w.tick + 2 + rng.randi_range(0, _reaction / 3)
 
 
 func _turn_to(f: Fighter, at: Vector2) -> void:
@@ -510,7 +531,7 @@ func _think(f: Fighter, w: SimWorld, g: Glimpse, lag: int, at: Vector2) -> void:
 	var off: Vector2 = at - f.pos2()
 	var d: float = maxf(off.length(), 0.01)
 	var clear: bool = w.collision.segment_clear(f.pos2(), at, Fighter.CHEST)
-	var opening: int = _opening(g, lag)
+	var opening: int = maxi(_opening(g, lag), _open_until - w.tick)
 	var guarding: bool = g.guarding and g.status == Fighter.Status.FREE
 	# Someone getting up cannot be hit yet.
 	var untouchable: bool = g.fallen or g.safe > lag

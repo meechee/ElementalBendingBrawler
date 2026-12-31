@@ -235,6 +235,28 @@ func test_rolling_up_on_landing() -> void:
 		eq(b.current_slot, Sim.SLOT_MOBILITY if presses else &"", "pressed %s" % presses)
 
 
+func test_a_hard_landing_puts_them_on_their_back() -> void:
+	# Thrown high they lie there, thrown low they are up as they touch down.
+	for lift: float in [10.0, 5.0]:
+		var p: Array = _pair(8.0)
+		var w: SimWorld = p[0]
+		var b: Fighter = p[2]
+		var h: HitInfo = _hit(5.0, lift)
+		h.hitstun = 10
+		b.receive_hit(h)
+		for i: int in 200:
+			step(w)
+			if b.is_grounded():
+				break
+		var lay: int = 0
+		while b.status == Fighter.Status.HITSTUN and lay < 100:
+			check(b.is_untouchable() or lift < 7.0, "nothing hits them on the floor")
+			step(w)
+			lay += 1
+		near(lay, Fighter.FLOORED if lift > 7.0 else 1, 1.0, "lay there after a throw of %.0f" % lift)
+		check(b.is_untouchable(), "nor while they get up")
+
+
 func test_a_planted_move_takes_a_light_blow_and_goes_on() -> void:
 	for c: Array in [[InputRecord.HEAVY, 4.0, true], [InputRecord.HEAVY, 14.0, false], [InputRecord.LIGHT, 4.0, false],
 			[InputRecord.RANGED, 6.0, true]]:

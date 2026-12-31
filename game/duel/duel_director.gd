@@ -107,7 +107,9 @@ func _begin(next: Shot) -> void:
 	face = _opponent() if next == Shot.INTRO else null
 	if next == Shot.WINNER:
 		_frame_winner()
+	camera.stage_pair.clear()
 	if next == Shot.KNOCKOUT:
+		camera.stage_pair.append_array([_subject, _other])
 		_frame_knockout()
 		if slow_motion:
 			_run_at(SLOW)
@@ -185,7 +187,8 @@ func _hold_both(share: float) -> void:
 	var shape: Vector2 = camera.get_viewport().get_visible_rect().size if camera.is_inside_tree() else Vector2(16, 9)
 	# The layout keeps to 16:9 in the middle of a wider screen; so does this.
 	var aspect: float = minf(shape.x / maxf(shape.y, 1.0), 16.0 / 9.0)
-	var half: float = absf(between) * 0.5 + 1.3 / maxf(minf(to_a.length(), to_b.length()), 1.0)
+	# Someone lying down reaches a good way past their feet.
+	var half: float = absf(between) * 0.5 + (2.1 if _subject.is_grounded() else 1.5) / maxf(minf(to_a.length(), to_b.length()), 1.0)
 	var need: float = rad_to_deg(2.0 * atan(tan(minf(half, 1.2)) / aspect))
 	camera.stage_fov = lerpf(camera.stage_fov, clampf(need, 34.0, 66.0), share)
 

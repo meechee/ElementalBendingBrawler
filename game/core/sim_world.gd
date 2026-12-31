@@ -19,6 +19,8 @@ var entities: Array[SimEntity] = []
 ## Water, fire and steam on the floor.
 var ground := Ground.new()
 var friendly_fire: bool = false
+## The round is won: what is still in the air hurts nobody.
+var decided: bool = false
 var events: Array[CombatEvent] = []
 ## When true, every tick's inputs are kept in `input_history` for replays.
 var record_inputs: bool = false
@@ -160,6 +162,7 @@ func covers() -> Array[Cover]:
 
 ## Remove everything a round leaves behind and restore permanent cover.
 func reset_round() -> void:
+	decided = false
 	ground.clear()
 	var kept: Array[SimEntity] = []
 	for e: SimEntity in entities:

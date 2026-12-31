@@ -162,6 +162,7 @@ func _healthiest_team(alive: Array[int]) -> int:
 
 func _end_round(winner: int) -> void:
 	last_round_winner = winner
+	world.decided = true
 	_set_control(false)
 	if winner != DRAW:
 		wins[winner] += 1
