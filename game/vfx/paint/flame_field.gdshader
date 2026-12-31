@@ -89,7 +89,7 @@ void fragment() {
 		float big = 0.25 + 0.75 * hash(vec2(floor(side), floor(mark.z * 97.0)));
 		wide *= 1.0 + smoothstep(0.22, 0.5, r) * step(0.0, x) * (0.72 * big * pow(1.0 - tongue, 1.4) * smoothstep(0.0, 0.16, tongue) - 0.10);
 		// Coming at the lens it thins out: it may never fill the picture.
-		wide = min(wide, away * 0.095) * smoothstep(0.8, 3.0, away);
+		wide = min(wide, away * 0.095) * smoothstep(1.0, 4.2, away);
 		float k = wide > 0.001 ? 1.0 - abs(y) / wide : 0.0;
 		air += max(1.0 - near2 / (reach * reach * 0.8), 0.0) * tips[i].w * (1.0 - mark.y);
 		k -= mark.y * (0.15 + 1.05 * fine);
