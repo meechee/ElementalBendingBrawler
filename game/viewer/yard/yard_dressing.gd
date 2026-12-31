@@ -5,6 +5,8 @@ extends RefCounted
 ## says how it was made: drums for a pillar, staggered courses for a wall.
 ## Everything behind the cover is painted and has no line.
 
+const CROWD: Array[Color] = [Color("9c7f64"), Color("af9273"), Color("857060")]
+
 
 static func lined(parent: Node3D, mesh: Mesh, base: Color, shadow: Color, at: Vector3 = Vector3.ZERO,
 		line_px: float = Toon.LINE_SILHOUETTE) -> Node3D:
@@ -220,36 +222,55 @@ static func _awning(wide: float, deep: float, scallops: int) -> ArrayMesh:
 	return st.commit()
 
 
-## The crowd: two rows of soft shapes along the top of the wall, kept in
-## middle values so they never pull the eye off the floor.
-static func crowd(parent: Node3D, radius: float, height: float, canvas: Array[Color]) -> void:
-	var blob := SphereMesh.new()
-	blob.radius = 0.36
-	blob.height = 1.15
-	blob.radial_segments = 8
-	blob.rings = 4
+## The crowd: two rows of heads and shoulders along the top of the wall, flat
+## and kept in middle browns so they never pull the eye off the floor.
+static func crowd(parent: Node3D, radius: float, height: float) -> void:
+	var st := SurfaceTool.new()
+	var chest := SphereMesh.new()
+	chest.radius = 0.30
+	chest.height = 1.10
+	chest.radial_segments = 10
+	chest.rings = 5
+	var head := SphereMesh.new()
+	head.radius = 0.135
+	head.height = 0.31
+	head.radial_segments = 8
+	head.rings = 5
+	st.append_from(chest, 0, Transform3D(Basis.IDENTITY.scaled(Vector3(1, 1, 0.7)), Vector3(0, 0.10, 0)))
+	st.append_from(head, 0, Transform3D(Basis.IDENTITY, Vector3(0, 0.78, 0)))
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
-	mm.mesh = blob
-	mm.instance_count = 260
+	mm.mesh = st.commit()
+	mm.instance_count = 230
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
 	for i: int in mm.instance_count:
 		var a: float = rng.randf() * TAU
 		var row: int = i % 2
-		var r: float = radius + 0.7 + row * 0.9 + rng.randf_range(-0.15, 0.15)
-		var t := Transform3D(Basis.IDENTITY.scaled(Vector3(1.0, rng.randf_range(0.9, 1.2), 1.0) * rng.randf_range(0.85, 1.1)),
-			Vector3(sin(a) * r, height + 0.5 + row * 0.35, cos(a) * r))
+		var r: float = radius + 0.8 + row * 1.0 + rng.randf_range(-0.15, 0.15)
+		var t := Transform3D(Basis(Vector3.UP, a).scaled(Vector3(1.0, rng.randf_range(0.92, 1.12), 1.0) * rng.randf_range(0.88, 1.08)),
+			Vector3(sin(a) * r, height + 0.10 + row * 0.40, cos(a) * r))
 		mm.set_instance_transform(i, t)
-		var c: Color = canvas[rng.randi() % canvas.size()].lerp(Color(0.62, 0.57, 0.54), rng.randf_range(0.35, 0.75))
-		mm.set_instance_color(i, c.darkened(0.12 * row))
+		mm.set_instance_color(i, CROWD[row].lerp(CROWD[2], rng.randf() * 0.55))
 	var node := MultiMeshInstance3D.new()
 	node.name = "Crowd"
 	node.multimesh = mm
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
 	node.material_override = mat
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(node)
+
+
+## The buildings beyond, all but lost in the light: one pale tone each.
+static func far_off(skyline: Node3D) -> void:
+	var tones: Array[Color] = [Color("e9d3a2"), Color("e2c997"), Color("eed9ab"), Color("dcc190")]
+	var which: int = 0
+	for group: Node in skyline.get_children():
+		which += 1
+		for part: Node in group.find_children("*", "MeshInstance3D", true, false):
+			(part as MeshInstance3D).material_override = Toon.flat(tones[which % tones.size()])
+			(part as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

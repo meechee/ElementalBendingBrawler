@@ -1,15 +1,15 @@
 shader_type sky;
-// An afternoon sky painted in gouache: a warm horizon rising to a soft blue,
+// A late afternoon sky painted in gouache: gold at the horizon, paling upwards,
 // and a few heaped clouds in three flat tones. Nothing moves; a backdrop
 // that drifts pulls the eye off the fight.
 
-uniform vec3 top_color : source_color = vec3(0.40, 0.62, 0.82);
-uniform vec3 mid_color : source_color = vec3(0.66, 0.80, 0.86);
-uniform vec3 horizon_color : source_color = vec3(0.95, 0.89, 0.76);
-uniform vec3 cloud_light : source_color = vec3(0.99, 0.96, 0.89);
-uniform vec3 cloud_mid : source_color = vec3(0.92, 0.86, 0.80);
-uniform vec3 cloud_shade : source_color = vec3(0.78, 0.76, 0.82);
-uniform vec3 ground_color : source_color = vec3(0.80, 0.72, 0.60);
+uniform vec3 top_color : source_color = vec3(0.812, 0.878, 0.871);
+uniform vec3 mid_color : source_color = vec3(0.953, 0.902, 0.753);
+uniform vec3 horizon_color : source_color = vec3(0.984, 0.914, 0.722);
+uniform vec3 cloud_light : source_color = vec3(1.000, 0.965, 0.847);
+uniform vec3 cloud_mid : source_color = vec3(0.984, 0.910, 0.741);
+uniform vec3 cloud_shade : source_color = vec3(0.933, 0.827, 0.643);
+uniform vec3 ground_color : source_color = vec3(0.847, 0.741, 0.565);
 
 float hash(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
