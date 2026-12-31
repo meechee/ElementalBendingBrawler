@@ -198,10 +198,12 @@ func test_no_room_no_rock() -> void:
 	eq(a.status, Fighter.Status.FREE, "and the fighter is not stuck")
 
 
-func test_hit_during_the_stamp_cancels_it() -> void:
+func test_a_real_blow_during_the_stamp_cancels_it() -> void:
 	var s: Array = _setup(Vector2(0, -1.6))
 	script_of(s[1]).tap(InputRecord.RANGED)
-	step(s[0], 2)
-	script_of(s[2]).tap(InputRecord.LIGHT)
+	step(s[0], 6)
+	var hit := HitInfo.new()
+	hit.damage = 14.0
+	(s[1] as Fighter).receive_hit(hit)
 	step(s[0], 60)
 	eq(_raised(s[0]).size(), 0, "interrupted before the rock came up")

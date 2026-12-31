@@ -14,8 +14,8 @@ startup = 5
 active = 3
 recovery = 12
 damage = 3.0
-knockback = 3.0
-hitstun = 12
+knockback = 2.0
+hitstun = 14
 hit_pause = 3
 reach = 2.0
 arc_degrees = 70.0
@@ -26,3 +26,12 @@ params = {
 "lunge": 1.0,
 "step_degrees": 30.0
 }
+closes = 2.4
+string = Array[Dictionary]([{
+}, {
+"damage": 5.0,
+"hit_pause": 5,
+"hitstun": 20,
+"knockback": 9.0,
+"recovery": 16
+}])

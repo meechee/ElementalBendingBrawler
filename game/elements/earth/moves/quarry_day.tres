@@ -19,6 +19,7 @@ lift = 10.0
 hitstun = 34
 hit_pause = 10
 breaks_guard = true
+stands = 7.0
 reach = 9.0
 arc_degrees = 360.0
 radius = 0.55

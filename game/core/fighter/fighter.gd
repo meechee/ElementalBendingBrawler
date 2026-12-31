@@ -30,7 +30,12 @@ const GUARD_HOLD_DRAIN: float = 6.0 / Sim.TICK_RATE
 const GUARD_BREATH_PER_BLOCKED: float = 1.0
 const GUARD_BREAK_STUN: int = 45
 const GUARD_PUSH_SCALE: float = 0.25
-const BUFFER_TICKS: int = 8
+## A press waits this long for its turn. One made after the blow in progress
+## has gone out waits until that move opens up, however long that is.
+const BUFFER_TICKS: int = 10
+## A light pressed within this many ticks of the last one's full length is the
+## next blow of the string.
+const STRING_TICKS: int = 24
 ## Raising the guard this many ticks or fewer before a blow is a perfect
 ## guard: no damage and no breath. Tapping the button over and over does not
 ## earn one, because the guard must have been down for a while first.
@@ -48,6 +53,8 @@ const DRAWN_TURN: float = 36.0
 ## After an attack the body stays square to the aim for this long, so blows
 ## that follow each other do not have it turning to and fro.
 const SQUARE_TICKS: int = 14
+## Walking off out of a move, the body swings into the walk almost at once.
+const WALKED_OFF_TICKS: int = 3
 ## Getting up to a walk and stopping again, in metres a second each second:
 ## 0.15 s and 0.1 s for a Stonewright.
 const SPEED_UP: float = 37.0
@@ -72,6 +79,18 @@ const SLAM_STONE: float = 18.0
 ## Ticks nothing can hit a fighter who was launched and is getting up. It
 ## ends early if they attack.
 const GETUP_TICKS: int = 20
+## Blows taken without getting a breath in between hurt less from the fourth
+## on: this much less each, down to the least share.
+const COMBO_FREE: int = 3
+const COMBO_LESS: float = 0.12
+const COMBO_LEAST: float = 0.4
+## Someone hit while they are in the air is popped up again, a little less
+## each time, so the same flight cannot go on for ever.
+const JUGGLE_POP: float = 6.5
+const JUGGLE_LESS: float = 0.8
+## Slipping past a blow in a dodge gives back this much breath and focus.
+const SLIP_BREATH: float = 15.0
+const SLIP_FOCUS: float = 6.0
 ## The bible fills the bar at 80 points, 1 for each point dealt and 0.5 for
 ## each taken. The bar here is 100 long, so both are a quarter more.
 const FOCUS_PER_DEALT: float = 1.25
@@ -107,8 +126,17 @@ var guard_rest: int = PERFECT_REST
 var fallen: bool = false
 ## Slot of whoever's blow they are reeling from, or -1.
 var thrown_by: int = -1
-## The attack in progress has hit someone: a dash may cut it short.
+## The attack in progress has hit someone, or the dodge in progress has let a
+## blow go by: what follows may come at once (see MoveBehaviour.opens_at).
 var landed: bool = false
+## Which blow of the light string this is or was, from 0, and the ticks left
+## in which another light is the next one.
+var string_step: int = 0
+var string_ticks: int = 0
+## Blows taken in a row without being free in between, and which use of which
+## move the last one was: a volley counts once.
+var combo: int = 0
+var combo_use: int = -1
 ## The move in progress was begun at a run and lets the feet go on.
 var in_stride: bool = false
 ## 0 walking, RUN_UP at a full run.
@@ -132,6 +160,9 @@ var input_bytes: PackedByteArray = InputRecord.new().encode()
 ## Tick of the last hit taken and its element, for the rig's rim flash.
 var last_hit_tick: int = -1000
 var last_hit_element: StringName = &""
+## The way the last blow pushed (world) and its damage, for the drawing.
+var blow_dir: Vector2 = Vector2.ZERO
+var blow_power: float = 0.0
 
 var _prev_buttons: int = 0
 var _buffer_slot: StringName = &""
@@ -202,6 +233,28 @@ func is_squared() -> bool:
 		or input.squared or square_ticks > 0
 
 
+## Nothing can hit them right now: getting up, or in the thick of a dodge.
+func is_untouchable() -> bool:
+	return invulnerable_ticks > 0 or is_slipping()
+
+
+func is_slipping() -> bool:
+	return status == Status.MOVE and current != null and current.slips()
+
+
+## The nearest enemy they can see within `degrees` of the way they face and
+## `distance` metres, or null.
+func in_front(distance: float, degrees: float) -> Fighter:
+	var best: Fighter = null
+	for enemy: Fighter in world.enemies_of(self):
+		var off: Vector2 = enemy.pos2() - pos2()
+		if off.length() <= distance and absf(facing.angle_to(off)) <= deg_to_rad(degrees) \
+				and not world.ground.hides(enemy, self):
+			best = enemy
+			distance = off.length()
+	return best
+
+
 func walk_speed() -> float:
 	return WALK_SPEED * (element.walk_speed_scale if element != null else 1.0) \
 		* (world.ground.walk_scale(self) if world != null else 1.0)
@@ -240,6 +293,8 @@ func sim_step() -> void:
 		if cooldowns[s] > 0:
 			cooldowns[s] -= 1
 	_note_presses(pressed)
+	if string_ticks > 0 and status != Status.MOVE:
+		string_ticks -= 1
 	for b: MoveBehaviour in moves.values():
 		if b != current:
 			b.idle_step()
@@ -254,27 +309,26 @@ func sim_step() -> void:
 			run_ticks = 0
 			stun_ticks = maxi(0, stun_ticks - 1)
 			# Whoever was launched lands first, then gets up out of reach.
-			if stun_ticks <= 0 and (not fallen or is_grounded()):
-				status = Status.FREE
-				thrown_by = -1
-				if fallen:
-					fallen = false
-					invulnerable_ticks = GETUP_TICKS
+			if fallen and is_grounded() and _roll_up():
+				pass
+			elif stun_ticks <= 0 and (not fallen or is_grounded()):
+				_recover()
 		Status.MOVE:
 			if current.tracks_aim():
 				_square_up()
 			var still: bool = current.step(input, pressed)
 			control = current.control_velocity(input)
-			if not still:
-				_end_move()
-			elif landed and _buffer_slot == Sim.SLOT_MOBILITY and _buffer_ticks > 0 and current_slot != Sim.SLOT_MOBILITY:
-				# A blow that landed can be followed at once.
-				_end_move()
+			var square: int = _cut_short() if still else SQUARE_TICKS
+			if square >= 0:
+				_end_move(square)
 				if _start_buffered():
-					control = Vector2.ZERO
+					control = current.control_velocity(input)
 		Status.FREE:
 			square_ticks = maxi(square_ticks - 1, 0)
-			if input.is_down(InputRecord.GUARD) and breath > 0.0 and is_grounded():
+			if _start_buffered():
+				# An attack comes straight out of the guard too.
+				control = current.control_velocity(input)
+			elif input.is_down(InputRecord.GUARD) and breath > 0.0 and is_grounded():
 				guarding = true
 				_square_up()
 				if not was_guarding:
@@ -284,7 +338,7 @@ func sim_step() -> void:
 				_breath_delay = BREATH_DELAY
 				run_ticks = 0
 				control = input.move * walk_speed() * GUARD_MOVE_SCALE
-			elif not _start_buffered():
+			else:
 				if input.squared or square_ticks > 0:
 					_square_up()
 				else:
@@ -297,8 +351,66 @@ func sim_step() -> void:
 	_integrate(control)
 
 
+## Whether what the player wants next may cut the move in progress short now:
+## how long to stay square to the aim after it, or -1 for not yet.
+func _cut_short() -> int:
+	if _buffer_ticks <= 0 and input.is_down(InputRecord.LIGHT) and current_slot == Sim.SLOT_LIGHT \
+			and current.leads_to(Sim.SLOT_LIGHT) and current.t >= current.opens_at(Sim.SLOT_LIGHT):
+		# Keeping the button down carries a string through to its last blow.
+		_buffer_slot = Sim.SLOT_LIGHT
+		_buffer_ticks = 1
+	if _buffer_ticks > 0:
+		return SQUARE_TICKS if current.t >= current.opens_at(_buffer_slot) and _ready_for(_buffer_slot) else -1
+	if input.is_down(InputRecord.GUARD):
+		return SQUARE_TICKS if current.t >= current.opens_at(Sim.SLOT_GUARD) and breath > 0.0 else -1
+	if input.move.length() > 0.5 and current_slot != Sim.SLOT_MOBILITY and current.t >= current.opens_at(MoveBehaviour.WALK):
+		return WALKED_OFF_TICKS
+	return -1
+
+
+## Whether a move could begin if they were free. Says nothing and costs
+## nothing, unlike try_start().
+func _ready_for(move_slot: StringName) -> bool:
+	if not moves.has(move_slot) or cooldowns.get(move_slot, 0) > 0:
+		return false
+	var b: MoveBehaviour = moves[move_slot]
+	return (b != current or move_slot == Sim.SLOT_LIGHT) and b.can_start() \
+		and breath >= _breath_for(b) and focus >= b.data.focus_cost
+
+
+func _breath_for(b: MoveBehaviour) -> float:
+	return b.breath_cost() * (world.ground.breath_scale(self) if world != null else 1.0)
+
+
+## Up again, out of reach for a moment if they were off their feet.
+func _recover() -> void:
+	status = Status.FREE
+	thrown_by = -1
+	combo = 0
+	if fallen:
+		fallen = false
+		invulnerable_ticks = GETUP_TICKS
+
+
+## Whoever presses the dodge as they come down rolls up into it, instead of
+## lying there until the daze is over.
+func _roll_up() -> bool:
+	if _buffer_ticks <= 0 or _buffer_slot != Sim.SLOT_MOBILITY or not _ready_for(Sim.SLOT_MOBILITY):
+		return false
+	stun_ticks = 0
+	_recover()
+	knock = Vector2.ZERO
+	_start_buffered()
+	world.fire_cue(&"tech", pos, element.id if element != null else &"", {"slot": slot, "facing": facing})
+	return true
+
+
 func _build_run() -> void:
 	var push: float = input.move.length()
+	if is_running() and push > 0.5 and input.move.dot(glide) < -0.3 * push * glide.length():
+		# Turning about at a run costs the run.
+		run_ticks = 0
+		world.fire_cue(&"skid", pos, element.id if element != null else &"", {"slot": slot, "facing": glide.normalized()})
 	if push > 0.8 and (not input.squared or input.move.dot(facing) > 0.4 * push):
 		run_ticks = mini(run_ticks + 1, RUN_UP)
 	else:
@@ -326,7 +438,7 @@ func try_start(move_slot: StringName) -> bool:
 	if not _can_pay(b):
 		facing = was_facing
 		return false
-	var cost: float = b.breath_cost() * (world.ground.breath_scale(self) if world != null else 1.0)
+	var cost: float = _breath_for(b)
 	if cost > 0.0:
 		breath -= cost
 		_breath_delay = BREATH_DELAY
@@ -338,7 +450,13 @@ func try_start(move_slot: StringName) -> bool:
 	# from; a dash is not a run-up.
 	glide = glide.limit_length(walk_speed() * run_scale())
 	landed = false
+	if move_slot == Sim.SLOT_LIGHT:
+		string_step = (string_step + 1) % b.blows() if string_ticks > 0 else 0
+	else:
+		string_step = 0
 	b.begin(input)
+	if is_running() and move_slot != Sim.SLOT_MOBILITY and b.move_scale() < RUN_KEPT:
+		world.fire_cue(&"skid", pos, element.id if element != null else &"", {"slot": slot, "facing": glide.normalized()})
 	in_stride = is_running() and move_slot != Sim.SLOT_MOBILITY and b.move_scale() >= RUN_KEPT
 	if move_slot != Sim.SLOT_MOBILITY and (b.move_scale() < RUN_KEPT or input.move.dot(facing) < -0.3):
 		run_ticks = 0
@@ -354,8 +472,7 @@ func try_start(move_slot: StringName) -> bool:
 func _can_pay(b: MoveBehaviour) -> bool:
 	if not b.can_start():
 		return false
-	var cost: float = b.breath_cost() * (world.ground.breath_scale(self) if world != null else 1.0)
-	if breath < cost:
+	if breath < _breath_for(b):
 		if world != null:
 			world.fire_cue(&"no_breath", chest(), element.id if element != null else &"", {"slot": slot})
 		return false
@@ -367,12 +484,15 @@ func _can_pay(b: MoveBehaviour) -> bool:
 
 
 func receive_hit(hit: HitInfo) -> HitInfo.Result:
-	if status == Status.KO or invulnerable_ticks > 0:
+	if status == Status.KO:
+		return HitInfo.Result.IGNORED
+	if is_untouchable():
+		slip_past(hit.source)
 		return HitInfo.Result.IGNORED
 	var result: HitInfo.Result = HitInfo.Result.HIT
 	var dmg: float = hit.damage
 	var from_front: bool = hit.direction == Vector2.ZERO or facing.dot(-hit.direction) > 0.0
-	if from_front and not hit.breaks_guard and guard_is_perfect():
+	if from_front and not hit.breaks_guard and not hit.answer and guard_is_perfect():
 		return _guard_perfectly(hit)
 	if guarding and from_front:
 		if hit.breaks_guard:
@@ -387,8 +507,19 @@ func receive_hit(hit: HitInfo) -> HitInfo.Result:
 				result = HitInfo.Result.GUARD_BROKEN
 			else:
 				result = HitInfo.Result.GUARDED
+	var airborne: bool = fallen and not is_grounded()
+	var stands: bool = result == HitInfo.Result.HIT and _stands_through(hit)
+	if result != HitInfo.Result.GUARDED and not stands:
+		if status != Status.HITSTUN:
+			combo = 1
+		elif hit.use < 0 or hit.use != combo_use:
+			combo += 1
+		combo_use = hit.use
+		dmg *= maxf(COMBO_LEAST, 1.0 - COMBO_LESS * maxi(0, combo - COMBO_FREE))
 	health = maxf(0.0, health - dmg)
 	focus = minf(MAX_FOCUS, focus + dmg * FOCUS_PER_TAKEN)
+	blow_dir = hit.direction
+	blow_power = dmg
 	last_hit_tick = world.tick if world != null else 0
 	last_hit_element = hit.element_id
 	shown_ticks = Ground.RULES.steam_shown_ticks
@@ -401,6 +532,8 @@ func receive_hit(hit: HitInfo) -> HitInfo.Result:
 	add_hit_pause(hit.hit_pause)
 	if result == HitInfo.Result.GUARDED:
 		knock = hit.direction * hit.knockback * GUARD_PUSH_SCALE
+	elif stands:
+		world.fire_cue(&"shrugged", hit.position, element.id, {"slot": slot})
 	else:
 		_interrupt()
 		guarding = false
@@ -413,6 +546,8 @@ func receive_hit(hit: HitInfo) -> HitInfo.Result:
 		if hit.lift > 0.0:
 			vel.y = hit.lift
 			fallen = true
+		elif airborne:
+			vel.y = maxf(vel.y, JUGGLE_POP - JUGGLE_LESS * combo)
 
 	if world != null:
 		var type: CombatEvent.Type = CombatEvent.Type.HIT
@@ -425,6 +560,22 @@ func receive_hit(hit: HitInfo) -> HitInfo.Result:
 	if health <= 0.0:
 		_knock_out(hit)
 	return result
+
+
+## Whether they take this blow on a planted move without being put off it.
+func _stands_through(hit: HitInfo) -> bool:
+	return status == Status.MOVE and current != null and current.phase() < 2 and not hit.breaks_guard \
+		and hit.lift <= 0.0 and hit.damage <= current.data.stands and health > hit.damage
+
+
+## A blow by `source` went through the space they are dodging out of.
+func slip_past(source: int) -> void:
+	if not is_slipping() or landed:
+		return
+	landed = true
+	breath = minf(MAX_BREATH, breath + SLIP_BREATH)
+	focus = minf(MAX_FOCUS, focus + SLIP_FOCUS)
+	world.fire_cue(&"near_miss", chest(), element.id if element != null else &"", {"slot": slot, "source": source})
 
 
 func _guard_perfectly(hit: HitInfo) -> HitInfo.Result:
@@ -474,6 +625,10 @@ func reset_for_round(spawn: Vector2, face: Vector2) -> void:
 	square_ticks = 0
 	in_stride = false
 	landed = false
+	string_step = 0
+	string_ticks = 0
+	combo = 0
+	combo_use = -1
 	stun_ticks = 0
 	hit_pause = 0
 	invulnerable_ticks = 0
@@ -514,6 +669,10 @@ func capture_state() -> FighterState:
 	s.square_ticks = square_ticks
 	s.landed = landed
 	s.in_stride = in_stride
+	s.string_step = string_step
+	s.string_ticks = string_ticks
+	s.combo = combo
+	s.combo_use = combo_use
 	s.invulnerable_ticks = invulnerable_ticks
 	s.move_slot = Sim.slot_index(current_slot) if current != null else -1
 	s.move_tick = current.t if current != null else 0
@@ -549,7 +708,9 @@ func add_hit_pause(ticks: int) -> void:
 
 
 func _note_presses(pressed: int, count_down: bool = true) -> void:
-	if count_down and _buffer_ticks > 0:
+	# Once the blow has gone out a press is about what comes after it.
+	var kept: bool = status == Status.MOVE and current.phase() > 0
+	if count_down and _buffer_ticks > 0 and not kept:
 		_buffer_ticks -= 1
 	for s: StringName in Sim.SLOTS:
 		if s != Sim.SLOT_GUARD and (pressed & InputRecord.button_for_slot(s)) != 0:
@@ -583,14 +744,16 @@ func _turn_to_walk() -> void:
 	facing = input.move.normalized() if absf(left) <= most else facing.rotated(signf(left) * most).normalized()
 
 
-func _end_move() -> void:
+func _end_move(square: int = SQUARE_TICKS) -> void:
 	if current != null:
 		if current_slot == Sim.SLOT_MOBILITY:
 			run_ticks = RUN_UP
 		else:
-			square_ticks = SQUARE_TICKS
+			square_ticks = square
+		if current_slot == Sim.SLOT_LIGHT:
+			string_ticks = current.total_ticks() - current.t + STRING_TICKS
 		cooldowns[current_slot] = current.data.cooldown
-		current.active = false
+		current.finish()
 	current = null
 	current_slot = &""
 	in_stride = false
@@ -602,6 +765,7 @@ func _interrupt() -> void:
 	if current != null:
 		current.on_interrupt()
 		_end_move()
+	string_ticks = 0
 
 
 func _regen_breath() -> void:
@@ -624,6 +788,8 @@ func _integrate(control: Vector2) -> void:
 		vel.y -= GRAVITY * Sim.DT
 		pos.y += vel.y * Sim.DT
 		if pos.y <= 0.0:
+			if fallen:
+				world.fire_cue(&"land", Vector3(pos.x, 0, pos.z), last_hit_element, {"slot": slot, "speed": -vel.y})
 			pos.y = 0.0
 			vel.y = 0.0
 	vel.x = horizontal.x
@@ -676,13 +842,13 @@ func _passable() -> Array[CollisionWorld.Obstacle]:
 ## and a shorter one to stop or turn about. On wet ground a fighter who slows
 ## down slides on: from a full walk, as far as GroundRules.wet_slide.
 func _footing(control: Vector2) -> Vector2:
-	if status == Status.MOVE and current != null and current_slot != Sim.SLOT_MOBILITY \
-			and control.length_squared() < glide.length_squared():
-		glide = glide.move_toward(control, SKID * Sim.DT)
-		return glide
-	if status == Status.MOVE and current_slot == Sim.SLOT_MOBILITY:
+	if status == Status.MOVE and current != null and current.drives():
 		glide = control
 		return control
+	if status == Status.MOVE and control.length_squared() < glide.length_squared():
+		glide = glide.limit_length(maxf(walk_speed() * RUN_SCALE, control.length()))
+		glide = glide.move_toward(control, SKID * Sim.DT)
+		return glide
 	# Whatever a dash leaves over is not carried on into the walk.
 	glide = glide.limit_length(maxf(walk_speed() * run_scale(), control.length()))
 	var slower: bool = control.length_squared() < glide.length_squared()
