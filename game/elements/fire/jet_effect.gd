@@ -1,50 +1,69 @@
 extends SwingEffect
-## Bellows Combo: a burst of flame off the fist. Pointed tongues with pale
-## peach-white cores, fanned forward and upward, so the flame has a shape
-## from behind the fighter as well as from the side. It flickers: a new shape
-## each drawing, and on the last only loose licks are left.
+## Bellows Combo: flame let out of the fist, or off the foot for the kick
+## that ends it. A flat wedge as long as the blow reaches, two shorter
+## tongues that peel off its sides, and a heart that burns out first. It
+## leaves the hand, runs on to its tip and is gone.
 
-## Each tongue: turn to the side, lift (both radians), then length and width
-## as shares of the jet's length.
-const TONGUES: Array[Array] = [
-	[0.0, 0.28, 1.0, 0.5],
-	[0.55, 0.5, 0.72, 0.4],
-	[-0.55, 0.5, 0.72, 0.4],
-	[0.0, 1.0, 0.66, 0.46],
-]
-const HAND := Vector3(0.2, Fighter.CHEST, -0.3)
+## How far out the tip is, by drawing, as a share of the reach.
+const OUT: Array[float] = [0.62, 1.0, 1.10, 1.16]
+## Where the root is, the same way: it lets go of the hand and follows.
+const LET_GO: Array[float] = [0.0, 0.06, 0.34, 0.62]
+const WEAR: Array[float] = [0.0, 0.10, 0.48, 0.86]
+## The tongues at the sides: turn (degrees), length and thickness as shares.
+const SIDES: Array[Vector3] = [Vector3(20.0, 0.86, 0.70), Vector3(-19.0, 0.78, 0.64), Vector3(4.0, 0.66, 0.60)]
 
-var _outer: Array[MeshInstance3D] = []
-var _core: Array[MeshInstance3D] = []
+## Metres across at its broadest.
+const THICK: float = 0.86
+
+var _wedge: MeshInstance3D
+var _heart: MeshInstance3D
+var _sides: Array[MeshInstance3D] = []
+var _halo: MeshInstance3D
+var _blow: int = 0
+var _root: Vector3 = Vector3.INF
 
 
 func _build() -> void:
-	drawings = 3
-	for t: Array in TONGUES:
-		var o: MeshInstance3D = flat_part(null, element.main, HAND)
-		o.rotation = Vector3(t[1], t[0], 0)
-		var c: MeshInstance3D = flat_part(null, element.accent, HAND)
-		c.rotation = o.rotation
-		# The core lies just above its tongue, on the side the camera sees.
-		c.position += c.basis.y * 0.025
-		_outer.append(o)
-		_core.append(c)
+	drawings = 4
+	_blow = int(data.params.get("blow", 0))
+	_wedge = FireFx.body(_blow * 7 + 1, 11.0, 0.50, 1.0)
+	add_child(_wedge)
+	for i: int in SIDES.size():
+		var s: MeshInstance3D = FireFx.body(_blow * 7 + 3 + i, 12.0, 0.75, 1.2)
+		add_child(s)
+		_sides.append(s)
+	_heart = FireFx.body(_blow * 7 + 6, 14.0, 0.4, 1.3)
+	add_child(_heart)
+	_halo = FireFx.halo(3.4, 0.40)
+	add_child(_halo)
 
 
 func _show(age: float) -> void:
-	var jet: float = data.reach - 0.2
-	var grow: float = Stepped.along([0.85, 1.0, 0.6], age)
-	for i: int in _outer.size():
-		var t: Array = TONGUES[i]
-		var flick: float = float(hash([i, age]) % 100) / 100.0
-		var length: float = jet * float(t[2]) * grow * (0.9 + flick * 0.2)
-		var width: float = jet * float(t[3]) * (1.0 if age < 2 else 0.6)
-		var lean: float = (flick - 0.5) * 0.5
-		_outer[i].mesh = Shapes.tongue(length, width, lean)
-		_core[i].mesh = Shapes.tongue(length * 0.6, width * 0.45, lean * 0.5)
-		# Last drawing: the side tongues are gone and the rest has let go of
-		# the hand.
-		_outer[i].visible = age < 2 or i % 3 == 0
-		_core[i].visible = age < 2
-		if age == 2:
-			_outer[i].position = HAND + Vector3(0, 0, -jet * 0.45)
+	# It starts where the fist or the foot is on the blow, and stays there
+	# when they draw back.
+	if _root == Vector3.INF or age <= 1.0:
+		var bone: StringName = [&"hand_l", &"hand_r", &"foot_r"][_blow]
+		_root = from_hand(bone, Vector3(-0.1 if _blow == 0 else 0.1, Fighter.CHEST + (0.1 if _blow == 2 else 0.0), -0.75))
+	var tip := Vector3(_root.x * 0.4, Fighter.CHEST + 0.05, -data.reach)
+	var way: Vector3 = tip - _root
+	var from: Vector3 = _root + way * Stepped.along(LET_GO, age)
+	var to: Vector3 = _root + way * Stepped.along(OUT, age)
+	var worn: float = Stepped.along(WEAR, age)
+	# Flame climbs: the tip is over their shoulder by the time it lets go.
+	var rise: float = 0.28 + 0.22 * age
+	FireFx.throw(_wedge, from, to, THICK, rise, Vector3.ZERO, 0.38, 0.72)
+	FireFx.wear(_wedge, worn)
+	for i: int in SIDES.size():
+		var side: Vector3 = SIDES[i]
+		var off: Vector3 = way.rotated(Vector3.UP, deg_to_rad(side.x * (1.0 + 0.35 * age)))
+		FireFx.throw(_sides[i], from.lerp(to, 0.12), _root + off * Stepped.along(OUT, age) * side.y, THICK * side.z, rise * [1.3, 1.7, 3.0][i],
+			Vector3.ZERO, 0.45, 0.8, 0.45)
+		FireFx.wear(_sides[i], worn + 0.10)
+	# The heart is hottest at the hand and the first to go.
+	_heart.visible = age < 2.0
+	if _heart.visible:
+		FireFx.throw(_heart, from, from.lerp(to, 0.66), THICK * 0.55, rise * 0.5, Vector3.ZERO, 0.5, 0.8, 1.6)
+		FireFx.wear(_heart, worn * 1.3)
+	_halo.position = from.lerp(to, 0.4)
+	_halo.visible = age < 3.0
+	(_halo.material_override as ShaderMaterial).set_shader_parameter(&"strength", 0.40 * (1.0 - age / 3.0))

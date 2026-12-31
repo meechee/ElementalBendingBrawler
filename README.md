@@ -180,7 +180,7 @@ number of tests that ran to equal the number that exist, and scans the logs for 
 
 Verified in a Linux cloud container with Godot 4.8 stable:
 
-- All 359 tests pass. 48 six-bot matches and 600 duels, 100 of each pairing, finished
+- All 372 tests pass. 48 six-bot matches and 600 duels, 100 of each pairing, finished
   cleanly on the foundation; the 200-match soak runs in CI on every push.
 - In 128 rounds between two Hard Stonewrights the middle round took 46 to 47 s, 63% took 40 to 60 s and
   none reached the clock. Hard beat Easy in 16 matches of 16.

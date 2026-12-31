@@ -169,7 +169,9 @@ func sample(f: Fighter, w: SimWorld) -> InputRecord:
 	var at: Vector2 = _where_now(g, lag)
 	_turn_to(f, at)
 	_watch_for_attacks(f, target, w, g, lag, at)
-	if f.status == Fighter.Status.MOVE and (f.landed or (f.links.flows_from_a_miss() and f.current.t >= f.current.settles_at())):
+	if f.status == Fighter.Status.MOVE and f.current_slot == Sim.SLOT_MOBILITY and not f.clean:
+		_kick_out_of_it(f, w, at)
+	elif f.status == Fighter.Status.MOVE and (f.landed or (f.links.flows_from_a_miss() and f.current.t >= f.current.settles_at())):
 		_follow_up(f, w, at)
 	elif f.fallen:
 		_mind_the_landing(f, w, at)
@@ -300,8 +302,9 @@ func _watch_for_attacks(f: Fighter, target: Fighter, w: SimWorld, g: Glimpse, la
 		Sim.SLOT_SIGNATURE:
 			_answered[key] = w.tick
 			if rng.randf() < DEFENDS[level]:
-				if gap < _light_range(f) and lands_in > _light_lands(f, gap) + 4:
-					# Close enough to stop it: hit them.
+				var stops: bool = target.moves[Sim.SLOT_SIGNATURE].data.stands < f.moves[Sim.SLOT_LIGHT].data.damage
+				if stops and gap < _light_range(f) and lands_in > _light_lands(f, gap) + 4:
+					# Close enough to stop it, and it can be stopped: hit them.
 					_tap = InputRecord.LIGHT
 					_next_think = w.tick + 8
 				elif f.breath > 20.0:
@@ -350,9 +353,25 @@ func _mind_the_landing(f: Fighter, w: SimWorld, at: Vector2) -> void:
 		_dodge_at = w.tick
 
 
+## A dodge that can end in a blow does, when it brings them within reach.
+func _kick_out_of_it(f: Fighter, w: SimWorld, at: Vector2) -> void:
+	var data: MoveData = f.current.data
+	var off: Vector2 = at - f.pos2()
+	var began: int = w.tick - f.current.t
+	if data.damage <= 0.0 or _followed == began or off.dot(f.facing) < off.length() * 0.8 \
+			or off.length() > data.radius + 1.8:
+		return
+	_followed = began
+	if rng.randf() < FOLLOWS[level]:
+		_tap = InputRecord.LIGHT
+
+
 ## A blow has landed: what comes next, while they are still reeling.
 func _follow_up(f: Fighter, w: SimWorld, at: Vector2) -> void:
 	var began: int = w.tick - f.current.t
+	if f.current_slot == Sim.SLOT_MOBILITY and f.current.data.damage > 0.0 and f.clean and f.current.phase() == 2:
+		_tap = InputRecord.LIGHT
+		return
 	if _followed == began or f.current_slot == Sim.SLOT_MOBILITY or f.current_slot == Sim.SLOT_SIGNATURE:
 		return
 	_followed = began
@@ -361,6 +380,10 @@ func _follow_up(f: Fighter, w: SimWorld, at: Vector2) -> void:
 	var d: float = at.distance_to(f.pos2())
 	if not _throws_stone(f):
 		_tap = _next_link(f, w, d)
+		if _tap == 0 and d > 3.0 and _jumps_in(f, w, d):
+			# Thrown out of reach: go after them.
+			_dodge_at = w.tick
+			_dodge_way = (at - f.pos2()).normalized()
 		if _tap != 0:
 			_next_think = w.tick + 12
 		return
@@ -408,6 +431,12 @@ func _next_link(f: Fighter, w: SimWorld, d: float) -> int:
 				_string_left = maxi(0, _string_left - 1)
 			return button
 	return 0
+
+
+## Whether its dodge is a way in: it ends in a blow and covers the ground.
+func _jumps_in(f: Fighter, w: SimWorld, d: float) -> bool:
+	var data: MoveData = f.moves[Sim.SLOT_MOBILITY].data
+	return data.damage > 0.0 and d < data.reach and _affords(f, w, Sim.SLOT_MOBILITY)
 
 
 ## Whether its special is two buttons' work: raise a rock, then send it.
@@ -465,7 +494,7 @@ func _think(f: Fighter, w: SimWorld, g: Glimpse, lag: int, at: Vector2) -> void:
 			score[Act.SIGNATURE] = 0.30 + (0.5 if opening >= big.startup - 12 else 0.0) \
 				+ (0.22 if g.fallen or d > 4.0 else -0.25)
 	if f.breath > 55.0 and clear and not rock_near and ((press > 0.0 and d > 5.0 and d < 10.0) or (d < 2.0 and _mood == Mood.STONEWORK)):
-		score[Act.DASH] = 0.42
+		score[Act.DASH] = 0.42 + (0.12 if d > 5.0 and _jumps_in(f, w, d) else 0.0)
 	if (d < 4.0 or (rock_near and d < 7.0)) and f.breath > 25.0 and opening <= 0:
 		# Up close nobody reacts to a light in time. Guard on a hunch, more so
 		# after being hit.
@@ -660,17 +689,17 @@ func _stuck(f: Fighter, w: SimWorld) -> bool:
 ## Where it likes to trade blows from: close, or at the end of a long lash.
 func _arms_length(f: Fighter) -> float:
 	var data: MoveData = f.moves[Sim.SLOT_LIGHT].data
-	return minf(_light_range(f), CLOSE if data.speed > 0.0 else LASH)
+	return minf(_light_range(f), CLOSE if f.moves[Sim.SLOT_LIGHT] is ProjectileMove or data.reach < 4.0 else LASH)
 
 
 func _light_range(f: Fighter) -> float:
-	return _reach_of(f, Sim.SLOT_LIGHT) + Fighter.RADIUS - 0.15
+	return _reach_of(f, Sim.SLOT_LIGHT) + _carries(f, Sim.SLOT_LIGHT) + Fighter.RADIUS - 0.15
 
 
 ## Ticks from pressing light until it reaches someone `d` metres off.
 func _light_lands(f: Fighter, d: float) -> int:
 	var data: MoveData = f.moves[Sim.SLOT_LIGHT].data
-	return data.startup + (ceili(maxf(d - 1.0, 0.0) / (data.speed * Sim.DT)) if data.speed > 0.0 and data.reach > 4.0 else 0)
+	return data.startup + (ceili(maxf(d - 1.0, 0.0) / (data.speed * Sim.DT)) if f.moves[Sim.SLOT_LIGHT] is ProjectileMove else 0)
 
 
 func _heavy_lands(f: Fighter, d: float) -> bool:
@@ -680,7 +709,7 @@ func _heavy_lands(f: Fighter, d: float) -> bool:
 	if data.params.has("slab_height"):
 		# It comes up at one spot ahead, not all the way there.
 		return absf(d - data.reach) < data.radius + 0.2
-	return d < data.reach + Fighter.RADIUS - 0.2
+	return d < data.reach + _carries(f, Sim.SLOT_HEAVY) + Fighter.RADIUS - 0.2
 
 
 func _affords(f: Fighter, w: SimWorld, slot: StringName) -> bool:
@@ -697,6 +726,11 @@ func _line_for_rock(f: Fighter, w: SimWorld, at: Vector2) -> bool:
 		return true
 	var stone := (met["obstacle"] as CollisionWorld.Obstacle).owner as Cover
 	return stone != null and stone.kind == Cover.Kind.RAISED
+
+
+## Metres the body goes with a blow, less a little for luck.
+static func _carries(f: Fighter, slot: StringName) -> float:
+	return float(f.moves[slot].data.params.get("carries", 0.0)) * 0.75
 
 
 static func _reach_of(f: Fighter, slot: StringName) -> float:

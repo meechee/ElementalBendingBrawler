@@ -25,6 +25,8 @@ var skips: int = 0
 var on_struck: Callable
 ## How far it may fly, metres.
 var reach: float = 0.0
+## Wherever it ends it goes off, this many metres round. 0: it does not.
+var bursts: float = 0.0
 
 ## How much of a shot's width counts against cover it was already touching
 ## when it was thrown. A wide wave cast from beside a boulder is not stopped
@@ -157,6 +159,7 @@ func sim_step() -> void:
 				else:
 					stone.take_damage(hit.damage, owner_slot)
 			world.fire_cue(&"impact_cover", pos, element_id, {"move": hit.move_id})
+		_go_off(struck)
 		# After the hit itself: a spark damages the stone, then heats it.
 		world.ground.shot_ended(_touch, element_id, point, owner_slot)
 		return
@@ -171,8 +174,25 @@ func sim_step() -> void:
 	ticks_left -= 1
 	if ticks_left <= 0:
 		alive = false
+		_go_off(null)
 		world.ground.shot_ended(_touch, element_id, b, owner_slot)
 		world.fire_cue(&"fade", pos, element_id, {"move": hit.move_id})
+
+
+## Everyone near where it ended is hit too, but for whoever it met.
+func _go_off(met: Fighter) -> void:
+	if bursts <= 0.0:
+		return
+	var at := Vector2(pos.x, pos.z)
+	world.fire_cue(&"dart_bursts", pos, element_id, {"slot": owner_slot, "facing": dir, "radius": bursts})
+	for f: Fighter in world.fighters:
+		if f == met or not world.can_hit(owner_slot, f) or f.pos2().distance_to(at) > bursts + Fighter.RADIUS \
+				or absf(f.pos.y + Fighter.CHEST - pos.y) > Fighter.HEIGHT:
+			continue
+		var h: HitInfo = hit.copy()
+		h.direction = (f.pos2() - at).normalized() if f.pos2().distance_to(at) > 0.05 else dir
+		h.position = f.chest()
+		f.receive_hit(h)
 
 
 ## Glance off a stone, wearing it down as it goes. The arena wall stops it.

@@ -87,7 +87,7 @@ func fire_under(f: Fighter) -> Mark:
 # --- What the floor does to fighters ---------------------------------------
 
 func _on_wet(f: Fighter) -> bool:
-	return not marks.is_empty() and f.is_grounded() and mark_under(f.pos2(), Kind.WET) != null
+	return not marks.is_empty() and f.treads() and mark_under(f.pos2(), Kind.WET) != null
 
 
 func walk_scale(f: Fighter) -> float:
@@ -131,7 +131,7 @@ func hides(target: Fighter, viewer: Fighter) -> bool:
 
 func _burn() -> void:
 	for f: Fighter in world.fighters:
-		if f.is_knocked_out() or not f.is_grounded():
+		if f.is_knocked_out() or not f.treads():
 			continue
 		var m: Mark = fire_under(f)
 		if m != null:
@@ -163,7 +163,7 @@ func dash(f: Fighter, move: MoveData) -> void:
 		_touch(touch, _trade(f), f.pos2(), f.slot, true)
 
 
-## Water comes down here in such an amount that it lies.
+## Their element comes down here in such an amount that it stays.
 func pour(f: Fighter, at: Vector2) -> void:
 	_touch({"radius": rules.wet_radius * 0.5, "leaves": true}, _trade(f), at, f.slot, true)
 

@@ -153,6 +153,8 @@ func _felt(e: CombatEvent, def: ElementDef) -> void:
 	var size: float = lerpf(0.55, 1.35, strength) * _room_for(e.position, e.position + way * 2.4)
 	if def != null and def.id == &"water" and size > 0.3:
 		add_at(FxSplash.make(size * 0.85, world.tick * 13 + e.target, way, false), e.position - Vector3(0, 0.15, 0))
+	elif def != null and def.id == &"fire" and size > 0.3:
+		add_at(FxFlame.burst(way, 3 + int(strength * 3.0), size * 0.95, 34.0, world.tick * 13 + e.target), e.position)
 	elif size > 0.3:
 		add_at(FxStreaks.make(way, size, paints_of(def), world.tick * 13 + e.target), e.position)
 	if e.amount >= HEAVY_FROM:
@@ -216,6 +218,10 @@ func _on_cue(cue_name: StringName, at: Vector3, element_id: StringName, _data: D
 				add_at(FxSplash.make(0.8, world.tick, Vector3(-going.x, 0, -going.y)), Vector3(at.x, 0, at.z))
 				add_child(FxGlide.behind(who))
 				return
+			if element_id == &"fire" and who != null:
+				add_at(FxDust.blown(Vector3(-going.x, 0, -going.y), 0.9, world.tick), Vector3(at.x, 0, at.z))
+				add_child(FxFlue.behind(who))
+				return
 			# The dust goes back, the way a sprinter's does.
 			add_at(FxDust.blown(Vector3(-going.x, 0, -going.y), 0.9, world.tick) if going != Vector2.ZERO \
 				else FxDust.make(0.8, world.tick), Vector3(at.x, 0, at.z))
@@ -232,6 +238,34 @@ func _on_cue(cue_name: StringName, at: Vector3, element_id: StringName, _data: D
 				add_at(FxSplash.make(1.9 - 0.28 * i, world.tick + i * 7, lane * 0.6), Vector3(at.x, 0, at.z) + lane * float(_data["length"]) * share)
 			_shake(0.45)
 			_light(at + lane * float(_data["length"]) * 0.7, WaterFx.MAIN, 0.8)
+		&"cone":
+			var burner: Fighter = world.fighter_in_slot(int(_data.get("slot", -1)))
+			if burner != null and burner.current != null:
+				add_child(FxFiringDay.over(burner))
+			_shake(0.5)
+			_light(at + Vector3(_data["facing"].x, 0.4, _data["facing"].y) * 4.0, FireFx.MAIN, 1.0)
+		&"breath_in":
+			var drawn: Fighter = world.fighter_in_slot(int(_data.get("slot", -1)))
+			if drawn != null:
+				add_child(FxBreath.of(drawn))
+		&"flying_kick":
+			var kicker: Fighter = world.fighter_in_slot(int(_data.get("slot", -1)))
+			var ahead := Vector3(_data["facing"].x, 0.0, _data["facing"].y)
+			if kicker != null:
+				var spear: FxFlame = FxFlame.make(PackedVector3Array([ahead * 2.3, ahead.rotated(Vector3.UP, 0.34) * 1.5, ahead.rotated(Vector3.UP, -0.34) * 1.5]), 0.55, world.tick, 0.2)
+				spear.rig = MoveFx.rig_of(kicker)
+				spear.bone = &"foot_l"
+				add_at(spear, kicker.chest() + ahead * 0.6)
+		&"backdraft":
+			var fan := PackedVector3Array()
+			for i: int in 5:
+				fan.append(Vector3(_data["facing"].x, 0.0, _data["facing"].y).rotated(Vector3.UP, deg_to_rad(-44.0 + 22.0 * i)) * (2.1 if i % 2 == 0 else 1.7))
+			add_at(FxFlame.make(fan, 0.62, world.tick, 0.35), at + Vector3(0, 1.0, 0))
+			_shake(0.15)
+			_light(at, FireFx.MAIN, 0.4)
+		&"dart_bursts":
+			add_at(FxFlame.burst(Vector3(_data["facing"].x, 0.0, _data["facing"].y), 6, 0.8, 90.0, world.tick), at)
+			_star(at, 0.6, FireFx.CORE, FireFx.MAIN, 6)
 		&"turned", &"led_past":
 			if element_id == &"water":
 				var guard: Fighter = world.fighter_in_slot(int(_data.get("slot", -1)))

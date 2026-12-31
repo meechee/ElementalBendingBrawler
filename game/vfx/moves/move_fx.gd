@@ -52,6 +52,13 @@ static func spawn(rig: FighterRig, e: Dictionary) -> void:
 			load_.carry(rig, int(e["until"]), rig.floor_ahead(float(e.get("ahead", 0.0)), float(e.get("side", 0.0))))
 			_add(root, load_, Vector3.ZERO, facing)
 			rig.add_prop(load_)
+		&"spark_flash":
+			var ahead := Vector3(rig.fighter.facing.x, 0.05, rig.fighter.facing.y)
+			_add(root, FxFlame.burst(ahead, 3, 0.55 * size, 34.0, _seed(rig)), rig.point(e.get("bone", &"hand_r")))
+		&"flame_jet" when rig.fighter.current_slot == Sim.SLOT_SIGNATURE:
+			# The first of the two kicks. The blows that hurt draw their own.
+			var up := Vector3(rig.fighter.facing.x, 0.35, rig.fighter.facing.y)
+			_add(root, FxFlame.make(PackedVector3Array([up * 1.7]), 0.6, _seed(rig), 0.5), rig.point(e.get("bone", &"foot_l")))
 		&"thud":
 			_add(root, FxDust.make(1.3 * size, _seed(rig)), _floor_point(rig, {"bone": &"hips"}))
 			_shake(rig, 0.12)
@@ -140,6 +147,10 @@ static func state_fx(rig: FighterRig, state: StringName) -> Node3D:
 			var ring := FxWaterGuard.new()
 			rig.fighter.add_child(ring)
 			return ring
+		&"fire":
+			var flames := FxFireGuard.new()
+			rig.fighter.add_child(flames)
+			return flames
 	return null
 
 

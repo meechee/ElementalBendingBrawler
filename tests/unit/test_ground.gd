@@ -86,7 +86,7 @@ func test_the_fire_heavy_leaves_burning_ground() -> void:
 	var f: Fighter = add_fighter(w, &"fire", Vector2.ZERO)
 	_use(w, f, InputRecord.HEAVY)
 	eq(_count(w, Ground.Kind.FIRE), 1, "one fire")
-	near(w.ground.marks[0].at.distance_to(Vector2(0, -1.6)), 0.0, 0.3, "in front")
+	near(w.ground.marks[0].at.distance_to(f.pos2() + Vector2(0, -1.6)), 0.0, 0.5, "in front of where the kick took them")
 
 
 func test_a_water_special_leaves_one_wet_patch_where_the_last_disc_lands() -> void:

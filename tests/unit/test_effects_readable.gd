@@ -50,6 +50,10 @@ func _colours(effect: Node3D) -> Array[Color]:
 		var mat: StandardMaterial3D = part.material_override as StandardMaterial3D
 		if mat != null:
 			out.append(Color(mat.albedo_color, 1.0))
+		var flame: ShaderMaterial = part.material_override as ShaderMaterial
+		if flame != null and flame.get_shader_parameter(&"core_color") != null:
+			out.append(flame.get_shader_parameter(&"main_color"))
+			out.append(flame.get_shader_parameter(&"core_color"))
 	return out
 
 

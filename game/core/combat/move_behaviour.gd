@@ -113,6 +113,18 @@ func passes_stone() -> bool:
 	return false
 
 
+## Whether they are clear of the floor on this tick of the move, so that what
+## lies on it does nothing to them.
+func flies() -> bool:
+	return false
+
+
+## How much of a blow an ordinary guard takes off, 0 to 1. Asked of the guard
+## slot's behaviour.
+func takes_off(_hit: HitInfo) -> float:
+	return Fighter.GUARD_REDUCTION
+
+
 ## The fighter raised their guard just before a blow landed (see
 ## Fighter.PERFECT_TICKS). Called on the guard slot's behaviour.
 func on_perfect_guard(_hit: HitInfo) -> void:

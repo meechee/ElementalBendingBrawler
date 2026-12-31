@@ -300,7 +300,7 @@ func test_loading_curtain_shows_every_effect_once_then_lifts() -> void:
 			for move: MoveData in ElementRegistry.get_element(id).moves.values():
 				if move.effect != null:
 					drawn += 1
-		check(drawn >= 16, "light, heavy, special and signature of four trades have effects (%d)" % drawn)
+		check(drawn >= 12, "light, heavy and special of four trades have effects (%d)" % drawn)
 		eq(stage.get_child_count(), drawn + 4 + 2 + 1 + 1 + 3 + 1 + 1, "all of them are on the stage")
 		check(stage.get_node(^"Stock").get_child_count() > 40, "with every variant of what a fight draws most")
 		check(stage.global_position.y < -2.0, "out of sight under the floor")

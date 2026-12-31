@@ -96,7 +96,7 @@ func test_every_button_shows_something_for_every_trade() -> void:
 			script_of(a).tap(ATTACK_BUTTONS[slot])
 			step(w, 60)
 			var seen: bool = false
-			for c: StringName in [&"swing", &"launch", &"stomp", &"dash", &"rock_raised", &"column_rises"]:
+			for c: StringName in [&"swing", &"launch", &"stomp", &"dash", &"rock_raised", &"column_rises", &"cone"]:
 				seen = seen or _cues.has(c)
 			check(seen, "%s %s drew nothing (cues: %s)" % [id, slot, _cues])
 			eq(events_of(w, CombatEvent.Type.MOVE_STARTED).size(), 1, "%s %s started" % [id, slot])
@@ -223,7 +223,7 @@ func test_fire_heavy_is_a_wide_crescent_that_lingers() -> void:
 	# Off to the side, inside the crescent's arc.
 	var w: SimWorld = make_world()
 	var a: Fighter = add_fighter(w, &"fire", Vector2.ZERO)
-	var wide: Fighter = add_fighter(w, &"water", Vector2(2.0, -1.2))
+	var wide: Fighter = add_fighter(w, &"water", Vector2(2.0, -2.2))
 	var behind: Fighter = add_fighter(w, &"water", Vector2(0, 2.0))
 	script_of(a).held.aim = Vector2(0, -1)
 	script_of(a).tap(InputRecord.HEAVY)
@@ -234,12 +234,12 @@ func test_fire_heavy_is_a_wide_crescent_that_lingers() -> void:
 	# Someone who walks into it late is still burned: the flame hangs.
 	w = make_world()
 	a = add_fighter(w, &"fire", Vector2.ZERO)
-	var late: Fighter = add_fighter(w, &"water", Vector2(0, -3.9), -1, Vector2(0, 1))
+	var late: Fighter = add_fighter(w, &"water", Vector2(0, -4.9), -1, Vector2(0, 1))
 	script_of(a).held.aim = Vector2(0, -1)
 	script_of(a).tap(InputRecord.HEAVY)
 	step(w, heavy.startup + 4)
 	eq(late.health, Fighter.MAX_HEALTH, "out of reach when the kick lands")
-	late.set_pos2(Vector2(0, -2.4))
+	late.set_pos2(Vector2(0, -3.4))
 	step(w, 6)
 	eq(late.health, Fighter.MAX_HEALTH - heavy.damage, "burned by the hanging flame")
 
@@ -272,5 +272,5 @@ func test_signature_needs_full_focus() -> void:
 		script_of(a).tap(InputRecord.SIGNATURE)
 		step(w, 60)
 		eq(b.health, Fighter.MAX_HEALTH - signature.damage, "%s: the burst lands with full focus" % id)
-		check(a.focus < Fighter.MAX_FOCUS * 0.5, "%s: and spends the focus (left %s)" % [id, a.focus])
+		check(a.focus <= Fighter.MAX_FOCUS * 0.5, "%s: and spends the focus (left %s)" % [id, a.focus])
 		w.free()

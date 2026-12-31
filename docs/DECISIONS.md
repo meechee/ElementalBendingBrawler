@@ -68,6 +68,9 @@ starting values unless noted, and every one is there to be tuned.
 | 58 | Water rebuilt | Lights 4, 4, 5 at 5 m, the third draws them in. A wave of 14 that carries people 8 m. Three discs of 7 that glance off stone once and slow whoever takes all three. The guard sends a shot back, or leads a close blow past. The dodge bends 45 degrees. High Water falls 12 m down a lane. | It lost nearly every duel, and stood still to do it. |
 | 59 | Flowing shapes are bent on the graphics card | `Bodies.along()` gives one shared mesh a line of up to 32 points; `flow.gdshaderinc` bends it, smooth between them. | Rebuilding them in script gave corners, and cost time on every drawing. |
 | 60 | A sound per trade and button | The bank has `<trade>_<light, heavy, shot, gather, blast, dash, guard, hit>` for water, fire and air. | A fight should be told apart with the eyes shut. |
+| 61 | Fire rebuilt | Every blow carries the body forward and no stick takes it back. `Press`: only a clean hit links, a miss or a guard plays the whole recovery. Punch, punch, kick at 3 m; the kick opens the Kiln Door; the dodge ends in a flying kick on a second press; the last dart bursts; a perfect guard burns whoever struck; Firing Day leaps 3 m and burns a 10 m cone. | It fought like everybody else, and won by firing its darts while running away. |
+| 62 | What lies on the floor asks whether feet touch it | `Fighter.treads()`, and `MoveBehaviour.flies()` for a move that is off the floor without the rules lifting the body. | A Flue Jump crosses fire and water unharmed, and the hits still land where they are drawn. |
+| 63 | Bots get out of a signature they cannot stop | They hit somebody winding up only when their light would interrupt it, and dodge away otherwise. | They walked into every Quarry Day. The middle earth round is 48 s with 69% in 40 to 60 s. |
 
 ## Calls made for the arena's look
 

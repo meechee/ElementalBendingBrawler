@@ -9,7 +9,7 @@ extends RefCounted
 
 ## Rings and sides of the one mesh every flowing body is bent from.
 const RINGS: int = 44
-const SIDES: int = 12
+const SIDES: int = 18
 const ROUNDING: int = 3
 ## The most points a line may have: PATH_MOST in flow.gdshaderinc.
 const MOST: int = 32

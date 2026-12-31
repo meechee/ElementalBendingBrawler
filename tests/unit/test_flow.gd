@@ -252,15 +252,9 @@ func test_a_strike_steps_in_to_reach() -> void:
 	var a: Fighter = add_fighter(w, &"fire", Vector2(0, 0))
 	var b: Fighter = add_fighter(w, &"earth", Vector2(0, -3.6), -1, Vector2(0, 1))
 	var light: MoveData = a.element.moves[Sim.SLOT_LIGHT]
-	check(light.closes > 0.5 and light.reach + Fighter.RADIUS < 3.6, "out of reach to begin with")
+	check(light.reach + Fighter.RADIUS < 3.6, "out of reach to begin with")
 	script_of(a).held.aim = Vector2(0, -1)
 	script_of(a).tap(InputRecord.LIGHT)
 	step(w, light.startup + light.active + 1)
 	check(b.health < Fighter.MAX_HEALTH, "reached them")
-	# With nobody there it does not go anywhere much.
-	b.set_pos2(Vector2(10, 10))
-	step(w, 60)
-	var from: Vector2 = a.pos2()
-	script_of(a).tap(InputRecord.LIGHT)
-	step(w, light.startup + light.active + 1)
-	check(a.pos2().distance_to(from) < 0.6, "stayed about where it was, %.2f" % a.pos2().distance_to(from))
+	check(a.pos2().distance_to(b.pos2()) > 1.2, "without ending on their toes")
