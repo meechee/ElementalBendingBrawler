@@ -5,7 +5,7 @@ class_name EarthFx
 extends RefCounted
 
 const STONE_SHADER: Shader = preload("res://game/vfx/moves/stone.gdshader")
-const STONE := Color("8c8172")
+const STONE: Color = EarthStone.STONE
 const STONE_SHADOW := Color("5b5158")
 const BAND := Color("2fa36b")
 const BAND_SHADOW := Color("1e4d3b")

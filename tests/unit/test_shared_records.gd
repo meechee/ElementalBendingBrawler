@@ -41,7 +41,7 @@ func test_look_record_code_round_trip() -> void:
 		var look: LookRecord = LookRecord.randomised(seed_value)
 		var code: String = look.to_code()
 		check(LookRecord.from_code(code).equals(look), "code %s did not round trip" % code)
-		check(code.length() <= 26, "code should be short, got %d" % code.length())
+		check(code.length() <= 28, "code should be short, got %d" % code.length())
 
 
 func test_look_record_randomised_is_repeatable_and_in_range() -> void:

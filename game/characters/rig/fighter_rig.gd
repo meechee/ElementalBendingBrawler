@@ -42,6 +42,10 @@ func bind(target: Fighter) -> void:
 	body = RigBody.new()
 	body.name = "Body"
 	add_child(body)
+	if tints.is_empty():
+		# The second and later seats of a trade wear its kit in another of
+		# its colours. A choice for the character creator to take over.
+		tints = SeatLooks.kit(_trade, SeatLooks.nth_of(target))
 	body.build(_trade, target.look, tints)
 	scale = Vector3.ONE * [0.97, 1.0, 1.03][target.look.get_part(&"height") % 3]
 	fx_root = target.world if target.world != null else target.get_parent() as Node3D
@@ -79,6 +83,9 @@ func _begin_move() -> void:
 		_string = (_string + 1) % 3 if now - _light_tick <= _light_length + STRING_WINDOW else 0
 		_light_tick = now
 		_light_length = _move.total_ticks()
+		# The move's drawn effect asks which strike this is, to send the
+		# cobble off the hand that hit it. A note for the picture only.
+		fighter.set_meta(&"light_string", _string)
 	_fired.clear()
 	timing = _timing_of(_move)
 	clip = _clip_for_move()

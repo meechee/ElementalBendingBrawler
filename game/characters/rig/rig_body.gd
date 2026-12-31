@@ -164,6 +164,8 @@ func show_pose(p: RigPose, settle: bool = false, wind: Vector3 = Vector3.ZERO) -
 	_rigid[&"hand_l"].transform = bones[_i(&"hand_l")]
 	_rigid[&"hand_r"].transform = bones[_i(&"hand_r")]
 	_show_drawing(&"face_", p.expression)
+	# A model with a jaw that opens has its beard or lower face twice.
+	_show_drawing(&"jaw_", &"open" if p.expression == &"shout" else &"closed")
 	_show_drawing(&"hand_l_", p.grip_l)
 	_show_drawing(&"hand_r_", p.grip_r)
 

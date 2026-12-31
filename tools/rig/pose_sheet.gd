@@ -40,7 +40,7 @@ func _initialize() -> void:
 	for i: int in count:
 		var body := RigBody.new()
 		root.add_child(body)
-		body.build(trade, RigPalette.default_look(trade), RigPalette.default_tints(trade))
+		body.build(trade, RigPalette.default_look(trade))
 		body.position = Vector3((i % per_row - (per_row - 1) * 0.5) * gap, (rows - 1) * 1.05 - (i / per_row) * 2.1 - 0.95, 0)
 		body.rotation_degrees.y = 180 + yaw
 		body.set_key_light(Vector3(0.5, 0.75, 0.5).normalized())

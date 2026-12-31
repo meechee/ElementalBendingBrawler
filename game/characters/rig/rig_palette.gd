@@ -1,7 +1,7 @@
 class_name RigPalette
 extends RefCounted
-## Colours of each trade's work outfit. Skin and hair come from the player's
-## LookRecord, eyes from EYES, and the outfit from OUTFITS. Every one of them
+## Colours of each trade's work outfit. Skin, hair and eyes come from the
+## player's LookRecord, and the outfit from OUTFITS. Every one of them
 ## is a setting: pass overrides to RigBody.build(), or call
 ## RigBody.set_colour() later, with a material's name and a colour. Every
 ## fill gets its own cool shadow tone from Toon.shadow_of.
@@ -35,26 +35,15 @@ const OUTFITS: Dictionary[StringName, Dictionary] = {
 		&"trade": Color("ff6a3d"),
 	},
 }
-## Natural eye colours, dark brown to blue. A look picks one by number once
-## LookRecord carries an "eyes" field; until then each trade has a default.
-const EYES: Array[Color] = [
-	Color("4a2f20"), Color("6b4526"), Color("8a6a3c"), Color("a87a34"), Color("6f7f48"),
-	Color("5f8a56"), Color("7f8c94"), Color("5f88aa"), Color("437fb4"),
-]
 ## The look each trade wears until a player makes their own: the fighters in
 ## the approved line-up. Numbers into LookPalette.SKIN, LookPalette.HAIR and
-## EYES. Stonewright: light olive skin, chestnut hair and beard, brown eyes.
-## Tidewright: light tan skin, ash-blond hair, grey eyes. Galewright: fair
-## skin, sandy brown hair, brown eyes. Emberwright: auburn hair, amber eyes.
+## LookPalette.EYES. Stonewright: light olive skin, chestnut hair and beard,
+## brown eyes. Tidewright: light tan skin, ash-blond hair, grey eyes.
+## Galewright: fair skin, sandy brown hair, brown eyes. Emberwright: auburn
+## hair, amber eyes.
 const DEFAULT_SKIN: Dictionary[StringName, int] = {&"earth": 2, &"water": 3, &"air": 1, &"fire": 3}
-const DEFAULT_HAIR: Dictionary[StringName, int] = {&"earth": 3, &"water": 8, &"air": 5, &"fire": 12}
+const DEFAULT_HAIR: Dictionary[StringName, int] = {&"earth": 3, &"water": 20, &"air": 5, &"fire": 12}
 const DEFAULT_EYES: Dictionary[StringName, int] = {&"earth": 1, &"water": 6, &"air": 1, &"fire": 3}
-## Colours of a default look that the swatches do not hold yet. Ash blond
-## sits between two of the hair swatches; when the creator's palette grows
-## one, this entry goes and the number above points at it.
-const DEFAULT_TINTS: Dictionary[StringName, Dictionary] = {
-	&"water": {&"hair": Color("cdb88e")},
-}
 
 
 ## The colour of one named material for a fighter of `trade` with `look`.
@@ -76,7 +65,7 @@ static func colour(mat: StringName, trade: StringName, look: LookRecord, overrid
 		&"crease":
 			return shadow(&"skin", skin).darkened(0.16)
 		&"iris":
-			return iris(trade, look)
+			return LookPalette.eyes(look)
 	if FIXED.has(mat):
 		return FIXED[mat]
 	return (OUTFITS.get(trade, {}) as Dictionary).get(mat, Color.MAGENTA)
@@ -91,13 +80,6 @@ static func shadow(mat: StringName, base: Color) -> Color:
 	return Toon.shadow_of(base)
 
 
-static func iris(trade: StringName, look: LookRecord) -> Color:
-	var pick: int = DEFAULT_EYES.get(trade, 1)
-	if look != null and look.parts.has(&"eyes"):
-		pick = look.get_part(&"eyes")
-	return EYES[posmod(pick, EYES.size())]
-
-
 ## Every material name a fighter of this trade can be recoloured by.
 static func settings(trade: StringName) -> Array[StringName]:
 	var out: Array[StringName] = [&"skin", &"hair", &"iris"]
@@ -106,14 +88,10 @@ static func settings(trade: StringName) -> Array[StringName]:
 	return out
 
 
-## Pass this to RigBody.build() with default_look() to get the trade's own
-## fighter exactly as designed.
-static func default_tints(trade: StringName) -> Dictionary:
-	return (DEFAULT_TINTS.get(trade, {}) as Dictionary).duplicate()
-
-
+## The trade's own fighter, exactly as designed.
 static func default_look(trade: StringName) -> LookRecord:
 	var look := LookRecord.new()
 	look.set_part(&"skin", DEFAULT_SKIN.get(trade, 3))
 	look.set_part(&"hair_colour", DEFAULT_HAIR.get(trade, 1))
+	look.set_part(&"eyes", DEFAULT_EYES.get(trade, 1))
 	return look

@@ -154,8 +154,9 @@ func build_config() -> MatchConfig:
 		else:
 			humans += 1
 			c.display_name = "P%d" % humans
-		c.look = LookRecord.randomised(1000 + cfg.combatants.size() * 77 + (seat["what"] as OptionButton).selected)
 		cfg.combatants.append(c)
+	# Until the character creator exists, every seat wears its trade's own look.
+	SeatLooks.dress(cfg)
 	cfg.rounds_to_win = 3
 	cfg.seed_value = int(Time.get_ticks_usec() % 100000) + 1
 	return cfg

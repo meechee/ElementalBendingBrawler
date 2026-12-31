@@ -59,7 +59,7 @@ func build(trade: StringName, with_visuals: bool = true) -> Array[MoveTake]:
 	# The partner is the same trade when that trade has its real body, and a
 	# Stonewright otherwise, so reactions are always shown on a finished rig.
 	var partner_trade: StringName = trade if RigFactory.ready(trade) else &"earth"
-	fighter = _add(trade, RigPalette.default_look(trade), RigPalette.default_tints(trade), "Fighter")
+	fighter = _add(trade, RigPalette.default_look(trade), {}, "Fighter")
 	partner = _add(partner_trade, _partner_look(partner_trade), _partner_tints(partner_trade), "Partner")
 	if with_visuals:
 		vfx = VfxDirector.new()

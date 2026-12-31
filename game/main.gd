@@ -36,7 +36,7 @@ func _ready() -> void:
 			[&"earth", &"water", &"air", &"fire", &"earth", &"fire"], &"bot")
 		for i: int in cfg.combatants.size():
 			cfg.combatants[i].display_name = "Bot %d" % (i + 1)
-			cfg.combatants[i].look = LookRecord.randomised(500 + i * 13)
+		SeatLooks.dress(cfg)
 		_start(cfg)
 	elif _viewer_trade_from_args() != &"":
 		_open_viewer(_viewer_trade_from_args())

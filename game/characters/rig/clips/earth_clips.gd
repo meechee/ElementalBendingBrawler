@@ -48,35 +48,41 @@ static func build() -> Dictionary[StringName, RigClip]:
 	c[&"dash"] = RigClip.timed(&"dash", 22.0).key(0, crouch).key(5, slide, SNAP).key(16, p(slide, {"hip": v(0, 0.53, 0.04)}), LINEAR).key(22, r, SLOW) \
 		.event(2, &"swell")
 
-	# Light, Mason's Three. A heel tap pops a cobble; a short bridge hand
-	# drives it. Elbows stay tucked. The hips drop a little more each time.
-	var tap_up: RigPose = p(r, {"hip": v(0, 0.76, -0.02), "hip_rot": v(0, -36, 0), "trunk": v(4, 2, 0),
-		"foot_l": v(-0.22, 0.02, 0.30), "step_l": v(26, -8, 0), "hand_r": v(0.0, -0.36, -0.06), "hand_l": v(0.16, -0.16, 0.34)})
-	var tap_down: RigPose = p(tap_up, {"hip": v(0, 0.72, 0), "hip_rot": v(0, -44, 0), "trunk": v(6, -8, 0),
-		"foot_l": v(-0.22, 0, 0.30), "step_l": v(0, -8, 0), "hand_r": v(0.04, -0.34, -0.12), "hand_l": v(0.14, -0.20, 0.30)})
-	var drive_r: RigPose = p(r, {
-		"hip": v(0, 0.70, 0.06), "hip_rot": v(0, 8, 0), "trunk": v(8, 14, 0),
-		"hand_r": v(-0.14, -0.12, 0.46), "aim_r": v(0, 0.1, 1), "face_r": v(-1, 0, 0), "elbow_r": v(0.3, -1, -0.2),
-		"hand_l": v(0.10, -0.26, 0.10), "aim_l": v(0.2, 0.9, 0.3), "face_l": v(1, 0, 0.3), "elbow_l": v(-0.6, -0.7, -0.5),
-		"foot_r": v(0.26, 0, -0.26), "step_r": v(14, -40, 0), "expression": &"shout", "stretch_r": 1.22,
+	# Light, Mason's Three. A heel tap pops a cobble up beside the body; a
+	# short bridge hand on the same side drives it. Lead side first, then the
+	# rear, then both. Elbows stay tucked, and the hips drop a little more
+	# each time.
+	var tap_up: RigPose = p(r, {"hip": v(0, 0.74, -0.02), "hip_rot": v(0, -34, 0), "trunk": v(4, 12, 0),
+		"foot_l": v(-0.26, 0.03, 0.34), "step_l": v(28, -6, 0), "hand_r": v(0.0, -0.36, -0.06),
+		"hand_l": v(0.06, -0.20, 0.16), "elbow_l": v(-0.5, -0.6, -0.8), "aim_l": v(0, 0.1, 1), "face_l": v(1, 0, 0), "grip_l": &"fist"})
+	var tap_down: RigPose = p(tap_up, {"hip": v(0, 0.69, 0), "hip_rot": v(0, -38, 0), "trunk": v(6, 18, 0),
+		"foot_l": v(-0.26, 0, 0.34), "step_l": v(0, -6, 0), "hand_l": v(0.04, -0.22, 0.10)})
+	var drive_lead: RigPose = p(r, {
+		"hip": v(0, 0.66, 0.07), "hip_rot": v(0, -46, 0), "trunk": v(9, -16, 0), "look": v(4, 0, 0),
+		"hand_l": v(-0.02, -0.07, 0.50), "aim_l": v(0, 0.1, 1), "face_l": v(1, 0, 0), "elbow_l": v(-0.3, -1, -0.2), "grip_l": &"fist",
+		"hand_r": v(-0.04, -0.34, -0.10), "elbow_r": v(0.4, -0.1, -1),
+		"foot_r": v(0.28, 0, -0.30), "step_r": v(16, -52, 0), "expression": &"shout", "stretch_l": 1.22,
 	})
-	c[&"earth_masons_three"] = RigClip.move(&"earth_masons_three").key(0, tap_up).key(0.5, tap_down, HOLD).key(1, drive_r, HOLD) \
-		.key(2, p(drive_r, {"stretch_r": 1.0, "hand_r": v(-0.14, -0.12, 0.43), "expression": &"fierce"}), HOLD).key(3, r, SLOW) \
-		.event(0.5, &"cobble_pop", {"side": -1.0}).event(0.5, &"dust", {"bone": &"foot_l", "size": 0.5})
+	c[&"earth_masons_three"] = RigClip.move(&"earth_masons_three").key(0, tap_up).key(0.5, tap_down, HOLD).key(1, drive_lead, HOLD) \
+		.key(2, p(drive_lead, {"stretch_l": 1.0, "hand_l": v(-0.02, -0.07, 0.47), "expression": &"fierce"}), HOLD).key(3, r, SLOW) \
+		.event(0.5, &"cobble_pop", {"side": -1.0}).event(0.5, &"dust", {"bone": &"foot_l", "size": 0.8})
 
-	var tap2_up: RigPose = p(r, {"hip": v(0, 0.72, 0), "hip_rot": v(0, -6, 0), "trunk": v(6, 20, 0),
-		"foot_r": v(0.26, 0.02, -0.22), "step_r": v(24, -50, 0), "hand_l": v(0.04, -0.30, 0.02), "grip_l": &"fist",
-		"aim_l": v(0, 0, 1), "face_l": v(0, 1, 0), "elbow_l": v(-0.4, -0.2, -1), "hand_r": v(-0.10, -0.20, 0.30)})
-	var tap2_down: RigPose = p(tap2_up, {"hip": v(0, 0.69, 0), "hip_rot": v(0, 4, 0), "trunk": v(8, 30, 0),
-		"foot_r": v(0.26, 0, -0.22), "step_r": v(0, -50, 0), "hand_l": v(0.0, -0.32, -0.08)})
-	var drive_l: RigPose = p(r, {
-		"hip": v(0, 0.66, 0.06), "hip_rot": v(0, -44, 0), "trunk": v(8, -12, 0),
-		"hand_l": v(0.14, -0.10, 0.47), "aim_l": v(0, 0.1, 1), "face_l": v(1, 0, 0), "elbow_l": v(-0.3, -1, -0.2), "grip_l": &"fist",
-		"hand_r": v(-0.08, -0.30, 0.06), "expression": &"shout", "stretch_l": 1.22,
+	# The second: the rear heel, and the rear hand thrown across as the hips
+	# come square.
+	var tap2_up: RigPose = p(r, {"hip": v(0, 0.72, 0), "hip_rot": v(0, -24, 0), "trunk": v(6, -4, 0),
+		"foot_r": v(0.30, 0.03, -0.20), "step_r": v(26, -50, 0), "hand_r": v(0.02, -0.32, -0.12), "elbow_r": v(0.5, -0.2, -1),
+		"hand_l": v(0.12, -0.08, 0.40)})
+	var tap2_down: RigPose = p(tap2_up, {"hip": v(0, 0.68, 0), "hip_rot": v(0, -30, 0), "trunk": v(8, -12, 0),
+		"foot_r": v(0.30, 0, -0.20), "step_r": v(0, -50, 0), "hand_r": v(0.04, -0.34, -0.16)})
+	var drive_rear: RigPose = p(r, {
+		"hip": v(0, 0.64, 0.08), "hip_rot": v(0, 14, 0), "trunk": v(10, 16, 0), "look": v(4, 0, 0),
+		"hand_r": v(0.0, -0.08, 0.50), "aim_r": v(0, 0.1, 1), "face_r": v(-1, 0, 0), "elbow_r": v(0.3, -1, -0.2),
+		"hand_l": v(0.08, -0.28, 0.06), "aim_l": v(0.2, 0.9, 0.3), "face_l": v(1, 0, 0.3), "elbow_l": v(-0.6, -0.7, -0.5),
+		"foot_r": v(0.28, 0, -0.26), "step_r": v(18, -36, 0), "expression": &"shout", "stretch_r": 1.22,
 	})
-	c[&"earth_masons_three:2"] = RigClip.move(&"earth_masons_three:2").key(0, tap2_up).key(0.5, tap2_down, HOLD).key(1, drive_l, HOLD) \
-		.key(2, p(drive_l, {"stretch_l": 1.0, "hand_l": v(0.14, -0.10, 0.44), "expression": &"fierce"}), HOLD).key(3, r, SLOW) \
-		.event(0.5, &"cobble_pop", {"side": 1.0}).event(0.5, &"dust", {"bone": &"foot_r", "size": 0.5})
+	c[&"earth_masons_three:2"] = RigClip.move(&"earth_masons_three:2").key(0, tap2_up).key(0.5, tap2_down, HOLD).key(1, drive_rear, HOLD) \
+		.key(2, p(drive_rear, {"stretch_r": 1.0, "hand_r": v(0.0, -0.08, 0.47), "expression": &"fierce"}), HOLD).key(3, r, SLOW) \
+		.event(0.5, &"cobble_pop", {"side": 1.0}).event(0.5, &"dust", {"bone": &"foot_r", "size": 0.8})
 
 	# The third: square on, both heels, both bridges.
 	var hop: RigPose = p(r, {"hip": v(0, 0.80, 0), "hip_rot": v(0, 0, 0), "trunk": v(0, 0, 0),
@@ -87,13 +93,14 @@ static func build() -> Dictionary[StringName, RigClip]:
 		"foot_r": v(0.36, 0, -0.02), "step_r": v(0, -22, 0), "hand_l": v(0.06, -0.30, -0.08), "hand_r": v(-0.06, -0.30, -0.08), "squash": 0.95})
 	var both: RigPose = p(sit, {
 		"hip": v(0, 0.58, 0.06), "trunk": v(14, 0, 0),
-		"hand_l": v(0.10, -0.08, 0.47), "hand_r": v(-0.10, -0.08, 0.47), "aim_l": v(0, 0.1, 1), "aim_r": v(0, 0.1, 1),
+		"hand_l": v(-0.02, -0.08, 0.48), "hand_r": v(0.02, -0.08, 0.48), "aim_l": v(0, 0.1, 1), "aim_r": v(0, 0.1, 1),
 		"face_l": v(1, 0, 0), "face_r": v(-1, 0, 0), "elbow_l": v(-0.4, -1, -0.2), "elbow_r": v(0.4, -1, -0.2),
 		"expression": &"shout", "stretch_l": 1.2, "stretch_r": 1.2, "squash": 1.0,
 	})
 	c[&"earth_masons_three:3"] = RigClip.move(&"earth_masons_three:3").key(0, hop).key(0.5, sit, HOLD).key(1, both, HOLD) \
 		.key(2, p(both, {"stretch_l": 1.0, "stretch_r": 1.0, "expression": &"fierce"}), HOLD).key(3, r, SLOW) \
-		.event(0.5, &"cobble_pop", {"side": 0.0}).event(0.5, &"dust", {"bone": &"foot_l", "size": 0.6}).event(0.5, &"dust", {"bone": &"foot_r", "size": 0.6})
+		.event(0.5, &"cobble_pop", {"side": -1.0}).event(0.5, &"cobble_pop", {"side": 1.0}) \
+		.event(0.5, &"dust", {"bone": &"foot_l", "size": 0.7}).event(0.5, &"dust", {"bone": &"foot_r", "size": 0.7})
 
 	# Heavy, Heave the Lintel. Sink into horse stance, scoop low with both
 	# claws, and rip the stone up to shoulder height.

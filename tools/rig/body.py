@@ -201,6 +201,84 @@ def head(jaw=1.0, cheek=1.0, nose=1.0, narrow=1.0, ears=True):
     return union([union([skull, n], 0.016)] + side, 0.010)
 
 
+# A drawn jaw drops more than it swings, so its hinge is put low and far
+# behind the head: the whole lower face goes down and only a little back.
+# The lips part along the line from the hinge to the mouth. (y, z) in head
+# space.
+JAW_HINGE = np.array([0.062, 0.150])
+JAW_MOUTH = np.array([0.0440, -0.105])
+
+
+def _below_lips(yz):
+    """Metres below the closed mouth line, for (y, z) measured from the hinge."""
+    d = JAW_MOUTH - JAW_HINGE
+    return yz @ (np.array([d[1], -d[0]]) / np.linalg.norm(d))
+
+
+def _jaw_back(p, angle):
+    """Where each point was before the jaw swung open by `angle`, as (y, z)
+    measured from the hinge."""
+    yz = p[:, 1:3] - JAW_HINGE
+    c, sn = np.cos(angle), np.sin(angle)
+    return np.column_stack([yz[:, 0] * c - yz[:, 1] * sn, yz[:, 0] * sn + yz[:, 1] * c])
+
+
+def _lip_arc(x, width, drop):
+    """How far the lower lip rises towards the corners of an open mouth, so
+    the opening is flat on top and round below instead of a letterbox."""
+    return drop * np.minimum((np.abs(x) / width) ** 2.4, 1.0)
+
+
+def jaw_drop(degrees):
+    """How far the lower lip travels, in metres."""
+    return float(np.linalg.norm(JAW_MOUTH - JAW_HINGE) * np.radians(degrees))
+
+
+def jaw_open(f, degrees, width=0.036, lower=None):
+    """A beard or a lower face with the jaw dropped, for a shout: everything
+    below the lips goes down with the jaw. Between the corners of the mouth
+    the lips part and leave a gap; out on the cheeks the shape stretches
+    instead, because cheeks do. `lower` is the shape to use for the part
+    that travels, when it should differ from `f`: a beard that goes down
+    with the jaw has to start higher on the cheek, or it leaves them bare."""
+    a = np.radians(degrees)
+    drop = jaw_drop(degrees)
+    moved = lower or f
+
+    def g(p):
+        below = _below_lips(p[:, 1:3] - JAW_HINGE)
+        back = _jaw_back(p, a)
+        was_below = _below_lips(back) + _lip_arc(p[:, 0], width, drop)
+        parted = np.minimum(smax(f(p), below, 0.003),
+                            smax(moved(np.column_stack([p[:, 0], back + JAW_HINGE])), -was_below, 0.003))
+        # Cheeks: turn each point back by as much of the swing as it took
+        # part in. The top edge stays where it grows; the stretch is lower.
+        part = _jaw_back(p, a * smoothstep(0.004, 0.030, below))
+        stretched = f(np.column_stack([p[:, 0], part + JAW_HINGE]))
+        u = smoothstep(width - 0.004, width + 0.006, np.abs(p[:, 0]))
+        return parted * (1 - u) + stretched * u
+    return g
+
+
+def jaw_gap(skin, degrees, width=0.036, proud=0.0070, top=0.0, bottom=None, lip=0.0):
+    """The inside of an open mouth as a solid: a thin dark layer on the skin
+    between the parted lips, and `lip` metres on down behind the lower one,
+    where a gap in a beard would show it. `top` and `bottom` (metres below
+    the upper lip) cut a slice of it, for a row of teeth."""
+    a = np.radians(degrees)
+    drop = jaw_drop(degrees)
+
+    def g(p):
+        below = _below_lips(p[:, 1:3] - JAW_HINGE)
+        was_below = _below_lips(_jaw_back(p, a)) + _lip_arc(p[:, 0], width, drop) - lip
+        d = np.maximum(-below + 0.0006 + top, was_below + 0.0006)
+        if bottom is not None:
+            d = np.maximum(d, below - bottom)
+        s = skin(p)
+        return np.maximum(np.maximum(d, np.abs(p[:, 0]) - width), np.maximum(s - proud, -(s + 0.004)))
+    return g
+
+
 def egg_normals(v, n, keep=0.35):
     """Light a face as one smooth egg. A real face has a dozen small planes
     and each one would make its own sliver of shadow; cel animation paints
@@ -243,8 +321,10 @@ def band(f, x0, x1, top, bottom, nu=14, nv=4, lift=0.0014):
     return v, n, t
 
 
-def faces(f, brow=1.0, lid=0.0, wide=1.0, lash=1.0, beard=False):
-    """Every expression as {name: [(material, v, n, t)...]}. Drawn, not modelled."""
+def faces(f, brow=1.0, lid=0.0, wide=1.0, lash=1.0, beard=False, solid_mouth=False):
+    """Every expression as {name: [(material, v, n, t)...]}. Drawn, not modelled.
+    With `solid_mouth` the shout has no drawn mouth: the model has a jaw that
+    opens and brings its own."""
     out = {}
     ex, ew, eh, ey = 0.0385, 0.0245 * wide, 0.0152, 0.1035
     for name, o in {
@@ -291,7 +371,7 @@ def faces(f, brow=1.0, lid=0.0, wide=1.0, lash=1.0, beard=False):
         if m in ("line", "set"):
             w, c = (0.0175, 0.0012) if m == "line" else (0.0190, -0.0022)
             parts.append(("line", *band(f, -w, w, lambda u: my + c * (2 * u - 1) ** 2 + 0.0013 * np.sin(np.pi * u), lambda u: my + c * (2 * u - 1) ** 2 - 0.0013 * np.sin(np.pi * u) - 0.0002, 16, 2, 0.0018)))
-        else:
+        elif not (m == "open" and solid_mouth):
             w, hi_, lo_ = {"open": (0.0225, 0.0065, 0.0190), "grit": (0.0235, 0.0060, 0.0075), "slack": (0.0130, 0.0040, 0.0085)}[m]
             sq = 0.45 if m != "slack" else 0.8
             arch = lambda u: np.sin(np.pi * np.clip(u, 0, 1)) ** sq

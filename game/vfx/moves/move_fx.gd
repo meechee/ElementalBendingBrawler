@@ -26,7 +26,7 @@ static func spawn(rig: FighterRig, e: Dictionary) -> void:
 			_shake(rig, 0.05 * size)
 		&"cobble_pop":
 			var pop: FxCobblePop = FxCobblePop.make(def, _seed(rig))
-			_add(root, pop, rig.floor_ahead(0.55, float(e.get("side", 0.0)) * 0.16), facing)
+			_add(root, pop, rig.floor_ahead(0.5, float(e.get("side", 0.0)) * 0.46), facing)
 		&"palm_burst":
 			var at: Vector3 = rig.point(e.get("bone", &"hand_r"))
 			_add(root, FxPalmBurst.make(def, _seed(rig)), at, facing)

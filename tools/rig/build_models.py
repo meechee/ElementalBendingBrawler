@@ -228,7 +228,7 @@ def stonewright():
     # Head: square jaw, short hair pushed up off the forehead and left where
     # it fell, and a full beard kept square.
     hf = head(jaw=1.16, cheek=1.05, nose=1.18, narrow=1.02)
-    m.head(hf, brow=1.45, wide=0.94, lid=0.10)
+    m.head(hf, brow=1.45, wide=0.94, lid=0.10, solid_mouth=True)
     ear_holes = union([ellipsoid((sx * 0.090, 0.098, 0.018), (0.030, 0.036, 0.026)) for sx in (-1, 1)])
     sides = clip(offset(hf, 0.0060), lambda p: smax(0.092 - p[:, 1] - 0.45 * np.clip(p[:, 2] - 0.03, 0, 1), -(p[:, 2] + 0.046 - 0.20 * np.clip(p[:, 1] - .13, 0, 1)), 0.01), 0.004)
     m.add("hair_dark", cut(sides, ear_holes, 0.004), (-.13, .02, -.12), (.13, .27, .15), node="head", voxel=0.0045, line=1.6)
@@ -249,16 +249,30 @@ def stonewright():
     # The cheek line drops from the sideburn in a curve to the corner of the
     # mouth; a straight one reads as a mask. The beard thins to nothing as it
     # nears that line, which leaves a clean edge where a cut left a ragged one.
-    def beard(p):
-        ax = np.abs(p[:, 0])
-        line = 0.038 + 7.5 * np.clip(ax - 0.026, 0, 1) ** 2 + 2.2 * np.clip(ax - 0.074, 0, 1)
-        grow = np.clip((line - p[:, 1]) / 0.016, -0.25, 1.0)
-        return smax(chin(p) - 0.0115 * grow, p[:, 2] - 0.012, 0.008)
-    # The mouth shows through, and the lower lip keeps a bare patch below it.
-    beard = cut(beard, ellipsoid((0, 0.0385, -0.115), (0.0270, 0.0165, 0.040)), 0.006)
-    whiskers = [ellipsoid((sx * 0.0170, 0.0570, -0.1010), (0.0205, 0.0082, 0.0125), euler(0, 0, sx * 18)) for sx in (-1, 1)]
-    whiskers += [lock((sx * 0.029, 0.055, -0.098), (sx * 0.0385, 0.040, -0.093), (sx * 0.036, 0.022, -0.092), r=0.0100, tip=0.0085) for sx in (-1, 1)]
-    m.add("hair", union([beard] + whiskers, 0.006), (-.13, -.08, -.16), (.13, .16, .04), node="head", voxel=0.004, keep=0.35, line=1.6)
+    def grown(rise=0.0):
+        def beard(p):
+            ax = np.abs(p[:, 0])
+            line = 0.038 + rise + 7.5 * np.clip(ax - 0.026, 0, 1) ** 2 + 2.2 * np.clip(ax - 0.074, 0, 1)
+            grow = np.clip((line - p[:, 1]) / 0.016, -0.25, 1.0)
+            return smax(chin(p) - 0.0115 * grow, p[:, 2] - 0.012, 0.008)
+        # The mouth shows through, and the lower lip keeps a bare patch below it.
+        beard = cut(beard, ellipsoid((0, 0.0385, -0.115), (0.0270, 0.0165, 0.040)), 0.006)
+        whiskers = [ellipsoid((sx * 0.0170, 0.0570, -0.1010), (0.0205, 0.0082, 0.0125), euler(0, 0, sx * 18)) for sx in (-1, 1)]
+        whiskers += [lock((sx * 0.029, 0.055, -0.098), (sx * 0.0385, 0.040, -0.093), (sx * 0.036, 0.022, -0.092), r=0.0100, tip=0.0085) for sx in (-1, 1)]
+        return union([beard] + whiskers, 0.006)
+    whole = grown()
+    m.add("hair", whole, (-.13, -.08, -.16), (.13, .16, .04), node="head", group="jaw_closed", voxel=0.004, keep=0.35, line=1.6)
+    # A shout has to read from the side, where a drawn mouth is edge-on. So
+    # the beard exists a second time with the jaw dropped, and the gap
+    # between the lips is filled with the dark of the mouth and a row of
+    # teeth. The part of the beard that travels is grown higher up the cheek
+    # by the distance it travels, so its edge ends up where it started.
+    swing = 5.8
+    m.add("hair", jaw_open(whole, swing, lower=grown(jaw_drop(swing))), (-.13, -.11, -.16), (.13, .16, .05), node="head", group="jaw_open",
+          voxel=0.004, keep=0.35, line=1.6)
+    m.add("mouth", jaw_gap(hf, swing, lip=0.011), (-.04, -.03, -.13), (.04, .07, -.06), node="head", group="face_shout", voxel=0.0025, keep=0.5, line=0.0)
+    m.add("eye", jaw_gap(hf, swing, proud=0.0092, top=0.0004, bottom=0.0078), (-.03, .02, -.13), (.03, .06, -.07),
+          node="head", group="face_shout", voxel=0.002, keep=0.5, line=0.0)
     m.hands(1.42)
     return m
 

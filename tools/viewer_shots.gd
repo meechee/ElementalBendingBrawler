@@ -5,6 +5,7 @@ extends SceneTree
 ##
 ##   godot --path . --windowed --resolution 1920x1080 --fixed-fps 60 -s tools/viewer_shots.gd -- \
 ##       <out_dir> [trade=earth] [take=heavy] [every=5] [view=side] [from=0] [to=-1] [tier=medium]
+##       [turn=] [tilt=] [distance=] [solo=1]
 ##
 ## take=all renders every take, each into its own folder. Files are
 ## <take>_<tick>.png, so ffmpeg can turn a folder into a clip.
@@ -15,7 +16,7 @@ func _initialize() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	var out_dir: String = args[0] if args.size() > 0 else "build/shots/viewer"
 	var opt: Dictionary[String, String] = {"trade": "earth", "take": "heavy", "every": "5", "view": "side",
-		"from": "0", "to": "-1", "tier": "medium", "turn": "", "tilt": "", "distance": ""}
+		"from": "0", "to": "-1", "tier": "medium", "turn": "", "tilt": "", "distance": "", "solo": ""}
 	for a: String in args:
 		var eq: int = a.find("=")
 		if eq > 0:
@@ -49,6 +50,9 @@ func _initialize() -> void:
 		var dir: String = out_dir if opt["take"] != "all" else out_dir + "/" + String(t.id)
 		DirAccess.make_dir_recursive_absolute(dir)
 		stage.select(t)
+		if opt["solo"] != "":
+			# Keep the camera on the fighter alone, for close looks at a face.
+			t.solo = opt["solo"] == "1"
 		var last: int = t.length if int(opt["to"]) < 0 else mini(int(opt["to"]), t.length)
 		var at: int = int(opt["from"])
 		print("take %s length=%d" % [t.id, t.length])

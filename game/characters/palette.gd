@@ -19,6 +19,13 @@ const HAIR: Array[Color] = [
 	Color("a8743c"), Color("c8964a"), Color("e0bc6a"), Color("ece0b0"), Color("d8d8d8"),
 	Color("a0a0a8"), Color("6a6a74"), Color("7a3a2a"), Color("a84a32"), Color("c86a3a"),
 	Color("3a4a5a"), Color("3a5a56"), Color("5a3a5a"), Color("8a3a4a"), Color("f4f0e8"),
+	# Ash blond, the Tidewright's own.
+	Color("cdb88e"),
+]
+## Natural eye colours, dark brown to blue.
+const EYES: Array[Color] = [
+	Color("4a2f20"), Color("6b4526"), Color("8a6a3c"), Color("a87a34"), Color("6f7f48"),
+	Color("5f8a56"), Color("7f8c94"), Color("5f88aa"), Color("437fb4"),
 ]
 
 
@@ -36,3 +43,7 @@ static func cloth_b(look: LookRecord) -> Color:
 
 static func hair(look: LookRecord) -> Color:
 	return HAIR[look.get_part(&"hair_colour") % HAIR.size()]
+
+
+static func eyes(look: LookRecord) -> Color:
+	return EYES[look.get_part(&"eyes") % EYES.size()]
