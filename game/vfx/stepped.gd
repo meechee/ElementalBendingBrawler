@@ -63,12 +63,11 @@ static func age(born: float) -> float:
 	return since(born) / Sim.POSE_TICKS
 
 
-## 0 to 1 over the first `ticks` of a thing: quick, and without a stop at the
-## end. Something large that is simply there from one frame to the next looks
-## like a fault, however fast the move is.
+## 0 to 1 over the first `ticks` of a thing. Something large that is simply
+## there from one frame to the next looks like a fault, however fast the move
+## is.
 static func opens(born: float, ticks: float = 4.0) -> float:
-	var to_go: float = 1.0 - clampf(since(born) / ticks, 0.0, 1.0)
-	return 1.0 - to_go * to_go
+	return smoothstep(0.0, ticks, since(born))
 
 
 ## Beats of twenty a second gone by, and how far it is into this one: for

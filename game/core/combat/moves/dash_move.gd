@@ -12,7 +12,7 @@ extends MoveBehaviour
 
 const ATTACK_AFTER: float = 0.5
 ## It sets off this much faster than it averages, and slows as much below by
-## the end, so it bursts away and flows into the run.
+## the end, so it bursts away and flows into the run (see Stride).
 const BURST: float = 0.35
 
 var _dir: Vector2 = Vector2.ZERO
@@ -43,8 +43,7 @@ func opens_at(next: StringName) -> int:
 func control_velocity(inp: InputRecord) -> Vector2:
 	if t >= data.startup and t < data.startup + data.active:
 		_steer(inp)
-		var gone: float = float(t - data.startup) / maxi(data.active - 1, 1)
-		return _dir * (data.reach / (maxi(data.active, 1) * Sim.DT)) * (1.0 + BURST * (1.0 - 2.0 * gone))
+		return _dir * (data.reach / Sim.DT) * Stride.share(t - data.startup, data.active, BURST)
 	if t >= data.startup + data.active:
 		# It comes out running, not standing.
 		return inp.move * fighter.walk_speed() * Fighter.RUN_SCALE

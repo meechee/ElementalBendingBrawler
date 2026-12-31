@@ -37,6 +37,7 @@ var clean: bool = false
 var slow_ticks: int = 0
 var round_slot: int = -1
 var round_ticks: int = 0
+var round_count: int = 0
 var round_turn: float = 0.0
 var round_far: float = 0.0
 
@@ -68,6 +69,7 @@ func encode() -> PackedByteArray:
 	s.put_u8(slow_ticks)
 	s.put_8(round_slot)
 	s.put_u8(round_ticks)
+	s.put_u8(round_count)
 	s.put_float(round_turn)
 	s.put_float(round_far)
 	return s.data_array
@@ -111,6 +113,7 @@ static func decode(bytes: PackedByteArray) -> FighterState:
 	f.slow_ticks = s.get_u8()
 	f.round_slot = s.get_8()
 	f.round_ticks = s.get_u8()
+	f.round_count = s.get_u8()
 	f.round_turn = s.get_float()
 	f.round_far = s.get_float()
 	return f

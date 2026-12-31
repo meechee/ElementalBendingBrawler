@@ -92,7 +92,8 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	_picture = Stepped.picture()
-	var up: float = Stepped.opens(_born, WINDS_UP * Sim.POSE_TICKS)
+	var to_go: float = 1.0 - clampf(Stepped.age(_born) / WINDS_UP, 0.0, 1.0)
+	var up: float = 1.0 - to_go * to_go
 	var gone: float = 0.0
 	if _over >= 0:
 		gone = Stepped.age(_over) / LETS_GO

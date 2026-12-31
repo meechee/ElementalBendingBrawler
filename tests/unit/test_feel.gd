@@ -90,6 +90,15 @@ func test_the_camera_shakes_without_jumping_and_comes_to_rest() -> void:
 		worst = maxf(worst, feel.shift().distance_to(before))
 		before = feel.shift()
 		furthest = maxf(furthest, feel.push.length())
+	var alone := CameraFeel.new()
+	alone.shake(0.6)
+	var swing: float = 0.0
+	var at: Vector2 = alone.shift()
+	for i: int in 60:
+		alone.step(1.0 / 60.0, 0.0, false, false)
+		swing = maxf(swing, alone.shift().distance_to(at))
+		at = alone.shift()
+	_between(swing, 0.01, 0.075, "metres the hardest shake moves the picture in a frame at 60 a second")
 	_between(furthest, 0.18, 0.42, "metres the eye is knocked")
 	check(worst < 0.09, "the most the picture moves in one frame at 160 a second is %.3f m" % worst)
 	check(feel.push.length() < 0.01, "back where it was a second later")

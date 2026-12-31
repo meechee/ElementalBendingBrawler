@@ -416,6 +416,8 @@ func test_a_whole_fight_never_loses_the_fighter() -> void:
 		var m: BrawlMatch = make_match(bot_config(typed, int(fight[1])))
 		var f: Fighter = m.world.fighters[0]
 		var cam: FollowCamera = _camera(m.world, f)
+		# As the match does: a new round puts them back at their start.
+		m.round_started.connect(func(_number: int) -> void: cam.new_round())
 		var lost: int = 0
 		var first: String = ""
 		for i: int in int(fight[2]):
