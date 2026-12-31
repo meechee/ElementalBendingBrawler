@@ -7,6 +7,7 @@ var slot: int = 0
 var position: Vector3 = Vector3.ZERO
 var velocity: Vector3 = Vector3.ZERO
 var knock: Vector2 = Vector2.ZERO
+var glide: Vector2 = Vector2.ZERO
 var facing: Vector2 = Vector2(0, -1)
 var health: float = 100.0
 var breath: float = 100.0
@@ -24,7 +25,7 @@ func encode() -> PackedByteArray:
 	var s := StreamPeerBuffer.new()
 	s.put_u8(slot)
 	for v: float in [position.x, position.y, position.z, velocity.x, velocity.y, velocity.z,
-			knock.x, knock.y, facing.x, facing.y, health, breath, focus]:
+			knock.x, knock.y, glide.x, glide.y, facing.x, facing.y, health, breath, focus]:
 		s.put_float(v)
 	s.put_u8(status)
 	s.put_u8(1 if guarding else 0)
@@ -43,6 +44,7 @@ static func decode(bytes: PackedByteArray) -> FighterState:
 	f.position = Vector3(s.get_float(), s.get_float(), s.get_float())
 	f.velocity = Vector3(s.get_float(), s.get_float(), s.get_float())
 	f.knock = Vector2(s.get_float(), s.get_float())
+	f.glide = Vector2(s.get_float(), s.get_float())
 	f.facing = Vector2(s.get_float(), s.get_float())
 	f.health = s.get_float()
 	f.breath = s.get_float()

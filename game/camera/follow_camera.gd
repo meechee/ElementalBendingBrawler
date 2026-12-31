@@ -120,7 +120,7 @@ func _place(blend: float) -> void:
 	var centre: Vector3 = target.get_global_transform_interpolated().origin if target.is_inside_tree() else target.pos
 	var want: float = BASE_DISTANCE
 	if world != null:
-		var near: Fighter = world.nearest_enemy(target)
+		var near: Fighter = world.nearest_enemy(target, true)
 		if near != null:
 			want += clampf((near.pos2().distance_to(target.pos2()) - 6.0) * 0.3, 0.0, MAX_EXTRA)
 	var back := Vector3(sin(yaw), 0, cos(yaw))

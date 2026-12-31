@@ -47,6 +47,8 @@ var control_enabled: bool = true
 var pos: Vector3 = Vector3.ZERO
 var vel: Vector3 = Vector3.ZERO
 var knock: Vector2 = Vector2.ZERO
+## Walking speed carried over while sliding to a stop on wet ground.
+var glide: Vector2 = Vector2.ZERO
 var facing: Vector2 = Vector2(0, -1)
 var health: float = MAX_HEALTH
 var breath: float = MAX_BREATH
@@ -123,7 +125,8 @@ func effect_state() -> int:
 
 
 func walk_speed() -> float:
-	return WALK_SPEED * (element.walk_speed_scale if element != null else 1.0)
+	return WALK_SPEED * (element.walk_speed_scale if element != null else 1.0) \
+		* (world.ground.walk_scale(self) if world != null else 1.0)
 
 
 ## Ask the input source for this tick's record. Called by SimWorld for every
@@ -198,7 +201,7 @@ func try_start(move_slot: StringName) -> bool:
 	var b: MoveBehaviour = moves[move_slot]
 	if not b.can_start():
 		return false
-	var cost: float = b.breath_cost()
+	var cost: float = b.breath_cost() * (world.ground.breath_scale(self) if world != null else 1.0)
 	if breath < cost:
 		if world != null:
 			world.fire_cue(&"no_breath", chest(), element.id if element != null else &"")
@@ -275,12 +278,28 @@ func receive_hit(hit: HitInfo) -> HitInfo.Result:
 	return result
 
 
+## Burning ground. It hurts without staggering, so standing in it is a price
+## and not a trap.
+func burn(amount: float, source_slot: int) -> void:
+	if status == Status.KO or amount <= 0.0:
+		return
+	health = maxf(0.0, health - amount)
+	world.fire_cue(&"burned", pos, &"fire", {"slot": slot})
+	if health <= 0.0:
+		var hit := HitInfo.new()
+		hit.source = source_slot
+		hit.move_id = &"burning_ground"
+		hit.element_id = &"fire"
+		_knock_out(hit)
+
+
 ## Put the fighter back on their mark for a new round.
 func reset_for_round(spawn: Vector2, face: Vector2) -> void:
 	_interrupt()
 	pos = Vector3(spawn.x, 0.0, spawn.y)
 	vel = Vector3.ZERO
 	knock = Vector2.ZERO
+	glide = Vector2.ZERO
 	facing = face.normalized() if face.length_squared() > 0.0001 else Vector2(0, -1)
 	health = MAX_HEALTH
 	breath = MAX_BREATH
@@ -310,6 +329,7 @@ func capture_state() -> FighterState:
 	s.position = pos
 	s.velocity = vel
 	s.knock = knock
+	s.glide = glide
 	s.facing = facing
 	s.health = health
 	s.breath = breath
@@ -400,7 +420,9 @@ func _integrate(control: Vector2) -> void:
 		knock = knock * (maxf(0.0, k - KNOCK_DECEL * Sim.DT) / k)
 	var horizontal: Vector2 = knock
 	if status == Status.FREE or status == Status.MOVE:
-		horizontal += control
+		horizontal += _footing(control)
+	else:
+		glide = Vector2.ZERO
 	if pos.y > 0.0 or vel.y > 0.0:
 		vel.y -= GRAVITY * Sim.DT
 		pos.y += vel.y * Sim.DT
@@ -413,6 +435,19 @@ func _integrate(control: Vector2) -> void:
 	if world != null:
 		p = world.collision.move_circle(pos2(), horizontal * Sim.DT, RADIUS, pos.y)
 	set_pos2(p)
+
+
+## The walk this tick. On dry ground feet go where they are told. On wet
+## ground a fighter who slows down slides on: from a full walk, as far as
+## GroundRules.wet_slide.
+func _footing(control: Vector2) -> Vector2:
+	if status != Status.FREE or world == null or not world.ground.slides(self) \
+			or control.length_squared() >= glide.length_squared():
+		glide = control
+		return control
+	var grip: float = walk_speed() * walk_speed() / (2.0 * world.ground.rules.wet_slide)
+	glide = glide.move_toward(control, grip * Sim.DT)
+	return glide
 
 
 func _knock_out(hit: HitInfo) -> void:

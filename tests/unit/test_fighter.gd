@@ -169,6 +169,7 @@ func test_heavy_costs_breath_and_needs_it() -> void:
 	near(a.breath, Fighter.MAX_BREATH - heavy.breath_cost, 0.001, "breath spent")
 	step(w, heavy.total_ticks() + 5)
 	near((d[2] as Fighter).health, Fighter.MAX_HEALTH - heavy.damage, 0.001, "heavy damage")
+	w.ground.clear()  # the wave wets the floor, and that ground lowers the price
 	a.breath = heavy.breath_cost - 1.0
 	var before: int = events_of(w, CombatEvent.Type.MOVE_STARTED).size()
 	script_of(a).tap(InputRecord.HEAVY)

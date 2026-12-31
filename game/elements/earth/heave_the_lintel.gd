@@ -3,7 +3,8 @@ extends MoveBehaviour
 ## Whoever stands there is launched, and the slab stays as low cover until it
 ## crumbles. The slab is the hitbox: the Stonewright never touches the target.
 ##
-## params: slab_height, slab_toughness, slab_lifetime (ticks)
+## params: slab_height. How tough it is and how long it stands are the same
+## for all raised stone and live in GroundRules.
 
 var slab: Cover
 
@@ -18,6 +19,7 @@ func on_tick() -> void:
 	if at.length() > limit:
 		at = at.normalized() * limit
 	w.fire_cue(&"stomp", Vector3(at.x, 0, at.y), element_id)
+	w.ground.strike(fighter, data)
 	for target: Fighter in w.fighters:
 		if not w.can_hit(fighter.slot, target) or not target.is_grounded():
 			continue
@@ -34,7 +36,7 @@ func on_tick() -> void:
 		slab = null
 		return
 	slab = Cover.spawn_raised(w, at, data.radius, float(data.params["slab_height"]),
-		float(data.params["slab_toughness"]), int(data.params["slab_lifetime"]), fighter.slot)
+		w.ground.rules.stone_durability, w.ground.rules.stone_ticks, fighter.slot)
 	slab.rotation.y = atan2(-fighter.facing.x, -fighter.facing.y)
 	var visual: Node3D = data.effect.new()
 	visual.name = "Whole"

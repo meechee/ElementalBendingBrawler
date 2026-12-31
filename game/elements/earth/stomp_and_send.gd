@@ -95,7 +95,7 @@ func _raise() -> void:
 		if p.distance_to(fighter.pos2()) < radius + Fighter.RADIUS - 0.05:
 			continue
 		rock = Cover.spawn_raised(w, p, radius, float(data.params["rock_height"]),
-			float(data.params["rock_toughness"]), int(data.params["rock_lifetime"]), fighter.slot)
+			w.ground.rules.stone_durability, w.ground.rules.stone_ticks, fighter.slot)
 		var visual: Node3D = data.effect.new()
 		visual.name = "Whole"
 		visual.call(&"setup", fighter.element, data)
@@ -111,8 +111,11 @@ func _launch() -> void:
 	if _target == null or not is_instance_valid(_target) or not _target.is_solid():
 		return
 	var origin: Vector2 = _target.obstacle.center
+	var glowing: bool = _target.glow_left > 0
 	_target.consume(fighter.slot)
 	if _target == rock:
 		rock = null
 	_target = null
-	Projectile.launch(fighter, data, origin, fighter.facing)
+	var sent: Projectile = Projectile.launch(fighter, data, origin, fighter.facing)
+	if glowing:
+		sent.hit.damage += fighter.world.ground.rules.glow_sent_damage

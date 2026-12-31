@@ -155,8 +155,8 @@ func test_earth_heavy_launches_and_leaves_a_slab() -> void:
 		check(slabs[0].is_solid(), "solid cover")
 		check(not w.collision.segment_clear(Vector2.ZERO, Vector2(0, -4), 0.5), "it blocks a low line")
 		check(b.pos2().distance_to(slabs[0].obstacle.center) >= slabs[0].obstacle.radius, "the target is not left inside it")
-		step(w, int(heavy.params["slab_lifetime"]))
-		check(not slabs[0].is_solid(), "it crumbles after four seconds")
+		step(w, w.ground.rules.stone_ticks)
+		check(not slabs[0].is_solid(), "it crumbles when its time is up")
 	eq(a.health, Fighter.MAX_HEALTH, "the Stonewright is unhurt")
 
 
