@@ -10,9 +10,12 @@ extends Resource
 ## The trade that fights with it ("Stonewright").
 @export var trade_name: String = ""
 @export_multiline var blurb: String = ""
+## What its effects are painted with: the body, the bright and the dark.
 @export var main: Color = Color.WHITE
 @export var accent: Color = Color.WHITE
 @export var shadow: Color = Color.BLACK
+## What it is known by on bars, cards and menus.
+@export var badge: Color = Color.WHITE
 @export var walk_speed_scale: float = 1.0
 
 ## Filled by ElementRegistry: slot -> MoveData.

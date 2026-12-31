@@ -57,6 +57,8 @@ var _bed: AudioStreamPlayer
 var _last_tick: Dictionary[StringName, int] = {}
 var _walked: Dictionary[int, float] = {}
 var _was_up: Dictionary[int, bool] = {}
+## Fighters whose body says when a foot comes down.
+var _own_feet: Dictionary[int, bool] = {}
 var _crowd_after: int = 0
 var _mood: StringName = &""
 var _ticked: int = 0
@@ -88,6 +90,11 @@ func attach(match_node: BrawlMatch, player: Fighter) -> void:
 	world.combat_event.connect(_on_event)
 	brawl.phase_changed.connect(_on_phase)
 	brawl.round_started.connect(func(_n: int) -> void: _walked.clear())
+	for f: Fighter in world.fighters:
+		for child: Node in f.get_children():
+			if child is FighterRig:
+				_own_feet[f.slot] = true
+				(child as FighterRig).stepped.connect(_footfall)
 
 
 func _plain(bus: StringName, voices: int) -> AudioStreamPlayer:
@@ -206,6 +213,18 @@ func _on_cue(cue_name: StringName, where: Vector3, element: StringName, info: Di
 			at(&"throw" if element in [&"earth", &""] else element, where)
 		&"dash":
 			at(&"swell" if element == &"earth" else (element if element != &"" else &"cloth"), where)
+		&"skid":
+			at(&"step", where, 5.0, 0.8)
+		&"land":
+			at(&"fall" if float(info.get("speed", 0.0)) > 7.0 else &"step", where, 4.0)
+		&"tech":
+			at(&"cloth", where, 8.0)
+			at(&"step", where, 5.0)
+		&"near_miss":
+			# The blow going by, close to the ear.
+			at(&"air", where, 1.0, 1.35)
+		&"shrugged":
+			at(&"stone_hit", where, 2.0, 0.85)
 		&"stomp":
 			if not _heaving(where):
 				at(&"stomp", where)
@@ -277,7 +296,13 @@ func _physics_process(_delta: float) -> void:
 	_bed.volume_db = LEVELS[&"crowd_bed"] + 5.0 * _excited
 
 
-## Footfalls by distance covered, and bodies hitting the floor.
+## A foot of the drawn body has met the floor, softly at a walk.
+func _footfall(where: Vector3, weight: float) -> void:
+	at(&"step", where, lerpf(-7.0, 3.0, weight))
+
+
+## Bodies hitting the floor, and footfalls by distance covered for a fighter
+## whose body does not tell.
 func _feet() -> void:
 	for f: Fighter in world.fighters:
 		var up: bool = f.pos.y > 0.05
@@ -286,7 +311,7 @@ func _feet() -> void:
 		_was_up[f.slot] = up
 		var pace: float = Vector2(f.vel.x, f.vel.z).length()
 		if up or f.hit_pause > 0 or pace < 0.8 or f.status not in [Fighter.Status.FREE, Fighter.Status.MOVE] \
-				or f.current_slot == Sim.SLOT_MOBILITY:
+				or f.current_slot == Sim.SLOT_MOBILITY or _own_feet.has(f.slot):
 			continue
 		_walked[f.slot] = _walked.get(f.slot, 0.0) + pace * Sim.DT
 		if _walked[f.slot] >= (STRIDE.y if f.is_running() else STRIDE.x):

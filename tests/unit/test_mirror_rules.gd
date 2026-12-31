@@ -193,3 +193,20 @@ func test_getting_up_is_safe_until_you_attack() -> void:
 func test_focus_fills_at_eighty_points() -> void:
 	near(80.0 * Fighter.FOCUS_PER_DEALT, Fighter.MAX_FOCUS, 0.001, "dealt")
 	near(160.0 * Fighter.FOCUS_PER_TAKEN, Fighter.MAX_FOCUS, 0.001, "taken")
+
+
+func test_two_perfect_guards_do_not_answer_each_other_for_ever() -> void:
+	var w: SimWorld = make_world()
+	var a: Fighter = add_fighter(w, &"earth", Vector2(0, 1.2))
+	var b: Fighter = add_fighter(w, &"earth", Vector2(0, -1.2), -1, Vector2(0, 1))
+	script_of(a).held.aim = Vector2(0, -1)
+	script_of(b).held.aim = Vector2(0, 1)
+	step(w, 30)
+	script_of(a).tap(InputRecord.LIGHT)
+	step(w, 9)
+	script_of(b).held.buttons = InputRecord.GUARD
+	step(w, 5)
+	script_of(a).held.buttons = InputRecord.GUARD
+	step(w, 120)
+	var met: int = events_of(w, CombatEvent.Type.PERFECT_GUARD).size()
+	check(met <= 1, "%d perfect guards" % met)

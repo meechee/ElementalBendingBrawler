@@ -28,7 +28,7 @@ func rise(height: float = 1.6, stay_drawings: int = -1) -> void:
 	if not is_equal_approx(height, _height):
 		_height = height
 		_stack(height)
-	_born = Stepped.drawing()
+	_born = Stepped.tick()
 	_sink_after = stay_drawings
 	_shown = -99
 	_step()
@@ -63,25 +63,24 @@ func _process(_delta: float) -> void:
 
 
 func _step() -> void:
-	var d: int = Stepped.drawing()
+	var d: int = Stepped.picture()
 	if d == _shown:
 		return
 	_shown = d
-	var age: int = d - _born
-	if age < 0:
+	var age: float = Stepped.age(_born)
+	if age < 0.0:
 		return
-	var k: int = mini(age, 3)
 	# Up fast, overshoot, settle.
-	_body.position.y = _height * [-0.85, 0.10, -0.03, 0.0][k]
-	_body.rotation.z = [0.10, -0.04, 0.02, 0.0][k]
-	_chips.position.y = [0.0, 0.25, 0.05, 0.0][k]
-	_chips.scale = Vector3.ONE * [0.5, 1.15, 1.0, 1.0][k]
+	_body.position.y = _height * Stepped.along([-0.85, 0.10, -0.03, 0.0], age)
+	_body.rotation.z = Stepped.along([0.10, -0.04, 0.02, 0.0], age)
+	_chips.position.y = Stepped.along([0.0, 0.25, 0.05, 0.0], age)
+	_chips.scale = Vector3.ONE * Stepped.along([0.5, 1.15, 1.0, 1.0], age)
 	if _sink_after >= 0 and age >= _sink_after:
-		var gone: int = age - _sink_after
+		var gone: float = age - _sink_after
 		if gone >= 3:
 			queue_free()
 			return
-		_body.position.y = _height * [-0.25, -0.6, -0.95][gone]
+		_body.position.y = _height * Stepped.along([-0.25, -0.6, -0.95], gone)
 		_chips.visible = false
 	elif _sink_after < 0 and age >= 3:
 		_born = -1

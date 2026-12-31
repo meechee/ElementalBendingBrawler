@@ -113,10 +113,11 @@ func test_light_lands_at_its_own_reach() -> void:
 		step(p[0], 45)
 		eq((p[2] as Fighter).health, Fighter.MAX_HEALTH - light.damage, "%s light at %s m" % [id, inside[id]])
 		(p[0] as SimWorld).free()
-		p = _pair(id, light.reach + 2.5)
+		var far: float = light.reach + light.closes + 2.0
+		p = _pair(id, far)
 		script_of(p[1]).tap(InputRecord.LIGHT)
 		step(p[0], 60)
-		eq((p[2] as Fighter).health, Fighter.MAX_HEALTH, "%s light does not reach %s m" % [id, light.reach + 2.5])
+		eq((p[2] as Fighter).health, Fighter.MAX_HEALTH, "%s light does not reach %s m" % [id, far])
 		(p[0] as SimWorld).free()
 
 

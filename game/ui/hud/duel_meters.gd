@@ -55,7 +55,7 @@ func _draw() -> void:
 		_full_since = Stepped.drawing()
 	elif not full:
 		_full_since = -1
-	var accent: Color = fighter.element.accent if fighter.element != null else Color.YELLOW
+	var accent: Color = fighter.element.badge.lightened(0.3) if fighter.element != null else Color.YELLOW
 	var low := Vector2(0, 32)
 	_plate(low, WIDE, 18.0, UiKit.INK)
 	_plate(low + Vector2(4, 4), WIDE - 8.0, 10.0, Color(0.30, 0.25, 0.30))

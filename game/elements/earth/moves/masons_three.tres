@@ -14,8 +14,8 @@ startup = 10
 active = 3
 recovery = 12
 damage = 4.0
-knockback = 4.5
-hitstun = 12
+knockback = 3.5
+hitstun = 17
 hit_pause = 4
 reach = 10.0
 radius = 0.16
@@ -28,3 +28,13 @@ params = {
 "far_from": 4.0,
 "count": 1
 }
+string = Array[Dictionary]([{
+}, {
+"damage": 6.0,
+"hit_pause": 6,
+"hitstun": 22,
+"knockback": 10.0,
+"radius": 0.22,
+"recovery": 18,
+"speed": 24.0
+}])

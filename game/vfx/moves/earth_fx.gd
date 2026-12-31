@@ -1,23 +1,23 @@
 ## The Stonewright's drawn effects: cut stone, broken paving, dust put down
-## with a dry brush. The rock is warm grey stone banded with malachite; the
-## green belongs to the trade, the grey to the ground it came out of.
+## with a dry brush. The rock is matte, darker than the floor and inked, with
+## pale chipped edges; the dust and what is torn up are the arena's own sand
+## and flagstone.
 class_name EarthFx
 extends RefCounted
 
 const STONE_SHADER: Shader = preload("res://game/vfx/paint/stone.gdshader")
 const LINE_SHADER: Shader = preload("res://game/characters/rig/drawn_line.gdshader")
 const STONE: Color = EarthStone.STONE
-const STONE_TONES: Array[Color] = [STONE, Color("bfb198"), Color("665d5b"), Color("454147")]
-## Paving, torn up: the arena floor's own colours, paler and warmer than the
-## rock under it.
-const PAVING_TONES: Array[Color] = [Color("e2c08d"), Color("f0d6a6"), Color("a98a68"), Color("7c6a5e")]
-const BAND := Color("2fa36b")
-const BAND_SHADOW := Color("1e4d3b")
+const STONE_TONES: Array[Color] = [STONE, Color("a8967a"), Color("594a38"), Color("3a2f24")]
+## The floor, torn up: grey-green flagstone, paler than the rock under it.
+const PAVING_TONES: Array[Color] = [Color("8f937c"), Color("b4b69c"), Color("676c5b"), Color("474b40")]
+## A paler stratum through the rock.
+const BAND := Color("8c7a62")
+const BAND_SHADOW := Color("55473a")
 const LINE := Color("2a1f1b")
-## Dust carries a little moss, so even a puff says whose it is. The paint,
-## its light and its dark.
-const DUST := Color("d8cda6")
-const DUST_TONES: Array[Color] = [DUST, Color("ece4c4"), Color("b7ab84")]
+## Dust off a sand floor: the paint, its light and its dark.
+const DUST := Color("d9c39a")
+const DUST_TONES: Array[Color] = [DUST, Color("f0e2c2"), Color("b79a6c")]
 const CRACK := Color("3b2c27")
 ## Drawings that broken stone lies about before the floor takes it back.
 const LINGER: int = 38
@@ -25,13 +25,12 @@ const LINGER: int = 38
 
 ## Banded stone. `size` is the stone's rough radius, so that a cobble and a
 ## pillar both carry a band of a sensible width. `bands` 0 gives plain stone.
-static func material(seed_value: int, size: float, def: ElementDef = null, bands: float = 1.0,
+static func material(seed_value: int, size: float, _def: ElementDef = null, bands: float = 1.0,
 		upright: bool = false, tint: float = 0.0) -> ShaderMaterial:
 	var m: ShaderMaterial = _stone_paint(STONE_TONES, size, tint)
-	var main: Color = def.main if def != null else BAND
-	m.set_shader_parameter(&"band_color", main)
-	m.set_shader_parameter(&"band_light", main.lerp(Color("d9f0b4"), 0.36))
-	m.set_shader_parameter(&"band_shade", def.shadow if def != null else BAND_SHADOW)
+	m.set_shader_parameter(&"band_color", BAND)
+	m.set_shader_parameter(&"band_light", BAND.lerp(EarthStone.DUST, 0.5))
+	m.set_shader_parameter(&"band_shade", BAND_SHADOW)
 	var axis := Vector3(DrawnFx.rnd(seed_value, 11) - 0.5, 1.0 if upright else DrawnFx.rnd(seed_value, 12) + 0.25,
 		DrawnFx.rnd(seed_value, 13) - 0.5)
 	if upright:
@@ -87,8 +86,7 @@ static func stone(radius: float, seed_value: int, squash: Vector3 = Vector3.ONE,
 
 
 ## A quarried block, for slabs, pillars and walls: knocked a little out of
-## true, corners split off, one band of malachite running through it like a
-## stratum. `cuts` is how many corners are gone.
+## true, corners split off, one paler stratum running through it. `cuts` is how many corners are gone.
 static func block(size: Vector3, seed_value: int, def: ElementDef = null, tint: float = 0.0,
 		bands: float = 1.0, cuts: int = 3) -> Node3D:
 	var rough: float = maxf(size.y, minf(size.x, size.z)) * 0.6
@@ -128,12 +126,11 @@ static func crack(node: Node, amount: float) -> void:
 		crack(child, amount)
 
 
-## The trade's own three paints for a stroke: its accent, or its main colour.
-static func moss(def: ElementDef) -> Array[Color]:
-	var a: Color = def.accent if def != null else Color("9bbf4a")
-	return [a, a.lerp(DUST_TONES[1], 0.55), def.main if def != null else BAND]
+## Three paints for a stroke of grit: pale chippings with rock in them.
+static func grit() -> Array[Color]:
+	return [EarthStone.DUST, DUST_TONES[1], STONE]
 
 
-static func malachite(def: ElementDef) -> Array[Color]:
-	var m: Color = def.main if def != null else BAND
-	return [m, m.lerp(moss(def)[0], 0.55), def.shadow if def != null else BAND_SHADOW]
+## Three paints for a stroke of the rock itself.
+static func rock() -> Array[Color]:
+	return [STONE, EarthStone.DUST, EarthStone.STONE_SHADOW]

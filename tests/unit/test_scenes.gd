@@ -291,7 +291,7 @@ func test_loading_curtain_shows_every_effect_once_then_lifts() -> void:
 	var stage: Node3D = scene.vfx.get_node_or_null(^"Prewarm")
 	check(stage != null, "the effects are staged")
 	if stage != null:
-		# Every move with a drawn effect, a burst per trade, two dust rings,
+		# Every move with a drawn effect, a burst per trade, two dust rings, the strokes of a hit,
 		# the plain swing, and from the floor three marks and a painted stone.
 		var drawn: int = 0
 		for id: StringName in ElementRegistry.ids():
@@ -299,7 +299,7 @@ func test_loading_curtain_shows_every_effect_once_then_lifts() -> void:
 				if move.effect != null:
 					drawn += 1
 		check(drawn >= 16, "light, heavy, special and signature of four trades have effects (%d)" % drawn)
-		eq(stage.get_child_count(), drawn + 4 + 2 + 1 + 3 + 1, "all of them are on the stage")
+		eq(stage.get_child_count(), drawn + 4 + 2 + 1 + 1 + 3 + 1, "all of them are on the stage")
 		check(stage.global_position.y < -2.0, "out of sight under the floor")
 	for i: int in MatchScene.CURTAIN_FRAMES + 40:
 		await get_tree().process_frame

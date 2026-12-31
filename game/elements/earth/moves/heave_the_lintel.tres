@@ -19,6 +19,7 @@ lift = 11.0
 hitstun = 26
 hit_pause = 6
 breaks_guard = true
+stands = 7.0
 reach = 2.0
 radius = 0.75
 breath_cost = 15.0
