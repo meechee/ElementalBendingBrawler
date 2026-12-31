@@ -49,7 +49,7 @@ static func behind(who: Fighter) -> FxHandTrail:
 	out._move = who.current
 	if out._trade == &"fire":
 		# Both fists burn, and the flame streams off them and climbs.
-		out._long = 11
+		out._long = 9
 		out.width = 0.33
 	elif out._trade == &"air":
 		# Long: it shows the whole of the turn that made it.
@@ -70,7 +70,7 @@ func _ready() -> void:
 
 func _paint(i: int) -> ShaderMaterial:
 	if _trade == &"fire":
-		return FireFx.paint(i * 7 + _began, 5.0, 0.8, 2.2)
+		return FireFx.paint(i * 7 + _began, 5.0, 0.8, 1.7)
 	if _trade == &"air":
 		return WindFx.paint(i * 7 + _began, 5.0, 0.4)
 	return WaterFx.paint(i * 7 + _began, 3.0, 0.14)

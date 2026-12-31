@@ -54,7 +54,7 @@ float edge(float at, float out_to, float which, float inner) {
 	float p = at + out_to * out_to * 0.85;
 	float n = floor(p);
 	float f = fract(p);
-	float tall = 0.45 + 0.55 * hash(vec2(n, which));
+	float tall = 0.20 + 0.80 * hash(vec2(n, which));
 	// Steep at the front of a tongue, a long hollow curve behind it.
 	return inner + (1.0 - inner) * tall * pow(1.0 - f, 1.7) * smoothstep(0.0, 0.07, f);
 }
@@ -82,7 +82,8 @@ void fragment() {
 	float out_to = abs(side);
 	float which = side > 0.0 ? seed + 3.0 : seed + 11.0;
 	float body = mix(0.10, 0.52, smoothstep(0.0, licks, share));
-	float at = along * 1.15 + (side > 0.0 ? 0.0 : 0.47);
+	// No two tongues are the same length, or it reads as the teeth of a saw.
+	float at = along * 0.95 + (noise(vec2(along * 0.75, which)) - 0.5) * 1.5 + (side > 0.0 ? 0.0 : 0.47);
 	float streak = noise(vec2(along * 0.7, side * 2.2 + seed)) * 0.62 + noise(vec2(along * 1.7 + 5.0, side * 4.6 - seed)) * 0.38;
 	// How deep inside the flame this is: 0 at its edge.
 	float deep = edge(at, out_to, which, body) - out_to;
