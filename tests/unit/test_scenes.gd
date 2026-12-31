@@ -244,6 +244,28 @@ func test_menu_offers_the_display_choice() -> void:
 	menu.free()
 
 
+func test_graphics_quality_is_remembered_as_soon_as_it_is_picked() -> void:
+	var keep: String = GraphicsSettings.save_path
+	GraphicsSettings.save_path = "user://test_graphics_settings.cfg"
+	var menu := SetupMenu.new()
+	add_child(menu)
+	var graphics: OptionButton = menu.find_child("Graphics", true, false) as OptionButton
+	check(graphics != null, "the menu has a Graphics option")
+	if graphics != null:
+		eq(graphics.item_count, 4, "all four levels are offered")
+		graphics.select(3)
+		graphics.item_selected.emit(3)
+		eq(GraphicsSettings.load_choice().id, &"low", "remembered without starting a match")
+		near(get_viewport().scaling_3d_scale, GraphicsSettings.tier(&"low").render_scale, 0.0001, "and in force at once")
+	menu.free()
+	var again := SetupMenu.new()
+	add_child(again)
+	eq(again.selected_tier().id, &"low", "the next menu opens on it")
+	again.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(GraphicsSettings.save_path))
+	GraphicsSettings.save_path = keep
+
+
 func test_one_local_player_sees_their_controls() -> void:
 	var cfg: MatchConfig = MatchConfig.free_for_all([&"fire", &"water"], &"bot")
 	cfg.combatants[0].controller = &"keyboard"

@@ -71,6 +71,7 @@ func _ready() -> void:
 	col.add_child(options)
 	options.add_child(_text("Graphics", 24))
 	_tier = OptionButton.new()
+	_tier.name = "Graphics"
 	_tier.custom_minimum_size = Vector2(220, 44)
 	_tier.add_theme_font_size_override(&"font_size", 20)
 	var saved: GraphicsTier = GraphicsSettings.load_choice()
@@ -78,6 +79,7 @@ func _ready() -> void:
 		_tier.add_item("%s  (%dp, %dx MSAA)" % [t.display_name, t.target_resolution.y, t.msaa])
 		if saved != null and t.id == saved.id:
 			_tier.select(_tier.item_count - 1)
+	_tier.item_selected.connect(_on_tier)
 	options.add_child(_tier)
 	options.add_child(_text("Display", 24))
 	_display = OptionButton.new()
@@ -169,6 +171,13 @@ func problems() -> PackedStringArray:
 func _refresh() -> void:
 	if _problems != null:
 		_problems.text = "\n".join(problems())
+
+
+## Kept and applied as soon as it is picked, so quitting from the menu does
+## not lose it.
+func _on_tier(_index: int) -> void:
+	GraphicsSettings.save_choice(selected_tier())
+	GraphicsSettings.apply(selected_tier(), get_viewport())
 
 
 func _on_display(index: int) -> void:

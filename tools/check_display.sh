@@ -44,6 +44,10 @@ check() {
   echo "$line" | grep -q " opened=$opened " || ok=0
   [ "$SETTLED" != 1 ] || echo "$line" | grep -q " settled=$final " || ok=0
   [ "$size" = "-" ] || echo "$line" | grep -q " size=$size " || ok=0
+  # Fullscreen, once it holds, covers the whole screen.
+  if [ "$SETTLED" = 1 ] && [ "$final" != windowed ]; then
+    [ "$(sed -n 's/.* size=\([0-9x]*\).*/\1/p' <<< "$line")" = "$(sed -n 's/.* screen=\([0-9x]*\).*/\1/p' <<< "$line")" ] || ok=0
+  fi
   if [ "$ok" -eq 1 ]; then echo "ok    $name"; else
     echo "FAIL  $name: wanted decision=$decision opened=$opened settled=$final size=$size, got: ${line:-nothing}"; fail=1
   fi

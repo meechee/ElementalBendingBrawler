@@ -41,12 +41,12 @@ func _initialize() -> void:
 	var opened: int = DisplayServer.window_get_mode()
 	var main: Node = (load("res://game/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
-	var size: Vector2i = DisplayServer.window_get_size()
 	for i: int in 12:
 		await process_frame
 	var settled: int = DisplayServer.window_get_mode()
-	if settled == Window.MODE_WINDOWED:
-		size = DisplayServer.window_get_size()
+	# Read once everything has settled: right after start-up the window still
+	# has the size the project file gives it.
+	var size: Vector2i = DisplayServer.window_get_size()
 	var screen: Vector2i = DisplayServer.screen_get_size(DisplayServer.window_get_current_screen())
 	print("DISPLAY_RESULT decision=%s opened=%s settled=%s size=%dx%d screen=%dx%d" % [
 		DisplaySettings.startup_decision.replace(" ", "+"), NAMES.get(opened, str(opened)),

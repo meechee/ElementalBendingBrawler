@@ -65,6 +65,8 @@ function Test-Launch([string]$Name, [string]$Decision, [string]$Opened, [string]
     if ($line -notlike "* opened=$Opened *") { $ok = $false }
     if (-not $NoSettled -and $line -notlike "* settled=$Final *") { $ok = $false }
     if ($Size -ne "-" -and $line -notlike "* size=$Size *") { $ok = $false }
+    # Fullscreen, once it holds, covers the whole screen.
+    if (-not $NoSettled -and $Final -ne "windowed" -and $line -match " size=(\S+) screen=(\S+)" -and $Matches[1] -ne $Matches[2]) { $ok = $false }
     if ($ok) {
         Write-Output "ok    $Name"
     } else {

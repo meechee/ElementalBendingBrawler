@@ -44,6 +44,7 @@ starting values unless noted, and every one is there to be tuned.
 | 34 | Glow needs half a second | A stone lit by fire bursts on the next hit only after 30 ticks. Water puts a glow out. | Otherwise one Spark Volley both lights and bursts it, and nobody can react. |
 | 35 | Steam and the player | Steam is opaque. A cloud the player stands in, or that comes between them and their camera, thins to a painted ring of mist on the floor. | The player must always see their own fighter and where the cloud ends. |
 | 36 | A sent rock flies at whoever is faced | Stomp and Send aims from where the rock stands to the enemy within 15 degrees of the way the Stonewright faces, not along the facing. A fighter hidden by steam is not picked. | One of the two has nearly always moved since the rock came up, so a rock sent along the facing flew past. In 10 bot duels against fire, 5 of 85 presses landed and earth won none; after the fix, and with the bot no longer waiting to send a rock that costs nothing, earth won 10 of 30. |
+| 37 | Raised stone is at least 1.3 m tall | The rules file sets a least height, and the slab uses it over its own number when that is lower. | At 1.1 m the top was exactly as high as a shot flies, so a slab stopped nothing. |
 
 ## Built in part
 

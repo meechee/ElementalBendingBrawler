@@ -6,8 +6,9 @@ extends RefCounted
 
 const TIER_DIR: String = "res://game/vfx/tiers"
 const ORDER: Array[StringName] = [&"ultra", &"high", &"medium", &"low"]
-const SAVE_PATH: String = "user://settings.cfg"
 
+## Where the choice is kept. A variable so tests can use a scratch file.
+static var save_path: String = "user://settings.cfg"
 static var current: GraphicsTier
 static var _tiers: Dictionary[StringName, GraphicsTier] = {}
 
@@ -31,16 +32,16 @@ static func load_choice() -> GraphicsTier:
 	_ensure()
 	var cfg := ConfigFile.new()
 	var id: StringName = &"medium" if OS.get_name() == "macOS" else &"high"
-	if cfg.load(SAVE_PATH) == OK:
+	if cfg.load(save_path) == OK:
 		id = StringName(str(cfg.get_value("graphics", "tier", id)))
 	return _tiers.get(id, _tiers.get(&"medium"))
 
 
 static func save_choice(t: GraphicsTier) -> void:
 	var cfg := ConfigFile.new()
-	cfg.load(SAVE_PATH)
+	cfg.load(save_path)
 	cfg.set_value("graphics", "tier", String(t.id))
-	cfg.save(SAVE_PATH)
+	cfg.save(save_path)
 
 
 ## Apply renderer-wide settings. Scene-specific parts (the sun's cascades,

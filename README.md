@@ -48,8 +48,8 @@ This is the **foundation**, not the game. It is the part every later piece of wo
   `game/core/ground/rules.tres`.
 - Rounds and matches for 2 to 6 fighters, with a placeholder practice bot.
 - The first pass of the look: two-tone cel shading, inverted-hull outlines, poses held at 12 drawings a
-  second, a painted backdrop without lines, and four graphics tiers.
-- 254 automated tests, a 200-match bot soak, a render check, a launch of the real game in every
+  second, a painted backdrop without lines, and four graphics levels, picked in the menu and remembered.
+- 256 automated tests, a 200-match bot soak, a render check, a launch of the real game in every
   display choice, and Windows and macOS builds on every pull request.
 
 What it is **not** yet: no real character art or animation, no sound, no character creator, no lobbies
@@ -161,8 +161,8 @@ number of tests that ran to equal the number that exist, and scans the logs for 
 
 Verified in a Linux cloud container with Godot 4.8 stable:
 
-- All 213 tests pass. 60 six-bot matches finished cleanly on this version; the 200-match soak runs in
-  CI on every push.
+- All 256 tests pass. 48 six-bot matches and 600 duels, 100 of each pairing, finished cleanly; the
+  200-match soak runs in CI on every push.
 - The game renders with a software Vulkan driver and the frames were looked at, including every attack
   from the player's camera and close views of shadow edges and outlines.
 - The real game was launched 13 ways under a bare X server (first run, each saved choice, each
@@ -171,7 +171,9 @@ Verified in a Linux cloud container with Godot 4.8 stable:
 - Windows, macOS and Linux builds export. The packed Linux build boots, finds its data and plays 300
   ticks of a six-bot match.
 
-Verified on Windows with an RTX 5080 at 3440x1440, at commit 5369965 (the one before this work):
+Verified on Windows with an RTX 5080 at 3440x1440, at commit 6b45b8b (the foundation as merged): 213 of
+213 tests, all 13 ways of launching the game, F11, all 16 attacks from the player's camera, attacks
+beside cover, and the follow camera. At 5369965:
 
 - 189 of 189 tests, shadows, floor outlines, the brazier, the clock, fullscreen and the controls panel.
 - No frame over 30 ms once the loading curtain lifts (worst 25.4 ms). On Ultra with v-sync, 158 to 159
@@ -180,12 +182,13 @@ Verified on Windows with an RTX 5080 at 3440x1440, at commit 5369965 (the one be
 
 Not verified:
 
-- Anything since 5369965 on a real graphics card or on Windows. That is: the display arguments and the
-  saved window choice (`tools\check_display.ps1` has only been run with PowerShell 7 on Linux), the
-  redrawn attacks at speed and in the new colours, attacks beside cover, and the camera fix.
+- The marks on the floor, the steam and the reactions on a real graphics card: not how they look in
+  motion, and not what they cost in frame time.
+- A clean frame rate since 5369965.
 - That the macOS app starts at all.
-- Balance. In those 60 six-bot matches fire won 28, air 15, earth 9 and water 8. Nothing has had a
-  tuning pass.
+- Balance. In 100 bot duels for each pairing, water lost to everyone (it won 2 against earth, 5 against
+  air and 1 against fire). The rest are nearer: earth beat air 64 times and fire 38, and air beat fire
+  48 times. Nothing has had a tuning pass.
 - How the controls and the third-person camera feel with real hands on a mouse or gamepad. Input
   mapping is tested with injected events only.
 - Sound. There is none.
