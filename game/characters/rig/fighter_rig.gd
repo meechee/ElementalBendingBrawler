@@ -138,7 +138,7 @@ func _push_of(e: CombatEvent) -> Vector3:
 
 # ---- what the fighter is doing ------------------------------------------------
 
-func _begin_move() -> void:
+func _begin_move(begun: float = 0.0) -> void:
 	_move = fighter.current
 	if _move == null:
 		return
@@ -159,9 +159,14 @@ func _begin_move() -> void:
 	clip = _clip_for_move()
 	_state = &"move"
 	_since = 0
-	_run_time = 0.0
+	_run_time = begun
 	if clip != null:
-		motion.play(clip, timing)
+		motion.play(clip, timing, 1.0, false, Vector3.ZERO, begun)
+		# What was due before the change has been seen already.
+		for i: int in clip.events.size():
+			var e: Dictionary = clip.events[i]
+			if (RigClip.tick_of(e["at"], timing) if clip.beats else float(e["at"])) < begun:
+				_fired[i] = true
 	else:
 		motion.release()
 	_swap_state_fx()
@@ -299,7 +304,7 @@ func _watch_state() -> void:
 			if _state != &"move" or fighter.current != _move:
 				_begin_move()
 			elif _move != null and _move.pose() != _move_pose:
-				_begin_move()
+				_begin_move(float(_move.t))
 		_:
 			if _state == &"move":
 				_move = null
