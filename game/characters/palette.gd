@@ -22,10 +22,12 @@ const HAIR: Array[Color] = [
 	# Ash blond, the Tidewright's own.
 	Color("cdb88e"),
 ]
-## Natural eye colours, dark brown to blue.
+## Natural eye colours, dark brown to blue, and grey.
 const EYES: Array[Color] = [
 	Color("4a2f20"), Color("6b4526"), Color("8a6a3c"), Color("a87a34"), Color("6f7f48"),
 	Color("5f8a56"), Color("7f8c94"), Color("5f88aa"), Color("437fb4"),
+	# Charcoal grey.
+	Color("4a484e"),
 ]
 
 

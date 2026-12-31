@@ -19,8 +19,7 @@ func _initialize() -> void:
 			opt[a.get_slice("=", 0)] = a.get_slice("=", 1)
 	var trade := StringName(opt["trade"])
 	if opt["model"] != "":
-		for outfit: StringName in RigModel.OUTFITS.get(trade, [trade]):
-			RigModel.instead[outfit] = StringName(opt["model"])
+		RigModel.instead[trade] = StringName(opt["model"])
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
 	env.environment.background_mode = Environment.BG_COLOR

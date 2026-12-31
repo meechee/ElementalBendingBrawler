@@ -80,7 +80,7 @@ void vertex() {
 }
 
 // The drawn features over a spot of skin.
-vec3 with_face(vec3 paint, vec3 pen, float lit, vec2 dx, vec2 dy) {
+vec3 with_face(vec3 paint, vec3 pen, float lit, float grain, vec2 dx, vec2 dy) {
 	vec2 on = (face_box.xy - rest.xy) / face_box.z;
 	if (rest.z > face_back || any(lessThan(on, vec2(0.004))) || any(greaterThan(on, vec2(0.996)))) {
 		return paint;
@@ -93,7 +93,10 @@ vec3 with_face(vec3 paint, vec3 pen, float lit, vec2 dx, vec2 dy) {
 	vec3 inside = mix(mouth_color, tongue_color, smoothstep(0.62, 0.90, m.b)) * dim;
 	vec3 out_paint = paint * clamp(1.0 - m.r - m.g - open, 0.0, 1.0) + white_color * mix(vec3(0.76, 0.76, 0.84), vec3(1.0), lit) * m.r
 			+ iris_color * dim * m.g + inside * open;
-	return mix(out_paint, pen, smoothstep(0.12, 0.88, m.a));
+	// From far away a mouth is thinner than a pixel. Whoever draws a small
+	// figure draws it with the same pen, so the line keeps its weight.
+	float bold = clamp(grain / 0.7, 1.0, 2.8);
+	return mix(out_paint, pen, smoothstep(0.12 / bold, 0.88 / bold, m.a));
 }
 
 void fragment() {
@@ -122,7 +125,7 @@ void fragment() {
 	// A part that borders on nothing near by names itself twice.
 	float drawn = (1.0 - smoothstep(wide - 0.5 * grain, wide + 0.5 * grain, far)) * step(0.5, abs(float(two.x - two.y)));
 	if (face_box.z > 0.0 && two.x == face_part) {
-		paint = with_face(paint, pen, lit, face_dx, face_dy);
+		paint = with_face(paint, pen, lit, grain, face_dx, face_dy);
 	}
 	float fold = smoothstep(crease_from - 0.10, crease_from + 0.10, deep);
 	float mark = f.b * 2.0 - 1.0;

@@ -8,9 +8,9 @@ extends ClipSet
 
 static func add(c: Dictionary[StringName, RigClip], ready: RigPose) -> void:
 	c[&"intro"] = _mason_starts(ready)
-	c[&"intro:earth_porter"] = _porter_unloads(ready)
+	c[&"intro:second"] = _porter_unloads(ready)
 	c[&"win"] = _foot_on_the_work()
-	c[&"win:earth_porter"] = _sits_on_the_load()
+	c[&"win:second"] = _sits_on_the_load()
 	c[&"lose"] = _one_knee(ready)
 
 
@@ -66,7 +66,7 @@ static func _mason_starts(ready: RigPose) -> RigClip:
 
 
 ## The porter comes on with a block on the shoulder pad, bends the knees under
-## it, throws it off, wipes a thumb along the moustache, and steps in.
+## it, throws it off, wipes a thumb across the lip, and steps in.
 static func _porter_unloads(ready: RigPose) -> RigClip:
 	var laden: RigPose = p(_stand(), {
 		"hip": v(-0.04, 0.83, 0.0), "hip_rot": v(2, -8, 4), "trunk": v(8, 4, -9), "look": v(0, 6, -4),
@@ -91,7 +91,7 @@ static func _porter_unloads(ready: RigPose) -> RigClip:
 		"elbow_l": v(-1, -0.4, -0.3), "elbow_r": v(1, -0.4, -0.3), "grip_l": &"fist", "grip_r": &"fist", "expression": &"grit",
 	})
 	var horse: RigPose = _horse(ready)
-	return RigClip.timed(&"intro:earth_porter", 105.0).key(0, laden).key(15, breath, SLOW).key(25, laden, SLOW).key(30, dip, FLOW).key(35, dip, FLOW).key(40, shrug, FLOW).key(45, over, FLOW).key(55, over, FLOW) \
+	return RigClip.timed(&"intro:second", 105.0).key(0, laden).key(15, breath, SLOW).key(25, laden, SLOW).key(30, dip, FLOW).key(35, dip, FLOW).key(40, shrug, FLOW).key(45, over, FLOW).key(55, over, FLOW) \
 		.key(62, up, SLOW).key(70, wipe, SLOW).key(78, wipe, FLOW).key(80, lift, FLOW).key(85, p(horse, {"hip": v(0, 0.48, 0)}), FLOW).key(90, horse, FLOW).key(100, ready, FLOW).key(105, ready, FLOW) \
 		.event(0, &"stone_carried", {"block": Vector3(0.62, 0.36, 0.40), "until": 40, "ahead": 0.72, "side": 0.86}).event(85, &"crack", {"bone": &"foot_r", "size": 0.7})
 
@@ -141,7 +141,7 @@ static func _sits_on_the_load() -> RigClip:
 	var settle: RigPose = p(seat, {"trunk": v(31, 0, 0), "look": v(-4, 0, 0)})
 	var wipe: RigPose = p(seat, {"trunk": v(20, 6, 0), "look": v(4, 4, -6), "hand_l": v(0.22, 0.12, 0.24), "aim_l": v(1, 0.5, -0.2), "face_l": v(0, 0.2, -1), "elbow_l": v(-1, -0.4, 0.5)})
 	var wiped: RigPose = p(wipe, {"hand_l": v(0.02, 0.16, 0.28), "look": v(-6, -6, 4)})
-	return RigClip.timed(&"win:earth_porter", 200.0).key(0, easy).key(10, heel, FLOW).key(25, heel, FLOW).key(30, lower, FLOW).key(40, seat, FLOW).key(45, seat, FLOW) \
+	return RigClip.timed(&"win:second", 200.0).key(0, easy).key(10, heel, FLOW).key(25, heel, FLOW).key(30, lower, FLOW).key(40, seat, FLOW).key(45, seat, FLOW) \
 		.key(65, settle, SLOW).key(85, seat, SLOW).key(95, wipe, FLOW).key(105, wiped, SLOW).key(115, seat, FLOW).key(140, settle, SLOW).key(170, seat, SLOW).key(200, settle, SLOW) \
 		.event(10, &"stone_set", {"block": Vector3(0.74, 0.44, 0.56), "ahead": -0.42, "side": 0.0}).event(10, &"dust", {"bone": &"foot_r", "size": 0.6}).event(40, &"dust", {"ahead": -0.42, "size": 0.5})
 

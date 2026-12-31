@@ -13,6 +13,7 @@ extends SceneTree
 ## paint=tunic:2f7a50,sash:b7955c       other colours for some of its parts
 ## hide=tail,temple                     leave out what hangs on these strands
 ## flat=1           no shadows
+## seat=0,1         as the first, second... fighter of the trade in a match, pose by pose
 
 const ToolWindow := preload("res://tools/tool_window.gd")
 
@@ -22,14 +23,13 @@ func _initialize() -> void:
 	await ToolWindow.open(self, args)
 	args = Array(args).filter(func(a: String) -> bool: return not a.begins_with("--"))
 	var opt: Dictionary[String, String] = {"trade": "earth", "model": "", "poses": "rest,idle:0", "yaw": "30", "size": "2.1", "x": "0", "y": "0.92",
-		"tilt": "5", "on": "", "gap": "1.5", "grip": "", "black": "0", "face": "", "paint": "", "hide": "", "flat": "0"}
+		"tilt": "5", "on": "", "gap": "1.5", "grip": "", "black": "0", "face": "", "paint": "", "hide": "", "flat": "0", "seat": "0"}
 	for a: String in args:
 		if a.contains("="):
 			opt[a.get_slice("=", 0)] = a.get_slice("=", 1)
 	var trade := StringName(opt["trade"])
 	if opt["model"] != "":
-		for outfit: StringName in RigModel.OUTFITS.get(trade, [trade]):
-			RigModel.instead[outfit] = StringName(opt["model"])
+		RigModel.instead[trade] = StringName(opt["model"])
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
 	env.environment.background_mode = Environment.BG_COLOR
@@ -41,6 +41,7 @@ func _initialize() -> void:
 		paint[StringName(one.get_slice(":", 0))] = Color(one.get_slice(":", 1))
 	var yaws: PackedStringArray = opt["yaw"].split(",")
 	var poses: PackedStringArray = opt["poses"].split(",")
+	var seats: PackedStringArray = opt["seat"].split(",")
 	var cam := Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = float(opt["size"]) * yaws.size()
@@ -51,7 +52,8 @@ func _initialize() -> void:
 		for i: int in poses.size():
 			var body := RigBody.new()
 			root.add_child(body)
-			body.build(trade, RigPalette.default_look(trade), paint)
+			var seat: int = int(seats[i % seats.size()])
+			body.build(trade, SeatLooks.look(trade, seat), SeatLooks.kit(trade, seat).merged(paint, true))
 			var centre := Vector3(float(opt["x"]), float(opt["y"]), 0)
 			var spot: Vector3 = Vector3(0, 40, 0) + cam.basis.x * ((i - (poses.size() - 1) * 0.5) * float(opt["gap"])) \
 				+ cam.basis.y * (((yaws.size() - 1) * 0.5 - row) * float(opt["size"]))

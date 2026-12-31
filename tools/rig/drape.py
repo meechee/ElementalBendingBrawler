@@ -148,15 +148,16 @@ def follow(at, joints, soft=0.5):
 
 
 def panel(bones, name, parent, body, turn, half, top, length, fill, trim=None, width=0.0, hem=False, gap=0.004, flare=0.05,
-          widen=4.0, point=0.0, pleats=2.5, pleat=0.006, creased=2.6, strands=4, joints=5, rows=30, cols=33, thick=0.004, stiff=0.10, radius=0.014):
+          widen=4.0, point=0.0, corner=0.0, pleats=2.5, pleat=0.006, creased=2.6, strands=4, joints=5, rows=30, cols=33, thick=0.004, stiff=0.10,
+          radius=0.014):
     """A piece of skirt that starts at height `top` and faces `turn`, reaching
     `half` degrees round to either side (`widen` more at the hem). `flare` is
-    how far it stands out at the hem and `point` how much longer its middle is
-    than its sides."""
+    how far it stands out at the hem, `point` how much longer its middle is
+    than its sides, and `corner` how far the two ends of the hem hang down."""
     v = np.linspace(0, 1, rows)[:, None]
     u = np.linspace(-1, 1, cols)[None, :]
     a = np.radians(turn + (half + widen * v) * u)
-    y = top - (length + point * (1 - u ** 2)) * v
+    y = top - (length + point * (1 - u ** 2) + corner * np.abs(u) ** 7) * v
     # Folds fan out from the belt, no two alike.
     wave = np.cos(u * np.pi * pleats + 0.5 * np.sin(u * 5.0 + turn)) * (0.7 + 0.3 * np.cos(u * 7.0 + 1.0))
     # The top edge is tucked in.
@@ -172,13 +173,15 @@ def panel(bones, name, parent, body, turn, half, top, length, fill, trim=None, w
     where = np.linspace(-0.86, 0.86, strands)
     names, last = [], ""
     for s, at_u in enumerate(where):
+        # A narrow piece slips off a leg all one way, a wide one outwards.
+        away = np.radians(turn + (half * at_u if half > 100 else 0.0))
         col = (at_u + 1) / 2 * (cols - 1)
         c0 = min(int(col), cols - 2)
         line = grid[:, c0] * (1 - (col - c0)) + grid[:, c0 + 1] * (col - c0)
         stops = np.linspace(0, rows - 1, joints + 1)
-        chain = "%s_%s" % (name, "abcdefgh"[s])
+        chain = "%s_%s" % (name, "abcdefghijklmnop"[s])
         bones.strand(chain, parent, np.stack([np.interp(stops, np.arange(rows), line[:, k]) for k in range(3)], 1), radius, stiff, last,
-                     (-np.sin(np.radians(turn)), 0, -np.cos(np.radians(turn))))
+                     (-np.sin(away), 0, -np.cos(away)))
         names += ["%s%d" % (chain, k) for k in range(joints)]
         last = chain
     f = np.clip((u[0, c] - where[0]) / (where[1] - where[0]), 0, strands - 1.0)

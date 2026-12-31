@@ -68,10 +68,10 @@ var _joint := PackedInt32Array()
 
 
 ## `look` picks the outfit and the colours of the person in it. `overrides`
-## recolours named materials (name -> Color): skin, hair, iris, or any part of
+## recolours named materials (name -> Color): skin, hair, iris, seam, or any part of
 ## the outfit.
 func build(trade: StringName, look: LookRecord, overrides: Dictionary = {}) -> void:
-	model = RigModel.load_look(trade, look)
+	model = RigModel.load_trade(trade)
 	if model == null:
 		push_error("RigBody: no model for %s" % trade)
 		return
@@ -107,7 +107,7 @@ func build(trade: StringName, look: LookRecord, overrides: Dictionary = {}) -> v
 	_cloth = RigCloth.new(model)
 	if not model.regions.is_empty():
 		_flesh = RigFlesh.new(model)
-		for region: String in Array(model.regions) + ["iris"]:
+		for region: String in Array(model.regions) + ["iris", "seam"]:
 			colours[StringName(region)] = RigPalette.colour(StringName(region), trade, look, overrides)
 
 	for piece: Dictionary in model.pieces:
@@ -187,6 +187,7 @@ func _paint_figure() -> ShaderMaterial:
 	_figure.set_shader_parameter(&"key_dir", KEY_LIGHT.normalized())
 	_figure.set_shader_parameter(&"pairs", model.pairs)
 	_figure.set_shader_parameter(&"field", model.field)
+	_figure.set_shader_parameter(&"shines", model.shines)
 	if model.faces != null:
 		_figure.set_shader_parameter(&"faces", model.faces)
 		_figure.set_shader_parameter(&"face_box", Vector4(model.face_box[0], model.face_box[1], model.face_box[2], model.face_box[3]))
@@ -209,19 +210,16 @@ func _tint_figure() -> void:
 	var shade := PackedColorArray()
 	var ink := PackedColorArray()
 	var shine := PackedColorArray()
-	var shines := PackedFloat32Array()
 	for region: String in model.regions:
 		var c: Color = colours[StringName(region)]
 		fill.append(c)
 		shade.append(RigPalette.shade(StringName(region), c))
 		ink.append(RigPalette.pen(c))
-		shine.append(RigPalette.light(&"hair", c))
-		shines.append(0.20 if region == "hair" else 9.0)
+		shine.append(RigPalette.light(&"hair", c) if region == "hair" else colours.get(&"seam", c))
 	_figure.set_shader_parameter(&"fill", fill)
 	_figure.set_shader_parameter(&"shade", shade)
 	_figure.set_shader_parameter(&"ink", ink)
 	_figure.set_shader_parameter(&"shine", shine)
-	_figure.set_shader_parameter(&"shines", shines)
 
 
 func _line(kind: Array[float], weight: float, even: bool = false) -> ShaderMaterial:
@@ -256,7 +254,7 @@ func _tint(m: ShaderMaterial, mat_name: StringName, c: Color) -> void:
 ## colours that are mixed from skin and hair (brows, the cropped sides).
 func set_colour(material: StringName, colour: Color) -> void:
 	colours[material] = colour
-	if _figure != null and (material == &"iris" or model.regions.has(String(material))):
+	if _figure != null and (material == &"iris" or material == &"seam" or model.regions.has(String(material))):
 		_tint_figure()
 		return
 	for m: ShaderMaterial in _by_colour.get(material, []):

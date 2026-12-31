@@ -200,13 +200,14 @@ func scene_length(scene: StringName) -> int:
 	return int(RigLibrary.clip(_trade, found).length) if found != &"" else 0
 
 
-## An outfit can have a scene of its own (`intro:earth_porter`).
+## The second of two fighters of one trade can have a scene of its own
+## (`intro:second`), or the two would move as one.
 func _scene_clip(scene: StringName) -> StringName:
-	var look: LookRecord = fighter.look if fighter != null else null
-	for found: StringName in [StringName("%s:%s" % [scene, RigModel.outfit(_trade, look)]), scene]:
-		if RigLibrary.has_clip(_trade, found):
-			return found
-	return &""
+	if fighter != null and fighter.look != null and fighter.look.get_part(&"top") % 2 == 1:
+		var own := StringName("%s:second" % scene)
+		if RigLibrary.has_clip(_trade, own):
+			return own
+	return scene if RigLibrary.has_clip(_trade, scene) else &""
 
 
 ## Something a scene brings on, such as a block to stand on. It is told to

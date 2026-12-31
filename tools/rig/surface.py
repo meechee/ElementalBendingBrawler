@@ -160,16 +160,22 @@ def smooth_step(t):
 
 def even_tone(value, label, tri, rounds):
     """The tone of each part without what is drawn on it: smoothed, but never
-    across a border."""
+    across a border. A line does not count towards the tone it is drawn on,
+    or the cloth beside a pale seam would pass for a dark one."""
     e = np.concatenate([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]])
     e = e[label[e[:, 0]] == label[e[:, 1]]]
     n = len(value)
     g = sp.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(n, n)).tocsr()
     g = ((g + g.T) > 0).astype(np.float64) + sp.identity(n)
-    m = sp.diags(1.0 / np.asarray(g.sum(1)).reshape(-1)) @ g
-    for _ in range(rounds):
-        value = m @ value
-    return value
+    m = (sp.diags(1.0 / np.asarray(g.sum(1)).reshape(-1)) @ g).tocsr()
+    count = np.ones(n)
+    for _ in range(3):
+        both = np.stack([value * count, count], 1)
+        for _ in range(rounds):
+            both = m @ both
+        even = both[:, 0] / np.maximum(both[:, 1], 1e-6)
+        count = np.exp(-(np.log((value + 6.0) / (even + 6.0)) / 0.16) ** 2) + 1e-3
+    return even
 
 
 def borders(at, tri, u, step=0.0006):

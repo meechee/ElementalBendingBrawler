@@ -99,6 +99,7 @@ func _read_flesh(out: RigModel, head: Dictionary) -> void:
 	if not head.has("regions"):
 		return
 	out.regions = PackedStringArray(head["regions"])
+	out.shines = PackedFloat32Array(head["shines"])
 	for part: String in head["sizes"]:
 		out.sizes[StringName(part)] = PackedFloat32Array(head["sizes"][part])
 	for bone: String in head["turns"]:

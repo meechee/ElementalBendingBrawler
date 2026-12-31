@@ -368,7 +368,7 @@ class Figure:
             return [at, int(a.size)]
         s = self.bones
         head = {"name": self.name, "chains": s.chains, "bones": [], "parts": [], "regions": self.regions, "sizes": self.sizes(), "face": self.face_box,
-                "helpers": s.helpers, "fingers": [], "turns": {k: [round(float(x), 6) for x in v.reshape(-1)] for k, v in s.turn.items()}}
+                "shines": [r.get("shines", 9.0) for r in self.plan["regions"]], "helpers": s.helpers, "fingers": [], "turns": {k: [round(float(x), 6) for x in v.reshape(-1)] for k, v in s.turn.items()}}
         for f in s.fingers:
             e = dict(f)
             e.update({k: [round(float(x), 5) for x in f[k]] for k in ("curl", "fan", "along")})

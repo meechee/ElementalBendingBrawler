@@ -1,10 +1,9 @@
 class_name RigPalette
 extends RefCounted
-## Colours of each trade's work outfit. Skin, hair and eyes come from the
-## player's LookRecord, and the outfit from OUTFITS. Every one of them
-## is a setting: pass overrides to RigBody.build(), or call
-## RigBody.set_colour() later, with a material's name and a colour. Every
-## fill gets its own cool shadow tone from Toon.shadow_of.
+## Colours of each trade's outfit. Skin, hair and eyes come from the player's
+## LookRecord, and the outfit from OUTFITS. Every one of them is a setting:
+## pass overrides to RigBody.build(), or call RigBody.set_colour() later, with
+## a part's name and a colour. Every fill gets a shadow tone of its own.
 
 const FIXED: Dictionary[StringName, Color] = {
 	&"eye": Color("f7f3ea"), &"pupil": Color("1d1620"), &"glint": Color("ffffff"),
@@ -12,51 +11,37 @@ const FIXED: Dictionary[StringName, Color] = {
 }
 ## The colour every ink line leans towards. A warm near-black, never black.
 const INK := Color("241411")
+## The parts of each body and their colours, sampled from the four pictures
+## the fighters are built from (see the design bible's palette).
 const OUTFITS: Dictionary[StringName, Dictionary] = {
-	# Malachite apron over an undyed canvas shirt, moss on the weighted hem,
-	# umber work trousers. Green is the Stonewright's and nobody else's.
+	# Ochre wrap and trousers, wide brown bands, brown boots with tan seams.
 	&"earth": {
-		&"cloth_a": Color("f0e6d0"), &"cloth_b": Color("7a5439"), &"apron": Color("2fa36b"), &"tail": Color("b7a685"),
-		&"hem": Color("9bbf4a"), &"leather": Color("6e4630"), &"strap": Color("8e5c3a"),
-		&"rope": Color("d9b478"), &"wrap": Color("c9b48a"),
-		&"trade": Color("9bbf4a"),
+		&"tunic": Color("86632a"), &"trousers": Color("86632a"), &"trim": Color("5a4024"), &"sash": Color("3a2817"),
+		&"boots": Color("4c321d"), &"soles": Color("2a2019"), &"seam": Color("c29764"), &"tie": Color("b0762f"),
 	},
+	# Navy wrap over blue sleeves, pale blue edges, everything below it dark.
 	&"water": {
-		&"cloth_a": Color("ece6d2"), &"cloth_b": Color("2f4f72"), &"cuff": Color("5f82a8"), &"cape": Color("2590d9"),
-		&"cape_trim": Color("e0b04e"), &"leather": Color("6b4a35"), &"strap": Color("8a5c3a"), &"cork": Color("d3a873"),
-		&"metal": Color("dba63f"), &"trade": Color("2590d9"),
+		&"tunic": Color("1b3152"), &"sleeves": Color("2f5085"), &"trim": Color("8da3b0"), &"cuffs": Color("8da3b0"),
+		&"sash": Color("1a1a1d"), &"trousers": Color("2b2523"), &"band": Color("24406b"), &"boots": Color("1d1f26"),
+		&"soles": Color("121316"), &"tie": Color("2f5c94"),
 	},
-	# Sunny yellow quilting, cream beneath, lavender for everything that flies.
+	# White wrap, light blue edges and trousers, slate sash, white boots.
 	&"air": {
-		&"cloth_a": Color("ffd23f"), &"shirt": Color("fff3c9"), &"cloth_b": Color("9c8fd0"), &"wrap": Color("f6ecd0"),
-		&"leather": Color("8b6b57"), &"trade": Color("cfc8f2"),
+		&"tunic": Color("f1f3ee"), &"trim": Color("8fc0d6"), &"cuffs": Color("8fc0d6"), &"sash": Color("2f4a60"),
+		&"trousers": Color("a9cbdd"), &"boots": Color("eef0ec"), &"soles": Color("b9c6cc"), &"tie": Color("4c93bd"),
 	},
+	# Wine red wrap and trousers with black bands, black shin wraps and shoes.
 	&"fire": {
-		&"cloth_a": Color("7a2a42"), &"cloth_b": Color("564650"), &"apron": Color("463036"), &"leather": Color("5a3a30"),
-		&"glaze": Color("e8633a"), &"wrap": Color("ead9bd"), &"metal": Color("d79a44"), &"glass": Color("7fd0c4"),
-		&"trade": Color("ff6a3d"),
-	},
-}
-## The colours another outfit of a trade wears where they differ from the
-## first. The porter is the mason turned inside out: dark where the mason is
-## pale and pale where the mason is green, so two Stonewrights are told apart
-## by light and dark alone, by anyone's eyes and from any side.
-const OTHER_OUTFITS: Dictionary[StringName, Dictionary] = {
-	&"earth_porter": {
-		&"cloth_a": Color("1e4d3b"), &"cloth_b": Color("4d3a36"), &"apron": Color("e9dcc0"), &"tail": Color("1e4d3b"),
-		&"hem": Color("2fa36b"), &"leather": Color("8a5a3a"), &"strap": Color("6e4630"),
-		&"rope": Color("d9b478"), &"wrap": Color("2fa36b"),
+		&"tunic": Color("6b1f1f"), &"trousers": Color("6b1f1f"), &"trim": Color("231b18"), &"sash": Color("231b18"),
+		&"wraps": Color("231b18"), &"band": Color("6b1f1f"), &"shoes": Color("231b18"), &"tie": Color("8e2222"),
 	},
 }
 ## The look each trade wears until a player makes their own: the fighters in
-## the approved line-up. Numbers into LookPalette.SKIN, LookPalette.HAIR and
-## LookPalette.EYES. Stonewright: light olive skin, chestnut hair and beard,
-## brown eyes. Tidewright: light tan skin, ash-blond hair, grey eyes.
-## Galewright: fair skin, sandy brown hair, brown eyes. Emberwright: auburn
-## hair, amber eyes.
-const DEFAULT_SKIN: Dictionary[StringName, int] = {&"earth": 2, &"water": 3, &"air": 1, &"fire": 3}
-const DEFAULT_HAIR: Dictionary[StringName, int] = {&"earth": 3, &"water": 20, &"air": 5, &"fire": 12}
-const DEFAULT_EYES: Dictionary[StringName, int] = {&"earth": 1, &"water": 6, &"air": 1, &"fire": 3}
+## the four pictures. Numbers into LookPalette.SKIN, HAIR and EYES. All four
+## have dark hair; earth and fire have the lighter skin.
+const DEFAULT_SKIN: Dictionary[StringName, int] = {&"earth": 2, &"water": 3, &"air": 3, &"fire": 2}
+const DEFAULT_HAIR: Dictionary[StringName, int] = {&"earth": 0, &"water": 0, &"air": 1, &"fire": 0}
+const DEFAULT_EYES: Dictionary[StringName, int] = {&"earth": 0, &"water": 9, &"air": 1, &"fire": 9}
 
 
 ## The colour of one named material for a fighter of `trade` with `look`.
@@ -85,8 +70,7 @@ static func colour(mat: StringName, trade: StringName, look: LookRecord, overrid
 			return LookPalette.eyes(look)
 	if FIXED.has(mat):
 		return FIXED[mat]
-	var worn: Dictionary = OTHER_OUTFITS.get(RigModel.outfit(trade, look), {})
-	return worn.get(mat, (OUTFITS.get(trade, {}) as Dictionary).get(mat, Color.MAGENTA))
+	return (OUTFITS.get(trade, {}) as Dictionary).get(mat, Color.MAGENTA)
 
 
 ## The shadow tone of a material. Cloth and leather take the project's cool
