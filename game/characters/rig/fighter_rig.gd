@@ -41,6 +41,8 @@ const BLINK: int = 6
 const BLINK_EVERY := Vector2i(110, 290)
 ## Ticks the head stays on whoever's blow has just gone past.
 const GLANCE: int = 26
+## Further off than this, metres, it was not the hand that hit them.
+const ARM_OFF: float = 2.6
 
 ## Poses shown a second. 0 is as many as the screen shows. The picture tools
 ## use this to set drawn-on-twos beside full motion.
@@ -83,6 +85,8 @@ var _props: Array[Node3D] = []
 var _pose := RigPose.new()
 var _drawn_tick: int = -1
 var _held: PackedVector3Array
+## The shoulder the last blow landed on (see _struck_side).
+var _struck: float = -1.0
 ## The rattle now and a tick ago, the way it goes, how far, and how many
 ## ticks it had to begin with.
 var _rattle := Vector3.ZERO
@@ -146,7 +150,7 @@ func _on_event(e: CombatEvent) -> void:
 		_enter(_reaction(e))
 	if e.target == fighter.slot and e.type in [CombatEvent.Type.HIT, CombatEvent.Type.GUARD, CombatEvent.Type.GUARD_BREAK, CombatEvent.Type.PERFECT_GUARD]:
 		var power: float = maxf(e.amount, 5.0)
-		motion.jolt(_push_of(e), power if e.type == CombatEvent.Type.HIT else power * 0.45)
+		motion.jolt(_push_of(e), power if e.type == CombatEvent.Type.HIT else power * 0.45, _struck_side(e))
 	if e.target == fighter.slot and (e.type == CombatEvent.Type.HIT or e.type == CombatEvent.Type.GUARD_BREAK):
 		var push: Vector3 = _push_of(e)
 		_rattle_way = Vector3(push.x, 0.0, push.z).normalized()
@@ -163,6 +167,27 @@ func _push_of(e: CombatEvent) -> Vector3:
 	if from != null:
 		return fighter.pos - from.pos
 	return -Vector3(fighter.facing.x, 0.0, fighter.facing.y)
+
+
+## The shoulder a blow lands on, 1 for their right and -1 for their left: the
+## side the hand or the foot came from. What is thrown from further off lands
+## on one and then on the other, so that no two in a row look the same.
+func _struck_side(e: CombatEvent) -> float:
+	_struck = -_struck
+	var from: Fighter = fighter.world.fighter_in_slot(e.source) if fighter.world != null and e.source >= 0 else null
+	var by: FighterRig = MoveFx.rig_of(from) if from != null else null
+	if by == null or by.body == null or by.body.model == null:
+		return _struck
+	var chest: Vector3 = point(&"chest")
+	var right := Vector3(-fighter.facing.y, 0.0, fighter.facing.x)
+	var nearest: float = ARM_OFF
+	for limb: StringName in [&"hand_l", &"hand_r", &"foot_l", &"foot_r"]:
+		var at: Vector3 = by.point(limb)
+		var side: float = (at - chest).dot(right)
+		if at.distance_to(chest) < nearest and absf(side) > 0.05:
+			nearest = at.distance_to(chest)
+			_struck = signf(side)
+	return _struck
 
 
 ## How the body takes a blow: a light one or a heavy one, and one that comes

@@ -328,3 +328,39 @@ func test_the_move_viewer_stands_in_the_arena() -> void:
 		for f: Fighter in [stage.fighter, stage.partner]:
 			check(f.pos2().length() < EarthFx.DISC, "%s: in the open middle (%s)" % [trade, f.pos2()])
 		stage.free()
+
+
+## A blow turns back the shoulder it lands on, so the blows of a string look
+## different on the one who takes them, and not three times the same.
+func test_a_blow_turns_the_shoulder_it_lands_on() -> void:
+	for trade: StringName in TRADES:
+		var p: Array = _duel(trade, 1.8)
+		var rig: FighterRig = p[3][0]
+		for side: float in [-1.0, 1.0]:
+			for i: int in 60:
+				step(p[0])
+				rig.advance()
+			var rests: float = rig.motion.row[RigPose.TRUNK].y
+			rig.motion.jolt(Vector3(0, 0, 1), 6.0, side)
+			var most: float = 0.0
+			for i: int in 8:
+				step(p[0])
+				rig.advance()
+				var turned: float = rig.motion.row[RigPose.TRUNK].y - rests
+				most = turned if absf(turned) > absf(most) else most
+			# To the left is up.
+			check(most * side < -4.0, "%s: struck on side %.0f the chest turns %.0f" % [trade, side, most])
+		# In a string it is the hand that strikes that decides.
+		var sides: Array[float] = []
+		var note := func(e: CombatEvent) -> void:
+			if e.type == CombatEvent.Type.HIT and e.target == (p[2] as Fighter).slot:
+				sides.append((p[3][1] as FighterRig)._struck)
+		(p[0] as SimWorld).combat_event.connect(note)
+		for i: int in 90:
+			if i % 6 == 0:
+				script_of(p[1]).tap(InputRecord.LIGHT)
+			step(p[0])
+			for each: FighterRig in p[3]:
+				each.advance()
+		check(sides.size() >= 3, "%s: the string lands (%d blows)" % [trade, sides.size()])
+		check(sides.has(1.0) and sides.has(-1.0), "%s: on both shoulders, %s" % [trade, sides])
