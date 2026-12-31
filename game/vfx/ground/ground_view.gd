@@ -12,6 +12,7 @@ extends Node3D
 
 const MARK: Shader = preload("res://game/vfx/ground/ground_mark.gdshader")
 const STEAM: Shader = preload("res://game/vfx/ground/steam.gdshader")
+const FLAME: Shader = preload("res://game/vfx/ground/ground_flame.gdshader")
 const STONE_STATE: Shader = preload("res://game/vfx/ground/stone_state.gdshader")
 ## Height above the floor, with a little more for each newer mark so that
 ## overlapping ones never flicker.
@@ -164,11 +165,12 @@ class MarkNode extends Node3D:
 ## Wet or burning ground: one painted square, and small flames on the fire.
 class FloorNode extends MarkNode:
 	const FLAMES: int = 15
+	static var _card: QuadMesh
+	static var _burns: ShaderMaterial
 
 	var _paint: ShaderMaterial
 	var _plane: MeshInstance3D
-	var _outer: MultiMesh
-	var _core: MultiMesh
+	var _flames: MultiMesh
 	var _dice := RandomNumberGenerator.new()
 	var _id: int = 0
 
@@ -190,19 +192,26 @@ class FloorNode extends MarkNode:
 		_plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_plane)
 		if fire:
-			_outer = _flames(def.main, 0)
-			_core = _flames(def.accent, 1)
+			_flames = _cards()
 
-	func _flames(colour: Color, layer: int) -> MultiMesh:
+	func _cards() -> MultiMesh:
+		if _card == null:
+			_card = QuadMesh.new()
+			_card.size = Vector2(0.78, 1.0)
+			_card.center_offset = Vector3(0, 0.5, 0)
+			_burns = ShaderMaterial.new()
+			_burns.shader = FLAME
+			_burns.set_shader_parameter(&"main_color", FireFx.MAIN)
+			_burns.set_shader_parameter(&"core_color", FireFx.CORE)
+			_burns.set_shader_parameter(&"dark_color", FireFx.DARK)
+			_burns.set_shader_parameter(&"hot_color", FireFx.HOT)
 		var many := MultiMesh.new()
 		many.transform_format = MultiMesh.TRANSFORM_3D
-		many.mesh = Shapes.flame(0.3, 0.1)
+		many.mesh = _card
 		many.instance_count = FLAMES
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = many
-		mi.material_override = Toon.flat(colour)
-		# The bright core is drawn over the coral behind it.
-		mi.material_override.render_priority = layer
+		mi.material_override = _burns
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 		return many
@@ -213,11 +222,11 @@ class FloorNode extends MarkNode:
 		_paint.set_shader_parameter(&"spread", spread(drawing))
 		_paint.set_shader_parameter(&"worn", worn(m))
 		_paint.set_shader_parameter(&"drawing", float(drawing))
-		if _outer != null:
+		if _flames != null:
 			_light(m, drawing)
 
 	## Flames stand in a loose ring with a few inside it. Each keeps its
-	## place and takes a new height and lean on every other drawing.
+	## place, its height and its lean, and leaps a little as it burns.
 	func _light(m: Ground.Mark, drawing: int) -> void:
 		var view: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
 		var turn: float = view.global_rotation.y if view != null else 0.0
@@ -228,15 +237,11 @@ class FloorNode extends MarkNode:
 			var angle: float = TAU * (i + _dice.randf() * 0.7) / FLAMES
 			var out: float = m.radius * (_dice.randf_range(0.72, 0.95) if i % 3 != 0 else _dice.randf_range(0.15, 0.6))
 			var foot := Vector3(cos(angle) * out, 0.0, sin(angle) * out)
-			_dice.seed = _id * 101 + i * 7 + (drawing + i) / 2 * 977
-			var height: float = maxf(0.01, tall * _dice.randf_range(0.6, 1.5) * life)
-			var width: float = _dice.randf_range(0.8, 1.3) * (1.0 if _dice.randf() < 0.5 else -1.0)
+			var height: float = maxf(0.01, tall * _dice.randf_range(0.7, 1.7) * life * (1.0 + 0.16 * sin(drawing * 0.9 + i * 2.4)))
+			var width: float = _dice.randf_range(0.8, 1.3) * minf(1.0, 0.3 + life) * (1.0 if _dice.randf() < 0.5 else -1.0)
 			# Face the camera, and lean a little to one side or the other.
 			var stand := Basis(Vector3.UP, turn) * Basis(Vector3.BACK, _dice.randf_range(-0.2, 0.2))
-			_outer.set_instance_transform(i, Transform3D(stand * Basis.from_scale(Vector3(width, height, 1)), foot))
-			var nearer: Vector3 = foot + Basis(Vector3.UP, turn) * Vector3(0, 0, 0.03)
-			_core.set_instance_transform(i, Transform3D(
-				stand * Basis.from_scale(Vector3(width * 0.5, height * 0.52, 1)), nearer))
+			_flames.set_instance_transform(i, Transform3D(stand * Basis.from_scale(Vector3(width, height, 1)), foot))
 
 
 ## Steam: round, solid, two-tone puffs piled into a cloud.

@@ -46,7 +46,7 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_born = Stepped.tick()
 	for i: int in from.size():
-		var mi: MeshInstance3D = WindFx.body(seed_value + i * 11, 6.0, 0.12, 2.0)
+		var mi: MeshInstance3D = WindFx.body(seed_value + i * 11, 6.0, 0.38)
 		mi.visible = false
 		add_child(mi)
 		_drawn.append(mi)
@@ -84,7 +84,8 @@ func _follow() -> void:
 		return
 	_picture = Stepped.picture()
 	for i: int in from.size():
-		var path: PackedVector3Array = _paths[i].duplicate()
+		# Evenly spread, or the band pinches where it stood still.
+		var path: PackedVector3Array = WindFx.even(_paths[i])
 		if path.size() < 4 or path[0].distance_to(path[-1]) < 0.3:
 			continue
 		path.reverse()
@@ -95,4 +96,4 @@ func _follow() -> void:
 			var u: float = float(k) / (n - 1)
 			var beat: float = k * 0.42 - _picture * 0.5 + i * 2.4
 			path[k] += (side * sin(beat) + Vector3.UP * cos(beat * 0.8)) * WANDERS * u
-		Bodies.along(_drawn[i], path, WindFx.taper(n, thick * (0.6 + 0.8 * DrawnFx.rnd(seed_value, i + 20)), 0.22), WindFx.thinning(n, 0.15, 1.0), 0.8, Vector3.UP)
+		Bodies.along(_drawn[i], path, WindFx.taper(n, thick * (0.6 + 0.8 * DrawnFx.rnd(seed_value, i + 20)), 0.22), WindFx.thinning(n, 0.15, 1.0))

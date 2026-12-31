@@ -20,6 +20,8 @@ var width: float = 0.17
 var _long: int = LONG
 var _trade: StringName
 var _began: int = 0
+var _born: int = 0
+var _move: MoveBehaviour
 var _paths: Array[PackedVector3Array] = []
 var _drawn: Array[MeshInstance3D] = []
 var _last_tick: int = -1
@@ -33,24 +35,32 @@ static func behind(who: Fighter) -> FxHandTrail:
 	var body: FighterRig = MoveFx.rig_of(who)
 	if body == null or who.element == null or who.element.id == &"earth":
 		return null
+	if who.element.id == &"air" and who.current_slot != Sim.SLOT_LIGHT:
+		# The wind is wound round the whole of them then.
+		return null
+	if who.element.id == &"water" and who.current_slot in [Sim.SLOT_HEAVY, Sim.SLOT_RANGED]:
+		# So is the water.
+		return null
 	var out := FxHandTrail.new()
 	out.fighter = who
 	out.rig = body
 	out._trade = who.element.id
 	out._began = who.world.tick
+	out._move = who.current
 	if out._trade == &"fire":
-		# Flame does not trail like a ribbon: it is short and comes to a point.
+		# Both fists burn, and the flame streams off them and climbs.
 		out._long = 9
-		out.width = 0.22
+		out.width = 0.33
 	elif out._trade == &"air":
-		# Thin and long: it shows the whole of the turn that made it.
+		# Long: it shows the whole of the turn that made it.
 		out._long = 18
-		out.width = 0.12
+		out.width = 0.20
 	return out
 
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_born = Stepped.tick()
 	for i: int in bones.size():
 		var mi: MeshInstance3D = Paint.node(null, _paint(i))
 		add_child(mi)
@@ -60,9 +70,9 @@ func _ready() -> void:
 
 func _paint(i: int) -> ShaderMaterial:
 	if _trade == &"fire":
-		return FireFx.paint(i * 7 + _began, 6.0, 0.85, 1.7)
+		return FireFx.paint(i * 7 + _began, 5.0, 0.8, 1.7)
 	if _trade == &"air":
-		return WindFx.paint(i * 7 + _began, 5.0, 0.12, 2.5)
+		return WindFx.paint(i * 7 + _began, 5.0, 0.4)
 	return WaterFx.paint(i * 7 + _began, 3.0, 0.14)
 
 
@@ -86,7 +96,8 @@ func _follow() -> void:
 	if now == _last_tick:
 		return
 	_last_tick = now
-	if fighter.status != Fighter.Status.MOVE or fighter.current_slot == Sim.SLOT_MOBILITY or fighter.current.phase() == 2:
+	if fighter.status != Fighter.Status.MOVE or fighter.current_slot == Sim.SLOT_MOBILITY or fighter.current != _move \
+			or (fighter.current.phase() == 2 and _trade != &"fire"):
 		_over = now
 		return
 	for i: int in bones.size():
@@ -97,7 +108,32 @@ func _follow() -> void:
 		return
 	_picture = Stepped.picture()
 	for i: int in bones.size():
-		_ribbon(_drawn[i], _paths[i])
+		if _trade == &"fire":
+			_burn(_drawn[i], _paths[i], i)
+		else:
+			_ribbon(_drawn[i], _paths[i])
+
+
+## A flame held on the fist: it stands on it when the fist is still and
+## streams back along the way it came when it is not.
+func _burn(mi: MeshInstance3D, path: PackedVector3Array, which: int) -> void:
+	var n: int = path.size()
+	mi.visible = n >= 2
+	if not mi.visible:
+		return
+	var points := PackedVector3Array()
+	for i: int in FireFx.POINTS:
+		# The tip first: the oldest of it, which has climbed the furthest.
+		var u: float = 1.0 - float(i) / (FireFx.POINTS - 1)
+		var at: float = (n - 1) * (1.0 - u)
+		var was: Vector3 = path[int(at)].lerp(path[mini(int(at) + 1, n - 1)], fposmod(at, 1.0))
+		var sway: float = sin(u * 5.0 - _picture * 1.1 + which * 2.0) * 0.10 * u
+		points.append(was + Vector3(sway, 0.55 * pow(u, 1.25), sway * 0.7))
+	var grown: float = clampf(0.5 + 0.5 * Stepped.age(_born), 0.0, 1.0)
+	if _move.phase() == 2:
+		# It burns down as they draw back.
+		grown *= lerpf(1.0, 0.45, clampf(inverse_lerp(_move.settles_at() - 14.0, _move.settles_at(), _move.t), 0.0, 1.0))
+	Bodies.along(mi, points, FireFx.tongue(FireFx.POINTS, width * grown, 0.66, 0.62), FireFx.heat(FireFx.POINTS, 0.55), 0.85)
 
 
 func _ribbon(mi: MeshInstance3D, path: PackedVector3Array) -> void:
@@ -122,11 +158,6 @@ func _ribbon(mi: MeshInstance3D, path: PackedVector3Array) -> void:
 		var speed: float = path[k].distance_to(path[maxi(k - 1, 0)]) / Sim.DT if k > 0 else 0.0
 		points.append(path[k])
 		radii.append(width * 0.5 * clampf(speed / FULL_AT, 0.25, 1.0) * sqrt(maxf(1.0 - u, 0.0)) * (0.55 + 0.45 * minf(u * 5.0, 1.0)))
-		# Wind thins out behind the hand; the others are fullest at it.
-		foam.append(0.8 * u * u if _trade == &"air" else (0.9 if _trade == &"fire" else 0.35) * (1.0 - u))
-	if _trade == &"fire":
-		# A flame's tip is what the hand left behind.
-		points.reverse()
-		radii.reverse()
-		foam.reverse()
+		# Wind thins out behind the hand; water is fullest at it.
+		foam.append(0.8 * u * u if _trade == &"air" else 0.35 * (1.0 - u))
 	Bodies.along(mi, points, radii, foam)

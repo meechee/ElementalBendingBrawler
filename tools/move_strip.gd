@@ -4,7 +4,7 @@ extends SceneTree
 ## player sees it. For looking at how an effect moves and how moves join up.
 ##
 ##   godot --path . --fixed-fps 60 -s tools/move_strip.gd -- <out.jpg> trade=water press=light@0,light@12,heavy@30
-##         [from=0] [to=60] [every=3] [gap=4] [cols=4] [view=player|side] [them=earth] [walk=x,y] [theirs=light@4] [hold=guard@10-40] [--window=640x360]
+##         [from=0] [to=60] [every=3] [gap=4] [cols=4] [view=player|side|near] [them=earth] [walk=x,y] [stand=x,y] [aim=x,y] [theirs=light@4] [hold=guard@10-40] [--window=640x360]
 ##
 ## Presses are "<button>@<tick>", ticks counted from the first picture's 0.
 ## `theirs` are the other fighter's presses; `hold` keeps one button down.
@@ -14,8 +14,9 @@ const BUTTONS: Dictionary[String, int] = {
 	"light": InputRecord.LIGHT, "heavy": InputRecord.HEAVY, "ranged": InputRecord.RANGED,
 	"signature": InputRecord.SIGNATURE, "mobility": InputRecord.MOBILITY, "guard": InputRecord.GUARD,
 }
-const STAND := Vector2(-2.5, 3.2)
-const AIM := Vector2(1, 0)
+## Where they start and which way they face: `stand` and `aim`.
+var stand := Vector2(-2.5, 3.2)
+var aim := Vector2(1, 0)
 
 
 func _initialize() -> void:
@@ -27,6 +28,10 @@ func _initialize() -> void:
 	for a: String in args:
 		if a.contains("=") and not a.begins_with("--"):
 			o[a.get_slice("=", 0)] = a.get_slice("=", 1)
+	if o.has("stand"):
+		stand = Vector2(float(o["stand"].get_slice(",", 0)), float(o["stand"].get_slice(",", 1)))
+	if o.has("aim"):
+		aim = Vector2(float(o["aim"].get_slice(",", 0)), float(o["aim"].get_slice(",", 1))).normalized()
 	var cfg: MatchConfig = MatchConfig.free_for_all([StringName(o["trade"]), StringName(o["them"])], &"none")
 	cfg.seed_value = 5
 	var hand := ScriptedInputSource.new()
@@ -46,21 +51,26 @@ func _initialize() -> void:
 		scene.brawl.step()
 	var me: Fighter = scene.world.fighters[0]
 	var them: Fighter = scene.world.fighters[1]
-	me.reset_for_round(STAND, AIM)
-	them.reset_for_round(STAND + AIM * float(o["gap"]), -AIM)
+	me.reset_for_round(stand, aim)
+	them.reset_for_round(stand + aim * float(o["gap"]), -aim)
 	me.focus = Fighter.MAX_FOCUS
-	hand.held.aim = AIM
-	other.held.aim = -AIM
+	hand.held.aim = aim
+	other.held.aim = -aim
 	scene.camera.queue_free()
 	var cam: Camera3D
 	if o["view"] == "side":
 		cam = Camera3D.new()
 		cam.fov = 40.0
 		scene.add_child(cam)
-		var middle: Vector2 = STAND + AIM * float(o["gap"]) * 0.5
+		var middle: Vector2 = stand + aim * float(o["gap"]) * 0.5
 		var off: float = 5.5 + float(o["gap"]) * 0.55
 		cam.position = Vector3(middle.x, 1.9, middle.y + off)
 		cam.look_at(Vector3(middle.x, 1.15, middle.y))
+	elif o["view"] == "near":
+		# From in front and to one side, close enough to see how it is drawn.
+		cam = Camera3D.new()
+		cam.fov = 46.0
+		scene.add_child(cam)
 	else:
 		var follow := FollowCamera.new()
 		scene.add_child(follow)
@@ -93,6 +103,9 @@ func _initialize() -> void:
 				other.tap(p[0])
 		scene.brawl.step()
 		var shown: bool = tick >= first and (tick - first) % every == 0
+		if o["view"] == "near":
+			cam.position = Vector3(me.pos.x + 1.9, 1.55, me.pos.z + 3.3)
+			cam.look_at(Vector3(me.pos.x + 0.5, 1.05, me.pos.z))
 		if shown:
 			RenderingServer.render_loop_enabled = true
 		await physics_frame

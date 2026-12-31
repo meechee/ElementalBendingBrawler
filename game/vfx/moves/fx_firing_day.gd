@@ -61,6 +61,9 @@ func _ready() -> void:
 	_scorch.transform = Transform3D(Basis.looking_at(_way), _from + Vector3(0, 0.032, 0))
 	_scorch.visible = false
 	add_child(_scorch)
+	var flecks: FxFlecks = FxFlecks.make(_way + Vector3(0, 0.2, 0), 16, 1.7, 9, 7.0, 40.0)
+	flecks.position = _from + _way * 1.8 + Vector3(0, 1.2, 0)
+	add_child(flecks)
 	_halo = FireFx.halo(13.0, 0.5)
 	add_child(_halo)
 	_draw()
