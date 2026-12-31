@@ -9,7 +9,6 @@ var element: ElementDef
 var _born: int = 0
 var _leaving: int = -1
 var _wall: Node3D
-var _shown: int = -99
 
 
 func _ready() -> void:
@@ -40,15 +39,11 @@ func _process(_delta: float) -> void:
 
 
 func _step() -> void:
-	var d: int = Stepped.picture()
-	if d == _shown:
-		return
-	_shown = d
 	if _leaving >= 0:
-		var gone: float = Stepped.age(_leaving)
+		var gone: float = maxf(Stepped.flow(_leaving), 0.0)
 		if gone >= 2:
 			queue_free()
 			return
-		_wall.position.y = Stepped.along([-0.45, -0.85], gone)
+		_wall.position.y = Stepped.curve([0.0, -0.55, -1.15], gone)
 		return
-	_wall.position.y = Stepped.along([-0.6, 0.06, 0.0], Stepped.age(_born))
+	_wall.position.y = Stepped.curve([-0.6, 0.06, 0.0], Stepped.flow(_born))

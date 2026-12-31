@@ -108,7 +108,7 @@ func _initialize() -> void:
 			for bit: int in range(slow - 1 if first else 0, slow):
 				wanted += 1
 				if slow > 1:
-					Stepped.part_override = (bit + 1.0) / slow
+					stage.show_part((bit + 1.0) / slow)
 				cam.want_focus = stage.fighter.pos if as_player else MoveViewer.focus_of(stage)
 				var wanted_distance: float = MoveViewer.distance_for(stage, cam, base_distance)
 				if first:

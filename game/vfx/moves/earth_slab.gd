@@ -46,14 +46,14 @@ func rise() -> void:
 
 func _process(_delta: float) -> void:
 	if _born >= 0:
-		_step(Stepped.age(_born))
+		_step(maxf(Stepped.flow(_born), 0.0))
 
 
 func _step(age: float) -> void:
-	_body.position.y = _height * Stepped.along([-0.8, 0.26, -0.05, 0.0], age)
-	_body.rotation.z = Stepped.along([0.2, -0.08, 0.03, 0.0], age)
-	_body.rotation.x = Stepped.along([-0.25, 0.1, -0.03, 0.0], age)
-	_chips.position.y = Stepped.along([0.0, 0.3, 0.06, 0.0], age)
-	_chips.scale = Vector3.ONE * Stepped.along([0.5, 1.2, 1.0, 1.0], age)
+	_body.position.y = _height * Stepped.curve([-0.8, 0.26, -0.05, 0.0], age)
+	_body.rotation.z = Stepped.curve([0.2, -0.08, 0.03, 0.0], age)
+	_body.rotation.x = Stepped.curve([-0.25, 0.1, -0.03, 0.0], age)
+	_chips.position.y = Stepped.curve([0.0, 0.3, 0.06, 0.0], age)
+	_chips.scale = Vector3.ONE * Stepped.curve([0.5, 1.2, 1.0, 1.0], age)
 	if age >= 3:
 		_born = -1

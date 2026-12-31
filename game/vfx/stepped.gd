@@ -3,7 +3,8 @@ extends RefCounted
 ## The clock drawn things keep. Effects are measured in drawings of
 ## Sim.POSE_TICKS, twelve a second, and shown at twenty a second: every
 ## FX_TICKS the picture changes, to wherever it is by then between one of
-## those drawings and the next. Bodies are smoother still (see part()).
+## those drawings and the next. Bodies are smoother still (see part()), and so
+## is stone (see flow()): only what is painted comes in pictures.
 
 const FX_TICKS: int = 3
 ## The marks of a blow are over in a third of a second, and in slow motion they
@@ -39,6 +40,12 @@ static func age(born: int) -> float:
 	return floorf(float(tick() - born) / FX_TICKS) * FX_TICKS / Sim.POSE_TICKS
 
 
+## Drawings since `born` to this very moment, for what is solid. A stone that
+## moved in pictures beside bodies that do not would look like a fault.
+static func flow(born: int) -> float:
+	return (tick() - born - 1.0 + part()) / Sim.POSE_TICKS
+
+
 ## Which picture of the twenty a second is up, for things that only flicker.
 static func picture() -> int:
 	return tick() / FX_TICKS
@@ -58,3 +65,14 @@ static func along(values: Array, at: float) -> float:
 	if at >= last:
 		return values[last]
 	return lerpf(values[int(at)], values[int(at) + 1], at - floorf(at))
+
+
+## The same list as a curve without corners, for what is solid.
+static func curve(values: Array, at: float) -> float:
+	var last: int = values.size() - 1
+	if at <= 0.0 or last <= 0:
+		return values[0]
+	if at >= last:
+		return values[last]
+	var i: int = int(at)
+	return cubic_interpolate(values[i], values[i + 1], values[maxi(i - 1, 0)], values[mini(i + 2, last)], at - i)

@@ -1,9 +1,10 @@
 class_name DrawnFx
 extends Node3D
 ## Base for an effect drawn on the effects' clock (see Stepped): it is as
-## long as `drawings`, twelve to the second, and then frees itself. Subclasses build in _build() and change
-## what is visible in _draw_age(age). Flat, unlit, hard-edged shapes only;
-## nothing here is a soft particle.
+## long as `drawings`, twelve to the second, and then frees itself. Subclasses
+## build in _build() and change what is painted in _draw_age(age). Pieces of
+## something solid move in _flow(age), on every frame, as the bodies do. Flat,
+## unlit, hard-edged shapes only; nothing here is a soft particle.
 
 var drawings: int = 4
 ## A mark of the blow itself, which passes quickly in slow motion too.
@@ -22,6 +23,7 @@ func _ready() -> void:
 		_build()
 	_shown = 0.0
 	_draw_age(0.0)
+	_flow(0.0)
 
 
 func _process(delta: float) -> void:
@@ -34,6 +36,7 @@ func _process(delta: float) -> void:
 	if age != _shown:
 		_shown = age
 		_draw_age(age)
+	_flow(maxf(Stepped.flow(_born - int(_gained)), 0.0))
 
 
 func _build() -> void:
@@ -41,6 +44,10 @@ func _build() -> void:
 
 
 func _draw_age(_age: float) -> void:
+	pass
+
+
+func _flow(_age: float) -> void:
 	pass
 
 

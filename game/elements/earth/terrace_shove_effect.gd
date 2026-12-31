@@ -26,6 +26,7 @@ func setup(def: ElementDef, data: MoveData) -> void:
 
 
 func _process(_delta: float) -> void:
-	var d: int = Stepped.drawing()
-	_courses.rotation.x = -0.10 - 0.06 * (d % 2)
-	_courses.position.y = -Fighter.CHEST + 0.05 * (d % 2)
+	# It grinds along: up and over, and down again.
+	var up: float = 0.5 - 0.5 * cos(Stepped.flow(0) * PI)
+	_courses.rotation.x = -0.10 - 0.06 * up
+	_courses.position.y = -Fighter.CHEST + 0.05 * up

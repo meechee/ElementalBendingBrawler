@@ -24,6 +24,9 @@ var _flags: Array[Node3D] = []
 var _splash: MeshInstance3D
 var _bits: Array[Node3D] = []
 var _throws: Array[Vector3] = []
+## The drawing by which the last of it has come down, and whether it lies.
+var _down_by: float = 3.0
+var _lies: bool = false
 
 
 static func make(crack_size: float, seed_number: int, def: ElementDef) -> FxCrack:
@@ -67,6 +70,7 @@ func _build() -> void:
 		var a: float = TAU * rnd(seed_value, i + 75)
 		var out: float = (0.7 + 1.5 * rnd(seed_value, i + 85)) * sqrt(size)
 		_throws.append(Vector3(cos(a) * out, (2.2 + 2.6 * rnd(seed_value, i + 95)) * sqrt(size), sin(a) * out))
+		_down_by = maxf(_down_by, 2.0 * _throws[i].y / FALL / TICK)
 		add_child(bit)
 		_bits.append(bit)
 
@@ -87,15 +91,24 @@ func _draw_age(age: float) -> void:
 	var hole: float = size * maxf(sinking * Stepped.along([0.7, 1.0], age), 0.01)
 	_earth.scale = Vector3.ONE * hole * EARTH_WIDE
 	_pit.scale = Vector3.ONE * hole * PIT_WIDE
-	for i: int in _flags.size():
-		var up: float = Stepped.along([0.35, 1.22, 0.94, 1.0], age) * lerpf(-1.6, 1.0, sinking)
-		_flags[i].position.y = (up - 1.0) * 0.16 * size
-		_flags[i].scale = Vector3.ONE * Stepped.along([0.8, 1.05, 1.0, 1.0], age)
 	_splash.visible = age < 3
 	if age < 3:
 		_splash.scale = Vector3(1, 0, 1) * Stepped.along([0.72, 1.05, 1.24, 1.34], age) + Vector3.UP * Stepped.along([0.75, 1.08, 1.02, 0.80], age)
 		(_splash.material_override as ShaderMaterial).set_shader_parameter(&"full", Stepped.along([1.0, 0.85, 0.42, 0.10], age))
-	var t: float = (age + 1) * TICK
+
+
+func _flow(age: float) -> void:
+	var left: float = drawings - 1 - age
+	var rests: bool = age > _down_by and left > 6.0
+	if rests and _lies:
+		return
+	_lies = rests
+	var sinking: float = clampf(left / 6.0, 0.0, 1.0)
+	for i: int in _flags.size():
+		var up: float = Stepped.curve([0.35, 1.22, 0.94, 1.0], age) * lerpf(-1.6, 1.0, sinking)
+		_flags[i].position.y = (up - 1.0) * 0.16 * size
+		_flags[i].scale = Vector3.ONE * Stepped.curve([0.8, 1.05, 1.0, 1.0], age)
+	var t: float = age * TICK
 	for i: int in _bits.size():
 		var go: Vector3 = _throws[i]
 		var lands: float = 2.0 * go.y / FALL

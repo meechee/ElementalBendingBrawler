@@ -12,7 +12,6 @@ var _body: Node3D
 var _chips: Node3D
 var _element: ElementDef
 var _seed: int = 0
-var _shown: int = -99
 
 
 func setup(def: ElementDef, data: MoveData) -> void:
@@ -38,7 +37,6 @@ func rise(height: float = 1.6, stay_drawings: int = -1) -> void:
 		_stack(height)
 	_born = Stepped.tick()
 	_sink_after = stay_drawings
-	_shown = -99
 	_step()
 
 
@@ -71,24 +69,18 @@ func _process(_delta: float) -> void:
 
 
 func _step() -> void:
-	var d: int = Stepped.picture()
-	if d == _shown:
-		return
-	_shown = d
-	var age: float = Stepped.age(_born)
-	if age < 0.0:
-		return
+	var age: float = maxf(Stepped.flow(_born), 0.0)
 	# Up fast, overshoot, settle.
-	_body.position.y = _height * Stepped.along([-0.85, 0.10, -0.03, 0.0], age)
-	_body.rotation.z = Stepped.along([0.10, -0.04, 0.02, 0.0], age)
-	_chips.position.y = Stepped.along([0.0, 0.25, 0.05, 0.0], age)
-	_chips.scale = Vector3.ONE * Stepped.along([0.5, 1.15, 1.0, 1.0], age)
+	_body.position.y = _height * Stepped.curve([-0.85, 0.10, -0.03, 0.0], age)
+	_body.rotation.z = Stepped.curve([0.10, -0.04, 0.02, 0.0], age)
+	_chips.position.y = Stepped.curve([0.0, 0.25, 0.05, 0.0], age)
+	_chips.scale = Vector3.ONE * Stepped.curve([0.5, 1.15, 1.0, 1.0], age)
 	if _sink_after >= 0 and age >= _sink_after:
 		var gone: float = age - _sink_after
 		if gone >= 3:
 			queue_free()
 			return
-		_body.position.y = _height * Stepped.along([-0.25, -0.6, -0.95], gone)
+		_body.position.y = _height * Stepped.curve([0.0, -0.35, -0.72, -1.05], gone)
 		_chips.visible = false
 	elif _sink_after < 0 and age >= 3:
 		_born = -1

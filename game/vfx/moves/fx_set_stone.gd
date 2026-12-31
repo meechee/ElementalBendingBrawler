@@ -6,7 +6,7 @@ extends Node3D
 ## floor when the scene is over.
 
 const RISE: Array[float] = [-0.7, 0.16, -0.04, 0.0]
-const SINK: Array[float] = [-0.12, -0.45, -0.85, -1.3]
+const SINK: Array[float] = [0.0, -0.35, -0.85, -1.4]
 
 var element: ElementDef
 var seed_value: int = 0
@@ -60,15 +60,15 @@ func _process(_delta: float) -> void:
 
 func _draw() -> void:
 	if _left >= 0:
-		var gone: float = Stepped.age(_left)
-		if gone >= SINK.size() or gone < 0.0:
+		var gone: float = Stepped.flow(_left)
+		if gone >= SINK.size() or gone < -1.0:
 			queue_free()
 			return
-		_stone.global_position.y = block.y * (0.5 + Stepped.along(SINK, gone))
+		_stone.global_position.y = block.y * (0.5 + Stepped.curve(SINK, gone))
 		return
-	var age: float = Stepped.age(_born)
+	var age: float = Stepped.flow(_born)
 	if _porter == null:
-		_stone.position.y = block.y * (0.5 + Stepped.along(RISE, age))
+		_stone.position.y = block.y * (0.5 + Stepped.curve(RISE, age))
 		return
 	if not is_instance_valid(_porter):
 		queue_free()
@@ -86,8 +86,8 @@ func _draw() -> void:
 		_stone.global_transform = _thrown.interpolate_with(rest, 0.25 + 0.75 * fall)
 		_stone.global_position.y = lerpf(_thrown.origin.y + 0.10, rest.origin.y, fall * fall)
 		return
-	_stone.global_transform = Transform3D(rest.basis * Basis(Vector3.RIGHT, Stepped.along([0.10, -0.04, 0.0], fall - 1.0)),
-		rest.origin + Vector3(0, Stepped.along([-0.10, -0.02, -0.05], fall - 1.0), 0))
+	_stone.global_transform = Transform3D(rest.basis * Basis(Vector3.RIGHT, Stepped.curve([0.0, 0.10, -0.04, 0.0], fall - 1.0)),
+		rest.origin + Vector3(0, Stepped.curve([0.0, -0.10, -0.02, -0.05], fall - 1.0), 0))
 	if not _landed:
 		_landed = true
 		_break_floor(1.25)

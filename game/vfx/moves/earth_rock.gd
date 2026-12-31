@@ -19,7 +19,7 @@ var _element: ElementDef
 var _radius: float = 0.6
 var _seed: int = 0
 var _drawn: int = -1
-## The drawing on which it was thrown.
+## The tick it was thrown.
 var _left: int = 0
 
 
@@ -54,7 +54,7 @@ func _ready() -> void:
 func _launch() -> void:
 	_flying = true
 	_from = global_position
-	_left = Stepped.picture()
+	_left = Stepped.tick()
 	for i: int in PEBBLES:
 		var size: float = _radius * maxf(0.21 - 0.028 * i, 0.06) * (0.85 + 0.3 * rnd(i + 3))
 		var pebble: Node3D = EarthFx.stone(size, _seed + i * 5, Vector3(1.0, 0.85, 1.1))
@@ -76,9 +76,9 @@ func _launch() -> void:
 		_trail.append(mi)
 
 
-## Where a pebble is, `n` drawings after the throw and `come` metres on. Each
-## has a place round the rock, and falls behind and down from it.
-func _pebble_at(i: int, n: int, come: float) -> Vector3:
+## Where a pebble is, `n` twentieths of a second after the throw and `come`
+## metres on. Each has a place round the rock, and falls behind and down from it.
+func _pebble_at(i: int, n: float, come: float) -> Vector3:
 	var a: float = TAU * (i * 0.618 + 0.15 * rnd(i + 200))
 	var wide: float = _radius * (1.45 + 0.50 * rnd(i + 210))
 	var back: float = _radius * (-0.55 + 0.42 * i + 0.4 * rnd(i + 220)) + n * (0.05 + 0.06 * rnd(i + 230))
@@ -95,30 +95,35 @@ func _process(_delta: float) -> void:
 	# leave nothing more behind.
 	if get_parent() != null and get_parent().is_queued_for_deletion():
 		return
-	var d: int = Stepped.picture()
 	if _rising:
-		_step(Stepped.age(_born))
+		_step(maxf(Stepped.flow(_born), 0.0))
 	elif _born < 0:
 		if not _flying:
 			_launch()
+		# Between two ticks of the match, where the shot itself would be drawn.
+		var shot := get_parent() as Node3D
+		if shot != null and shot.is_inside_tree():
+			global_position = shot.get_global_transform_interpolated().origin
+		# Thrown: the stone and what flies with it tumble smoothly.
+		var n: float = maxf(Stepped.flow(_left), 0.0) * Sim.POSE_TICKS / Stepped.FX_TICKS
+		var way: float = global_position.distance_to(_from)
+		_body.rotation = Vector3(n * 0.54, n * 0.22, 0)
+		for i: int in _pebbles.size():
+			_pebbles[i].position = _pebble_at(i, n, way)
+			_pebbles[i].rotation = Vector3(n * (0.5 + 0.5 * rnd(i + 250)) + i, i * 1.7, n * 0.23)
+		# Its paint is laid on again every drawing.
+		var d: int = Stepped.picture()
 		if d == _drawn:
 			return
 		_drawn = d
-		# Thrown: it tumbles on the drawing clock, and its paint is laid on
-		# again every drawing.
-		_body.rotation = Vector3(d * 0.54, d * 0.22, 0)
 		# Never longer than the way the stone has come: the thrower stands
 		# right behind it.
-		var way: float = global_position.distance_to(_from)
 		var come: float = clampf(way / (_radius * 6.0), 0.12, 1.0)
 		for i: int in _trail.size():
 			# On the drawing it leaves the hand there is nothing behind it yet.
 			_trail[i].visible = come > 0.35
 			_trail[i].scale.z = come * (1.0 if (d + i) % 2 == 0 else 0.74)
 			_trail[i].rotation.z = ((d * 2 + i * 5) % 9) * 0.7
-		for i: int in _pebbles.size():
-			_pebbles[i].position = _pebble_at(i, d - _left, way)
-			_pebbles[i].rotation = Vector3(d * (0.5 + 0.5 * rnd(i + 250)) + i, i * 1.7, d * 0.23)
 		if d % 3 == 0:
 			_drag_dust(d)
 
@@ -135,11 +140,11 @@ func _drag_dust(d: int) -> void:
 
 func _step(age: float) -> void:
 	var rest: float = _radius * 1.0
-	_body.position.y = Stepped.along([-0.35, rest + 0.52, rest + 0.30, rest - 0.05, rest], age)
-	_body.rotation.z = Stepped.along([0.4, -0.16, -0.05, 0.05, 0.0], age)
+	_body.position.y = Stepped.curve([-0.35, rest + 0.52, rest + 0.30, rest - 0.05, rest], age)
+	_body.rotation.z = Stepped.curve([0.4, -0.16, -0.05, 0.05, 0.0], age)
 	if _chips != null:
 		# Chips jump with the rock and land after it.
-		_chips.position.y = Stepped.along([0.0, 0.55, 0.42, 0.10, 0.0], age)
-		_chips.scale = Vector3.ONE * Stepped.along([0.6, 1.15, 1.10, 1.0, 1.0], age)
+		_chips.position.y = Stepped.curve([0.0, 0.55, 0.42, 0.10, 0.0], age)
+		_chips.scale = Vector3.ONE * Stepped.curve([0.6, 1.15, 1.10, 1.0, 1.0], age)
 	if age >= 4:
 		_rising = false
