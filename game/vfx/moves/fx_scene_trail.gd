@@ -58,6 +58,8 @@ static func on(body: FighterRig, e: Dictionary) -> FxSceneTrail:
 		out._long = Bodies.MOST
 		out.full_at = 1.7
 		out.width = 0.24 * out._big
+		# From close by, a ribbon that does not come to a point is a hose.
+		out.blunt = 0.06
 	return out
 
 

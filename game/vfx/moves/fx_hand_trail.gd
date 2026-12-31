@@ -28,6 +28,8 @@ var bones: Array[StringName] = BONES
 ## Metres across at its broadest.
 var width: float = 0.17
 var full_at: float = FULL_AT
+## How thick a ribbon is right at the hand, as a share of what it is behind it.
+var blunt: float = 0.55
 var _long: int = LONG
 var _trade: StringName
 var _began: int = 0
@@ -215,7 +217,7 @@ func _ribbon(mi: MeshInstance3D, path: PackedVector3Array) -> void:
 		var u: float = float(i) / (n - 1)
 		var speed: float = path[k].distance_to(path[maxi(k - 1, 0)]) / Sim.DT if k > 0 else 0.0
 		points.append(path[k])
-		radii.append(width * 0.5 * clampf(speed / full_at, 0.25, 1.0) * sqrt(maxf(1.0 - u, 0.0)) * (0.55 + 0.45 * minf(u * 5.0, 1.0)))
+		radii.append(width * 0.5 * clampf(speed / full_at, 0.25, 1.0) * sqrt(maxf(1.0 - u, 0.0)) * lerpf(blunt, 1.0, minf(u * 5.0, 1.0)))
 		# Wind thins out behind the hand; water is fullest at it.
 		foam.append(0.8 * u * u if _trade == &"air" else 0.35 * (1.0 - u))
 	Bodies.along(mi, points, radii, foam)
