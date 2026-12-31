@@ -14,8 +14,8 @@ const TALL: float = 4.5
 const AHEAD: float = 1.7
 const COLLAPSE: float = 4.0
 ## Strokes thrown up all round where it leaves the floor, and points in each.
-const SPRAY: int = 15
-const THROWN: int = 7
+const SPRAY: int = 14
+const THROWN: int = 12
 
 ## The strokes on the body. Where round it each lies, turns from the right; how
 ## far across the lane it falls, -1 to 1; how far along the body it lets go of
@@ -67,7 +67,8 @@ func _ready() -> void:
 		add_child(s)
 		_ropes.append(s)
 	for i: int in SPRAY:
-		var d: MeshInstance3D = WaterFx.body(131 + i * 5, 8.0)
+		var d: MeshInstance3D = WaterFx.body(131 + i * 5, 3.0)
+		d.mesh = _tongue(0.95 + 0.25 * sin(i * 3.3), 0.75 + 0.30 * sin(i * 1.7))
 		WaterFx.fine(d)
 		if i % 3 != 0:
 			(d.material_override as ShaderMaterial).set_shader_parameter(&"main_color", WaterFx.LIGHT.lerp(WaterFx.FOAM, 0.55 if i % 3 == 1 else 0.0))
@@ -76,7 +77,7 @@ func _ready() -> void:
 	# Broken foam on the floor, over the line where the two meet.
 	var foam: Array[Dictionary] = []
 	for i: int in 6:
-		foam.append({"points": Paint.arc(1.42 + 0.10 * sin(i * 2.3), i * 61.0, 74.0 + 12.0 * sin(i * 1.7)), "width": 0.42 + 0.12 * sin(i * 3.1), "shape": Vector3(0.15, 1.0, 0.1)})
+		foam.append({"points": Paint.arc(1.55 + 0.10 * sin(i * 2.3), i * 61.0, 74.0 + 12.0 * sin(i * 1.7)), "width": 0.42 + 0.12 * sin(i * 3.1), "shape": Vector3(0.15, 1.0, 0.1)})
 	_collar = Paint.node(Paint.many(foam), Paint.stroke([WaterFx.FOAM, Color.WHITE, WaterFx.LIGHT] as Array[Color], 13, {&"lie_flat": 1.0, &"ragged": 0.6, &"dry_from": 0.4}))
 	add_child(_collar)
 	var arcs: Array[Dictionary] = []
@@ -145,27 +146,44 @@ func _stand(grown: float, t: float) -> void:
 	_break_round(foot, lerpf(0.55, 1.0, grown), 0.0, t)
 
 
-## The torn skirt round the foot: strokes that stand on the floor, lean out and
-## over the way the water turns, and rise and sink each in its own time. They
-## stand more than they lean, so none ever points at the eye and becomes a dot.
+## The torn skirt round the foot: flat tongues of water side by side, each
+## hooked over the way the water turns, that rise and sink in their own time.
+## They are sheets, not hoses: a hose that points at the eye is a ringed dot.
 ## As the water leaves (`gone` 0 to 1) they run out over the floor and tear.
 func _break_round(foot: Vector3, full: float, gone: float, t: float) -> void:
 	(_collar.material_override as ShaderMaterial).set_shader_parameter(&"wear", gone)
 	_collar.position = foot + Vector3(0, 0.05, 0)
 	_collar.scale = Vector3.ONE * (full + 0.5 * gone)
 	for d: int in SPRAY:
-		var a: float = TAU * (d + 0.35 * sin(d * 5.1)) / SPRAY - t * 0.03
-		var out := Vector3(cos(a), 0.0, sin(a))
-		var on: Vector3 = out.cross(Vector3.UP)
-		var up: float = (0.62 + 0.26 * sin(d * 1.9) + 0.20 * sin(t * 0.19 + d * 2.4)) * full * (1.0 - 0.15 * gone)
-		var line := PackedVector3Array()
-		for i: int in THROWN:
-			var u: float = 1.0 - float(i) / (THROWN - 1)
-			line.append(foot + out * (1.18 * full + 0.8 * gone + (0.10 * u + 0.22 * u * u) * full) + on * (0.60 * u * u - 0.20) * full \
-				+ Vector3.UP * (up * sin(u * 1.9) - 0.04))
-		Bodies.along(_spray[d], line, WaterFx.ribbon_radii(THROWN, (0.40 + 0.08 * sin(d * 3.3)) * full, 0.66), WaterFx.tip_foam(THROWN, 0.1, 0.0))
-		WaterFx.wear(_spray[d], gone * 1.6)
+		var up: float = (0.95 + 0.30 * sin(d * 1.9) + 0.22 * sin(t * 0.19 + d * 2.4)) * full * (1.0 - 0.5 * gone)
+		var out: float = full * (1.0 + 0.05 * sin(d * 2.7)) + 0.6 * gone
+		_spray[d].position = foot
+		_spray[d].rotation.y = TAU * (d + 0.35 * sin(d * 5.1)) / SPRAY + t * 0.03
+		_spray[d].scale = Vector3(out, up, out)
+		WaterFx.wear(_spray[d], pow(gone, 1.4))
 		Bodies.keep_clear(_spray[d], fighter, 1.05, 0.34)
+
+
+## One tongue of the skirt, `wide` metres at the floor and `tall`, bent round
+## the foot and leaning out, its tip hooked over to one side.
+static func _tongue(wide: float, tall: float) -> ArrayMesh:
+	var rows: Array[PackedVector3Array] = []
+	var foam := PackedFloat32Array()
+	for i: int in THROWN:
+		var u: float = 1.0 - float(i) / (THROWN - 1)
+		var turn: float = u * u * 2.3
+		var middle := Vector2(0.62 * (1.0 - cos(turn)) * tall, sin(minf(u * 2.0, PI * 0.5)) * tall - 0.30 * tall * maxf(u - 0.7, 0.0) / 0.3)
+		var half: float = 0.5 * wide * (0.02 + 0.98 * pow(1.0 - u, 0.7))
+		# Across it: level at the floor, and turned over with the tip.
+		var level := Vector2(cos(turn * 0.8), -sin(turn * 0.8))
+		var row := PackedVector3Array()
+		for k: int in 7:
+			var at: Vector2 = middle + level * half * (k / 3.0 - 1.0)
+			var far: float = 1.50 + 0.10 * u + 0.28 * u * u
+			row.append(Vector3(sin(at.x / far) * far, at.y - 0.04, cos(at.x / far) * far))
+		rows.append(row)
+		foam.append(0.0)
+	return Bodies.sheet(rows, foam)
 
 
 ## Up from the floor leaning back, and over at the top: forwards, and to one
