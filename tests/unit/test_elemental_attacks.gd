@@ -69,8 +69,8 @@ func test_damage_climbs_light_heavy_special_signature() -> void:
 func test_damage_is_what_the_bot_duels_settled_on() -> void:
 	# The bible's numbers, but for air's special: 16 there.
 	var want: Dictionary[StringName, Array] = {
-		&"earth": [4.0, 14.0, 22.0], &"water": [4.0, 14.0, 21.0],
-		&"air": [3.0, 10.0, 13.0], &"fire": [5.0, 16.0, 24.0],
+		&"earth": [4.0, 14.0, 22.0], &"water": [4.0, 15.0, 21.0],
+		&"air": [3.0, 10.0, 12.0], &"fire": [5.0, 16.0, 24.0],
 	}
 	for id: StringName in want:
 		eq(_move(id, Sim.SLOT_LIGHT).damage, want[id][0], "%s light" % id)

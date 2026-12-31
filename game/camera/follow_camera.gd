@@ -71,6 +71,11 @@ const GLASS: float = 0.80
 ## this many metres in it fades the rest of the way.
 const FILLS_VIEW: float = 2.2
 const GLASS_SPEED: float = 6.0
+## Half of how wide a stone is, near enough, metres.
+const STONE_HALF: float = 0.7
+## Stone that is drawn and stands in nobody's way, and still hides them: nodes
+## of this group, with their "height" in the meta.
+const DRAWN_STONE: StringName = &"drawn_stone"
 
 var target: Fighter
 var world: SimWorld
@@ -86,6 +91,8 @@ var stage: float = 0.0
 var stage_eye: Vector3 = Vector3.ZERO
 var stage_look: Vector3 = Vector3.ZERO
 var stage_fov: float = FOV
+## The two a staged shot is of, if it is of two: stone in front of them fades.
+var stage_pair: Array[Fighter] = []
 
 var _distance: float = BASE_DISTANCE
 var _elevation: float = 0.25
@@ -216,18 +223,23 @@ func _feel(delta: float) -> void:
 
 ## Stone between the eye and the fighter goes glassy, and is gone altogether
 ## while the eye is inside it. It clears once it is out of the way. Staged
-## shots pick a spot with a clear view, so there it all turns solid.
+## shots pick a spot with a clear view, so there it all turns solid, but for
+## what comes up in front of the two in the picture afterwards.
 func _see_through(delta: float) -> void:
 	if world == null:
 		return
 	var in_way: Dictionary[int, float] = {}
 	if stage <= 0.0:
 		in_way = in_the_way()
+	elif stage_pair.size() == 2:
+		in_way = before_the_pair()
+	if stage <= 0.0 or stage_pair.size() == 2:
+		in_way.merge(_drawn_in_the_way())
 	for id: int in in_way:
 		if not _glass.has(id):
 			_glass[id] = 0.0
 	for id: int in _glass.keys():
-		var stone := instance_from_id(id) as Cover
+		var stone := instance_from_id(id) as Node3D
 		if stone == null:
 			_glass.erase(id)
 			continue
@@ -257,6 +269,55 @@ func in_the_way() -> Dictionary[int, float]:
 		if sight < o.height + 0.15:
 			var off: float = float(hit[0]) * eye.distance_to(target.pos2())
 			out[o.owner.get_instance_id()] = lerpf(1.0, GLASS, clampf(off / FILLS_VIEW, 0.0, 1.0))
+	return out
+
+
+## The same for a staged shot of two fighters: whatever stands in front of them
+## or of the gap between them.
+func before_the_pair() -> Dictionary[int, float]:
+	var out: Dictionary[int, float] = {}
+	for stone: Cover in world.covers():
+		if stone.obstacle != null:
+			var amount: float = _before_the_pair(stone.global_position)
+			if amount > 0.0:
+				out[stone.get_instance_id()] = amount
+	return out
+
+
+func _before_the_pair(at: Vector3) -> float:
+	var eye := Vector2(global_position.x, global_position.z)
+	var a: Vector2 = stage_pair[0].pos2() - eye
+	var b: Vector2 = stage_pair[1].pos2() - eye
+	var middle: float = a.angle_to(b) * 0.5
+	var off: Vector2 = Vector2(at.x, at.z) - eye
+	var far: float = maxf(off.length(), 0.01)
+	if far > minf(a.length(), b.length()) * 0.8 \
+			or absf(a.rotated(middle).angle_to(off)) > absf(middle) + asin(minf(1.0, STONE_HALF / far)):
+		return 0.0
+	return lerpf(1.0, GLASS, clampf((far - STONE_HALF) / FILLS_VIEW, 0.0, 1.0))
+
+
+## Pillars that come up in a move and sink again are only drawings, so the
+## arena knows nothing of them.
+func _drawn_in_the_way() -> Dictionary[int, float]:
+	var out: Dictionary[int, float] = {}
+	if not is_inside_tree():
+		return out
+	for node: Node in get_tree().get_nodes_in_group(DRAWN_STONE):
+		var stone := node as Node3D
+		var amount: float = 0.0
+		if stage > 0.0:
+			amount = _before_the_pair(stone.global_position)
+		else:
+			var at := Vector2(stone.global_position.x, stone.global_position.z)
+			var eye := Vector2(global_position.x, global_position.z)
+			var near: Vector2 = Geometry2D.get_closest_point_to_segment(at, eye, target.pos2())
+			var along: float = near.distance_to(target.pos2()) / maxf(eye.distance_to(target.pos2()), 0.01)
+			if near.distance_to(at) < STONE_HALF and along > 0.0 \
+					and lerpf(Fighter.CHEST * 0.7, global_position.y, along) < float(stone.get_meta(&"height", 1.6)) + 0.15:
+				amount = lerpf(1.0, GLASS, clampf((near.distance_to(eye) - STONE_HALF) / FILLS_VIEW, 0.0, 1.0))
+		if amount > 0.0:
+			out[stone.get_instance_id()] = amount
 	return out
 
 

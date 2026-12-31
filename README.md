@@ -60,7 +60,7 @@ Start the game and choose **Fight**. Under it is the foundation every later piec
 - Rounds and matches for 2 to 6 fighters (**Custom match**), with a simpler practice bot.
 - The first pass of the look: two-tone cel shading, inverted-hull outlines, poses held at 12 drawings a
   second, a painted backdrop without lines, and four graphics levels, picked in the menu and remembered.
-- 402 automated tests, a 200-match bot soak, a render check, a launch of the real game in every
+- 413 automated tests, a 200-match bot soak, a render check, a launch of the real game in every
   display choice, and Windows and macOS builds on every pull request.
 
 What it is **not** yet: only the Stonewright has a drawn fighter, clips and a real signature; there is

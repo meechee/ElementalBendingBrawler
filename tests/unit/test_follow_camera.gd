@@ -384,3 +384,34 @@ func test_a_new_round_never_loses_the_fighter() -> void:
 					check(ahead.z > 0.0 and absf(ahead.x) < 0.5, "the middle of the arena is ahead, at %s" % ahead)
 				cam.free()
 	eq(lost, 0, "points off screen in the first second of a round (%s)" % first)
+
+
+func test_stone_that_comes_up_in_front_of_a_staged_pair_fades() -> void:
+	var w: SimWorld = make_world()
+	var a: Fighter = add_fighter(w, &"earth", Vector2(-2.0, 0.0))
+	var b: Fighter = add_fighter(w, &"water", Vector2(2.0, 0.0))
+	var cam: FollowCamera = _camera(w, a)
+	cam.stage = 1.0
+	cam.stage_eye = Vector3(0, 1.2, 7.0)
+	cam.stage_look = Vector3(0, 1.0, 0)
+	cam.stage_pair.append_array([a, b])
+	cam._place(1.0)
+	var before: Cover = Cover.spawn_raised(w, Vector2(0.0, 3.0), 0.6, 1.6, 30.0, 720, 0)
+	var behind: Cover = Cover.spawn_raised(w, Vector2(0.0, -2.0), 0.6, 1.6, 30.0, 720, 0)
+	var out: Dictionary[int, float] = cam.before_the_pair()
+	check(out.get(before.get_instance_id(), 0.0) >= FollowCamera.GLASS, "the one in front fades")
+	check(not out.has(behind.get_instance_id()), "the one behind them stays stone")
+
+
+func test_a_pillar_that_is_only_drawn_does_not_hide_the_fighter() -> void:
+	var w: SimWorld = make_world()
+	var f: Fighter = add_fighter(w, &"earth", Vector2.ZERO)
+	var cam: FollowCamera = _camera(w, f)
+	var pillar := Node3D.new()
+	pillar.set_meta(&"height", 1.6)
+	pillar.add_to_group(FollowCamera.DRAWN_STONE)
+	add_child(pillar)
+	pillar.global_position = Vector3(0.3, 0, 1.6)
+	check(cam._drawn_in_the_way().has(pillar.get_instance_id()), "it fades while it stands between")
+	pillar.global_position = Vector3(0.3, 0, -1.6)
+	check(cam._drawn_in_the_way().is_empty(), "and not on the far side")

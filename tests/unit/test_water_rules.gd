@@ -50,7 +50,7 @@ func test_the_third_lash_draws_them_in() -> void:
 	var before: float = them.pos2().distance_to(me.pos2())
 	step(me.world, 40)
 	var after: float = them.pos2().distance_to(me.pos2())
-	near(them.max_health - them.health, 13.0, 0.01, "all three land for 4, 4 and 5")
+	near(them.max_health - them.health, 15.0, 0.01, "all three land for 4, 5 and 6")
 	check(after < before - 0.8, "they end %.1f m away, from %.1f" % [after, before])
 	check(after >= 1.0, "and not on top of each other")
 

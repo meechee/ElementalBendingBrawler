@@ -10,6 +10,11 @@ const HAULED: Array[float] = [0.86, 1.0, 0.84, 0.62, 0.50]
 ## Where along it the ribbon has already let go of the hand.
 const LET_GO: Array[float] = [0.0, 0.0, 0.16, 0.50, 0.86]
 const WEAR: Array[float] = [0.0, 0.0, 0.05, 0.34, 0.80]
+## How far to the side somebody may stand and still be who it goes for, how
+## far past them it swings, and the shortest it is let out.
+const WITHIN: float = 60.0
+const PAST: float = 1.1
+const LEAST: float = 2.2
 
 var _ribbon: MeshInstance3D
 var _strand: MeshInstance3D
@@ -17,6 +22,10 @@ var _ring: MeshInstance3D
 var _spray: MeshInstance3D
 var _lash: int = 0
 var _side: float = 1.0
+## Whoever is there to be lashed, and how far out this one goes: past them and
+## no further, or as far as it can when there is nobody.
+var _who: Fighter
+var _reach: float = 0.0
 
 
 func _build() -> void:
@@ -35,7 +44,19 @@ func _build() -> void:
 	add_child(_spray)
 
 
+## Who it is for and how much ribbon that takes.
+func _measure() -> void:
+	_reach = data.reach
+	if fighter == null or fighter.world == null:
+		return
+	_who = fighter.in_front(data.reach + Fighter.RADIUS, WITHIN)
+	if _who != null and _lash < 2:
+		_reach = clampf(fighter.pos2().distance_to(_who.pos2()) + PAST, LEAST, data.reach)
+
+
 func _show(age: float) -> void:
+	if _reach <= 0.0:
+		_measure()
 	var line: PackedVector3Array = _line(age)
 	var thick: float = (0.40 if _lash < 2 else 0.44) * (1.0 - 0.10 * age)
 	Bodies.along(_ribbon, line, WaterFx.ribbon_radii(POINTS, thick, 0.30), WaterFx.tip_foam(POINTS), 0.65)
@@ -86,7 +107,7 @@ func _line(age: float) -> PackedVector3Array:
 ## Out along a curve whose far end is still coming round when the near end
 ## has already passed.
 func _sweep(from: Vector3, s: float, age: float) -> Vector3:
-	var reach: float = data.reach * Stepped.along(OUT, age)
+	var reach: float = _reach * Stepped.along(OUT, age)
 	var hand_at: float = Stepped.along([6.0, -10.0, -24.0, -32.0, -36.0], age)
 	var lag: float = Stepped.along([44.0, 36.0, 14.0, -6.0, -16.0], age)
 	var a: float = deg_to_rad(hand_at + lag * s * s) * _side
@@ -99,16 +120,26 @@ func _sweep(from: Vector3, s: float, age: float) -> Vector3:
 	return from * (1.0 - s * 0.6) * Vector3(1, 0, 1) + Vector3(0, from.y, 0) + there
 
 
+## Where the end of the third one is: on whoever it caught, wherever they are
+## dragged, or out at the end of its reach.
+func _caught(age: float) -> Vector3:
+	if _who != null and is_instance_valid(_who) and is_inside_tree() \
+			and (age < 1.0 or _who.status == Fighter.Status.HITSTUN or _who.is_knocked_out()):
+		var at: Vector3 = to_local(_who.chest())
+		at.y -= 0.12
+		return at * Vector3(0.9, 1.0, 0.9) if age < 0.3 else at
+	return Vector3(0, Fighter.CHEST - 0.12, -data.reach * Stepped.along(HAULED, age) * 0.94)
+
+
 ## Straight out, then a turn round whoever is there, drawn in.
 func _cast(from: Vector3, s: float, age: float) -> Vector3:
-	var reach: float = data.reach * Stepped.along(HAULED, age)
+	var there: Vector3 = _caught(age)
 	var coil: float = 0.22 if age > 0.3 else 0.0
 	if s > 1.0 - coil:
 		var turn: float = (s - (1.0 - coil)) / coil * TAU * 0.9
-		return Vector3(sin(turn) * 0.42, Fighter.CHEST - 0.12 + 0.24 * turn / TAU, -reach * 0.94 + 0.42 - cos(turn) * 0.42)
+		return there + Vector3(sin(turn) * 0.42, 0.24 * turn / TAU, 0.42 - cos(turn) * 0.42)
 	var u: float = s / maxf(1.0 - coil, 0.01)
 	var slack: float = Stepped.along([0.36, 0.14, 0.26, 0.40, 0.46], age)
-	var there := Vector3(0, Fighter.CHEST - 0.12, -reach * 0.94)
 	var on: Vector3 = from.lerp(there, u)
 	on.x += sin(u * TAU * 1.1 + age * 1.6) * slack * sin(PI * u)
 	on.y += cos(u * TAU * 0.9 + age) * slack * 0.6 * sin(PI * u)
