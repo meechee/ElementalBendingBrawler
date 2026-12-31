@@ -7,8 +7,9 @@
 # A version with a dash in it is marked as a pre-release. The notes are
 # docs/release/notes.md, under whatever is typed in as new.
 #
-# A pull request that touches this file, the notes or the export does all of it
-# except publish.
+# A pull request that touches this file, the notes or the export tests, builds and
+# starts the Windows game, and does not publish. Macs are only used for a real
+# release: in a private repository a Mac minute costs ten times a Linux one.
 name: Release
 
 on:
@@ -31,7 +32,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: publish-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -40,7 +41,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: tools/ci/install_godot.sh
       - run: tools/run_tests.sh
 
@@ -51,7 +52,7 @@ jobs:
     outputs:
       tag: ${{ steps.version.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: tools/ci/install_godot.sh --templates
       - name: Write the version into the game
         id: version
@@ -72,34 +73,43 @@ jobs:
           TAG: ${{ steps.version.outputs.tag }}
         run: |
           mkdir -p out
-          sed -e "s|@TAG@|$TAG|g" -e "s|@REPO@|$GITHUB_REPOSITORY|g" docs/release/notes.md > "READ ME FIRST.txt"
+          sed -e "s|@TAG@|$TAG|g" -e "s|@REPO@|$GITHUB_REPOSITORY|g" docs/release/notes.md | sed '/^## Download/,/^Neither file/{/^Neither file/!d}' > "READ ME FIRST.txt"
           cp build/macos/ElementalCombat.zip out/ElementalCombat-Mac.zip
           zip -q out/ElementalCombat-Mac.zip "READ ME FIRST.txt" CREDITS.md
           cp "READ ME FIRST.txt" CREDITS.md build/windows/
           (cd build/windows && zip -q "$GITHUB_WORKSPACE/out/ElementalCombat-Windows.zip" ElementalCombat.exe "READ ME FIRST.txt" CREDITS.md)
-          (cd out && sha256sum *.zip | tee SHA256SUMS.txt)
-      - uses: actions/upload-artifact@v4
+          (cd out && sha256sum *.zip)
+      # Each on its own and as it is, so either can be downloaded from the run's page.
+      - uses: actions/upload-artifact@v7
         with:
-          name: downloads
-          path: out/
+          path: out/ElementalCombat-Windows.zip
+          archive: false
+          retention-days: 30
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          path: out/ElementalCombat-Mac.zip
+          archive: false
+          retention-days: 30
           if-no-files-found: error
 
   mac:
     name: Start it on a Mac (${{ matrix.os }})
+    if: github.event_name == 'workflow_dispatch'
     needs: build
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, macos-15, macos-15-intel]
+        os: [macos-26, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
-          name: downloads
+          name: ElementalCombat-Mac.zip
+          skip-decompress: true
       - name: Unpack and check the signature
         run: |
-          shasum -a 256 -c SHA256SUMS.txt
           ditto -x -k ElementalCombat-Mac.zip game
           sw_vers; uname -m
           codesign --verify --deep --strict --verbose=2 "game/Elemental Combat.app"
@@ -124,13 +134,14 @@ jobs:
             [ -f "$r" ] && cp "$r" shots/ && tail -n +2 "$r" | python3 -c 'import json,sys; d=json.load(sys.stdin); n=[i.get("name","?") for i in d["usedImages"]]; print(d.get("exception"), d.get("asi")); [print("  ", n[f["imageIndex"]], f.get("symbol","?")) for f in d["threads"][d["faultingThread"]]["frames"][:30]]'
           done
           for t in 15 45; do sips -s format jpeg -s formatOptions 40 -Z 900 "shots/$t.png" --out "shots/$t.jpg" > /dev/null; echo "PICTURE $t"; base64 -b 180 -i "shots/$t.jpg"; echo "END"; done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: started-on-${{ matrix.os }}
           path: |
             shots/
             selfcheck.log
+          retention-days: 3
 
   windows:
     name: Start it on Windows
@@ -138,9 +149,10 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 15
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
-          name: downloads
+          name: ElementalCombat-Windows.zip
+          skip-decompress: true
       - name: Play 300 ticks without a window
         shell: pwsh
         run: |
@@ -171,13 +183,14 @@ jobs:
             [System.Drawing.Image]::FromFile("$PWD/shots/$t.png").Save("$PWD/shots/$t.jpg", [System.Drawing.Imaging.ImageFormat]::Jpeg)
             "PICTURE $t"; [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD/shots/$t.jpg"), 'InsertLineBreaks'); "END"
           }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: started-on-windows
           path: |
             shots/
             selfcheck.log
+          retention-days: 3
 
   publish:
     name: Publish
@@ -188,10 +201,12 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
-          name: downloads
+          pattern: ElementalCombat-*.zip
+          skip-decompress: true
+          merge-multiple: true
           path: out
       - name: Put the downloads on the Releases page
         env:
@@ -199,6 +214,7 @@ jobs:
           TAG: ${{ needs.build.outputs.tag }}
           WHATS_NEW: ${{ inputs.whats_new }}
         run: |
+          (cd out && sha256sum *.zip | tee SHA256SUMS.txt)
           { printf '%s\n\n' "$WHATS_NEW"; sed -e "s|@TAG@|$TAG|g" -e "s|@REPO@|$GITHUB_REPOSITORY|g" docs/release/notes.md; } > notes.md
           pre=(); [[ "$TAG" == *-* ]] && pre=(--prerelease)
           gh release create "$TAG" out/* --target "$GITHUB_SHA" "${pre[@]}" --title "Elemental Combat ${TAG#v}" --notes-file notes.md

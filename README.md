@@ -100,13 +100,12 @@ the engine opens the window before any script runs, hides its own switches from 
 fullscreen. Use the two arguments above, which go after the bare `--`. (`--fullscreen` and
 `--maximized` do work, and with a saved Window choice so does `--resolution`.)
 
-Every pull request also builds `ElementalCombat.exe`: open the pull request's **Checks**, pick the CI
-run, and download the `ElementalCombat-windows` artifact. The file is not code-signed, so Windows
+Built games are on the **Releases** page, or on the page of a **Release** run under **Actions**. The file is not code-signed, so Windows
 SmartScreen will warn; choose **More info**, then **Run anyway**.
 
 ### On macOS (second target)
 
-The same steps work with Godot 4.8 for macOS. CI also builds a universal app (`ElementalCombat-macos`).
+The same steps work with Godot 4.8 for macOS. The Release run also builds a universal app.
 It is ad-hoc signed and not notarized, so Gatekeeper blocks it after download. Either approve it under
 **System Settings, Privacy & Security, Open Anyway**, or run
 `xattr -dr com.apple.quarantine "Elemental Combat.app"`. Sharing it with friends properly needs an Apple
