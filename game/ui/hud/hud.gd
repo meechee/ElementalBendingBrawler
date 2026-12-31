@@ -284,12 +284,7 @@ func _process(_delta: float) -> void:
 		(card["focus"] as ProgressBar).value = f.focus
 		(card["pips"] as Label).text = "●".repeat(brawl.wins.get(f.team, 0))
 		(card["panel"] as Control).modulate = Color(1, 1, 1, 0.45) if f.is_knocked_out() else Color.WHITE
-	if _controls != null and _controls.visible and _controls_for != null:
-		for row: Dictionary in _control_rows:
-			var b: MoveBehaviour = _controls_for.moves.get(row["slot"])
-			var ready: bool = b == null or (_controls_for.breath >= b.data.breath_cost and _controls_for.focus >= b.data.focus_cost)
-			for l: Label in row["labels"]:
-				l.modulate.a = 1.0 if ready else 0.4
+	_dim_controls()
 	_clock.text = str(brawl.seconds_left())
 	_round.text = "Round %d  ·  first to %d" % [brawl.round_number, brawl.config.rounds_to_win]
 	if _lettering_frames > 0:
@@ -300,6 +295,16 @@ func _process(_delta: float) -> void:
 		_announce.text = str(ceili(Sim.seconds(brawl.phase_ticks_left)))
 	elif brawl.phase == BrawlMatch.Phase.FIGHT and brawl.world.tick > _announce_until:
 		_announce.text = ""
+
+
+func _dim_controls() -> void:
+	if _controls == null or not _controls.visible or _controls_for == null:
+		return
+	for row: Dictionary in _control_rows:
+		var b: MoveBehaviour = _controls_for.moves.get(row["slot"])
+		var ready: bool = b == null or (_controls_for.breath >= b.data.breath_cost and _controls_for.focus >= b.data.focus_cost)
+		for l: Label in row["labels"]:
+			l.modulate.a = 1.0 if ready else 0.4
 
 
 func _on_phase(p: BrawlMatch.Phase) -> void:

@@ -8,6 +8,8 @@ var rounds_to_win: int = 3
 var health: float = Fighter.MAX_HEALTH
 var round_ticks: int = 90 * Sim.TICK_RATE
 var warmup_ticks: int = 3 * Sim.TICK_RATE
+## The first round can take longer, for introductions. 0 means the same.
+var first_warmup_ticks: int = 0
 var round_end_ticks: int = 150
 var friendly_fire: bool = false
 ## Health in a duel. Two people deal damage faster than a six-way brawl
@@ -31,6 +33,8 @@ static func free_for_all(elements: Array[StringName], controller: StringName = &
 static func duel(mine: StringName, theirs: StringName) -> MatchConfig:
 	var cfg: MatchConfig = free_for_all([mine, theirs])
 	cfg.health = DUEL_HEALTH
+	cfg.warmup_ticks = 80
+	cfg.round_end_ticks = 170
 	return cfg
 
 

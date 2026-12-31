@@ -7,6 +7,11 @@ extends Node3D
 
 signal finished
 
+## Set before start() to follow a fighter that a bot plays, from behind.
+var follow_seat: int = -1
+## The stages around a duel, or null in any other match.
+var director: DuelDirector
+
 var config: MatchConfig
 var world: SimWorld
 var arena: Arena
@@ -78,17 +83,22 @@ func start(match_config: MatchConfig, tier: GraphicsTier = null, with_hud: bool 
 
 	# One local player gets the third-person camera. Otherwise everyone
 	# shares one view of the whole floor.
-	if human_seats.size() == 1:
+	var seat: int = human_seats[0] if human_seats.size() == 1 else follow_seat
+	if human_seats.size() > 1:
+		seat = -1
+	if seat >= 0:
 		var follow := FollowCamera.new()
-		var local: LocalInputSource = _locals[0]
-		follow.pad = local.pad if local.device == LocalInputSource.Device.GAMEPAD else -1
+		var local: LocalInputSource = _locals[0] if not _locals.is_empty() else null
+		follow.pad = local.pad if local != null and local.device == LocalInputSource.Device.GAMEPAD else -1
+		follow.lock = local == null
 		add_child(follow)
-		follow.follow(world.fighters[human_seats[0]], world)
+		follow.follow(world.fighters[seat], world)
 		# Each round starts looking at the middle from behind the fighter.
 		brawl.round_started.connect(func(_number: int) -> void: follow.new_round())
-		local.aim_mode = LocalInputSource.AimMode.CAMERA
 		camera = follow
-		if local.device == LocalInputSource.Device.KEYBOARD_MOUSE and DisplayServer.get_name() != "headless":
+		if local != null:
+			local.aim_mode = LocalInputSource.AimMode.CAMERA
+		if local != null and local.device == LocalInputSource.Device.KEYBOARD_MOUSE and DisplayServer.get_name() != "headless":
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	else:
 		var overview := OverviewCamera.new()
@@ -108,8 +118,19 @@ func start(match_config: MatchConfig, tier: GraphicsTier = null, with_hud: bool 
 	vfx = VfxDirector.new()
 	add_child(vfx)
 	vfx.attach(world, camera)
+	var is_duel: bool = config.combatants.size() == 2 and camera is FollowCamera
+	if is_duel:
+		director = DuelDirector.new()
+		add_child(director)
+		director.attach(brawl, camera as FollowCamera, world.fighters[seat])
 	if with_hud:
-		hud = Hud.new()
+		if is_duel:
+			var duel := DuelHud.new()
+			duel.for_player(world.fighters[seat])
+			duel.director = director
+			hud = duel
+		else:
+			hud = Hud.new()
 		add_child(hud)
 		hud.attach(brawl, "Esc: back to the menu")
 		if human_seats.size() == 1:

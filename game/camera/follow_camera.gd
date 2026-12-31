@@ -12,19 +12,19 @@ extends Camera3D
 
 const MOUSE_SENSITIVITY: float = 0.0028
 const STICK_SPEED: float = 2.6
-const BASE_DISTANCE: float = 4.8
-const MAX_EXTRA: float = 4.0
-const MIN_DISTANCE: float = 2.6
+const BASE_DISTANCE: float = 3.6
+const MAX_EXTRA: float = 1.2
+const MIN_DISTANCE: float = 2.4
 ## The boom starts here above the fighter's feet, and the eye sits LIFT above
 ## the end of the boom.
 const PIVOT_HEIGHT: float = 1.5
-const LIFT: float = 0.65
+const LIFT: float = 0.05
 ## To the right of the fighter, so they stand left of the middle and the
 ## opponent is not behind their back.
-const SHOULDER: float = 1.25
+const SHOULDER: float = 0.95
 ## The view looks at a point this far ahead of the fighter, this high.
-const LOOK_AHEAD: float = 4.4
-const LOOK_HEIGHT: float = 0.8
+const LOOK_AHEAD: float = 4.5
+const LOOK_HEIGHT: float = 1.15
 ## An opponent this far ahead should stay on screen.
 const VIEW_AHEAD: float = 7.0
 ## Room kept between the eye and any stone.
@@ -39,18 +39,23 @@ const FRAME_MARGIN: float = 0.09
 ## Boom angles and lengths tried each frame.
 const ELEVATION_STEPS: int = 8
 const DISTANCE_STEPS: int = 7
-const FOV: float = 62.0
+const FOV: float = 52.0
+## With stone at the fighter's back the camera can only go up, so the lens
+## widens to keep both the fighter and the fight ahead: fully WIDE with this
+## little floor between eye and fighter (metres), plain FOV from the second.
+const WIDE_FOV: float = 74.0
+const WIDE_AT: Vector2 = Vector2(0.7, 2.6)
 ## With the lock on, how fast the view turns to the opponent (share a second)
 ## and the pitch it settles at.
 const LOCK_TURN: float = 7.0
-const LOCK_PITCH: float = -0.25
+const LOCK_PITCH: float = -0.10
 
 var target: Fighter
 var world: SimWorld
 ## Gamepad index that turns the camera, or -1 for the mouse.
 var pad: int = -1
 var yaw: float = 0.0
-var pitch: float = -0.25
+var pitch: float = -0.10
 ## Turn to the opponent by itself. A player switches it with Tab, the middle
 ## mouse button or the right stick; a bot's camera always has it on.
 var lock: bool = false
@@ -172,20 +177,21 @@ func _place(blend: float) -> void:
 	if world != null:
 		var near: Fighter = world.nearest_enemy(target, true)
 		if near != null:
-			want += clampf((near.pos2().distance_to(target.pos2()) - 6.0) * 0.3, 0.0, MAX_EXTRA)
+			want += clampf((near.pos2().distance_to(target.pos2()) - 5.0) * 0.2, 0.0, MAX_EXTRA)
 	var back := Vector3(sin(yaw), 0, cos(yaw))
 	var right := Vector3(cos(yaw), 0, -sin(yaw))
 
 	var boom: Vector3 = _solve(centre, back, right, -pitch, want)
 	# Tighten quickly so nothing is ever clipped; relax gently.
 	var tighten: float = minf(1.0, blend * 2.5)
-	_elevation = lerpf(_elevation, boom.x, tighten if boom.x > _elevation else blend * 0.6)
-	_distance = lerpf(_distance, boom.y, tighten if boom.y < _distance else blend * 0.6)
+	var relax: float = 1.0 if blend >= 1.0 else blend * 0.6
+	_elevation = lerpf(_elevation, boom.x, tighten if boom.x > _elevation else relax)
+	_distance = lerpf(_distance, boom.y, tighten if boom.y < _distance else relax)
 	# Stone the camera cannot see over stops it dead; it never passes through.
-	_room = boom.z if boom.z < _room else lerpf(_room, boom.z, blend * 0.6)
+	_room = boom.z if boom.z < _room else lerpf(_room, boom.z, relax)
 	var reach: float = minf(_distance * cos(_elevation), _room)
 	# The over-the-shoulder offset closes up as the camera comes in.
-	var shoulder: float = SHOULDER * clampf(reach / 4.0, 0.0, 1.0)
+	var shoulder: float = SHOULDER * clampf(reach / 3.2, 0.0, 1.0)
 	var eye: Vector3 = centre + right * shoulder + back * reach \
 		+ Vector3.UP * (PIVOT_HEIGHT + _distance * sin(_elevation) + LIFT)
 	if world != null:
@@ -203,7 +209,8 @@ func _place(blend: float) -> void:
 	var forward: Vector3 = -back
 	var look: Vector3 = centre + forward * LOOK_AHEAD + Vector3.UP * LOOK_HEIGHT
 	var tilt: float = _tilt_to(eye, look, forward)
-	var half: float = deg_to_rad(FOV) * 0.5
+	var wide: float = lens(Vector2(eye.x - centre.x, eye.z - centre.z).dot(Vector2(back.x, back.z)))
+	var half: float = deg_to_rad(wide) * 0.5
 	var inside: float = atan(tan(half) * (1.0 - FRAME_MARGIN))
 	# The fighter is a body, not a line: from nearly overhead it is the back
 	# of the shoulders that leaves the bottom of the frame first, and the toes
@@ -222,7 +229,7 @@ func _place(blend: float) -> void:
 		var d: int = Stepped.drawing()
 		eye += Vector3(float(hash([d, 1]) % 100) / 100.0 - 0.5, float(hash([d, 2]) % 100) / 100.0 - 0.5, 0) * _shake
 	var gaze: Vector3 = forward * cos(tilt) + Vector3.UP * sin(tilt)
-	var view: float = FOV - _kick
+	var view: float = wide - _kick
 	if stage > 0.0:
 		var share: float = smoothstep(0.0, 1.0, stage)
 		eye = eye.lerp(stage_eye, share)
@@ -231,6 +238,11 @@ func _place(blend: float) -> void:
 	fov = view
 	global_position = eye
 	look_at(eye + gaze)
+
+
+## The lens, in degrees, for an eye this far behind the fighter.
+static func lens(away: float) -> float:
+	return lerpf(WIDE_FOV, FOV, smoothstep(WIDE_AT.x, WIDE_AT.y, away))
 
 
 ## Angle above the horizon from `eye` to `point`, measured in the upright
@@ -264,8 +276,6 @@ func _solve(centre: Vector3, back: Vector3, right: Vector3, wished: float, want:
 		wall_room = float(wall["t"]) * length
 	var best := Vector3(wished, want, wall_room)
 	var best_cost: float = INF
-	var half: float = deg_to_rad(FOV) * 0.5
-	var inside: float = atan(tan(half) * (1.0 - FRAME_MARGIN))
 	for ei: int in ELEVATION_STEPS:
 		var e: float = minf(MAX_ELEVATION, wished + (MAX_ELEVATION - wished) * float(ei) / float(ELEVATION_STEPS - 1))
 		for di: int in DISTANCE_STEPS:
@@ -293,7 +303,20 @@ func _solve(centre: Vector3, back: Vector3, right: Vector3, wished: float, want:
 			cost += (reach - held) * 1.2
 			# With the fighter kept in frame, how much of the fight ahead is
 			# cut off at the top? A low eye right above them sees very little.
+			var half: float = deg_to_rad(lens(held)) * 0.5
+			var inside: float = atan(tan(half) * (1.0 - FRAME_MARGIN))
 			var top_edge: float = atan2(-eye_y, held) + inside + half
+			if held < 2.2:
+				# Close in or overhead: does the whole body fit the lens?
+				var low: float = INF
+				var high: float = -INF
+				for tall: float in [0.0, SHOULDERS, HEAD]:
+					for along: float in [-BODY, BODY]:
+						var angle: float = atan2(tall - eye_y, held + along)
+						low = minf(low, angle)
+						high = maxf(high, angle)
+				cost += maxf(0.0, high - low - inside * 2.0) * 60.0
+				top_edge = minf(top_edge, low + inside + half)
 			cost += maxf(0.0, atan2(1.0 - eye_y, held + VIEW_AHEAD) - top_edge) * 12.0
 			if cost < best_cost:
 				best_cost = cost

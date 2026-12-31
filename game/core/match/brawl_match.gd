@@ -119,11 +119,12 @@ func _begin_round() -> void:
 		world.fighters[i].reset_for_round(spawn["position"], spawn["facing"])
 	_set_control(false)
 	round_ticks_left = config.round_ticks
-	phase_ticks_left = config.warmup_ticks
+	phase_ticks_left = config.first_warmup_ticks if round_number == 1 and config.first_warmup_ticks > 0 \
+		else config.warmup_ticks
 	_set_phase(Phase.WARMUP)
 	world.emit_event(CombatEvent.Type.ROUND_STARTED, -1, -1, float(round_number))
 	round_started.emit(round_number)
-	if config.warmup_ticks <= 0:
+	if phase_ticks_left <= 0:
 		_set_control(true)
 		_set_phase(Phase.FIGHT)
 

@@ -57,7 +57,9 @@ func test_open_floor_is_the_classic_view() -> void:
 	_in_frame(cam, f, "open floor")
 	var eye: Vector3 = cam.global_position
 	near(eye.z, FollowCamera.BASE_DISTANCE, 0.5, "close behind")
-	check(eye.y > 2.4 and eye.y < 4.0, "above head height, at %s" % eye.y)
+	check(eye.y > 1.7 and eye.y < 2.4, "about head height, at %s" % eye.y)
+	var tall: float = cam.frame_point(f.pos + Vector3.UP * Fighter.HEIGHT, 1.0).y - cam.frame_point(f.pos, 1.0).y
+	check(tall * 0.5 > 0.38 and tall * 0.5 < 0.55, "the fighter fills %.0f%% of the height" % (tall * 50.0))
 	check(eye.x > 0.3, "over the right shoulder")
 	# The fighter sits in the lower half, leaving the fight ahead in view.
 	var chest: Vector3 = cam.frame_point(f.chest(), 16.0 / 9.0)

@@ -240,11 +240,11 @@ func try_start(move_slot: StringName) -> bool:
 	var cost: float = b.breath_cost() * (world.ground.breath_scale(self) if world != null else 1.0)
 	if breath < cost:
 		if world != null:
-			world.fire_cue(&"no_breath", chest(), element.id if element != null else &"")
+			world.fire_cue(&"no_breath", chest(), element.id if element != null else &"", {"slot": slot})
 		return false
 	if focus < b.data.focus_cost:
 		if world != null:
-			world.fire_cue(&"no_focus", chest(), element.id if element != null else &"")
+			world.fire_cue(&"no_focus", chest(), element.id if element != null else &"", {"slot": slot})
 		return false
 	if cost > 0.0:
 		breath -= cost

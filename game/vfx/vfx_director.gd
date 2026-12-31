@@ -13,6 +13,8 @@ var camera: Camera3D:
 			ground.camera = value
 ## The marks on the floor and the state of the stones.
 var ground: GroundView
+## Broken stone left on the floor.
+var rubble: RubbleField
 
 
 func attach(sim_world: SimWorld, view: Camera3D) -> void:
@@ -23,6 +25,9 @@ func attach(sim_world: SimWorld, view: Camera3D) -> void:
 	ground = GroundView.new()
 	ground.attach(world, camera)
 	add_child(ground)
+	rubble = RubbleField.new()
+	rubble.attach(world)
+	add_child(rubble)
 
 
 ## Put one of every effect in the scene, out of sight under the floor, and
@@ -84,6 +89,9 @@ func _on_event(e: CombatEvent) -> void:
 			_shake(0.05 + e.amount * 0.012)
 		CombatEvent.Type.GUARD:
 			_star(e.position, 0.6, Color(0.9, 0.95, 1.0), Color(0.7, 0.8, 0.95), 4)
+		CombatEvent.Type.PERFECT_GUARD:
+			_star(e.position, 1.0, Color.WHITE, Color(0.75, 0.92, 1.0), 8)
+			_shake(0.12)
 		CombatEvent.Type.GUARD_BREAK:
 			_star(e.position, 1.5, first, Color.WHITE, 9)
 			_shake(0.3)
