@@ -19,6 +19,11 @@ const RECOVER_SECONDS: float = 0.45
 ## The knockout is looked at this long before the camera goes to the winner.
 const KNOCKOUT_SECONDS: float = 2.0
 const WINNER_ASIDE: float = -0.95
+## At a knockout the higher of the two heads stays this far down the picture,
+## under the strip that calls it, and the feet above the other line, as shares
+## of the picture's height.
+const HEADS_AT: float = 0.38
+const FEET_AT: float = 0.94
 
 var brawl: BrawlMatch
 var camera: FollowCamera
@@ -176,21 +181,33 @@ func _play_knockout() -> void:
 
 
 ## Turn and zoom so both fighters stand inside the picture with room to
-## spare, however far the blow carried one of them.
+## spare, however far and however high the blow carried one of them.
 func _hold_both(share: float) -> void:
 	var eye := Vector2(camera.stage_eye.x, camera.stage_eye.z)
 	var to_a: Vector2 = _other.pos2() - eye
 	var to_b: Vector2 = _subject.pos2() - eye
 	var between: float = to_a.angle_to(to_b)
 	var middle: Vector2 = eye + to_a.normalized().rotated(between * 0.5) * (to_a.length() + to_b.length()) * 0.5
-	camera.stage_look = camera.stage_look.lerp(Vector3(middle.x, 1.0, middle.y), share)
 	var shape: Vector2 = camera.get_viewport().get_visible_rect().size if camera.is_inside_tree() else Vector2(16, 9)
 	# The layout keeps to 16:9 in the middle of a wider screen; so does this.
 	var aspect: float = minf(shape.x / maxf(shape.y, 1.0), 16.0 / 9.0)
 	# Someone lying down reaches a good way past their feet.
 	var half: float = absf(between) * 0.5 + (2.1 if _subject.is_grounded() else 1.5) / maxf(minf(to_a.length(), to_b.length()), 1.0)
 	var need: float = rad_to_deg(2.0 * atan(tan(minf(half, 1.2)) / aspect))
-	camera.stage_fov = lerpf(camera.stage_fov, clampf(need, 34.0, 66.0), share)
+	# The same upright: a blow can throw somebody well over the other's head.
+	var top: float = -INF
+	var foot: float = INF
+	for of: Array in [[_other, to_a.length(), 2.1], [_subject, to_b.length(), 1.2 if _subject.is_grounded() else 1.9]]:
+		var far: float = maxf(of[1], 0.5)
+		var high: float = (of[0] as Fighter).pos.y
+		top = maxf(top, atan((high + float(of[2]) - camera.stage_eye.y) / far))
+		foot = minf(foot, atan((high - camera.stage_eye.y) / far))
+	need = maxf(need, rad_to_deg((top - foot) / (FEET_AT - HEADS_AT)))
+	camera.stage_fov = lerpf(camera.stage_fov, clampf(need, 34.0, 78.0), share)
+	var lens: float = deg_to_rad(camera.stage_fov)
+	var tilt: float = minf(top - lens * (0.5 - HEADS_AT), foot + lens * (FEET_AT - 0.5))
+	var look := Vector3(middle.x, camera.stage_eye.y + tan(clampf(tilt, -1.2, 1.2)) * eye.distance_to(middle), middle.y)
+	camera.stage_look = camera.stage_look.lerp(look, share)
 
 
 ## Pick the camera's place for the knockout: from a ring of angles and
@@ -202,7 +219,9 @@ func _frame_knockout() -> void:
 	# They are still flying: frame where they are about to land.
 	var b: Vector2 = _subject.pos2() + Vector2(_subject.vel.x, _subject.vel.z).limit_length(6.0) * 0.18
 	var line: Vector2 = b - a if a.distance_to(b) > 0.2 else _other.facing
-	var away: float = 3.4 + clampf(line.length(), 1.0, 9.0) * 0.62
+	# Further back for somebody on their way up.
+	var rises: float = _subject.pos.y + maxf(_subject.vel.y, 0.0) ** 2 / (2.0 * Fighter.GRAVITY)
+	var away: float = 3.4 + maxf(clampf(line.length(), 1.0, 9.0) * 0.62, rises * 1.1)
 	var middle: Vector2 = a.lerp(b, 0.55)
 	var best_cost: float = INF
 	var col: CollisionWorld = brawl.world.collision

@@ -25,7 +25,14 @@ void fragment() {
 	vec3 b = texture(brush, world_pos.xz * 0.42).rgb;
 	under = step(18.42, length(world_pos.xz));
 	ALBEDO = mix(joint, joint * 1.8, smoothstep(0.45, 0.6, b.r));
-	ALBEDO = mix(ALBEDO, mix(UNDER_SEATS, UNDER_SEATS * 1.5, smoothstep(0.42, 0.55, b.r)), under);
+	if (under > 0.5) {
+		// Trodden earth in broad dabs, lightest by the ring, where the day
+		// still comes in under the wall. It is a place and not a hole.
+		float in_day = 1.0 - smoothstep(18.4, 22.5, length(world_pos.xz) + (b.g - 0.5) * 1.6);
+		vec3 wide = texture(brush, world_pos.xz * 0.11 + 0.4).rgb;
+		vec3 earth = mix(UNDER_SEATS * 2.6, joint * 1.9, in_day);
+		ALBEDO = earth * (0.78 + 0.34 * smoothstep(0.40, 0.52, b.r) + 0.42 * smoothstep(0.50, 0.60, wide.r));
+	}
 	float heat = 0.0;
 	for (int i = 0; i < 8; i++) {
 		heat = max(heat, 1.0 - distance(world_pos.xz, embers[i].xy) / max(embers[i].z * 1.9, 0.01));

@@ -12,6 +12,11 @@ const TOP: float = 34.0
 ## Ticks the lost part stays before it drains, and how fast it drains.
 const HOLD: int = 26
 const DRAIN: float = 0.012
+## A blow shakes the bar: how far for each part of the health it took, the
+## most it can, layout pixels, and how long, seconds.
+const SHAKE: float = 130.0
+const SHAKE_MOST: float = 15.0
+const SHAKES: float = 0.28
 
 var fighter: Fighter
 var mirrored: bool = false
@@ -22,7 +27,10 @@ var title: String = ""
 var _shown: float = 1.0
 var _trail: float = 1.0
 var _hold: int = 0
-var _hurt_at: int = -100
+var _hurt: float = 9.0
+var _hard: float = 0.0
+var _clock: float = 0.0
+var _chips: Array[float] = []
 var _last: float = 1.0
 
 
@@ -38,7 +46,7 @@ func refill() -> void:
 	_trail = 1.0
 	_last = 1.0
 	_hold = 0
-	_hurt_at = -100
+	_hurt = 9.0
 
 
 func _physics_process(_delta: float) -> void:
@@ -47,7 +55,8 @@ func _physics_process(_delta: float) -> void:
 	var now: float = clampf(fighter.health / maxf(fighter.max_health, 1.0), 0.0, 1.0)
 	if now < _last - 0.0001:
 		_hold = HOLD
-		_hurt_at = Stepped.tick()
+		_hurt = 0.0
+		_hard = minf(SHAKE_MOST, 3.0 + (_last - now) * SHAKE)
 	_last = now
 	_shown = now
 	if _hold > 0:
@@ -56,6 +65,16 @@ func _physics_process(_delta: float) -> void:
 		_trail = maxf(now, _trail - DRAIN)
 	if now > _trail:
 		_trail = now
+
+
+func _process(delta: float) -> void:
+	if fighter == null:
+		return
+	_clock += delta
+	_hurt += delta
+	_chips.resize(rounds_to_win)
+	for i: int in rounds_to_win:
+		_chips[i] = _chips[i] + delta if i < rounds_won else 0.0
 	queue_redraw()
 
 
@@ -64,7 +83,9 @@ func _draw() -> void:
 		return
 	var main: Color = fighter.element.badge if fighter.element != null else Color.GRAY
 	var low: bool = _shown < 0.25
-	var struck: bool = Stepped.tick() - _hurt_at < 5
+	# It jumps with the blow and settles, and only as hard as the blow was.
+	var left: float = maxf(0.0, 1.0 - _hurt / SHAKES)
+	draw_set_transform(Vector2(sin(_hurt * 95.0), 0.55 * cos(_hurt * 71.0)) * _hard * left * left)
 	var back := Color(UiKit.INK, 0.86)
 	_slab(-5.0, WIDE + 5.0, TOP - 5.0, TALL + 14.0, UiKit.INK)
 	_slab(0.0, WIDE, TOP, TALL, Color(0.30, 0.25, 0.30))
@@ -72,10 +93,9 @@ func _draw() -> void:
 		_slab(0.0, WIDE * _trail, TOP, TALL, UiKit.HURT)
 	if _shown > 0.0:
 		var fill: Color = main
-		if low and Stepped.drawing() % 6 < 3:
-			fill = main.lerp(UiKit.HURT, 0.6)
-		if struck:
-			fill = main.lightened(0.5)
+		if low:
+			fill = main.lerp(UiKit.HURT, 0.35 + 0.35 * sin(_clock * 9.0))
+		fill = fill.lightened(0.55 * maxf(0.0, 1.0 - _hurt / 0.10))
 		_slab(0.0, WIDE * _shown, TOP, TALL, fill)
 		# The lit upper band, a flat second tone and not a gradient.
 		_slab(0.0, WIDE * _shown, TOP, TALL * 0.34, fill.lightened(0.28))
@@ -87,8 +107,11 @@ func _draw() -> void:
 	for i: int in rounds_to_win:
 		var x: float = WIDE - 34.0 - i * 40.0
 		var y: float = TOP + TALL + 30.0
-		_chip(Vector2(x, y), 17.0, UiKit.INK)
-		_chip(Vector2(x, y), 11.0, UiKit.PAPER if i < rounds_won else Color(0.36, 0.31, 0.36))
+		# A round just won drops into its place.
+		var won: float = _chips[i] if i < _chips.size() else 0.0
+		var big: float = lerpf(2.4, 1.0, UiKit.settle(won / 0.3)) if won > 0.0 else 1.0
+		_chip(Vector2(x, y), 17.0 * big, UiKit.INK)
+		_chip(Vector2(x, y), 11.0 * big, UiKit.PAPER if i < rounds_won else Color(0.36, 0.31, 0.36))
 
 
 ## A slanted plate from `a` to `b` along the bar, measured from the outer

@@ -11,6 +11,15 @@ const LONG: int = 13
 const FULL_AT: float = 5.0
 const DRY: float = 2.0
 const BONES: Array[StringName] = [&"hand_r", &"hand_l"]
+## A flame on a limb that is not the one striking: how big it is, and how
+## many ticks of its path it streams along.
+const PILOT: float = 0.42
+const PILOT_LONG: int = 4
+## A fist nearer the chest than the first burns small, so that it does not
+## hide their face; past the second, metres, it is as big as it gets.
+const TUCKED: Vector2 = Vector2(0.32, 0.62)
+## A foot lights as it leaves the floor, metres.
+const LIFTED: Vector2 = Vector2(0.16, 0.42)
 
 var fighter: Fighter
 var rig: FighterRig
@@ -51,10 +60,26 @@ static func behind(who: Fighter) -> FxHandTrail:
 		# Both fists burn, and the flame streams off them and climbs.
 		out._long = 9
 		out.width = 0.33
+		out.bones = burning(who)
 	elif out._trade == &"air":
 		# Long: it shows the whole of the turn that made it.
 		out._long = 18
 		out.width = 0.20
+	return out
+
+
+## The limbs an Emberwright's move sets alight: the fists, and any foot it
+## kicks with.
+static func burning(who: Fighter) -> Array[StringName]:
+	var out: Array[StringName] = BONES.duplicate()
+	match who.current_slot:
+		Sim.SLOT_HEAVY:
+			out.append(&"foot_r")
+		Sim.SLOT_LIGHT:
+			if who.string_step == 2:
+				out.append(&"foot_r")
+		Sim.SLOT_SIGNATURE:
+			out.append_array([&"foot_l", &"foot_r"] as Array[StringName])
 	return out
 
 
@@ -114,11 +139,25 @@ func _follow() -> void:
 			_ribbon(_drawn[i], _paths[i])
 
 
+## How big the flame on a limb is, 0 to 1. The one that strikes burns in
+## full. When that is a foot, the fists only keep a pilot light.
+func burns(which: int) -> float:
+	var at: Vector3 = _paths[which][-1]
+	if bones[which] in [&"foot_l", &"foot_r"]:
+		return smoothstep(LIFTED.x, LIFTED.y, at.y - fighter.pos.y)
+	var out: float = lerpf(PILOT, 1.0, smoothstep(TUCKED.x, TUCKED.y, at.distance_to(rig.point(&"chest"))))
+	return minf(out, PILOT) if bones.size() > BONES.size() else out
+
+
 ## A flame held on the fist: it stands on it when the fist is still and
 ## streams back along the way it came when it is not.
 func _burn(mi: MeshInstance3D, path: PackedVector3Array, which: int) -> void:
+	var big: float = burns(which) if not path.is_empty() else 0.0
+	var long: int = roundi(lerpf(PILOT_LONG, _long, inverse_lerp(PILOT, 1.0, maxf(big, PILOT))))
+	if path.size() > long:
+		path = path.slice(path.size() - long)
 	var n: int = path.size()
-	mi.visible = n >= 2
+	mi.visible = n >= 2 and big > 0.05
 	if not mi.visible:
 		return
 	var points := PackedVector3Array()
@@ -127,9 +166,9 @@ func _burn(mi: MeshInstance3D, path: PackedVector3Array, which: int) -> void:
 		var u: float = 1.0 - float(i) / (FireFx.POINTS - 1)
 		var at: float = (n - 1) * (1.0 - u)
 		var was: Vector3 = path[int(at)].lerp(path[mini(int(at) + 1, n - 1)], fposmod(at, 1.0))
-		var sway: float = sin(u * 5.0 - _picture * 1.1 + which * 2.0) * 0.10 * u
-		points.append(was + Vector3(sway, 0.55 * pow(u, 1.25), sway * 0.7))
-	var grown: float = clampf(0.5 + 0.5 * Stepped.age(_born), 0.0, 1.0)
+		var sway: float = sin(u * 5.0 - _picture * 1.1 + which * 2.0) * 0.10 * u * big
+		points.append(was + Vector3(sway, 0.55 * big * pow(u, 1.25), sway * 0.7))
+	var grown: float = clampf(0.5 + 0.5 * Stepped.age(_born), 0.0, 1.0) * big
 	if _move.phase() == 2:
 		# It burns down as they draw back.
 		grown *= lerpf(1.0, 0.45, clampf(inverse_lerp(_move.settles_at() - 14.0, _move.settles_at(), _move.t), 0.0, 1.0))

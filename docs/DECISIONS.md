@@ -82,6 +82,8 @@ starting values unless noted, and every one is there to be tuned.
 | 72 | Lashes end on whoever they hit | The first two swing a metre past the target and no further, and the third stays wrapped round them while they are drawn in. | At arm's length the water went on for metres past the fight. |
 | 73 | Elements go round the whole body | Wind and water wind up round a fighter from the floor (`FxCoil`) and let go at the blow; their guards are hoops and a whirl as big as the fighter; High Water is five ropes that braid and then fan out. Always with gaps. | Small effects in front of the hands were hidden by the body from the player's camera, and solid ones hid the fight. |
 | 74 | Flame is one drawing everywhere | `fire.gdshader` cuts hooked tongues out of a body by where it is across it as the eye sees it, and every colour inside follows the same outline. `ground_flame.gdshader` draws the same flame standing. Both fists burn through a string. | Straight spikes and flat petals did not look like the flame in the picture of the fire fighter. |
+| 75 | The display keeps to the edges | Breath and focus stand in the lower corner on the player's side. Under each health bar its owner is told their hits in a row (blows within 0.85 s of each other, until they are hit back) and what they just did. Everything on it moves every frame. | The bars stood over the fighter's legs, and "Perfect guard" in small type was missed. |
+| 76 | The limb that strikes burns | An Emberwright's fists keep a pilot light while a foot is the weapon or while they are near the chest, and the kicking foot carries the flame. | The fire of both fists hid the face in the wind-up an opponent has to read. |
 
 ## Calls made for the arena's look
 

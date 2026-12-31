@@ -252,9 +252,10 @@ class SteamNode extends MarkNode:
 	const SHADE := Color("bdb2a6")
 	const LINE := Color("8d8177")
 	static var _ball: SphereMesh
-	static var _paint: ShaderMaterial
 
+	var _paint: ShaderMaterial
 	var _many: MultiMesh
+	var _cloud: MultiMeshInstance3D
 	var _id: int = 0
 	## 0 standing, 1 thinned to the mist on the floor.
 	var _thin: float = 0.0
@@ -270,11 +271,11 @@ class SteamNode extends MarkNode:
 			_ball.height = 2.0
 			_ball.radial_segments = 28
 			_ball.rings = 14
-			_paint = ShaderMaterial.new()
-			_paint.shader = STEAM
-			_paint.set_shader_parameter(&"light_color", LIGHT)
-			_paint.set_shader_parameter(&"mid_color", MIDDLE)
-			_paint.set_shader_parameter(&"deep_color", SHADE)
+		_paint = ShaderMaterial.new()
+		_paint.shader = STEAM
+		_paint.set_shader_parameter(&"light_color", LIGHT)
+		_paint.set_shader_parameter(&"mid_color", MIDDLE)
+		_paint.set_shader_parameter(&"deep_color", SHADE)
 		_many = MultiMesh.new()
 		_many.transform_format = MultiMesh.TRANSFORM_3D
 		_many.mesh = _ball
@@ -284,6 +285,7 @@ class SteamNode extends MarkNode:
 		mi.material_override = _paint
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
+		_cloud = mi
 		_mist = ShaderMaterial.new()
 		_mist.shader = MARK
 		_mist.set_shader_parameter(&"mist", true)
@@ -306,7 +308,13 @@ class SteamNode extends MarkNode:
 		_mist.set_shader_parameter(&"worn", worn(m))
 		_mist.set_shader_parameter(&"drawing", float(drawing))
 		var dice := RandomNumberGenerator.new()
-		var size: float = spread(drawing) * (1.0 - 0.85 * worn(m)) * (1.0 - _thin)
+		# It comes and goes as wisps; its puffs swell and sink but stay puffs.
+		var here: float = minf(spread(drawing), 1.0) * (1.0 - _thin)
+		var gone: float = clampf(maxf(1.0 - here, worn(m)), 0.0, 1.0)
+		_paint.set_shader_parameter(&"wear", gone)
+		_cloud.visible = gone < 0.99
+		var size: float = 1.0 - 0.22 * gone
+		var sunk: float = 1.0 - 0.45 * gone
 		for i: int in PUFFS:
 			dice.seed = _id * 131 + i
 			# Twelve round the edge, six over them, two on top.
@@ -319,8 +327,8 @@ class SteamNode extends MarkNode:
 			high += sin(drawing * 0.35 + i * 1.7) * 0.07
 			ball *= 1.0 + 0.05 * sin(drawing * 0.28 + i * 2.3)
 			angle += drawing * 0.006
-			# maxf: a transform must never be squashed to nothing.
-			ball = maxf(ball * size, 0.001)
-			var at := Vector3(cos(angle) * out, high * maxf(size, 0.001), sin(angle) * out)
+			ball *= size
+			out *= 1.0 + 0.18 * gone
+			var at := Vector3(cos(angle) * out, high * sunk, sin(angle) * out)
 			_many.set_instance_transform(i, Transform3D(
 				Basis(Vector3.UP, i * 1.3).scaled(Vector3(ball, ball * 0.88, ball)), at))
