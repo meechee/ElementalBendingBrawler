@@ -63,6 +63,10 @@ const SNAPPED: float = 17.0
 ## Metres no move goes in a tick: whoever is that much further on has been
 ## put there.
 const ELSEWHERE: float = 3.0
+## Metres a tick a body is moved off a wall at most, and the share of the way
+## back it takes each tick once there is room again.
+const OFF_THE_WALL: float = 0.3
+const BACK_AGAIN: float = 0.14
 ## Metres the feet stay behind when a blow bumps the body off the floor.
 const HANG: float = 0.12
 ## Metres the hips may give so that both feet stay on the floor.
@@ -93,6 +97,9 @@ var skating: bool = false
 var hopping: bool = false
 ## Thrown, with nothing under it to hold on to.
 var adrift: bool = false
+## World metres the body has to be moved over so that nothing of it is inside a
+## wall or a stone (see FighterRig._make_room).
+var room := Vector3.ZERO
 ## Close to beaten, 0 to 1: the breath goes hard and the shoulders hang.
 var weary: float = 0.0
 var size: float = 1.0
@@ -150,6 +157,7 @@ var _sink_speed: float = 0.0
 var _at_was := Vector3.ZERO
 var _behind := Vector3.ZERO
 var _behind_speed := Vector3.ZERO
+var _aside := Vector3.ZERO
 ## What is left of the last blow: x forwards and z to the right are degrees of
 ## bend, y is degrees of twist to the left.
 var _jolt := Vector3.ZERO
@@ -206,6 +214,8 @@ func place(where: Vector3, heading: float) -> void:
 	_at_was = where
 	_behind = Vector3.ZERO
 	_behind_speed = Vector3.ZERO
+	room = Vector3.ZERO
+	_aside = Vector3.ZERO
 	_jolt = Vector3.ZERO
 	_jolt_speed = Vector3.ZERO
 	_shoved = Vector3.ZERO
@@ -397,6 +407,7 @@ func tick() -> void:
 	_clock += 1.0
 	_turn()
 	_catch_up()
+	_step_aside()
 	root = _stand_at()
 	var flat := Vector3(vel.x, 0.0, vel.z)
 	var speed: float = flat.length()
@@ -470,6 +481,8 @@ func _put_down_here() -> void:
 	_at_was = at
 	_behind = Vector3.ZERO
 	_behind_speed = Vector3.ZERO
+	room = Vector3.ZERO
+	_aside = Vector3.ZERO
 	_yaw_left = 0.0
 	_yaw_speed = 0.0
 	_pace_round = 0.0
@@ -490,7 +503,7 @@ func between(part: float) -> PackedVector3Array:
 # ---- where the body is --------------------------------------------------------
 
 func _stand_at() -> Transform3D:
-	return Transform3D(Basis(Vector3.UP, deg_to_rad(_yaw)).scaled(Vector3.ONE * size), at + _behind)
+	return Transform3D(Basis(Vector3.UP, deg_to_rad(_yaw)).scaled(Vector3.ONE * size), at + _behind + _aside)
 
 
 ## Pushed out of a wall or off a rising stone, a fighter is somewhere else
@@ -509,6 +522,20 @@ func _catch_up() -> void:
 	var j: Vector3 = _behind_speed + _behind * y
 	_behind = (_behind + j) * e
 	_behind_speed = (_behind_speed - j * y) * e
+
+
+## Off the wall as fast as it is run into, and back under them in their own
+## time.
+func _step_aside() -> void:
+	if room.dot(_aside) >= _aside.length_squared():
+		_aside = _aside.move_toward(room, OFF_THE_WALL)
+	else:
+		_aside += (room - _aside).limit_length(maxf((room - _aside).length() * BACK_AGAIN, 0.004))
+
+
+## How far it has been moved over.
+func aside() -> Vector3:
+	return _aside
 
 
 ## The rules turn a fighter to the aim in one tick. The body is seen swinging

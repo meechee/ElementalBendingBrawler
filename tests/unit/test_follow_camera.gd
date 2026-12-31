@@ -363,6 +363,34 @@ func test_a_dash_gets_ahead_of_the_camera_and_it_comes_after() -> void:
 		cam.free()
 
 
+## The camera bends to keep somebody who falls faster than it does in the
+## picture. When they land it straightens up again, but not in one jerk.
+func test_a_landing_does_not_jerk_the_view() -> void:
+	var w: SimWorld = make_world()
+	var f: Fighter = add_fighter(w, &"fire", Vector2.ZERO)
+	var cam: FollowCamera = _camera(w, f)
+	cam._place(1.0)
+	var fall: float = 9.0
+	var up: float = 0.0
+	var pitch: float = cam.rotation.x
+	var worst: float = 0.0
+	var most: float = 0.0
+	var level: float = pitch
+	for i: int in 90:
+		up = maxf(up + fall * Sim.DT, 0.0)
+		fall -= 26.0 * Sim.DT
+		f.pos = Vector3(0, up, 0)
+		f.position = f.pos
+		f.reset_physics_interpolation()
+		cam._place(0.13)
+		worst = maxf(worst, absf(rad_to_deg(cam.rotation.x - pitch)))
+		most = maxf(most, absf(rad_to_deg(cam.rotation.x - level)))
+		pitch = cam.rotation.x
+	check(most > 1.0, "it does bend, by %.1f degrees" % most)
+	check(worst < 0.8, "but never more than %.2f degrees in a tick" % worst)
+	near(rad_to_deg(pitch), rad_to_deg(level), 0.3, "and is back where it was")
+
+
 func test_low_wall_behind_is_looked_over() -> void:
 	var w: SimWorld = make_world()
 	w.collision.add_box(Vector2(0, 2.0), Vector2(2.0, 0.4), 0.0, 1.2)

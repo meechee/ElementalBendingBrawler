@@ -9,6 +9,8 @@ const EARTH := Color("8f6f47")
 ## Metres a splinter falls in a second, each second: heavier than life.
 const FALL: float = 13.0
 const TICK: float = 5.0 / 60.0
+## Drawings until the hole a cobble leaves has closed.
+const SMALL: int = 18
 ## Radius of the torn up ground and of the hole in it, for a crack of size 1.
 const EARTH_WIDE: float = 0.60
 const PIT_WIDE: float = 0.40
@@ -38,7 +40,7 @@ static func make(crack_size: float, seed_number: int, def: ElementDef) -> FxCrac
 
 
 func _build() -> void:
-	drawings = EarthFx.LINGER
+	drawings = EarthFx.LINGER if size > 0.45 else SMALL
 	var ground: Array[Color] = EarthFx.floor_under(self)
 	var arms: int = 6 + int(size * 2.0)
 	# A pale lip beside every dark crack gives it a depth.
